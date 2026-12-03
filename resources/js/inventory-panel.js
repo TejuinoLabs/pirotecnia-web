@@ -1,5 +1,6 @@
 import { formatInventoryQuantity } from './inventory-quantity.js';
 import { catalogAutocomplete } from './catalog-autocomplete.js';
+import { constraintEditor, filtersToConstraints, constraintsToFilters, describeConstraints } from './inventory-constraints.js';
 
 const root = document.getElementById('inventory-panel');
 if (root) {
@@ -47,6 +48,34 @@ if (root) {
     function field(name, label, type = 'text', extra = {}) { return { name, label, type, ...extra }; }
     const select = (name, label, key, extra = {}) => field(name, label, 'select', { options: options(key), ...extra });
     function inputField(spec, values = {}) {
+        if (['constraints', 'attribute-filters'].includes(spec.type)) {
+            const filters = spec.type === 'attribute-filters';
+            const stored = values[spec.name] ?? spec.value ?? (filters ? {} : []);
+            const current = typeof stored === 'string' ? JSON.parse(stored) : stored;
+            const editor = constraintEditor({ catalogs: config.catalogs, value: filters ? filtersToConstraints(current) : current, preferences: !filters, label: spec.label });
+            return { spec, wrapper: editor.wrapper, read: () => filters ? constraintsToFilters(editor.read()) : editor.read() };
+        }
+        if (['allocation-conditions', 'allocation-actions', 'preferences'].includes(spec.type)) {
+            const stored = values[spec.name] ?? spec.value ?? {};
+            const current = typeof stored === 'string' ? JSON.parse(stored) : stored;
+            const wrapper = el('fieldset', null, 'space-y-4 rounded-xl border border-primary-600 p-4 sm:col-span-2');
+            wrapper.append(el('legend', spec.label, 'px-2 font-bold text-on-primary'));
+            const specs = spec.type === 'allocation-conditions' ? [
+                select('category_id', 'Categoría', 'categories', { optional: true }), select('product_id', 'Producto', 'products', { optional: true }),
+                select('event_type_id', 'Tipo de evento', 'event_types', { optional: true }), select('package_id', 'Paquete', 'packages', { optional: true }),
+                select('profile_id', 'Perfil de producto', 'product_profiles', { optional: true }), field('min_available', 'Existencias disponibles mínimas', 'number', { optional: true }),
+                field('attributes', 'Características del producto', 'attribute-filters', { value: {} }),
+            ] : spec.type === 'allocation-actions' ? [
+                field('score_delta', 'Cambio de prioridad (positivo favorece, negativo reduce)', 'number', { optional: true, min: false }),
+                field('exclude', 'Excluir los productos que cumplan estas condiciones', 'checkbox', { value: false }),
+            ] : [
+                field('prefer_effect_variety', 'Preferir variedad de efectos', 'checkbox', { value: false }),
+                field('prefer_old_stock', 'Preferir existencias más antiguas', 'checkbox', { value: false }),
+                field('value_is_hard_constraint', 'Exigir el valor de referencia y su tolerancia', 'checkbox', { value: true }),
+            ];
+            const fields = specs.map(child => inputField(child, current)); fields.forEach(child => wrapper.append(child.wrapper));
+            return { spec, wrapper, read: () => ({ ...Object.fromEntries(Object.entries(current).filter(([key]) => !specs.some(child => child.name === key))), ...readFields(fields) }) };
+        }
         if (spec.type === 'catalog-autocomplete') {
             return { spec, ...catalogAutocomplete({
                 label: spec.label, name: spec.name, description: values.description || '', selectedId: values[spec.name],
@@ -73,7 +102,7 @@ if (root) {
         let input;
         if (spec.type === 'select' || spec.type === 'multiple') { input = el('select'); if (spec.type === 'multiple') input.multiple = true; if (spec.optional && spec.type !== 'multiple') { const op = el('option', 'Sin seleccionar'); op.value = ''; input.append(op); } for (const [value, label] of spec.options) { const op = el('option', label); op.value = value; input.append(op); } }
         else if (spec.type === 'json' || spec.type === 'textarea') { input = el('textarea'); input.rows = spec.type === 'json' ? 5 : 3; }
-        else { input = el('input'); input.type = spec.type; if (spec.type === 'number') { input.step = spec.step || '0.001'; input.min = spec.min ?? '0'; } }
+        else { input = el('input'); input.type = spec.type; if (spec.type === 'number') { input.step = spec.step || '0.001'; if (spec.min !== false) input.min = spec.min ?? '0'; } }
         if (spec.readonly) input.readOnly = true;
         input.name = spec.name; input.required = !spec.optional && spec.type !== 'checkbox';
         const current = values[spec.name] ?? spec.value;
@@ -87,7 +116,9 @@ if (root) {
         const result = {};
         for (const item of items) {
             const { input, spec } = item;
-            if (spec.type === 'attributes') {
+            if (item.wrapper.hidden) continue;
+            if (item.read) result[spec.name] = item.read();
+            else if (spec.type === 'attributes') {
                 result[spec.name] = {};
                 for (const child of item.children) {
                     const values = readFields([child]);
@@ -106,6 +137,13 @@ if (root) {
     function form(label, specs, submit, values = {}, rows) {
         document.getElementById('inventory-dialog-title').textContent = label; dialogContent.replaceChildren();
         const f = el('form', null, 'space-y-5'); const grid = el('div', null, 'grid gap-4 sm:grid-cols-2'); const fields = specs.map(s => inputField(s, values)); fields.forEach(x => grid.append(x.wrapper)); f.append(grid);
+        const updateVisibility = () => fields.forEach(item => {
+            if (!item.spec.when) return;
+            const [name, accepted] = item.spec.when;
+            item.wrapper.hidden = !accepted.includes(fields.find(other => other.spec.name === name)?.input.value);
+            if (item.input) item.input.disabled = item.wrapper.hidden;
+        });
+        fields.forEach(item => item.input?.addEventListener('change', updateVisibility)); updateVisibility();
         let collectRows = () => undefined;
         if (rows) {
             const group = el('div', null, 'space-y-4'); const rowFields = [];
@@ -373,9 +411,9 @@ if (root) {
         attributes: ['Atributos', [field('name', 'Nombre'), field('code', 'Código'), field('data_type', 'Tipo de dato', 'select', { string: true, options: [['number', 'Número'], ['string', 'Texto'], ['boolean', 'Sí/No'], ['json', 'Lista u objeto']] }), field('unit', 'Unidad', 'text', { optional: true })]],
         effects: ['Efectos', [field('name', 'Nombre'), field('code', 'Código')]], colors: ['Colores', [field('name', 'Nombre'), field('code', 'Código')]],
         locations: ['Ubicaciones', [field('name', 'Nombre'), field('code', 'Código'), field('type', 'Tipo', 'select', { string: true, options: [['warehouse', 'Almacén'], ['stand', 'Puesto'], ['technician', 'Técnico'], ['event', 'Evento'], ['damaged', 'Daños'], ['quarantine', 'Cuarentena'], ['returns', 'Devoluciones']] }), field('inventory_area', 'Área de inventario', 'select', { string: true, optional: true, options: [['polvorin', 'Polvorín'], ['stand', 'Puestos'], ['raw_material', 'Materia prima'], ['external', 'Ubicación externa (evento, técnico, daños)']] }), select('parent_id', 'Ubicación superior', 'inventory_locations', { optional: true }), select('legacy_inventory_id', 'Inventario anterior a importar', 'inventories', { optional: true })]],
-        profiles: ['Perfiles', [field('name', 'Nombre'), select('category_id', 'Categoría', 'categories'), field('constraints', 'Restricciones', 'json', { value: [] })]],
-        'inventory-protection-rules': ['Protección', [field('name', 'Nombre'), select('category_id', 'Categoría', 'categories', { optional: true }), select('product_id', 'Producto', 'products', { optional: true }), field('priority', 'Prioridad', 'number', { value: 0 }), field('action', 'Acción', 'select', { string: true, options: [['protect_stock', 'Proteger cantidad'], ['penalize', 'Penalizar prioridad'], ['exclude', 'Excluir'], ['prefer', 'Preferir']] }), field('attribute_filters', 'Filtros por atributos', 'json', { value: {} }), field('protected_quantity', 'Cantidad protegida', 'number', { optional: true }), field('protected_percentage', 'Porcentaje protegido', 'number', { optional: true }), field('applicable_event_types', 'Aplica a eventos', 'multiple', { options: options('event_types'), optional: true }), field('excluded_event_types', 'Eventos exceptuados', 'multiple', { options: options('event_types'), optional: true }), field('message', 'Mensaje para almacén', 'textarea', { optional: true })]],
-        'allocation-rules': ['Asignación', [field('name', 'Nombre'), field('priority', 'Prioridad', 'number', { value: 0 }), field('scope', 'Ámbito', 'select', { string: true, options: ['global', 'category', 'event_type', 'package', 'product_profile'].map(x => [x, x]) }), field('condition_json', 'Condiciones', 'json', { value: {} }), field('action_json', 'Acciones', 'json', { value: { score_delta: 20 } })]],
+        profiles: ['Perfiles', [field('name', 'Nombre'), select('category_id', 'Categoría', 'categories'), field('description', 'Descripción', 'textarea', { optional: true }), field('constraints', 'Condiciones del perfil', 'constraints', { value: [] })]],
+        'inventory-protection-rules': ['Protección', [field('name', 'Nombre'), select('category_id', 'Categoría', 'categories', { optional: true }), select('product_id', 'Producto', 'products', { optional: true }), field('priority', 'Prioridad', 'number', { value: 0 }), field('action', 'Acción', 'select', { string: true, options: [['protect_stock', 'Proteger cantidad'], ['penalize', 'Penalizar prioridad'], ['exclude', 'Excluir'], ['prefer', 'Preferir']] }), field('attribute_filters', 'Características que deben cumplir los productos', 'attribute-filters', { value: {} }), field('protected_quantity', 'Cantidad protegida', 'number', { optional: true }), field('protected_percentage', 'Porcentaje protegido', 'number', { optional: true }), field('applicable_event_types', 'Aplica a eventos', 'multiple', { options: options('event_types'), optional: true }), field('excluded_event_types', 'Eventos exceptuados', 'multiple', { options: options('event_types'), optional: true }), field('message', 'Mensaje para almacén', 'textarea', { optional: true })]],
+        'allocation-rules': ['Asignación', [field('name', 'Nombre'), field('priority', 'Prioridad', 'number', { value: 0 }), field('scope', 'Ámbito', 'select', { string: true, options: [['global', 'Todos los productos'], ['category', 'Por categoría'], ['event_type', 'Por tipo de evento'], ['package', 'Por paquete'], ['product_profile', 'Por perfil de producto']] }), field('condition_json', 'Cuándo aplicar esta regla', 'allocation-conditions', { value: {} }), field('action_json', 'Qué debe hacer la regla', 'allocation-actions', { value: { score_delta: 20 } })]],
     };
     async function catalogs(rulesOnly = false) {
         title.textContent = isSettings ? `Listado de ${(rulesOnly ? 'reglas de inventario' : definitions[selectedCatalog]?.[0] || 'catálogos').toLowerCase()}` : rulesOnly ? 'Reglas de inventario' : definitions[selectedCatalog]?.[0] || 'Catálogos';
@@ -401,8 +439,8 @@ if (root) {
         title.textContent = isSettings ? 'Listado de requerimientos' : 'Requerimientos de paquetes';
         const picker = inputField(select('package_id', 'Paquete', 'packages'), { package_id: selectedPackage || undefined }); if (!selectedPackage) toolbar.append(picker.wrapper);
         const show = async () => { content.replaceChildren(); headerActions?.replaceChildren(); const id = picker.input.value; if (!id) return; const data = await api(`packages/${id}`);
-            createButton('packages.manage', 'Agregar requerimiento', () => form('Requerimiento de paquete', [field('requirement_type', 'Tipo', 'select', { string: true, options: [['specification', 'Especificación'], ['specific_product', 'Producto específico'], ['profile', 'Perfil'], ['material', 'Material'], ['equipment', 'Equipo']] }), select('product_id', 'Producto o equipo inventariable', 'products', { optional: true }), select('category_id', 'Categoría', 'categories', { optional: true }), select('profile_id', 'Perfil', 'product_profiles', { optional: true }), field('quantity', 'Cantidad', 'number', { min: 0.001 }), field('reference_value', 'Valor de referencia', 'number', { optional: true }), field('value_tolerance', 'Tolerancia de valor', 'number', { optional: true }), field('allow_substitution', 'Permite sustitución', 'checkbox', { value: true }), field('metadata', 'Preferencias de variedad y valor', 'json', { value: {} })], (d, constraints) => api(`packages/${id}/requirements`, 'POST', { ...d, constraints }), {}, { label: 'Restricciones', initial: [], fields: [field('attribute_code', 'Código de atributo'), field('operator', 'Operador', 'select', { string: true, options: ['=', '!=', '>', '>=', '<', '<=', 'between', 'in', 'not_in', 'contains'].map(x => [x, x]) }), field('value', 'Valor (texto entre comillas, número o lista)', 'json', { value: 100 }), field('is_hard_constraint', 'Obligatoria', 'checkbox', { value: true }), field('weight', 'Peso de preferencia', 'number', { optional: true })] }), content);
-            table(data.requirements, [['id', 'ID'], ['requirement_type', 'Tipo'], ['quantity', 'Cantidad'], ['reference_value', 'Valor'], ['value_tolerance', 'Tolerancia'], ['constraints', 'Restricciones']]);
+            createButton('packages.manage', 'Agregar requerimiento', () => form('Requerimiento de paquete', [field('requirement_type', 'Tipo', 'select', { string: true, options: [['profile', 'Usar un perfil de producto'], ['specification', 'Definir características para una categoría'], ['specific_product', 'Exigir un producto específico'], ['material', 'Material'], ['equipment', 'Equipo']] }), select('product_id', 'Producto o equipo inventariable', 'products', { when: ['requirement_type', ['specific_product', 'material', 'equipment']] }), select('category_id', 'Categoría', 'categories', { when: ['requirement_type', ['specification']] }), select('profile_id', 'Perfil de producto', 'product_profiles', { when: ['requirement_type', ['profile']] }), field('quantity', 'Cantidad', 'number', { min: 0.001 }), field('reference_value', 'Valor de referencia', 'number', { optional: true }), field('value_tolerance', 'Tolerancia de valor', 'number', { optional: true }), field('allow_substitution', 'Permite sustitución', 'checkbox', { value: true }), field('metadata', 'Preferencias de selección', 'preferences', { value: {} }), field('constraints', 'Condiciones adicionales', 'constraints', { value: [] })], d => api(`packages/${id}/requirements`, 'POST', d)), content);
+            table(data.requirements, [['id', 'ID'], ['requirement_type', 'Tipo'], ['quantity', 'Cantidad'], ['reference_value', 'Valor'], ['value_tolerance', 'Tolerancia'], [r => describeConstraints(r.constraints, config.catalogs), 'Condiciones']]);
         }; if (!selectedPackage) button('Abrir paquete', show); await show();
     }
     async function events() {
@@ -419,7 +457,7 @@ if (root) {
         canButton('events.prepare', 'Iniciar preparación', async () => { await api(`${path}/preparation/start`, 'POST', {}); await load(); });
         canButton('events.prepare', 'Crear picking', () => form('Picking', [warehouse()], d => api(`${path}/pickings`, 'POST', d)));
         canButton('events.prepare', 'Marcar preparación lista', async () => { await api(`${path}/preparation/complete`, 'POST', {}); await load(); });
-        table(data.requirements, [[r => r.snapshot.product_name || r.snapshot.profile_name || r.snapshot.category_name || `#${r.id}`, 'Requerimiento'], ['requirement_type', 'Tipo'], ['quantity_required', 'Requerido'], ['quantity_allocated', 'Asignado'], ['status', 'Estado'], ['constraints', 'Restricciones']], content, (r, td) => {
+        table(data.requirements, [[r => r.snapshot.product_name || r.snapshot.profile_name || r.snapshot.category_name || `#${r.id}`, 'Requerimiento'], ['requirement_type', 'Tipo'], ['quantity_required', 'Requerido'], ['quantity_allocated', 'Asignado'], ['status', 'Estado'], [r => describeConstraints(r.constraints, config.catalogs), 'Condiciones']], content, (r, td) => {
             button('Candidatos y asignación', () => candidates(r, path), td);
         });
         content.append(el('h3', 'Asignaciones', 'text-lg font-bold'));

@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<title>Pruebas de captura de perfiles</title>
+<body>
+<pre id="result">RUNNING</pre>
+<div id="fixture"></div>
+<script type="module">
+import { constraintEditor, filtersToConstraints, constraintsToFilters, describeConstraints } from '../../resources/js/inventory-constraints.js';
+const fixture = document.getElementById('fixture');
+const catalogs = { categories: [{id: 1, name: 'Cake'}], colors: [{id: 7, name: 'Rojo'}, {id: 8, name: 'Verde'}], effects: [{id: 3, name: 'Peonía'}], attribute_definitions: [{code: 'waterproof', name: 'Resistente al agua', data_type: 'boolean'}] };
+let count = 0;
+const assert = (condition, message) => { if (!condition) throw new Error(message); count++; };
+const same = (actual, expected, message) => assert(JSON.stringify(actual) === JSON.stringify(expected), `${message}: ${JSON.stringify(actual)}`);
+const click = (node, label) => { const button = [...node.querySelectorAll('button')].find(b => b.textContent.endsWith(label)); assert(Boolean(button), `Botón: ${label}`); button.click(); };
+const change = (input, value) => { input.value = String(value); input.dispatchEvent(new Event('change', { bubbles: true })); };
+const mount = options => { const editor = constraintEditor({catalogs, ...options}); fixture.replaceChildren(editor.wrapper); return editor; };
+try {
+    let editor = mount();
+    click(editor.wrapper, 'Agregar condición');
+    let card = editor.wrapper.querySelector('fieldset');
+    let selectors = card.querySelectorAll('select');
+    change(selectors[0], 'angle');
+    card.querySelector('input').value = '0';
+    same(editor.read(), [{attribute_code: 'angle', operator: '=', value: 0, is_hard_constraint: true}], 'Cero como número');
+    change(card.querySelectorAll('select')[1], 'between');
+    const bounds = card.querySelectorAll('input'); bounds[0].value = '0.4'; bounds[1].value = '0.6';
+    same(editor.read()[0].value, [0.4, 0.6], 'Rango tipado');
+    bounds[0].value = '9';
+    let rejected = false; try { editor.read(); } catch { rejected = true; } assert(rejected, 'Rechaza rango invertido');
+
+    const existing = [
+        { attribute_code: 'shots', operator: '=', value: 100, is_hard_constraint: true },
+        { attribute_code: 'colors', operator: 'contains', value: 7, is_hard_constraint: false, weight: 12 },
+        { attribute_code: 'waterproof', operator: '=', value: false, is_hard_constraint: true },
+        { attribute_code: 'shape', operator: 'in', value: ['Recta', 'Abanico'], is_hard_constraint: true },
+    ];
+    editor = mount({value: existing});
+    same(editor.read(), existing, 'Conserva números, colores, booleanos, listas y pesos al editar');
+    assert(!editor.wrapper.querySelector('textarea'), 'No pide JSON');
+    assert(editor.wrapper.textContent.includes('Rojo') && editor.wrapper.textContent.includes('Verde'), 'Colores por nombre');
+    assert(describeConstraints(existing, catalogs).includes('Color incluye Rojo (preferencia)'), 'Resumen natural');
+    click(editor.wrapper, 'Quitar condición');
+    assert(editor.read().length === 3, 'Quita una condición sin afectar otras');
+
+    editor = mount({value: [{attribute_code:'caliber', operator:'in', value:[0.4, 0.6], is_hard_constraint:true}]});
+    click(editor.wrapper, 'Agregar valor');
+    const listInputs = [...editor.wrapper.querySelectorAll('input')].filter(input => !input.disabled); listInputs[2].value = '0.8';
+    same(editor.read()[0].value, [0.4, 0.6, 0.8], 'Lista de valores numéricos');
+    editor = mount({value: [{attribute_code:'effects', operator:'=', value:[3], is_hard_constraint:true}]});
+    same(editor.read()[0].value, [3], 'Conserva lista exacta de efectos');
+    editor = mount({value: [{attribute_code:'custom', operator:'=', value:{nested: [1,2]}, is_hard_constraint:true}]});
+    same(editor.read()[0].value, {nested:[1,2]}, 'Conserva valores personalizados anteriores');
+    editor = mount({value: [{attribute_code:'retired_numeric',operator:'in',value:[0,2],is_hard_constraint:true}]});
+    same(editor.read()[0].value, [0,2], 'Conserva tipos de atributos anteriores sin definición');
+    editor = constraintEditor({catalogs:{attribute_definitions:[{code:'custom_list',name:'Lista personalizada',data_type:'json'}]},value:[{attribute_code:'custom_list',operator:'contains',value:false,is_hard_constraint:true}]});
+    fixture.replaceChildren(editor.wrapper);
+    same(editor.read()[0].value, false, 'Conserva booleanos de atributos personalizados');
+    same(constraintsToFilters(filtersToConstraints({shots:100, caliber:{operator:'between',value:[0.4,0.6]}})), {shots:{operator:'=',value:100},caliber:{operator:'between',value:[0.4,0.6]}}, 'Filtros compatibles con API');
+    rejected = false; try { constraintsToFilters([{attribute_code:'shots',operator:'=',value:100},{attribute_code:'shots',operator:'=',value:200}]); } catch { rejected = true; } assert(rejected, 'No descarta filtros repetidos');
+
+    fixture.innerHTML = `<div id="inventory-panel" data-base="/operations" data-area="settings" data-section="catalogs" data-catalog="profiles" data-create-label="Nuevo perfil"><script id="inventory-config" type="application/json"><\/script><input id="inventory-csrf" value="test"><div id="inventory-actions"></div><div id="inventory-toolbar"></div><h2 id="inventory-title"></h2><div id="inventory-feedback"></div><div id="inventory-content"></div><dialog id="inventory-dialog"><h2 id="inventory-dialog-title"></h2><button id="inventory-dialog-close">Cerrar</button><div id="inventory-dialog-content"></div></dialog></div>`;
+    document.getElementById('inventory-config').textContent = JSON.stringify({catalogs, permissions:['rules.manage']});
+    const shell = fixture.innerHTML;
+    let sent;
+    window.fetch = async (path, request) => {
+        if (request.method !== 'GET') { sent = JSON.parse(request.body); return {ok:false, json:async()=>({message:'Solicitud capturada para prueba'})}; }
+        return {ok:true, json:async()=>({data:[], current_page:1,last_page:1,total:0})};
+    };
+    await import('../../resources/js/inventory-panel.js');
+    click(document.getElementById('inventory-actions'), 'Nuevo perfil');
+    const form = document.querySelector('#inventory-dialog form');
+    form.querySelector('[name="name"]').value = 'Cake de prueba';
+    click(form, 'Agregar condición');
+    form.querySelector('fieldset input').value = '100';
+    form.requestSubmit();
+    await new Promise(resolve => setTimeout(resolve, 30));
+    same(sent?.constraints, [{attribute_code:'shots',operator:'=',value:100,is_hard_constraint:true}], 'Formulario real envía restricciones como objetos');
+    same(sent?.category_id, 1, 'Formulario real envía categoría');
+    assert(!form.querySelector('textarea[name="constraints"]'), 'Formulario de perfil sin editor JSON');
+    async function ruleForm(kind, record) {
+        fixture.innerHTML = shell;
+        const root = document.getElementById('inventory-panel');
+        root.dataset.section = 'rules'; root.dataset.catalog = kind;
+        window.fetch = async (path, request) => {
+            if (request.method !== 'GET') { sent = JSON.parse(request.body); return {ok:false, json:async()=>({message:'Solicitud capturada para prueba'})}; }
+            return {ok:true, json:async()=>path.endsWith('/99') ? record : {data:[record],current_page:1,last_page:1,total:1}};
+        };
+        await import(`../../resources/js/inventory-panel.js?test=${kind}`);
+        await new Promise(resolve => setTimeout(resolve, 10));
+        click(document.getElementById('inventory-content'), 'Editar');
+        await new Promise(resolve => setTimeout(resolve, 10));
+        return document.querySelector('#inventory-dialog form');
+    }
+    let rule = {id:99,name:'Reserva por color',priority:10,action:'protect_stock',active:true,protected_quantity:2,
+        attribute_filters:'{"colors":{"operator":"contains","value":7}}',applicable_event_types:'[]',excluded_event_types:'[]'};
+    let ruleEditor = await ruleForm('inventory-protection-rules', rule);
+    assert(!ruleEditor.querySelector('textarea[name="attribute_filters"]'), 'Protección sin JSON');
+    ruleEditor.requestSubmit(); await new Promise(resolve => setTimeout(resolve, 10));
+    same(sent.attribute_filters, {colors:{operator:'contains',value:7}}, 'Edita filtros guardados como texto JSON sin perderlos');
+    rule = {id:99,name:'Prioridad demo',priority:10,scope:'global',active:true,
+        condition_json:'{"category_id":1,"attributes":{"shots":{"operator":"=","value":100}}}',action_json:'{"score_delta":20,"exclude":false}'};
+    ruleEditor = await ruleForm('allocation-rules', rule);
+    change(ruleEditor.querySelector('[name="category_id"]'), '');
+    ruleEditor.querySelector('[name="score_delta"]').value = '-15';
+    ruleEditor.requestSubmit(); await new Promise(resolve => setTimeout(resolve, 10));
+    assert(!Object.hasOwn(sent.condition_json, 'category_id'), 'Puede quitar categoría al editar una regla');
+    same(sent.condition_json.attributes, {shots:{operator:'=',value:100}}, 'Conserva filtros anidados de asignación');
+    same(sent.action_json, {score_delta:-15,exclude:false}, 'Permite reducir prioridad sin JSON');
+
+    fixture.innerHTML = shell;
+    const root = document.getElementById('inventory-panel'); root.dataset.section = 'requirements'; root.dataset.catalog = ''; root.dataset.package = '1'; root.dataset.createLabel = 'Nuevo requerimiento';
+    document.getElementById('inventory-config').textContent = JSON.stringify({catalogs:{...catalogs,packages:[{id:1,name:'Paquete'}],product_profiles:[{id:3,name:'Cake 100'}]},permissions:['packages.manage']});
+    window.fetch = async (path, request) => {
+        if (request.method !== 'GET') { sent = JSON.parse(request.body); return {ok:false,json:async()=>({message:'Solicitud capturada para prueba'})}; }
+        return {ok:true,json:async()=>({requirements:[]})};
+    };
+    await import('../../resources/js/inventory-panel.js?test=requirements'); await new Promise(resolve => setTimeout(resolve, 10));
+    click(document.getElementById('inventory-actions'), 'Nuevo requerimiento');
+    ruleEditor = document.querySelector('#inventory-dialog form');
+    assert(ruleEditor.querySelector('[name="requirement_type"]').value === 'profile', 'Requerimiento usa perfiles por defecto');
+    assert(ruleEditor.querySelector('[name="product_id"]').disabled && ruleEditor.querySelector('[name="category_id"]').disabled, 'Solo pide los campos del tipo seleccionado');
+    ruleEditor.querySelector('[name="quantity"]').value = '4';
+    ruleEditor.requestSubmit(); await new Promise(resolve => setTimeout(resolve, 10));
+    same(sent.profile_id, 3, 'Asigna perfil seleccionado');
+    assert(!Object.hasOwn(sent, 'product_id') && !Object.hasOwn(sent,'category_id'), 'No envía producto ni categoría ocultos');
+    same(sent.metadata, {prefer_effect_variety:false,prefer_old_stock:false,value_is_hard_constraint:true}, 'Preferencias mediante casillas');
+    change(ruleEditor.querySelector('[name="requirement_type"]'), 'specification');
+    assert(!ruleEditor.querySelector('[name="category_id"]').disabled && ruleEditor.querySelector('[name="profile_id"]').disabled, 'Cambia campos según el tipo de requerimiento');
+    document.getElementById('result').textContent = `PASS ${count} assertions`;
+} catch (error) {
+    document.getElementById('result').textContent = `FAIL ${error.stack}`;
+}
+</script>
+</body>
+</html>
