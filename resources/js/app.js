@@ -1,5 +1,6 @@
 import "./bootstrap";
 import "./inventory-panel";
+import "./intelligent-inventory";
 import {
     Livewire,
     Alpine,

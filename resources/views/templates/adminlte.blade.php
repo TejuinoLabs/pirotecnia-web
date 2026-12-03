@@ -78,6 +78,13 @@
                 <span class="material-symbols-outlined">inventory_2</span>
                 <span>Inventario</span>
             </a>
+            @if(auth()->check() && app(\App\Services\Inventory\InventoryAccess::class)->allows(auth()->user(), 'inventory.capture'))
+                <a class="mx-2 flex items-center gap-3 px-4 py-3 text-primary-200 transition-colors duration-200 hover:bg-primary-700 hover:text-on-primary"
+                    href="{{ route('inventory.intelligent') }}">
+                    <span class="material-symbols-outlined">auto_awesome</span>
+                    <span>Inventario inteligente</span>
+                </a>
+            @endif
             <a class="mx-2 flex items-center gap-3 px-4 py-3 text-primary-200 transition-colors duration-200 hover:bg-primary-700 hover:text-on-primary"
                 href="{{ route('purchases.index') }}">
                 <span class="material-symbols-outlined">shopping_cart</span>

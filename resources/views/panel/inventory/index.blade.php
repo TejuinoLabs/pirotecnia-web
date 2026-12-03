@@ -120,6 +120,10 @@
                         </div>
                     </div>
 
+                    @if(app(\App\Services\Inventory\InventoryAccess::class)->allows(auth()->user(), 'inventory.capture'))
+                        <a href="{{ route('inventory.intelligent') }}" class="inline-flex rounded-xl bg-secondary px-4 py-3 text-primary-900">Registrar con texto, voz o foto</a>
+                    @endif
+
                     <div class="grid gap-4 sm:grid-cols-3">
                         <article class="rounded-2xl border border-primary-600/40 bg-primary-700/60 p-4">
                             <p class="text-[11px] font-semibold uppercase tracking-[0.22em] text-primary-200">Productos con alerta

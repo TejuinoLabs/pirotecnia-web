@@ -1,0 +1,47 @@
+<!doctype html>
+<html class="dark" lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Prueba de captura inteligente</title>
+<body class="bg-primary-900 text-on-primary"><pre id="result" style="white-space:pre-wrap;overflow-wrap:anywhere">RUNNING</pre><div id="fixture"></div>
+<script type="module">
+import Alpine from '../../node_modules/alpinejs/dist/module.esm.js';
+import '../../resources/js/intelligent-inventory.js';
+const originalFetch=window.fetch.bind(window);
+let errors=[]; window.addEventListener('error',e=>errors.push(e.message));window.addEventListener('unhandledrejection',e=>errors.push(String(e.reason)));
+const wait=async(check)=>{const end=Date.now()+5000;while(Date.now()<end){if(check())return;await new Promise(r=>setTimeout(r,30));}throw Error('Timed out');};
+let count=0;const assert=(c,m)=>{if(!c)throw Error(m);count++;};
+const button=label=>[...document.querySelectorAll('button')].find(b=>b.textContent.trim()===label);
+let draft=null,confirmations=0;
+const context={products:[{id:1,name:'Radio',unit:'pz',tracks_individual_assets:false,requires_document_review:false}],locations:[{id:1,name:'Almacén'}],people:[],events:[],assets:[],custodies:[],can_confirm:true,can_manage:true,can_compensate:true};
+try {
+ const html=await (await originalFetch('../../resources/views/panel/inventory/intelligent.blade.php')).text();
+ const manifest=await (await originalFetch('../../public/build/manifest.json')).json();
+ const css=document.createElement('link');css.rel='stylesheet';css.href='../../public/build/'+manifest['resources/css/app.css'].file;document.head.append(css);
+ window.fetch=async(url,options={})=>{
+  let data;const method=options.method || 'GET';const body=options.body && typeof options.body==='string' ? JSON.parse(options.body):{};
+  if(url.endsWith('/context')) data=context;
+  else if(url.endsWith('/inventory-captures') && method==='GET') data={data:draft ? [draft]:[]};
+  else if(url.endsWith('/inventory-captures') && method==='POST') data=draft={id:1,version:1,status:'draft',conversation:[{text:body.text}],evidence:[],proposal:null,receipt:null};
+  else if(url.endsWith('/process')) data=draft={...draft,version:2,status:'needs_information',proposal:{type:'entry',location_id:null,responsible_id:null,event_id:null,notes:'',reference:null,date:null,document_reviewed:false,duplicate_reviewed:false,items:[{name:'Radios',product_id:1,quantity:10,unit:'pz',asset_ids:[],custody_id:null,candidates:[{id:1,name:'Radio',unit:'pz'}]}]}};
+  else if(url.endsWith('/1') && method==='GET') data=draft;
+  else if(url.endsWith('/1') && method==='PUT') {assert(body.proposal.location_id===1,'Selected warehouse serialized'); data=draft={...draft,proposal:body.proposal,version:3,status:'pending_confirmation'};}
+  else if(url.endsWith('/confirm')) {confirmations++; data=draft={...draft,version:4,status:'confirmed',receipt:{folio:'IC-00000001',proposal:draft.proposal,confirmed_at:'2026-12-03T12:00:00Z'},incidents:[]};}
+  else throw Error(`Unexpected ${method} ${url}`);
+  return {ok:true,json:async()=>({data:JSON.parse(JSON.stringify(data))})};
+ };
+ document.querySelector('#fixture').innerHTML=html.replace(/^@.*$/gm,'').replace(/\{\{[^}]+\}\}/g,'#');
+ window.Alpine=Alpine;Alpine.start();
+ await wait(()=>!Alpine.$data(document.querySelector('[x-data]')).busy);
+ const textarea=document.getElementById('capture-text');textarea.value='Llegaron 10 radios';textarea.dispatchEvent(new Event('input',{bubbles:true}));
+ button('Preparar propuesta').click();
+ await wait(()=>document.querySelector('select[x-model\\.number="draft.proposal.location_id"]'));
+ const root=document.querySelector('[x-data]');const model=Alpine.$data(root);
+ assert(model.draft.proposal.items[0].quantity===10,'Detected quantity shown');assert(model.draft.conversation[0].text==='Llegaron 10 radios','Original retained');assert(confirmations===0,'Draft has no movement');
+ const warehouse=[...document.querySelectorAll('select')].find(s=>s.getAttribute('x-model.number')==='draft.proposal.location_id');warehouse.value='1';warehouse.dispatchEvent(new Event('change',{bubbles:true}));
+ await wait(()=>!model.busy);
+ button('Confirmar movimiento').click();
+ await wait(()=>model.draft.status==='confirmed' && !model.busy);
+ assert(document.body.textContent.includes('IC-00000001'),'Receipt rendered');
+ await model.confirm();assert(confirmations===1,'Lost response retry cannot post another confirmation');
+ assert(errors.length===0,errors.join(';'));
+ document.getElementById('result').textContent=`PASS ${count} assertions: capture, warehouse selection, review, receipt and idempotent recovery`;
+} catch(e){document.getElementById('result').textContent='FAIL '+e.stack;}
+</script></body></html>

@@ -1,0 +1,31 @@
+import assert from 'node:assert/strict';
+import { webcrypto } from 'node:crypto';
+globalThis.window = globalThis;
+globalThis.crypto ??= webcrypto;
+globalThis.document = { querySelector: () => ({ content:'test',dataset:{captureCsrf:'test'} }) };
+await import('../../resources/js/intelligent-inventory.js');
+const capture = window.inventoryCapture();
+let calls = 0;
+let confirmed = false;
+globalThis.fetch = async (url,options) => {
+    calls++;
+    if (url.endsWith('/1') && options.method==='GET') return {ok:true,json:async()=>({data:{id:1,status:'confirmed',receipt:{folio:'IC-00000001'}}})};
+    if (url.endsWith('/context')) return {ok:true,json:async()=>({data:{products:[]}})};
+    if (url.endsWith('/inventory-captures')) return {ok:true,json:async()=>({data:{data:[]}})};
+    throw new Error(`Unexpected ${options.method} ${url}`);
+};
+capture.draft={id:1,version:2,status:'pending_confirmation'};
+await capture.confirm();
+assert.equal(capture.draft.receipt.folio,'IC-00000001');
+assert.equal(calls,3,'Recover uncertain confirmation with reads only');
+
+const retry=window.inventoryCapture();
+retry.text='Llegaron 10 radios';
+const payloads=[];
+globalThis.fetch=async(url,options)=>{payloads.push(JSON.parse(options.body));throw new Error('Network timeout');};
+await retry.interpret(); await retry.interpret();
+assert.deepEqual(payloads[0],payloads[1]);
+assert.equal(retry.draft,null);
+assert.equal(retry.busy,false);
+assert.ok(retry.error);
+console.log('Intelligent inventory: confirmation recovery and stable request retries passed.');
