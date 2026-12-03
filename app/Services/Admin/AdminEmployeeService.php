@@ -94,6 +94,7 @@ class AdminEmployeeService
     private function assertNotInCustody(?int $employee, ?int $user): void
     {
         if ($user) {
+            MobileContract::conflict(! DB::table('inventory_capture_custodies')->where('responsible_id', $user)->whereColumn('quantity', '>', 'returned_quantity')->exists(), 'El empleado tiene equipo pendiente de devolución.', 'EMPLOYEE_HAS_CUSTODY');
             MobileContract::conflict(! DB::table('event_dispatches')->where('technician_id', $user)->whereNotIn('status', ['closed', 'cancelled'])->exists(), 'El empleado tiene entregas o custodia pendiente.', 'EMPLOYEE_HAS_CUSTODY');
         }
         MobileContract::conflict(! DB::table('employee_event')->join('events', 'events.id', '=', 'event_id')->where('employee_id', $employee)->whereNotIn('events.status', ['closed', 'cancelled'])->where('event_date', '>=', now(config('mobile.event_timezone'))->startOfDay())->exists(), 'Reasigna sus eventos activos antes de desactivarlo.', 'EMPLOYEE_ASSIGNED');

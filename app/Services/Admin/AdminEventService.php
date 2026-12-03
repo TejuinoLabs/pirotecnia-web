@@ -106,6 +106,7 @@ class AdminEventService
             }
             $removed = $event->employees()->whereNotIn('employees.id', $data['employee_ids'])->get();
             foreach ($removed as $employee) {
+                MobileContract::conflict(! app(\App\Services\Mobile\MobileMaterialsService::class)->hasIntelligentCustody($id, $employee->user_id), 'No retires al responsable de una captura sin conciliar.', 'EMPLOYEE_HAS_CUSTODY');
                 MobileContract::conflict(! DB::table('event_dispatches')->where('event_id', $id)->where('technician_id', $employee->user_id)->whereNotIn('status', ['closed', 'cancelled'])->exists(), 'No retires al responsable de una entrega sin conciliar.', 'EMPLOYEE_HAS_CUSTODY');
             }
             $old = $event->employees()->pluck('employees.id')->all();
@@ -124,6 +125,9 @@ class AdminEventService
             $event = InventoryData::get('events', $id, true);
             $allowed = ['confirm' => ['pending'], 'close' => ['confirmed'], 'reopen' => ['closed', 'cancelled'], 'cancel' => ['pending', 'confirmed']];
             MobileContract::conflict(isset($allowed[$action]) && in_array($event->status, $allowed[$action], true), 'Transición de evento no permitida.', 'EVENT_STATE_CONFLICT');
+            if (in_array($action, ['close', 'cancel'], true)) {
+                MobileContract::conflict(! app(\App\Services\Mobile\MobileMaterialsService::class)->hasPendingCustody($id), 'Falta conciliar entregas o incidencias del inventario.', 'EVENT_CLOSURE_BLOCKED');
+            }
             if ($action === 'close') {
                 MobileContract::conflict(! DB::table('event_dispatches')->where('event_id', $id)->whereNotIn('status', ['closed', 'cancelled'])->exists()
                     && ! DB::table('event_returns')->where('event_id', $id)->where('status', '!=', 'confirmed')->exists()
