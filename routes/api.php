@@ -120,3 +120,6 @@ $registerInventoryRoutes('auth:api');
 
 require __DIR__.'/mobile_api.php';
 require __DIR__.'/admin_api.php';
+
+$registerCaptureRoutes = require __DIR__.'/intelligent_inventory.php';
+$registerCaptureRoutes('auth:api');

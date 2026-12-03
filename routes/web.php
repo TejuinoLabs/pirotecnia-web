@@ -212,3 +212,10 @@ Route::middleware('auth')->group(function () {
 $registerInventoryRoutes = require __DIR__.'/inventory_api.php';
 $registerInventoryRoutes('auth', 'inventory/operations');
 Route::get('/admin/media/{media}', [\App\Http\Controllers\API\AdminMediaController::class, 'download'])->middleware('signed')->whereUuid('media')->name('admin.media.download');
+
+$registerCaptureRoutes = require __DIR__.'/intelligent_inventory.php';
+$registerCaptureRoutes('auth', 'inventory/operations');
+Route::get('/inventory/intelligent', function () {
+    app(\App\Services\IntelligentInventory\CaptureService::class)->access(auth()->user());
+    return view('panel.inventory.intelligent');
+})->middleware('auth')->name('inventory.intelligent');

@@ -6,6 +6,8 @@
 
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
@@ -41,3 +43,24 @@ Artisan::command('mobile:upgrade-protocol {event : ID del evento} {--apply : Apl
     $result = $service->apply($event, \App\Models\User::findOrFail((int) $this->option('actor')), (int) $this->option('expected-version'), $this->option('reason'));
     $this->line(json_encode($result, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
 })->purpose('Revisar o actualizar explícitamente el protocolo sin perder registros existentes');
+
+Artisan::command('inventory:prune-captures', function () {
+    $days = max(1, (int) config('intelligent_inventory.draft_retention_days'));
+    $count = 0;
+    DB::table('inventory_capture_drafts')->whereIn('status', ['draft', 'processing', 'needs_information', 'pending_confirmation', 'processing_error', 'cancelled', 'rejected'])->where('updated_at', '<', now()->subDays($days))->orderBy('id')->chunkById(100, function ($rows) use (&$count, $days) {
+        foreach ($rows as $row) {
+            DB::transaction(function () use ($row, &$count, $days) {
+                $draft = DB::table('inventory_capture_drafts')->where('id', $row->id)->lockForUpdate()->first();
+                if (! in_array($draft->status, ['draft', 'processing', 'needs_information', 'pending_confirmation', 'processing_error', 'cancelled', 'rejected'], true) || $draft->updated_at >= now()->subDays($days)->toDateTimeString()) return;
+                foreach (DB::table('inventory_capture_evidence')->where('draft_id', $draft->id)->get() as $file) {
+                    Storage::disk('local')->delete($file->path);
+                    // Keep hashes and references as tombstones; confirmed evidence is never pruned.
+                    DB::table('inventory_capture_evidence')->where('id', $file->id)->update(['transcription' => null]);
+                }
+                DB::table('inventory_capture_drafts')->where('id', $draft->id)->update(['status' => 'cancelled', 'conversation' => '[]', 'proposal' => null, 'interpretation' => null, 'updated_at' => now()]);
+                $count++;
+            });
+        }
+    });
+    $this->info('Borradores vencidos depurados: '.$count);
+})->daily()->withoutOverlapping();
