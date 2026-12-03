@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphToMany;
 
 class Package extends Model
@@ -55,6 +56,11 @@ class Package extends Model
                 $query->where('product_role_id', 1)
                     ->orWhere('product_role_id', 2);
             });
+    }
+
+    public function requirements(): HasMany
+    {
+        return $this->hasMany(PackageRequirement::class)->where('active', true);
     }
 
     public function products(): MorphToMany

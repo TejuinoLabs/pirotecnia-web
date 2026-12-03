@@ -4,10 +4,12 @@ namespace App\Http\Controllers\Panel;
 
 use App\Http\Controllers\Controller;
 use App\Models\Package;
+use App\Services\Inventory\PackageRequirementService;
 use App\Support\PanelPagination;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class PackageController extends Controller
@@ -17,7 +19,7 @@ class PackageController extends Controller
     public function index(Request $request)
     {
         $packages = Package::with(['materials', 'equipments', 'experienceLevel'])
-            ->withCount('events')
+            ->withCount(['events', 'requirements'])
             ->orderBy('name')
             ->orderBy('id')
             ->get();
@@ -28,7 +30,7 @@ class PackageController extends Controller
                 $package->name,
                 $package->description,
                 $package->experienceLevel?->name,
-                'PKG-' . str_pad((string) $package->id, 4, '0', STR_PAD_LEFT),
+                'PKG-'.str_pad((string) $package->id, 4, '0', STR_PAD_LEFT),
             ];
 
             return Str::contains(Str::lower(implode(' ', $values)), Str::lower($search));
@@ -125,12 +127,12 @@ class PackageController extends Controller
                 'experienceLevel',
                 'events' => fn ($query) => $query->with('typeEvent')->orderByDesc('event_date'),
             ])
-            ->withCount(['events', 'materials', 'equipments'])
+            ->withCount(['events', 'materials', 'equipments', 'requirements'])
             ->findOrFail($id);
 
-        $packageCode = 'PKG-' . str_pad((string) $package->id, 4, '0', STR_PAD_LEFT);
+        $packageCode = 'PKG-'.str_pad((string) $package->id, 4, '0', STR_PAD_LEFT);
         $statusMeta = $this->buildStatusMeta($package);
-        $packageItems = $this->buildPackageItems($package->materials);
+        $packageItems = $this->buildRequirementItems($package)->concat($this->buildPackageItems($package->materials));
         $equipmentRows = $this->buildEquipmentRows($package->equipments);
         $eventTypeBadges = $this->buildEventTypeBadges($package->events);
         $executiveSummary = $this->buildExecutiveSummary($package);
@@ -166,7 +168,7 @@ class PackageController extends Controller
 
     private function buildStatusMeta(Package $package): array
     {
-        if ((int) $package->materials_count === 0 && (int) $package->equipments_count === 0) {
+        if ((int) $package->requirements_count === 0 && (int) $package->materials_count === 0 && (int) $package->equipments_count === 0) {
             return [
                 'label' => 'Incompleto',
                 'tone' => 'warning',
@@ -186,6 +188,24 @@ class PackageController extends Controller
         ];
     }
 
+    private function buildRequirementItems(Package $package): Collection
+    {
+        $service = app(PackageRequirementService::class);
+
+        return DB::table('package_requirements as r')
+            ->leftJoin('product_profiles as p', 'p.id', '=', 'r.profile_id')
+            ->leftJoin('categories as c', 'c.id', '=', 'r.category_id')
+            ->where('r.package_id', $package->id)->where('r.active', true)->orderBy('r.sort_order')->orderBy('r.id')
+            ->get(['r.*', 'p.name as profile_name', 'c.name as category_name'])->map(function ($row) use ($service) {
+                $constraints = array_merge($row->profile_id ? $service->constraints('product_profile', $row->profile_id) : [], $service->constraints('package_requirement', $row->id));
+                $detail = collect($constraints)->map(fn ($c) => $c['attribute_code'].' '.$c['operator'].' '.(is_array($c['value']) ? implode(', ', $c['value']) : $c['value']))->implode(' · ');
+
+                return ['id' => 'rule-'.$row->id, 'name' => $row->profile_name ?? $row->category_name ?? 'Requerimiento #'.$row->id,
+                    'category' => 'Regla', 'tone' => 'secondary', 'icon' => 'rule', 'quantity' => $this->formatQuantity($row->quantity),
+                    'unit' => 'Pza', 'observations' => $detail ?: 'Seleccionar productos durante la preparación del evento.'];
+            });
+    }
+
     private function buildPackageItems(Collection $items): Collection
     {
         return $items
@@ -199,9 +219,9 @@ class PackageController extends Controller
 
                 $observations = collect([
                     $item->description ?: null,
-                    $item->caliber ? 'Calibre ' . $item->caliber : null,
-                    $item->shots ? $item->shots . ' tiros' : null,
-                    $item->duration ? 'Duración ' . $item->duration : null,
+                    $item->caliber ? 'Calibre '.$item->caliber : null,
+                    $item->shots ? $item->shots.' tiros' : null,
+                    $item->duration ? 'Duración '.$item->duration : null,
                     $item->shape ?: null,
                 ])->filter()->implode(' · ');
 
@@ -321,7 +341,7 @@ class PackageController extends Controller
 
         if ($previousCount === 0) {
             return [
-                'label' => '+' . $currentCount . ' eventos en 30 dias',
+                'label' => '+'.$currentCount.' eventos en 30 dias',
                 'tone' => 'accent',
                 'icon' => 'trending_up',
             ];
@@ -331,7 +351,7 @@ class PackageController extends Controller
         $roundedVariation = (int) round($variation);
 
         return [
-            'label' => ($roundedVariation >= 0 ? '+' : '') . $roundedVariation . '% vs periodo previo',
+            'label' => ($roundedVariation >= 0 ? '+' : '').$roundedVariation.'% vs periodo previo',
             'tone' => $roundedVariation >= 0 ? 'accent' : 'warning',
             'icon' => $roundedVariation >= 0 ? 'trending_up' : 'trending_down',
         ];
@@ -382,7 +402,7 @@ class PackageController extends Controller
                 'label' => 'Registro actual',
                 'tone' => 'secondary',
                 'priceLabel' => $this->formatCurrency($package->price),
-                'dateLabel' => 'Actualizado ' . $this->formatDate($package->updated_at),
+                'dateLabel' => 'Actualizado '.$this->formatDate($package->updated_at),
                 'note' => $package->created_at && $package->updated_at && $package->created_at->ne($package->updated_at)
                     ? 'Ultima actualizacion registrada en el catalogo.'
                     : 'La base actual no guarda versiones historicas adicionales para este paquete.',
@@ -395,7 +415,7 @@ class PackageController extends Controller
                 'label' => 'Alta inicial',
                 'tone' => 'primary',
                 'priceLabel' => 'Sin snapshot',
-                'dateLabel' => 'Creado ' . $this->formatDate($package->created_at),
+                'dateLabel' => 'Creado '.$this->formatDate($package->created_at),
                 'note' => 'Existe fecha de alta, pero no un historial versionado de precio en este punto del tiempo.',
             ]);
         }
@@ -405,7 +425,7 @@ class PackageController extends Controller
 
     private function resolveEquipmentIcon(?string $name, ?string $description): string
     {
-        $haystack = Str::lower(trim(($name ?: '') . ' ' . ($description ?: '')));
+        $haystack = Str::lower(trim(($name ?: '').' '.($description ?: '')));
 
         return match (true) {
             Str::contains($haystack, ['extintor', 'fire']) => 'fire_extinguisher',
@@ -440,7 +460,7 @@ class PackageController extends Controller
 
     private function formatCurrency(float|int|string|null $amount): string
     {
-        return '$' . number_format((float) $amount, 2);
+        return '$'.number_format((float) $amount, 2);
     }
 
     private function formatQuantity(float|int|string|null $quantity): string

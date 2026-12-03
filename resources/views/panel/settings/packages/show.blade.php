@@ -178,7 +178,7 @@
 
             <section>
                 <div class="mb-6 flex items-center justify-between gap-4">
-                    <h3 class="font-heading text-2xl font-bold text-on-primary">Productos Incluidos</h3>
+                    <h3 class="font-heading text-2xl font-bold text-on-primary">Reglas y requerimientos del paquete</h3>
                     <span
                         class="rounded-full border border-primary-700/60 bg-primary-800 px-3 py-1 text-sm font-medium text-primary-200">
                         {{ number_format($packageItems->count()) }} items
@@ -229,7 +229,7 @@
                             @empty
                                 <tr>
                                     <td class="px-6 py-8 text-sm text-primary-200" colspan="5">
-                                        Este paquete todavía no tiene productos o materiales vinculados.
+                                        Este paquete todavía no tiene perfiles o reglas asignados.
                                     </td>
                                 </tr>
                             @endforelse

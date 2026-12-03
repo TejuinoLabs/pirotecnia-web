@@ -7,7 +7,11 @@ use App\Models\EventType;
 use App\Models\ExperienceLevel;
 use App\Models\Package;
 use App\Models\Product;
+use App\Services\Inventory\InventoryData;
+use App\Services\Inventory\PackageRequirementService;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Livewire\Component;
 
 class PackageBuilder extends Component
@@ -43,6 +47,12 @@ class PackageBuilder extends Component
     public array $pendingMaterials = [];
 
     public array $pendingEquipments = [];
+
+    public string $selected_profile_id = '';
+
+    public float|int|string $selected_profile_quantity = 1;
+
+    public array $pendingProfiles = [];
 
     public ?array $feedback = null;
 
@@ -80,12 +90,14 @@ class PackageBuilder extends Component
 
         return view('livewire.panel.settings.packages.package-builder', [
             'isEditing' => (bool) $this->package,
-            'packageCode' => $this->package ? 'PKG-' . str_pad((string) $this->package->id, 4, '0', STR_PAD_LEFT) : 'Se genera al guardar',
+            'packageCode' => $this->package ? 'PKG-'.str_pad((string) $this->package->id, 4, '0', STR_PAD_LEFT) : 'Se genera al guardar',
             'statusMeta' => $this->buildStatusMeta($currentStatus),
             'selectedExperience' => $this->experienceLevels->firstWhere('id', (int) $this->experience_id),
             'selectedEventType' => $this->eventTypes->firstWhere('id', (int) $this->event_type_id),
             'selectedMaterial' => $this->products->firstWhere('id', (int) $this->selected_material_id),
             'materialRows' => $this->buildMaterialRows(),
+            'profiles' => $this->profileOptions(),
+            'requirementRows' => $this->requirementRows(),
             'equipmentRows' => $this->buildEquipmentRows(),
             'summary' => $summary,
             'validationItems' => $validationItems,
@@ -111,7 +123,7 @@ class PackageBuilder extends Component
     public function savePackage(): void
     {
         $this->persistPackage('active');
-        $this->setFeedback('secondary', 'Paquete guardado', 'Puedes continuar agregando productos y equipamiento.');
+        $this->setFeedback('secondary', 'Paquete guardado', 'Puedes continuar agregando perfiles de producto y equipamiento.');
     }
 
     public function finalizePackage()
@@ -119,12 +131,8 @@ class PackageBuilder extends Component
         $package = $this->persistPackage($this->package?->status ?: 'draft');
         $summary = $this->buildSummary();
 
-        if ($summary['materialCount'] === 0) {
-            $this->addError('builder.materials', 'Agrega al menos un producto o material antes de finalizar.');
-        }
-
-        if ($summary['equipmentCount'] === 0) {
-            $this->addError('builder.equipments', 'Agrega al menos un equipo antes de finalizar.');
+        if ($summary['requirementCount'] === 0) {
+            $this->addError('builder.materials', 'Agrega al menos un perfil de producto antes de finalizar.');
         }
 
         if (! $this->experience_id) {
@@ -148,6 +156,97 @@ class PackageBuilder extends Component
         $package = $this->persistPackage('active');
 
         return redirect()->route('packages.show', ['id' => $package->id]);
+    }
+
+    private function profileOptions(): Collection
+    {
+        return DB::table('product_profiles')->where('active', true)->orderBy('name')->get();
+    }
+
+    private function requirementRows(): Collection
+    {
+        $service = app(PackageRequirementService::class);
+        $rows = $this->package
+            ? DB::table('package_requirements as r')
+                ->leftJoin('product_profiles as p', 'p.id', '=', 'r.profile_id')
+                ->leftJoin('categories as c', 'c.id', '=', 'r.category_id')
+                ->where('r.package_id', $this->package->id)->where('r.active', true)
+                ->orderBy('r.sort_order')->orderBy('r.id')
+                ->get(['r.*', 'p.name as profile_name', 'c.name as category_name'])
+                ->map(fn ($row) => [
+                    'key' => (string) $row->id, 'name' => $row->profile_name ?? $row->category_name ?? 'Requerimiento #'.$row->id,
+                    'quantity' => (float) $row->quantity,
+                    'constraints' => array_merge($row->profile_id ? $service->constraints('product_profile', $row->profile_id) : [], $service->constraints('package_requirement', $row->id)),
+                ])
+            : collect();
+        foreach ($this->pendingProfiles as $profileId => $quantity) {
+            $profile = DB::table('product_profiles')->find($profileId);
+            if ($profile) {
+                $rows->push(['key' => 'pending-'.$profileId, 'name' => $profile->name, 'quantity' => (float) $quantity,
+                    'constraints' => $service->constraints('product_profile', $profileId)]);
+            }
+        }
+
+        return $rows;
+    }
+
+    public function addProfile(): void
+    {
+        $this->validate([
+            'selected_profile_id' => ['required', Rule::exists('product_profiles', 'id')->where('active', true)],
+            'selected_profile_quantity' => ['required', 'numeric', 'gt:0', 'decimal:0,3'],
+        ]);
+        $id = (int) $this->selected_profile_id;
+        $this->pendingProfiles[$id] = (float) ($this->pendingProfiles[$id] ?? 0) + (float) $this->selected_profile_quantity;
+        $this->reset('selected_profile_id');
+        $this->selected_profile_quantity = 1;
+        $this->setFeedback('accent', 'Perfil agregado', 'Guarda el paquete para conservar sus reglas y cantidades.');
+    }
+
+    public function removeRequirement(string $key): void
+    {
+        if (str_starts_with($key, 'pending-')) {
+            unset($this->pendingProfiles[(int) substr($key, 8)]);
+
+            return;
+        }
+        abort_unless($this->package, 404);
+        DB::transaction(function () use ($key) {
+            $row = DB::table('package_requirements')->where('package_id', $this->package->id)->where('id', $key)->lockForUpdate()->first();
+            abort_unless($row, 404);
+            InventoryData::update('package_requirements', $row->id, ['active' => false]);
+        });
+    }
+
+    public function updateRequirementQuantity(string $key, mixed $quantity): void
+    {
+        $data = validator(['quantity' => $quantity], ['quantity' => ['required', 'numeric', 'gt:0', 'decimal:0,3']])->validate();
+        if (str_starts_with($key, 'pending-')) {
+            $id = (int) substr($key, 8);
+            abort_unless(array_key_exists($id, $this->pendingProfiles), 404);
+            $this->pendingProfiles[$id] = (float) $data['quantity'];
+
+            return;
+        }
+        abort_unless($this->package, 404);
+        $row = DB::table('package_requirements')->where('package_id', $this->package->id)->where('id', $key)->where('active', true)->first();
+        abort_unless($row, 404);
+        InventoryData::update('package_requirements', $row->id, ['quantity' => $data['quantity']]);
+    }
+
+    private function syncPendingProfiles(Package $package): void
+    {
+        // Revalidate pending selections at save time, including profiles disabled since selection.
+        foreach ($this->pendingProfiles as $profileId => $quantity) {
+            validator(['profile_id' => $profileId, 'quantity' => $quantity], [
+                'profile_id' => ['required', Rule::exists('product_profiles', 'id')->where('active', true)],
+                'quantity' => ['required', 'numeric', 'gt:0', 'decimal:0,3'],
+            ])->validate();
+            app(PackageRequirementService::class)->create($package->id, [
+                'requirement_type' => 'profile', 'profile_id' => $profileId,
+                'quantity' => $quantity, 'allow_substitution' => true,
+            ], (int) auth()->id());
+        }
     }
 
     public function addMaterial(): void
@@ -304,14 +403,16 @@ class PackageBuilder extends Component
             'valid_until' => $validated['valid_until'] ?: null,
         ];
 
-        if (! $this->package) {
-            $this->package = Package::create($payload);
-        } else {
-            $this->package->update($payload);
-        }
+        $saved = DB::transaction(function () use ($payload) {
+            $package = $this->package ?? new Package;
+            $package->fill($payload)->save();
+            $this->syncPendingProfiles($package);
+            $this->syncPendingRelations($package);
 
-        $this->refreshPackage();
-        $this->syncPendingRelations();
+            return $package;
+        });
+        $this->package = $saved;
+        $this->pendingProfiles = [];
         $this->refreshPackage();
 
         return $this->package;
@@ -367,7 +468,7 @@ class PackageBuilder extends Component
                         'typeLabel' => $typeLabel,
                         'detail' => collect([
                             $material->description ?: null,
-                            $material->shots ? $material->shots . ' tiros' : null,
+                            $material->shots ? $material->shots.' tiros' : null,
                             $material->shape ?: null,
                         ])->filter()->implode(' · ') ?: 'Sin detalle adicional.',
                     ];
@@ -394,7 +495,7 @@ class PackageBuilder extends Component
                     'typeLabel' => $typeLabel,
                     'detail' => collect([
                         $material->description ?: null,
-                        $material->shots ? $material->shots . ' tiros' : null,
+                        $material->shots ? $material->shots.' tiros' : null,
                         $material->shape ?: null,
                     ])->filter()->implode(' · ') ?: 'Sin detalle adicional.',
                 ];
@@ -446,9 +547,12 @@ class PackageBuilder extends Component
     {
         $materialRows = $this->buildMaterialRows();
         $equipmentRows = $this->buildEquipmentRows();
+        $requirements = $this->requirementRows();
 
         return [
             'name' => $this->name !== '' ? $this->name : 'Sin nombre',
+            'requirementCount' => $requirements->count(),
+            'requirementUnits' => $requirements->sum('quantity'),
             'materialCount' => $materialRows->count(),
             'materialUnits' => $materialRows->sum('quantity'),
             'equipmentCount' => $equipmentRows->count(),
@@ -466,12 +570,12 @@ class PackageBuilder extends Component
                 'passed' => filled($this->name) && filled($this->description) && filled($this->duration),
             ],
             [
-                'label' => 'Inventario asignado',
-                'passed' => $summary['materialCount'] > 0,
+                'label' => 'Perfiles de producto asignados',
+                'passed' => $summary['requirementCount'] > 0,
             ],
             [
-                'label' => 'Equipamiento técnico asignado',
-                'passed' => $summary['equipmentCount'] > 0,
+                'label' => 'Equipamiento técnico (opcional)',
+                'passed' => true,
             ],
             [
                 'label' => 'Nivel de experiencia definido',
@@ -491,8 +595,8 @@ class PackageBuilder extends Component
         }
 
         $validityLabel = match (true) {
-            $this->valid_from && $this->valid_until => $this->formatDate($this->valid_from) . ' - ' . $this->formatDate($this->valid_until),
-            $this->valid_from => 'Desde ' . $this->formatDate($this->valid_from),
+            $this->valid_from && $this->valid_until => $this->formatDate($this->valid_from).' - '.$this->formatDate($this->valid_until),
+            $this->valid_from => 'Desde '.$this->formatDate($this->valid_from),
             default => 'Sin vigencia definida',
         };
 
@@ -527,7 +631,7 @@ class PackageBuilder extends Component
 
     private function formatCurrency(float|int|string|null $amount): string
     {
-        return '$' . number_format((float) $amount, 2);
+        return '$'.number_format((float) $amount, 2);
     }
 
     private function formatDate(string $date): string
@@ -564,23 +668,19 @@ class PackageBuilder extends Component
         ];
     }
 
-    private function syncPendingRelations(): void
+    private function syncPendingRelations(Package $package): void
     {
-        if (! $this->package) {
-            return;
-        }
-
         foreach ($this->pendingMaterials as $pendingMaterial) {
             $materialId = (int) $pendingMaterial['id'];
             $quantity = (float) $pendingMaterial['quantity'];
-            $existingMaterial = $this->package->materials->firstWhere('id', $materialId);
+            $existingMaterial = $package->materials->firstWhere('id', $materialId);
 
             if ($existingMaterial) {
-                $this->package->materials()->updateExistingPivot($materialId, [
+                $package->materials()->updateExistingPivot($materialId, [
                     'quantity' => (float) $existingMaterial->pivot->quantity + $quantity,
                 ]);
             } else {
-                $this->package->materials()->attach($materialId, [
+                $package->materials()->attach($materialId, [
                     'quantity' => $quantity,
                     'price' => 0,
                 ]);
@@ -590,14 +690,14 @@ class PackageBuilder extends Component
         foreach ($this->pendingEquipments as $pendingEquipment) {
             $equipmentId = (int) $pendingEquipment['id'];
             $quantity = (float) $pendingEquipment['quantity'];
-            $existingEquipment = $this->package->equipments->firstWhere('id', $equipmentId);
+            $existingEquipment = $package->equipments->firstWhere('id', $equipmentId);
 
             if ($existingEquipment) {
-                $this->package->equipments()->updateExistingPivot($equipmentId, [
+                $package->equipments()->updateExistingPivot($equipmentId, [
                     'quantity' => (float) $existingEquipment->pivot->quantity + $quantity,
                 ]);
             } else {
-                $this->package->equipments()->attach($equipmentId, [
+                $package->equipments()->attach($equipmentId, [
                     'quantity' => $quantity,
                 ]);
             }

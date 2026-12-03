@@ -25,13 +25,13 @@
         $packageRows = $packages->values();
         $selectedPackage = $packageRows->sortByDesc('events_count')->first() ?? $packageRows->first();
         $configuredPackages = $packageRows
-            ->filter(fn($package) => $package->materials->isNotEmpty() || $package->equipments->isNotEmpty())
+            ->filter(fn($package) => $package->requirements_count > 0 || $package->materials->isNotEmpty() || $package->equipments->isNotEmpty())
             ->count();
         $mostReservedPackage = $packageRows->sortByDesc('events_count')->first();
         $highestValuePackage = $packageRows->sortByDesc(fn($package) => (float) $package->price)->first();
 
         $statusMeta = function ($package) {
-            $hasComposition = $package->materials->isNotEmpty() || $package->equipments->isNotEmpty();
+            $hasComposition = $package->requirements_count > 0 || $package->materials->isNotEmpty() || $package->equipments->isNotEmpty();
 
             if (!$hasComposition) {
                 return [
@@ -206,7 +206,7 @@
             <article class="rounded-3xl bg-primary-800 p-6 shadow-2xl shadow-primary-900/20">
                 <p class="text-[11px] font-semibold uppercase tracking-[0.22em] text-primary-200">Paquetes configurados</p>
                 <p class="mt-4 text-4xl font-bold text-on-primary">{{ number_format($configuredPackages) }}</p>
-                <p class="mt-4 text-sm text-primary-200">Con materiales o equipos ya vinculados al paquete.</p>
+                <p class="mt-4 text-sm text-primary-200">Con perfiles, reglas o equipos asignados al paquete.</p>
             </article>
             <article class="rounded-3xl bg-primary-800 p-6 shadow-2xl shadow-primary-900/20">
                 <p class="text-[11px] font-semibold uppercase tracking-[0.22em] text-primary-200">Más reservado</p>
@@ -346,7 +346,7 @@
                                                 <div class="flex gap-4">
                                                     <div class="text-center">
                                                         <p class="text-base font-bold text-on-primary">
-                                                            {{ $package->materials->count() }}</p>
+                                                            {{ $package->requirements_count + $package->materials->count() }}</p>
                                                         <p
                                                             class="text-[10px] uppercase tracking-[0.18em] text-primary-200">
                                                             Materiales</p>
@@ -456,12 +456,14 @@
 
                             <div>
                                 <div class="mb-3 flex items-center justify-between">
-                                    <h4 class="text-xs font-bold uppercase tracking-[0.22em] text-primary-200">Materiales
-                                        incluidos</h4>
-                                    <span class="text-[11px] text-primary-200">{{ $selectedPackage->materials->count() }}
+                                    <h4 class="text-xs font-bold uppercase tracking-[0.22em] text-primary-200">Perfiles y requerimientos</h4>
+                                    <span class="text-[11px] text-primary-200">{{ $selectedPackage->requirements_count + $selectedPackage->materials->count() }}
                                         items</span>
                                 </div>
                                 <div class="space-y-2">
+                                    @if ($selectedPackage->requirements_count > 0)
+                                        <p class="text-sm text-on-primary">{{ $selectedPackage->requirements_count }} reglas de requerimientos. Consulta el detalle para ver los perfiles y sus cantidades.</p>
+                                    @endif
                                     @forelse ($selectedPackage->materials->take(6) as $material)
                                         <div class="flex items-center justify-between rounded-2xl bg-primary-700/60 p-3">
                                             <div class="flex items-center gap-3">
@@ -473,11 +475,12 @@
                                                 class="text-sm font-semibold text-on-primary">x{{ (float) ($material->pivot->quantity ?? 0) }}</span>
                                         </div>
                                     @empty
-                                        <div class="rounded-2xl bg-primary-700/60 p-4">
-                                            <p class="text-sm font-semibold text-on-primary">Sin materiales registrados</p>
-                                            <p class="mt-1 text-xs text-primary-200">Agrega productos al paquete para
-                                                completar su configuración.</p>
-                                        </div>
+                                        @if ($selectedPackage->requirements_count === 0)
+                                            <div class="rounded-2xl bg-primary-700/60 p-4">
+                                                <p class="text-sm font-semibold text-on-primary">Sin perfiles asignados</p>
+                                                <p class="mt-1 text-xs text-primary-200">Asigna perfiles al paquete para completar su configuración.</p>
+                                            </div>
+                                        @endif
                                     @endforelse
                                 </div>
                             </div>

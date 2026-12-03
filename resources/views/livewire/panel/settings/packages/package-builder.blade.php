@@ -30,8 +30,8 @@
             </h2>
             <p class="mt-3 max-w-3xl text-sm leading-7 text-primary-200">
                 {{ $isEditing
-                    ? 'Actualiza la ficha comercial, los insumos y el equipamiento del paquete desde la misma pantalla.'
-                    : 'Captura la ficha comercial, asigna materiales y equipamiento desde una sola pantalla y guarda el paquete con datos reales del catálogo.' }}
+                    ? 'Actualiza la ficha comercial, los perfiles de producto y el equipamiento del paquete.'
+                    : 'Captura la ficha comercial y asigna perfiles de producto con las reglas y cantidades del paquete.' }}
             </p>
         </div>
 
@@ -147,121 +147,67 @@
             </section>
 
             <section class="{{ $sectionClass }}">
-                <div class="mb-8 flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
-                    <div class="flex items-center gap-3">
-                        <div class="flex h-11 w-11 items-center justify-center rounded-2xl bg-accent/15 text-accent">
-                            <span class="material-symbols-outlined">inventory_2</span>
-                        </div>
-                        <div>
-                            <p class="text-xs font-semibold uppercase tracking-[0.2em] text-primary-200">Catálogo vinculado</p>
-                            <h3 class="font-heading text-2xl font-bold text-on-primary">Productos Incluidos</h3>
-                        </div>
+                <div class="mb-6 flex flex-wrap items-start justify-between gap-4">
+                    <div>
+                        <h3 class="font-heading text-2xl font-bold text-on-primary">Perfiles de producto</h3>
+                        <p class="mt-2 text-sm leading-6 text-primary-200">Define qué debe incluir el paquete con perfiles y cantidades. Los productos concretos se eligen al preparar cada evento.</p>
                     </div>
-
-                    <div class="flex flex-col gap-3 sm:flex-row">
-                        <a class="{{ $ghostButtonClass }}" href="{{ route('products.create') }}">
-                            <span class="material-symbols-outlined text-base">add_circle</span>
-                            Crear nuevo producto
-                        </a>
-                        <button
-                            class="inline-flex items-center justify-center gap-2 rounded-2xl bg-accent px-4 py-3 text-sm font-bold text-on-accent shadow-lg shadow-accent/20 transition hover:bg-accent-600 disabled:cursor-not-allowed disabled:opacity-60"
-                            type="button" wire:click="addMaterial" wire:loading.attr="disabled">
-                            <span class="material-symbols-outlined text-base">add</span>
-                            Agregar producto
-                        </button>
-                    </div>
+                    <a class="{{ $ghostButtonClass }}" href="{{ route('settings.inventory.profiles') }}">Administrar perfiles</a>
                 </div>
-
-                <div class="mb-6 grid gap-4 md:grid-cols-[minmax(0,1fr)_160px]">
+                <div class="grid gap-4 md:grid-cols-[minmax(0,1fr)_120px_auto]">
                     <div class="space-y-2">
-                        <label class="{{ $labelClass }}" for="material-select">Producto o material</label>
-                        <select class="{{ $fieldClass }}" id="material-select" wire:model.live="selected_material_id">
-                            <option value="">Selecciona un insumo</option>
-                            @foreach ($this->products as $product)
-                                <option value="{{ $product->id }}">
-                                    {{ $product->name }}
-                                    @if ($product->caliber)
-                                        · Cal. {{ $product->caliber }}
-                                    @endif
-                                    @if ($product->product_role_id == 2)
-                                        · Material
-                                    @else
-                                        · Producto
-                                    @endif
-                                </option>
+                        <label class="{{ $labelClass }}" for="profile-select">Perfil de producto</label>
+                        <select class="{{ $fieldClass }}" id="profile-select" wire:model.live="selected_profile_id">
+                            <option value="">Selecciona un perfil</option>
+                            @foreach ($profiles as $profile)
+                                <option value="{{ $profile->id }}">{{ $profile->name }}</option>
                             @endforeach
                         </select>
-                        @if ($selectedMaterial?->caliber)
-                            <p class="text-xs font-semibold uppercase tracking-[0.18em] text-accent">
-                                Calibre seleccionado: {{ $selectedMaterial->caliber }}
-                            </p>
-                        @endif
                     </div>
-
                     <div class="space-y-2">
-                        <label class="{{ $labelClass }}" for="material-quantity">Cantidad</label>
-                        <input class="{{ $fieldClass }}" id="material-quantity" min="1" step="0.01"
-                            type="number" wire:model.live="selected_material_quantity" />
+                        <label class="{{ $labelClass }}" for="profile-quantity">Cantidad</label>
+                        <input class="{{ $fieldClass }}" id="profile-quantity" type="number" min="0.001" step="0.001" wire:model="selected_profile_quantity" />
                     </div>
+                    <button class="{{ $ghostButtonClass }} self-end" type="button" wire:click="addProfile" wire:loading.attr="disabled">Agregar perfil</button>
                 </div>
-
-                @if ($materialRows->isEmpty())
-                    <div class="rounded-2xl border border-dashed border-primary-600/50 bg-primary-900/30 px-6 py-10 text-center">
-                        <span class="material-symbols-outlined text-4xl text-primary-300">inventory</span>
-                        <p class="mt-4 text-lg font-bold text-on-primary">Aún no hay productos en el paquete</p>
-                        <p class="mx-auto mt-2 max-w-2xl text-sm leading-6 text-primary-200">
-                            Selecciona un producto del catálogo y agrégalo. Si todavía no existe, puedes darlo de alta
-                            desde el acceso rápido y volver al flujo.
-                        </p>
-                    </div>
-                @else
-                    <div class="overflow-x-auto">
-                        <table class="responsive-stack-table responsive-stack-table-dark min-w-[760px] w-full text-left">
-                            <thead>
-                                <tr class="border-b border-primary-700/60 bg-primary-900/40 text-[11px] uppercase tracking-[0.22em] text-primary-200">
-                                    <th class="px-4 py-4 font-bold">Producto</th>
-                                    <th class="px-4 py-4 font-bold text-center">Cantidad</th>
-                                    <th class="px-4 py-4 font-bold text-center">Unidad</th>
-                                    <th class="px-4 py-4 font-bold text-right">Acciones</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @foreach ($materialRows as $row)
-                                    <tr class="border-b border-primary-700/40 align-top text-sm text-primary-100" wire:key="package-material-{{ $row['id'] }}">
-                                        <td class="px-4 py-5">
-                                            <div class="space-y-2">
-                                                <div class="flex flex-wrap items-center gap-3">
-                                                    <p class="font-semibold text-on-primary">{{ $row['name'] }}</p>
-                                                    <span class="rounded-full border border-accent/30 bg-accent/10 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-accent">
-                                                        {{ $row['typeLabel'] }}
-                                                    </span>
-                                                    @if ($row['caliber'])
-                                                        <span class="rounded-full border border-warning/30 bg-warning/10 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-warning">
-                                                            Cal. {{ $row['caliber'] }}
-                                                        </span>
-                                                    @endif
-                                                </div>
-                                                <p class="text-xs leading-5 text-primary-200">{{ $row['detail'] }}</p>
-                                            </div>
-                                        </td>
-                                        <td class="px-4 py-5 text-center">
-                                            <input class="w-24 rounded-xl border border-primary-600/40 bg-primary-900/70 px-3 py-2 text-center text-sm text-on-primary focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
-                                                min="1" step="0.01" type="number"
-                                                value="{{ $row['quantity'] }}"
-                                                wire:change="updateMaterialQuantity({{ $row['id'] }}, $event.target.value)" />
-                                        </td>
-                                        <td class="px-4 py-5 text-center text-primary-200">{{ $row['unit'] }}</td>
-                                        <td class="px-4 py-5 text-right">
-                                            <button
-                                                class="inline-flex items-center justify-center rounded-xl border border-error/30 bg-error/10 p-2 text-error transition hover:bg-error/20"
-                                                type="button" wire:click="removeMaterial({{ $row['id'] }})">
-                                                <span class="material-symbols-outlined text-base">delete</span>
-                                            </button>
-                                        </td>
-                                    </tr>
-                                @endforeach
-                            </tbody>
-                        </table>
+                @if ($profiles->isEmpty())
+                    <p class="mt-4 text-sm text-warning">Crea un perfil de producto en Administrar perfiles para comenzar.</p>
+                @endif
+                <div class="mt-6 space-y-4">
+                    @forelse ($requirementRows as $row)
+                        <div class="rounded-2xl border border-primary-700/60 bg-primary-900/40 p-4" wire:key="package-requirement-{{ $row['key'] }}">
+                            <div class="flex flex-wrap items-center justify-between gap-4">
+                                <h4 class="font-semibold text-on-primary">{{ $row['name'] }}</h4>
+                                <div class="flex items-center gap-3">
+                                    <label class="text-sm text-primary-200" for="requirement-{{ $row['key'] }}">Cantidad</label>
+                                    <input class="w-24 rounded-xl border border-primary-600/40 bg-primary-900/70 px-3 py-2 text-on-primary" id="requirement-{{ $row['key'] }}" type="number" min="0.001" step="0.001" value="{{ $row['quantity'] }}" wire:change="updateRequirementQuantity('{{ $row['key'] }}', $event.target.value)" />
+                                    <button class="text-sm text-error" type="button" wire:click="removeRequirement('{{ $row['key'] }}')">Quitar</button>
+                                </div>
+                            </div>
+                            <ul class="mt-3 space-y-1 text-sm text-primary-200">
+                                @forelse ($row['constraints'] as $constraint)
+                                    <li>{{ ['shots' => 'Disparos', 'caliber' => 'Calibre (pulgadas)', 'angle' => 'Ángulo (grados)', 'colors' => 'Colores', 'effects' => 'Efectos', 'shape' => 'Forma', 'duration' => 'Duración'][$constraint['attribute_code']] ?? $constraint['attribute_code'] }}
+                                        {{ $constraint['operator'] }} {{ is_array($constraint['value']) ? implode(', ', $constraint['value']) : $constraint['value'] }}
+                                        · {{ $constraint['is_hard_constraint'] ? 'Obligatorio' : 'Preferencia' }}</li>
+                                @empty
+                                    <li>Sin restricciones adicionales del perfil.</li>
+                                @endforelse
+                            </ul>
+                        </div>
+                    @empty
+                        <p class="rounded-2xl border border-dashed border-primary-600/50 p-6 text-sm text-primary-200">Aún no hay perfiles asignados al paquete.</p>
+                    @endforelse
+                </div>
+                @if ($materialRows->isNotEmpty())
+                    <div class="mt-6 rounded-2xl border border-warning/40 p-4">
+                        <h4 class="font-semibold text-warning">Productos vinculados anteriormente</h4>
+                        <p class="mt-2 text-sm text-primary-200">Estos productos siguen incluidos. Agrega sus perfiles y retira los productos que quieras elegir durante la preparación.</p>
+                        @foreach ($materialRows as $row)
+                            <div class="mt-3 flex justify-between gap-4 text-sm text-primary-100" wire:key="legacy-material-{{ $row['id'] }}">
+                                <span>{{ $row['name'] }} × {{ $row['quantity'] }}</span>
+                                <button class="text-error" type="button" wire:click="removeMaterial({{ $row['id'] }})">Quitar producto anterior</button>
+                            </div>
+                        @endforeach
                     </div>
                 @endif
             </section>
@@ -482,15 +428,15 @@
                                 <span class="max-w-[220px] truncate text-right font-semibold text-on-primary">{{ $summary['name'] }}</span>
                             </div>
                             <div class="flex items-center justify-between gap-4">
-                                <span class="text-sm text-primary-200">Total productos:</span>
+                                <span class="text-sm text-primary-200">Total reglas:</span>
                                 <span class="font-semibold text-on-primary">
-                                    {{ number_format($summary['materialCount']) }} ítems
+                                    {{ number_format($summary['requirementCount']) }} ítems
                                 </span>
                             </div>
                             <div class="flex items-center justify-between gap-4">
                                 <span class="text-sm text-primary-200">Unidades programadas:</span>
                                 <span class="font-semibold text-on-primary">
-                                    {{ rtrim(rtrim(number_format($summary['materialUnits'], 2, '.', ''), '0'), '.') ?: '0' }}
+                                    {{ rtrim(rtrim(number_format($summary['requirementUnits'], 2, '.', ''), '0'), '.') ?: '0' }}
                                 </span>
                             </div>
                             <div class="flex items-center justify-between gap-4">
@@ -570,7 +516,7 @@
                         <p class="text-[11px] font-bold uppercase tracking-[0.32em] text-secondary">Vista Previa</p>
                         <h4 class="mt-3 font-heading text-2xl font-bold text-on-primary">Simulación de Espectáculo</h4>
                         <p class="mt-3 text-sm leading-6 text-primary-100">
-                            La ficha comercial, el inventario programado y el equipamiento técnico quedarán consolidados
+                            La ficha comercial, los perfiles de producto y el equipamiento técnico quedarán consolidados
                             en el detalle del paquete.
                         </p>
 
