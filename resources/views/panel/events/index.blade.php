@@ -19,7 +19,10 @@
 @endsection
 
 @section('main-content')
-    @if (app(\App\Services\Inventory\InventoryAccess::class)->allows(auth()->user(), 'events.prepare'))
+    @php
+        $canPrepareEvents = app(\App\Services\Inventory\InventoryAccess::class)->allows(auth()->user(), 'events.prepare');
+    @endphp
+    @if ($canPrepareEvents)
     <div class="mx-auto mt-16 max-w-[1680px] px-4 pt-6 sm:px-8">
         <a href="{{ route('inventory.preparations') }}" class="inline-flex rounded-xl bg-primary-700 px-4 py-3 text-secondary">Preparación de eventos</a>
     </div>
@@ -311,6 +314,14 @@
                                             title="Editar evento">
                                             <span class="material-symbols-outlined">edit</span>
                                         </a>
+                                        @if ($canPrepareEvents)
+                                            <a href="{{ route('events.preparation', $event->id) }}"
+                                                class="inline-flex items-center justify-center rounded-lg p-2 text-primary-200 transition-all hover:bg-secondary/10 hover:text-secondary"
+                                                title="Preparar evento">
+                                                <span class="material-symbols-outlined">inventory_2</span>
+                                                Preparar
+                                            </a>
+                                        @endif
                                         <form action="{{ route('events.destroy', $event->id) }}" method="POST">
                                             @csrf
                                             @method('DELETE')

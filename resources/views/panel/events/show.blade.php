@@ -158,6 +158,18 @@
                 </p>
 
                 <div class="mt-8 grid gap-3">
+                    @if (app(\App\Services\Inventory\InventoryAccess::class)->allows(auth()->user(), 'events.prepare'))
+                        <a href="{{ route('events.preparation', $event->id) }}"
+                            class="inline-flex items-center justify-between rounded-2xl bg-on-primary/10 px-5 py-4 text-sm font-semibold text-on-primary transition-colors hover:bg-on-primary/20">
+                            <span class="flex items-center gap-3">
+                                <span class="material-symbols-outlined text-secondary">inventory_2</span>
+                                Preparar evento
+                            </span>
+                            <span class="material-symbols-outlined text-primary-200">arrow_forward</span>
+                        </a>
+                        <p class="text-sm text-primary-100">Elige los productos del inventario para cubrir los perfiles del paquete y prepara su salida.</p>
+                    @endif
+
                     <a href="{{ route('showByWhatsapp', $event->id) }}"
                         class="inline-flex items-center justify-between rounded-2xl bg-on-primary/10 px-5 py-4 text-sm font-semibold text-on-primary transition-colors hover:bg-on-primary/20"
                         rel="noreferrer" target="_blank">
