@@ -98,6 +98,85 @@ class OperationalInventoryTest extends TestCase
         return app(EventDispatchService::class)->create($event->id, ['picking_id' => $picking['picking']['id'], 'technician_id' => $this->admin->id], $this->admin->id);
     }
 
+    private function cakeAndBombScenario(string $bombCaliber): array
+    {
+        InventoryData::insert('attribute_definitions', ['code' => 'angle', 'name' => 'Ángulo', 'data_type' => 'number']);
+        $bombCategory = InventoryData::insert('categories', ['name' => 'Bomba', 'code' => 'bomb']);
+        $catalog = app(ProductCatalogService::class);
+        $alien = $catalog->save(['name' => 'Alien', 'product_role_id' => 1, 'unit' => 'pz',
+            'category_id' => $this->category, 'caliber' => '0.4', 'attributes' => ['shots' => 100, 'angle' => 0]], $this->admin->id);
+        $bombs = [];
+        foreach (['Rojo', 'Verde'] as $name) {
+            $color = InventoryData::insert('colors', ['name' => $name, 'code' => strtolower($name)]);
+            $bombs[] = $catalog->save(['name' => 'Bomba '.$name, 'product_role_id' => 1, 'unit' => 'pz',
+                'category_id' => $bombCategory, 'caliber' => $bombCaliber, 'colors' => [$color]], $this->admin->id);
+        }
+        foreach ([$alien, ...$bombs] as $product) {
+            $this->stock(Product::findOrFail($product['id']), 2);
+        }
+        $requirements = app(PackageRequirementService::class);
+        $cake = $requirements->create($this->package->id, ['requirement_type' => 'specification',
+            'category_id' => $this->category, 'quantity' => 1, 'allow_substitution' => true,
+            'constraints' => array_map(fn ($code, $value) => ['attribute_code' => $code, 'operator' => '=',
+                'value' => $value, 'is_hard_constraint' => true], ['shots', 'caliber', 'angle'], [100, 0.4, 0])], $this->admin->id);
+        $bomb = $requirements->create($this->package->id, ['requirement_type' => 'specification',
+            'category_id' => $bombCategory, 'quantity' => 4, 'allow_substitution' => true,
+            'constraints' => [['attribute_code' => 'caliber', 'operator' => '=', 'value' => 6, 'is_hard_constraint' => true]]], $this->admin->id);
+        $event = $this->event();
+        $rows = DB::table('event_requirements')->where('event_id', $event->id)->get()->keyBy('source_package_requirement_id');
+        $this->assertSame(0.0, app(ProductMatcherService::class)->attribute(Product::findOrFail($alien['id']), 'angle'));
+
+        return [$event, $rows[$cake['id']]->id, $rows[$bomb['id']]->id, $alien, $bombs];
+    }
+
+    public function test_case_one_accepts_alien_but_rejects_four_inch_bombs_for_a_six_inch_requirement(): void
+    {
+        [$event, $cake, $bomb, $alien, $bombs] = $this->cakeAndBombScenario('4');
+        $this->actingAs($this->admin, 'api')->postJson("/api/events/{$event->id}/requirements/$cake/allocations", [
+            'warehouse_location_id' => $this->warehouse, 'allocations' => [['product_id' => $alien['id'], 'quantity' => 1]],
+        ])->assertOk();
+        $this->postJson("/api/events/{$event->id}/requirements/$bomb/allocations", [
+            'warehouse_location_id' => $this->warehouse,
+            'allocations' => array_map(fn ($product) => ['product_id' => $product['id'], 'quantity' => 2], $bombs),
+            'override_reason' => 'Cambiar calibre para este evento',
+        ])->assertUnprocessable()->assertJsonPath('code', 'PRODUCT_NOT_COMPATIBLE');
+        $this->assertDatabaseCount('requirement_allocations', 1);
+        $this->assertDatabaseHas('event_requirements', ['id' => $bomb, 'quantity_required' => 4, 'quantity_allocated' => 0]);
+    }
+
+    public function test_case_one_can_split_four_bombs_into_two_red_and_two_green_of_the_required_caliber(): void
+    {
+        [$event, $cake, $bomb, $alien, $bombs] = $this->cakeAndBombScenario('6');
+        $this->actingAs($this->admin, 'api');
+        foreach ([$cake => [[$alien, 1]], $bomb => [[$bombs[0], 2], [$bombs[1], 2]]] as $requirement => $entries) {
+            foreach ($entries as [$product, $quantity]) {
+                $this->postJson("/api/events/{$event->id}/requirements/$requirement/allocations", [
+                    'warehouse_location_id' => $this->warehouse, 'allocations' => [['product_id' => $product['id'], 'quantity' => $quantity]],
+                ])->assertOk();
+            }
+        }
+        $this->assertDatabaseCount('requirement_allocations', 3);
+        $this->assertDatabaseHas('event_requirements', ['id' => $cake, 'quantity_allocated' => 1, 'status' => 'allocated']);
+        $this->assertDatabaseHas('event_requirements', ['id' => $bomb, 'quantity_allocated' => 4, 'status' => 'allocated']);
+        $this->assertEquals(100, app(EventPreparationService::class)->show($event->id)['percent_completed']);
+        foreach ([$alien, ...$bombs] as $product) {
+            $this->assertDatabaseHas('inventory_balances', ['product_id' => $product['id'], 'quantity' => 2]);
+        }
+    }
+
+    public function test_case_one_checks_alien_technical_attributes_including_zero_angle(): void
+    {
+        [$event, $cake, , $alien] = $this->cakeAndBombScenario('6');
+        foreach ([['caliber' => '0.5'], ['attributes' => ['shots' => 99]], ['attributes' => ['angle' => 15]]] as $change) {
+            app(ProductCatalogService::class)->save(['caliber' => '0.4', 'attributes' => ['shots' => 100, 'angle' => 0]], $this->admin->id, $alien['id']);
+            app(ProductCatalogService::class)->save($change, $this->admin->id, $alien['id']);
+            $this->actingAs($this->admin, 'api')->postJson("/api/events/{$event->id}/requirements/$cake/allocations", [
+                'warehouse_location_id' => $this->warehouse, 'allocations' => [['product_id' => $alien['id'], 'quantity' => 1]],
+            ])->assertUnprocessable()->assertJsonPath('code', 'PRODUCT_NOT_COMPATIBLE');
+        }
+        $this->assertDatabaseCount('requirement_allocations', 0);
+    }
+
     public function test_partial_purchase_receipts_add_stock_and_over_receipts_roll_back(): void
     {
         $product = $this->product();

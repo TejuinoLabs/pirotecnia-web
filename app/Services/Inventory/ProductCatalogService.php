@@ -22,6 +22,8 @@ class ProductCatalogService
             'active' => ['boolean'], 'tracks_inventory' => ['boolean'], 'is_consumable' => ['boolean'], 'is_returnable' => ['boolean'], 'is_sellable' => ['boolean'], 'is_event_usable' => ['boolean'],
             'reference_value' => ['nullable', 'numeric', 'min:0'], 'purchase_cost' => ['nullable', 'numeric', 'min:0'], 'sale_price' => ['nullable', 'numeric', 'min:0'], 'minimum_stock' => ['numeric', 'min:0'],
             'attributes' => ['array'], 'effects' => ['array'], 'effects.*' => ['integer', 'distinct', 'exists:effects,id'], 'colors' => ['array'], 'colors.*' => ['integer', 'distinct', 'exists:colors,id'],
+            // Keep dynamic attributes for the definition/type checks below.
+            'attributes.*' => ['present'],
             'attributes.shape' => ['nullable', 'string', 'max:255'], 'attributes.duration' => ['nullable', 'numeric', 'min:0'], 'attributes.shots' => ['nullable', 'integer', 'min:0'],
         ])->validate();
 
