@@ -29,7 +29,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        $this->app->bind(\App\Services\IntelligentInventory\CaptureTranscriber::class, \App\Services\IntelligentInventory\OpenAiCaptureInterpreter::class);
+        $this->app->bind(\App\Services\IntelligentInventory\CaptureInterpreter::class, \App\Services\IntelligentInventory\OpenAiCaptureInterpreter::class);
         $this->app->bind(EventRepositoryInterface::class, EloquentEventRepository::class);
         $this->app->bind(EmployeeRepositoryInterface::class, EloquentEmployeeRepository::class);
         $this->app->bind(EquipmentRepositoryInterface::class, EloquentEquipmentRepository::class);

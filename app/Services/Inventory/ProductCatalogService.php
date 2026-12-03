@@ -19,6 +19,7 @@ class ProductCatalogService
             'category_id' => ['nullable', 'exists:categories,id'], 'caliber' => ['nullable', 'string', 'max:100'], 'description' => ['nullable', 'string'],
             'legacy_equipment_id' => ['nullable', 'integer', 'exists:equipments,id', Rule::unique('products', 'legacy_equipment_id')->ignore($id)],
             'unit' => [$id ? 'sometimes' : 'required', 'string', 'max:100'],
+            'tracks_individual_assets' => ['boolean'], 'requires_document_review' => ['boolean'],
             'active' => ['boolean'], 'tracks_inventory' => ['boolean'], 'is_consumable' => ['boolean'], 'is_returnable' => ['boolean'], 'is_sellable' => ['boolean'], 'is_event_usable' => ['boolean'],
             'reference_value' => ['nullable', 'numeric', 'min:0'], 'purchase_cost' => ['nullable', 'numeric', 'min:0'], 'sale_price' => ['nullable', 'numeric', 'min:0'], 'minimum_stock' => ['numeric', 'min:0'],
             'attributes' => ['array'], 'effects' => ['array'], 'effects.*' => ['integer', 'distinct', 'exists:effects,id'], 'colors' => ['array'], 'colors.*' => ['integer', 'distinct', 'exists:colors,id'],
@@ -31,6 +32,17 @@ class ProductCatalogService
             app(\App\Services\Admin\AdminMediaService::class)->assertReference($data['image_url'] ?? null, 'image');
             $product = $id ? Product::whereKey($id)->lockForUpdate()->firstOrFail() : new Product;
             $old = $product->toArray();
+            if ($id && array_key_exists('tracks_individual_assets', $data) && (bool) $data['tracks_individual_assets'] !== (bool) $product->tracks_individual_assets) {
+                InventoryData::assert(! DB::table('inventory_movements')->where('product_id', $id)->exists() && ! DB::table('inventory_assets')->where('product_id', $id)->exists(), 'Concilia el historial antes de cambiar el control individual de un artículo.');
+            }
+            if ($data['tracks_individual_assets'] ?? $product->tracks_individual_assets) {
+                InventoryData::assert((bool) ($data['is_returnable'] ?? $product->is_returnable), 'Los activos individuales deben ser retornables.');
+            }
+            if ($id && DB::table('inventory_capture_custodies')->where('product_id', $id)->whereColumn('returned_quantity', '<', 'quantity')->exists()) {
+                foreach (['active', 'tracks_inventory', 'is_returnable'] as $flag) {
+                    InventoryData::assert(! array_key_exists($flag, $data) || (bool) $data[$flag], 'El artículo tiene entregas pendientes de devolución.');
+                }
+            }
             $fields = collect($data)->except(['attributes', 'effects', 'colors'])->all();
             foreach (['shape', 'duration', 'shots'] as $technical) {
                 if (array_key_exists($technical, $data['attributes'] ?? [])) {

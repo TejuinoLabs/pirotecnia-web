@@ -17,6 +17,7 @@ class InventoryMovementService
 
         return DB::transaction(function () use ($productId, $quantity, $from, $to, $type, $actor, $notes, $source, $sourceId, $reference) {
             $product = Product::whereKey($productId)->lockForUpdate()->firstOrFail();
+            InventoryData::assert(! $product->tracks_individual_assets || in_array($source, ['intelligent_capture', 'intelligent_capture_correction'], true), 'Los activos individuales requieren captura con identificación de cada unidad.');
             InventoryData::assert((bool) $product->tracks_inventory, 'El artículo no controla inventario.');
             foreach (array_filter([$from, $to]) as $locationId) {
                 $location = InventoryData::get('inventory_locations', $locationId);
@@ -103,6 +104,7 @@ class InventoryMovementService
     {
         return DB::transaction(function () use ($id, $actor, $reason) {
             $movement = InventoryData::get('inventory_movements', $id, true);
+            InventoryData::assert(! in_array($movement->source_type, ['intelligent_capture', 'intelligent_capture_correction'], true), 'Solicita conciliación autorizada de la captura para conservar activos y custodia.');
             InventoryData::assert(! DB::table('inventory_movements')->where('source_type', 'movement_correction')->where('source_id', $id)->exists(), 'Movimiento ya corregido.');
 
             return $this->record($movement->product_id, (float) $movement->quantity, $movement->to_location_id, $movement->from_location_id, 'correction', $actor, $reason, 'movement_correction', $id);
