@@ -1,0 +1,47 @@
+<!doctype html><html class="dark" lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Prueba comercial</title><body class="bg-primary-900 text-on-primary"><pre id="result" style="white-space:pre-wrap;overflow-wrap:anywhere">RUNNING</pre><div id="fixture"></div><script type="module">
+import Alpine from '../../node_modules/alpinejs/dist/module.esm.js';
+import '../../resources/js/commercial-panel.js';
+const originalFetch=window.fetch.bind(window), errors=[];
+window.addEventListener('error',e=>errors.push(e.message));window.addEventListener('unhandledrejection',e=>errors.push(String(e.reason)));
+const wait=async(check)=>{const end=Date.now()+5000;while(Date.now()<end){if(check())return;await new Promise(r=>setTimeout(r,30));}throw Error('Timed out');};
+let n=0;const assert=(c,m)=>{if(!c)throw Error(m);n++;};
+let op=null,confirmations=0,applied=[];
+const summary={received_cents:3000000,sold_cents:1800000,custody_cents:1000000,due_cents:600000,paid_cents:1200000,unapplied_cents:0,credit_cents:0,pending_payments_cents:0};
+const account={id:1,name:'Cuenta de prueba',type:'stand',mode:'consignment',summary};
+const detail={statement:{...summary,account,opening_cents:0,balance_cents:600000,open_incidents:0,reconciliation:{physical_matches:true,financial_matches:true},custody:[],timeline:{data:[]}},operations:{data:[],last_page:1},members:[],cuts:{data:[]},permissions:{report:true,receive:true,finance:true,review:true}};
+try {
+ const html=await(await originalFetch('../../resources/views/panel/commercial/index.blade.php')).text();
+ const manifest=await(await originalFetch('../../public/build/manifest.json')).json();
+ const css=document.createElement('link');css.rel='stylesheet';css.href='../../public/build/'+manifest['resources/css/app.css'].file;document.head.append(css);
+ window.fetch=async(url,options={})=>{
+  const method=options.method||'GET',body=typeof options.body==='string'?JSON.parse(options.body):{};let data;
+  if(url.endsWith('/context'))data={users:{data:[]},can_manage:false};
+  else if(/accounts\?/.test(url))data={accounts:{data:[account],last_page:1},totals:{...summary,distributors:0,stands:1,incidents:0,pending_returns:0}};
+  else if(url.endsWith('/1/catalog'))data={products:{data:[]},custody:[],locations:[]};
+  else if(url.endsWith('/accounts/1') || /accounts\/1\?/.test(url))data=detail;
+  else if(url.endsWith('/operations') && method==='POST')data=op={id:8,version:1,status:'draft',folio:'COM-00000008',conversation:[{text:body.text}],evidence:[],applications:[],proposal:null,amount_cents:0};
+  else if(url.endsWith('/operations/8') && method==='GET')data=op;
+  else if(url.endsWith('/operations/8') && method==='PUT')data=op={...op,type:body.proposal.type,version:2,proposal:body.proposal,amount_cents:300000};
+  else if(url.endsWith('/submit'))data=op={...op,status:'pending',version:3};
+  else if(url.endsWith('/confirm')){confirmations++;data=op={...op,status:'confirmed',version:4,receipt:{folio:op.folio,amount_cents:300000}};}
+  else if(url.endsWith('/apply')){applied.push(body);if(applied.length===1)throw Error('Respuesta perdida');data={id:1};}
+  else throw Error(`Unexpected ${method} ${url}`);
+  return {ok:true,json:async()=>({data:structuredClone(data)})};
+ };
+ document.querySelector('#fixture').innerHTML=html.replace(/^@.*$/gm,'').replace(/\{\{[^}]+\}\}/g,'#');
+ window.Alpine=Alpine;Alpine.start();const root=document.querySelector('[x-data]');const model=Alpine.$data(root);
+ await wait(()=>model.list&&!model.busy);await model.select(1);
+ assert(document.body.textContent.includes('$6,000.00'),'Debt separate from custody');
+ assert(model.money(1)==='$0.01'&&model.money(-1)==='$-0.01','Exact cents display');
+ model.text='Aboné 3000 pesos';await model.manual('payment');model.op.proposal.date='2026-12-03';model.op.proposal.amount='3000.00';model.op.proposal.method='cash';
+ await model.submit();await Alpine.nextTick();
+ assert(model.op.status==='pending'&&confirmations===0,'Reporting never confirms payment');
+ assert(document.body.textContent.includes('Detalle para revisión'),'Submitted details remain reviewable');
+ await model.confirm();assert(confirmations===1&&model.op.receipt.folio==='COM-00000008','Authorized receipt');
+ model.applyAmount='30.00';await model.apply();model.applyAmount='99.00';await model.apply();
+ assert(applied.length===2&&applied[0].request_id===applied[1].request_id&&applied[1].amount==='30.00','Lost application retry retains key and amount');
+ assert(errors.length===0,errors.join(';'));
+ assert(document.documentElement.scrollWidth<=window.innerWidth+1,'No horizontal overflow');
+ document.getElementById('result').textContent=`PASS ${n} assertions: financial summary, manual report, review, receipt and immutable payment retry`;
+}catch(e){document.getElementById('result').textContent='FAIL '+e.stack;}
+</script></body></html>

@@ -16,7 +16,7 @@ class UserController extends Controller
     {
         $user = $request->user();
 
-        return ['data' => ['id' => $user->id, 'name' => $user->name, 'email' => $user->email, 'role' => $user->role?->name]];
+        return ['data' => ['id' => $user->id, 'name' => $user->name, 'email' => $user->email, 'role' => $user->role?->name, 'authorization' => app(\App\Services\Authorization\AuthorizationService::class)->contract($user)]];
     }
 
     public function changePassword(Request $request)

@@ -14,6 +14,7 @@ class DashboardController extends Controller
 {
     public function index(Request $request)
     {
+        if (! app(\App\Services\Authorization\AuthorizationService::class)->allows($request->user(), 'dashboard.view')) return view('panel.authorization.workspace');
         $timezone = 'America/Mexico_City';
         $now = Carbon::now($timezone);
         [$startDate, $endDate] = $this->resolveDateRange($request, $now);

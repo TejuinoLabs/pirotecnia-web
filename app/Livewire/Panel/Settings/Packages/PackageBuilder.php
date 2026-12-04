@@ -16,6 +16,8 @@ use Livewire\Component;
 
 class PackageBuilder extends Component
 {
+    public function boot(): void { abort_unless(auth()->check(),403); app(\App\Services\Inventory\InventoryAccess::class)->authorize(auth()->user(),'packages.manage'); }
+
     public ?Package $package = null;
 
     public string $name = '';

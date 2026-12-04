@@ -9,9 +9,8 @@ use App\Http\Controllers\Controller;
 use App\Models\Event;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
-use Illuminate\Support\Collection;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Collection;
 
 class EventController extends Controller
 {
@@ -97,6 +96,8 @@ class EventController extends Controller
 
     public function showByWhatsapp($id)
     {
+        abort_unless(auth()->user(), 401);
+        app(\App\Services\Inventory\InventoryAccess::class)->authorize(auth()->user(), 'events.view');
         $event = $this->buildEventDetail(
             Event::with(['typeEvent', 'packages', 'employees', 'products'])->findOrFail($id)
         );
@@ -108,15 +109,11 @@ class EventController extends Controller
 
     public function showContract($id)
     {
+        app(\App\Services\Inventory\InventoryAccess::class)->authorize(auth()->user(), 'events.view');
         $event = app(GetEvent::class)->execute($id);
         $pdf = $this->generateContrato($event);
-        $fileName = 'event_'.$event->id.'.pdf';
-        Storage::disk('public')->put('pdf/'.$fileName, $pdf);
-        $url = asset('storage/pdf/'.$fileName);
 
-        // redirect to pdf url
-        return redirect($url);
-        // return view('whatsapp.event_details_pdf_view', compact('event'));
+        return response($pdf, 200, ['Content-Type' => 'application/pdf', 'Content-Disposition' => 'inline; filename=contrato-'.$id.'.pdf', 'Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff']);
     }
 
     private function generateContrato($data)
@@ -152,7 +149,7 @@ class EventController extends Controller
             'viaticos' => $data->travel_expenses,
             'packages' => $data->packages,
             'discount' => $data->discount,
-            'total' => $price  - $data->discount + $data->travel_expenses,
+            'total' => $price - $data->discount + $data->travel_expenses,
         ];
         $pdf = new PdfQuoteFiller;
 
@@ -287,7 +284,7 @@ class EventController extends Controller
         $startLabel = $startDate->copy()->locale('es')->isoFormat('D MMM YYYY');
         $endLabel = $endDate->copy()->locale('es')->isoFormat('D MMM YYYY');
 
-        return $startDate->isSameDay($endDate) ? $startLabel : $startLabel . ' - ' . $endLabel;
+        return $startDate->isSameDay($endDate) ? $startLabel : $startLabel.' - '.$endLabel;
     }
 
     private function mergeEventEquipments(Event $event): Collection

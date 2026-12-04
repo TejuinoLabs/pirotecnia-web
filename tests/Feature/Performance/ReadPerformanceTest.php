@@ -97,7 +97,7 @@ class ReadPerformanceTest extends TestCase
 
     public function test_event_details_reuse_pdf_and_regenerate_it_when_visible_data_changes(): void
     {
-        Storage::fake('public');
+        Storage::fake('local');
         $role = InventoryData::insert('roles', ['name' => 'admin', 'description' => 'Admin']);
         $admin = \App\Models\User::factory()->create(['role_id' => $role, 'phone' => '3121234567']);
         $this->actingAs($admin, 'api');
@@ -107,7 +107,7 @@ class ReadPerformanceTest extends TestCase
         $pdf->shouldReceive('output')->twice()->andReturn('%PDF-test');
         \Barryvdh\DomPDF\Facade\Pdf::shouldReceive('loadHTML')->twice()->andReturn($pdf);
 
-        $this->getJson('/api/event/'.$event->id)->assertOk()->assertJsonPath('data.pdf_url', asset('storage/pdf/event_'.$event->id.'.pdf'));
+        $this->getJson('/api/event/'.$event->id)->assertOk()->assertJsonPath('data.pdf_url', route('event.pdf', ['id' => $event->id]));
         $this->getJson('/api/event/'.$event->id)->assertOk();
         $event->update(['notes' => 'Nuevo acuerdo']);
         $this->getJson('/api/event/'.$event->id)->assertOk()->assertJsonPath('data.notes', 'Nuevo acuerdo');
@@ -115,7 +115,7 @@ class ReadPerformanceTest extends TestCase
 
     public function test_unchanged_pdf_is_rendered_once_and_invalidates_on_data_change_or_file_loss(): void
     {
-        Storage::fake('public');
+        Storage::fake('local');
         $renders = 0;
         $render = function () use (&$renders) {
             $renders++;
@@ -128,7 +128,7 @@ class ReadPerformanceTest extends TestCase
         $this->assertSame(1, $renders);
         $cache->store(1, 'version-2', $render);
         $this->assertSame(2, $renders);
-        Storage::disk('public')->delete('pdf/event_1.pdf');
+        Storage::disk('local')->delete('event-pdfs/event_1.pdf');
         $cache->store(1, 'version-2', $render);
         $this->assertSame(3, $renders);
     }

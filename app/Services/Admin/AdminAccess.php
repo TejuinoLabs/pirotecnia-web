@@ -8,11 +8,11 @@ class AdminAccess
 {
     public function isRoot(User $user): bool
     {
-        return $user->role?->name === 'root' || $user->roles()->where('name', 'root')->exists();
+        return app(\App\Services\Authorization\AuthorizationService::class)->roles($user)->contains('name', 'root');
     }
 
-    public function authorize(User $user): void
+    public function authorize(User $user, string $permission = 'platform.admin'): void
     {
-        abort_unless($user->status === 'active' && ($this->isRoot($user) || $user->role?->name === 'admin' || $user->roles()->where('name', 'admin')->exists()), 403, 'Se requiere una cuenta administrativa activa.');
+        app(\App\Services\Authorization\AuthorizationService::class)->authorize($user, $permission);
     }
 }

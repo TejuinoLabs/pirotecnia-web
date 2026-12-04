@@ -21,7 +21,7 @@ class IntelligentInventoryController extends Controller
     {
         $this->captures->access($r->user());
 
-        return response()->json(['data' => DB::table('inventory_capture_drafts')->when(! app(InventoryAccess::class)->allows($r->user(), 'inventory.capture.review'), fn ($q) => $q->where(fn ($own) => $own->where('user_id', $r->user()->id)->orWhere(fn ($assigned) => $assigned->where('status', 'confirmed')->where('proposal->responsible_id', $r->user()->id))))->latest('id')->paginate(15)->through(fn ($d) => $this->captures->present($d))]);
+        return response()->json(['data' => DB::table('inventory_capture_drafts')->where('context', 'inventory')->when(app(\App\Services\AuthorizationScopes\WarehouseScope::class)->restricted($r->user()),fn($q)=>$q->where(fn($own)=>$own->where('user_id',$r->user()->id)->orWhereIn('proposal->location_id',app(\App\Services\AuthorizationScopes\WarehouseScope::class)->ids($r->user()))))->when(! app(InventoryAccess::class)->allows($r->user(), 'inventory.capture.review'), fn ($q) => $q->where(fn ($own) => $own->where('user_id', $r->user()->id)->orWhere(fn ($assigned) => $assigned->where('status', 'confirmed')->where('proposal->responsible_id', $r->user()->id))))->latest('id')->paginate(15)->through(fn ($d) => $this->captures->present($d))]);
     }
 
     public function store(Request $r)
@@ -64,36 +64,10 @@ class IntelligentInventoryController extends Controller
 
     public function upload(Request $r, int $draft)
     {
-        $data = $r->validate(['version' => ['required', 'integer', 'min:1'], 'file' => ['required', 'file', 'max:10240', 'mimetypes:application/pdf,image/jpeg,image/png,image/webp,audio/mpeg,audio/mp4,audio/x-m4a,audio/wav,audio/x-wav,audio/webm,video/webm,audio/ogg,video/mp4']]);
-        $file = $r->file('file');
-        $mime = $file->getMimeType();
-        if (str_starts_with($mime, 'image/')) {
-            $size = @getimagesize($file->getRealPath());
-            abort_unless($size && $size[0] <= 12000 && $size[1] <= 12000 && $size[0] * $size[1] <= 40000000, 422, 'Imagen demasiado grande o ilegible.');
-        }
-        $hash = hash_file('sha256', $file->getRealPath());
-        $path = null;
-        try {
-            return DB::transaction(function () use ($draft, $r, $data, $file, $mime, $hash, &$path) {
-                $row = $this->captures->owned($draft, $r->user(), true);
-                $this->captures->editable($row, $data['version']);
-                if (! DB::table('inventory_capture_evidence')->where('draft_id', $draft)->where('sha256', $hash)->exists()) {
-                    Data::assert(DB::table('inventory_capture_evidence')->where('draft_id', $draft)->count() < 5, 'Máximo cinco archivos por borrador.');
-                    Data::assert(DB::table('inventory_capture_evidence')->where('draft_id', $draft)->sum('size') + $file->getSize() <= 20 * 1024 * 1024, 'Máximo 20 MB de evidencia por captura.');
-                    $path = $file->store('inventory-captures/'.$draft, 'local');
-                    Data::assert((bool) $path, 'No se pudo almacenar la evidencia.');
-                    Data::insert('inventory_capture_evidence', ['draft_id' => $draft, 'path' => $path, 'mime' => $mime, 'size' => $file->getSize(), 'sha256' => $hash]);
-                    Data::update('inventory_capture_drafts', $draft, ['version' => $data['version'] + 1, 'status' => 'draft']);
-                }
-
-                return response()->json(['data' => $this->captures->present(Data::get('inventory_capture_drafts', $draft))]);
-            });
-        } catch (\Throwable $e) {
-            if ($path) {
-                Storage::disk('local')->delete($path);
-            }
-            throw $e;
-        }
+        $data = $r->validate(['version' => ['required', 'integer', 'min:1'], 'file' => ['required', 'file']]);
+        return response()->json(['data' => app(\App\Services\IntelligentInventory\CaptureMedia::class)->upload($r->file('file'), $data['version'],
+            fn () => $this->captures->owned($draft, $r->user(), true),
+            fn () => $this->captures->present(Data::get('inventory_capture_drafts', $draft)))]);
     }
 
     public function evidence(Request $r, int $evidence)
@@ -123,17 +97,18 @@ class IntelligentInventoryController extends Controller
             $products->where('name', 'like', '%'.$r->input('q').'%');
         }
         $custodies = DB::table('inventory_capture_custodies')->whereColumn('returned_quantity', '<', 'quantity');
+        if(app(\App\Services\AuthorizationScopes\WarehouseScope::class)->restricted($r->user())) $custodies->whereIn('draft_id',DB::table('inventory_capture_drafts')->whereIn('proposal->location_id',app(\App\Services\AuthorizationScopes\WarehouseScope::class)->ids($r->user()))->select('id'));
         if (! $view) {
             $custodies->where('responsible_id', $r->user()->id);
         }
 
         return response()->json(['data' => [
             'products' => $products->orderBy('name')->limit(500)->get(['id', 'name', 'unit', 'tracks_individual_assets', 'requires_document_review', 'is_returnable']),
-            'locations' => DB::table('inventory_locations')->where('active', true)->whereIn('type', ['warehouse', 'stand'])->get(['id', 'name']),
+            'locations' => app(\App\Services\AuthorizationScopes\WarehouseScope::class)->locations($r->user(),DB::table('inventory_locations'))->where('active', true)->whereIn('type', ['warehouse', 'stand'])->get(['id', 'name']),
             'people' => $people->distinct()->get(['users.id', 'users.name']),
             'events' => $events->orderBy('event_date')->limit(100)->get(['events.id', 'client_name', 'event_date']),
             'custodies' => $custodies->orderBy('id')->limit(500)->get(),
-            'assets' => DB::table('inventory_assets')->when(! $view, fn ($q) => $q->where('responsible_id', $r->user()->id))->orderBy('code')->limit(500)->get(),
+            'assets' => DB::table('inventory_assets')->when(app(\App\Services\AuthorizationScopes\WarehouseScope::class)->restricted($r->user()),fn($q)=>$q->where(fn($loc)=>$loc->whereIn('location_id',app(\App\Services\AuthorizationScopes\WarehouseScope::class)->ids($r->user()))->orWhereIn('id',(clone $custodies)->whereNotNull('asset_id')->select('asset_id'))))->when(! $view, fn ($q) => $q->where('responsible_id', $r->user()->id))->orderBy('code')->limit(500)->get(),
             'can_compensate' => app(InventoryAccess::class)->allows($r->user(), 'inventory.adjust'),
             'can_manage' => app(InventoryAccess::class)->allows($r->user(), 'packages.manage'),
             'can_confirm' => collect(['inventory.capture.receive', 'inventory.adjust', 'inventory.dispatch', 'inventory.return'])->contains(fn ($p) => app(InventoryAccess::class)->allows($r->user(), $p)),

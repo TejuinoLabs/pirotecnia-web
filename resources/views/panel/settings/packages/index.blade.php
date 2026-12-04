@@ -136,14 +136,14 @@
                 </p>
 
                 <div class="mt-8 grid gap-3">
-                    <a href="{{ route('packages.create') }}"
+                    @can('packages.manage')<a href="{{ route('packages.create') }}"
                         class="inline-flex items-center justify-between rounded-2xl bg-secondary px-5 py-4 text-sm font-bold text-on-secondary shadow-lg shadow-secondary/20 transition-all hover:bg-secondary-600 active:scale-[0.99]">
                         <span class="flex items-center gap-3">
                             <span class="material-symbols-outlined">add_circle</span>
                             Nuevo paquete
                         </span>
                         <span class="material-symbols-outlined">arrow_forward</span>
-                    </a>
+                    </a>@endcan
 
                     <a href="{{ route('settings.products.index') }}"
                         class="inline-flex items-center justify-between rounded-2xl bg-on-primary/10 px-5 py-4 text-sm font-semibold text-on-primary transition-colors hover:bg-on-primary/20">
@@ -283,11 +283,11 @@
                                 <p class="mt-2 text-sm text-muted">
                                     {{ $search !== '' ? 'Prueba con otro término o limpia la búsqueda.' : 'Crea el primer paquete para comenzar a gestionar el catálogo comercial.' }}
                                 </p>
-                                <a href="{{ route('packages.create') }}"
+                                @can('packages.manage')<a href="{{ route('packages.create') }}"
                                     class="mt-6 inline-flex items-center gap-2 rounded-2xl bg-secondary px-5 py-3 text-sm font-bold text-on-secondary transition-colors hover:bg-secondary-600">
                                     <span class="material-symbols-outlined">add_circle</span>
                                     Nuevo paquete
-                                </a>
+                                </a>@endcan
                             </div>
                         </div>
                     @else
@@ -383,10 +383,10 @@
                                                         <span
                                                             class="material-symbols-outlined text-[20px]">visibility</span>
                                                     </a>
-                                                    <a href="{{ route('packages.edit', $package->id) }}"
+                                                    @can('packages.manage')<a href="{{ route('packages.edit', $package->id) }}"
                                                         class="inline-flex rounded-lg p-2 text-primary-200 transition-colors hover:bg-surface-alt hover:text-secondary">
                                                         <span class="material-symbols-outlined text-[20px]">edit</span>
-                                                    </a>
+                                                    </a>@endcan
                                                     <button
                                                         class="inline-flex rounded-lg p-2 text-primary-200 transition-colors hover:bg-surface-alt hover:text-warning"
                                                         type="button">
@@ -398,12 +398,12 @@
                                                         onclick="confirmDelete({{ $package->id }})" type="button">
                                                         <span class="material-symbols-outlined text-[20px]">delete</span>
                                                     </button>
-                                                    <form action="{{ route('packages.destroy', $package->id) }}"
+                                                    @can('packages.manage')<form action="{{ route('packages.destroy', $package->id) }}"
                                                         class="hidden" id="deleteForm-{{ $package->id }}"
                                                         method="POST">
                                                         @csrf
                                                         @method('DELETE')
-                                                    </form>
+                                                    </form>@endcan
                                                 </div>
                                             </td>
                                         </tr>
@@ -524,10 +524,10 @@
                             </div>
 
                             <div class="flex gap-3 border-t border-primary-700/60 pt-6">
-                                <a href="{{ route('packages.edit', $selectedPackage->id) }}"
+                                @can('packages.manage')<a href="{{ route('packages.edit', $selectedPackage->id) }}"
                                     class="inline-flex flex-1 items-center justify-center rounded-2xl bg-secondary px-4 py-3 text-sm font-bold text-on-secondary transition-colors hover:bg-secondary-600">
                                     Editar configuración
-                                </a>
+                                </a>@endcan
                                 <a href="{{ route('packages.show', $selectedPackage->id) }}"
                                     class="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-primary-700 text-on-primary transition-colors hover:bg-primary-600">
                                     <span class="material-symbols-outlined">visibility</span>

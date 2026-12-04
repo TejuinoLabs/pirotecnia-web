@@ -19,7 +19,7 @@ class EventController extends Controller
 
     public function index(Request $request)
     {
-        app(\App\Services\Admin\AdminAccess::class)->authorize($request->user());
+        app(\App\Services\Admin\AdminAccess::class)->authorize($request->user(), 'events.view');
         $request->validate(['page' => ['sometimes', 'integer', 'min:1']]);
         $events = app(GetAllEvents::class)->execute($request->get('page', 1));
 
@@ -41,23 +41,19 @@ class EventController extends Controller
             return (array) $event + ['materials_status' => app(\App\Services\Mobile\MobileMaterialsService::class)->summary($event->id, $request->user())['materials_status']];
         });
 
-        return response()->success($events, 200);
+        return response()->success(app(\App\Services\AuthorizationScopes\EventResourceAccess::class)->operational($events), 200);
     }
 
     public function show(Request $request, int $id)
     {
         $actor = $request->user();
-        $roles = $actor->roles()->pluck('name')->merge([$actor->role?->name]);
-        if ($roles->intersect(['root', 'admin'])->isEmpty()) {
-            if ($roles->contains('technician') || $actor->employee) {
-                app(\App\Services\Mobile\TechnicianEventService::class)->authorize($actor, $id);
-            } else {
-                app(\App\Services\Inventory\InventoryAccess::class)->authorize($actor, 'events.view');
-            }
-        }
+        $global = app(\App\Services\AuthorizationScopes\EventResourceAccess::class)->authorize($actor, $id);
         \App\Services\Inventory\InventoryData::get('events', $id);
         $event = app(GetEvent::class)->execute($id);
         abort_unless($event, 404);
+        if (! $global) {
+            return response()->success(app(\App\Services\AuthorizationScopes\EventResourceAccess::class)->operational($event), 200);
+        }
         $this->preparePdfData($event);
         $html = view('whatsapp.event_details_pdf_view_api', compact('event'))->render();
         $fingerprint = hash('sha256', $html);
@@ -66,6 +62,15 @@ class EventController extends Controller
         );
 
         return response()->success($event, 200);
+    }
+
+    public function pdf(Request $request, int $id)
+    {
+        app(\App\Services\Inventory\InventoryAccess::class)->authorize($request->user(), 'events.view');
+        // Refresh the private cache through the same authorized event projection.
+        $this->show($request, $id);
+
+        return app(\App\Services\Performance\EventPdfCache::class)->download($id);
     }
 
     private function preparePdfData($event): void
@@ -131,7 +136,7 @@ class EventController extends Controller
         return $pdf->fill($data);
     }
 
-    public function update(Request $request, $id) {}
+    public function update(Request $request, $id) { return app(AdminIntegrationController::class)->updateEvent($request,(int)$id); }
 
-    public function destroy(Request $request, $id) {}
+    public function destroy(Request $request, $id) { return app(AdminIntegrationController::class)->destroyEvent($request,(int)$id); }
 }

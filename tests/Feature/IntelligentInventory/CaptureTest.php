@@ -376,7 +376,7 @@ class CaptureTest extends TestCase
         $this->assertDatabaseCount('inventory_movements', 2);
     }
 
-    public function test_event_cannot_close_cancel_or_remove_employee_with_smart_custody(): void
+    public function test_event_issues_use_dispatch_flow_and_historical_smart_custody_still_blocks_closure(): void
     {
         $this->employee();
         $package = \App\Models\Package::create(['name' => 'Servicio', 'description' => 'Servicio', 'price' => 100, 'duration' => '15']);
@@ -385,7 +385,12 @@ class CaptureTest extends TestCase
         $event->employees()->attach($employee);
         app(InventoryMovementService::class)->record($this->product, 10, null, $this->location, 'adjustment_in', $this->actor->id, 'Inicial');
         $d = $this->review($this->draft(), 'issue', ['responsible_id' => $this->actor->id, 'event_id' => $event->id]);
+        $this->postJson('/api/inventory-captures/'.$d['id'].'/confirm', ['version' => $d['version']])->assertUnprocessable();
+        $this->assertDatabaseCount('inventory_capture_custodies', 0);
+        $d = $this->review($this->draft(), 'issue', ['responsible_id' => $this->actor->id]);
         $this->postJson('/api/inventory-captures/'.$d['id'].'/confirm', ['version' => $d['version']])->assertOk();
+        // Preserve historical event-linked custody created before automatic reservations.
+        DB::table('inventory_capture_custodies')->update(['event_id' => $event->id]);
         $this->assertTrue(app(\App\Services\Mobile\MobileMaterialsService::class)->hasPendingCustody($event->id));
         $this->postJson('/api/admin/events/'.$event->id.'/close', ['reason' => 'Cierre administrativo'])->assertStatus(409);
         $this->postJson('/api/admin/events/'.$event->id.'/cancel', ['reason' => 'Cancelación administrativa'])->assertStatus(409);
@@ -396,5 +401,34 @@ class CaptureTest extends TestCase
     {
         $d = $this->review($this->draft(), 'entry', ['items' => [['product_id' => $this->product, 'name' => 'Etiqueta incorrecta', 'quantity' => 1, 'unit' => 'pz', 'asset_ids' => []]]]);
         $this->postJson('/api/inventory-captures/'.$d['id'].'/confirm', ['version' => $d['version']])->assertOk()->assertJsonPath('data.receipt.proposal.items.0.name', 'Radio');
+    }
+
+    public function test_confirmed_transfer_capture_sends_to_transit_and_requires_separate_receipt(): void
+    {
+        app(InventoryMovementService::class)->record($this->product, 10, null, $this->location, 'adjustment_in', $this->actor->id, 'Recepción inicial verificada');
+        $destination = Data::insert('inventory_locations', ['name' => 'Almacén receptor', 'code' => 'CAPTURE-DEST', 'type' => 'warehouse']);
+        $d = $this->review($this->draft(), 'transfer', ['destination_id' => $destination]);
+        $response = $this->postJson('/api/inventory-captures/'.$d['id'].'/confirm', ['version' => $d['version']])->assertOk()->assertJsonPath('data.receipt.transfer_status', 'in_transit');
+        $transfer = $response->json('data.receipt.transfer_id');
+        $this->postJson('/api/inventory-captures/'.$d['id'].'/confirm', ['version' => $d['version']])->assertOk()->assertJsonPath('data.receipt.transfer_id', $transfer);
+        $this->assertDatabaseMissing('inventory_balances', ['location_id' => $destination, 'quantity' => 10]);
+        $this->assertDatabaseCount('inventory_movements', 2);
+        $this->postJson('/api/inventory/transfers/'.$transfer.'/receive', [])->assertOk();
+        $this->assertDatabaseHas('inventory_balances', ['location_id' => $destination, 'quantity' => 10]);
+        $this->assertDatabaseCount('inventory_movements', 3);
+    }
+
+    public function test_asset_transfer_capture_preserves_identity_in_transit_and_at_receipt(): void
+    {
+        DB::table('products')->where('id', $this->product)->update(['tracks_individual_assets' => true]);
+        $asset = Data::insert('inventory_assets', ['product_id' => $this->product, 'code' => 'CAP-ASSET', 'serial_number' => 'CAP-SERIAL', 'location_id' => $this->location]);
+        app(InventoryMovementService::class)->record($this->product, 1, null, $this->location, 'adjustment_in', $this->actor->id, 'Recepción identificada', 'intelligent_capture');
+        $destination = Data::insert('inventory_locations', ['name' => 'Receptor de activo', 'code' => 'CAPTURE-ASSET-DEST', 'type' => 'warehouse']);
+        $d = $this->review($this->draft(), 'transfer', ['destination_id' => $destination, 'items' => [['product_id' => $this->product, 'name' => 'Radio', 'quantity' => 1, 'unit' => 'pz', 'asset_ids' => [$asset]]]]);
+        $transfer = $this->postJson('/api/inventory-captures/'.$d['id'].'/confirm', ['version' => $d['version']])->assertOk()->json('data.receipt.transfer_id');
+        $transit = DB::table('inventory_transfers')->where('id', $transfer)->value('transit_location_id');
+        $this->assertDatabaseHas('inventory_assets', ['id' => $asset, 'location_id' => $transit]);
+        $this->postJson('/api/inventory/transfers/'.$transfer.'/receive', [])->assertOk();
+        $this->assertDatabaseHas('inventory_assets',['id' => $asset, 'location_id' => $destination, 'responsible_id' => null]);
     }
 }

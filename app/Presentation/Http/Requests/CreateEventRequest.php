@@ -6,7 +6,7 @@ class CreateEventRequest extends BaseApiRequest
 {
     public function authorize(): bool
     {
-        return $this->user() !== null;
+        return $this->user() && app(\App\Services\Inventory\InventoryAccess::class)->allows($this->user(), 'events.manage');
     }
 
     protected function prepareForValidation()

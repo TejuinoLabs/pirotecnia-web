@@ -15,17 +15,23 @@ class InventoryPanelView
         $event = $request->route('event') === null ? null : (int) $request->route('event');
         $access = app(InventoryAccess::class);
         $required = match ($section) {
-            'sales' => 'sales.view', 'preparation', 'events' => 'events.prepare', 'purchases' => 'purchases.view', 'audit' => 'audit.view', 'requirements' => 'events.view', default => 'inventory.view'
+            'sales' => 'sales.view', 'preparation', 'events' => 'events.prepare', 'purchases' => 'purchases.view', 'audit' => 'audit.view', 'requirements' => 'events.view', 'products' => 'products.view', default => 'inventory.view'
         };
         $access->authorize($request->user(), $required);
-        $permissions = collect(['sales.view', 'sales.manage', 'inventory.view', 'inventory.adjust', 'inventory.dispatch', 'inventory.return', 'inventory.override_protected', 'purchases.view', 'purchases.create', 'purchases.receive', 'events.view', 'events.manage', 'events.prepare', 'packages.manage', 'rules.manage', 'audit.view', 'mobile.protocol.manage'])->filter(fn ($p) => $access->allows($request->user(), $p))->values()->all();
+        if ($event) {
+            app(\App\Services\AuthorizationScopes\WarehouseScope::class)->event($request->user(), $event);
+        }
+        $permissions = collect(['products.view', 'products.manage', 'inventory.capture.receive', 'inventory.capture', 'inventory.adjustments.request', 'sales.view', 'sales.manage', 'inventory.view', 'inventory.adjust', 'inventory.dispatch', 'inventory.return', 'inventory.departure.issue', 'inventory.departure.revoke', 'inventory.override_protected', 'purchases.view', 'purchases.create', 'purchases.receive', 'events.view', 'events.manage', 'events.prepare', 'packages.manage', 'rules.manage', 'audit.view', 'mobile.protocol.manage'])->filter(fn ($p) => $access->allows($request->user(), $p))->values()->all();
         $catalogs = [];
         foreach (['categories', 'effects', 'colors', 'attribute_definitions', 'inventory_locations', 'product_profiles', 'product_roles', 'event_types'] as $table) {
             $catalogs[$table] = DB::table($table)->get(['id', 'name'])->toArray();
         }
         $catalogs['attribute_definitions'] = DB::table('attribute_definitions')->where('active', true)->get(['id', 'code', 'name', 'data_type'])->toArray();
-        $catalogs['inventory_locations'] = DB::table('inventory_locations')->where('active', true)->get(['id', 'name', 'type', 'inventory_area'])->toArray();
+        $catalogs['inventory_locations'] = app(\App\Services\AuthorizationScopes\WarehouseScope::class)->locations($request->user(), DB::table('inventory_locations'))->where('active', true)->get(['id', 'name', 'type', 'inventory_area'])->toArray();
         $catalogs['products'] = Product::orderBy('name')->get(['id', 'name', 'caliber', 'active', 'is_sellable', 'tracks_inventory', 'sale_price', 'purchase_cost'])->map(fn ($product) => ['id' => $product->id, 'name' => $product->display_name, 'active' => (bool) $product->active, 'is_sellable' => (bool) $product->is_sellable, 'tracks_inventory' => (bool) $product->tracks_inventory, 'sale_price' => $product->sale_price, 'purchase_cost' => $product->purchase_cost])->all();
+        if (! $access->allows($request->user(), 'products.manage') && ! $access->allows($request->user(), 'finance.reports.view') && ! $access->allows($request->user(), 'purchases.view')) {
+            $catalogs['products'] = array_map(fn ($p) => collect($p)->except(['purchase_cost'])->all(), $catalogs['products']);
+        }
         $catalogs['client_types'] = DB::table('client_types')->orderBy('name')->get(['id', 'name'])->toArray();
         $catalogs['inventories'] = DB::table('inventories')->get(['id', 'name'])->toArray();
         $catalogs['equipments'] = DB::table('equipments')->get(['id', 'name'])->toArray();
@@ -49,7 +55,7 @@ class InventoryPanelView
             default => '',
         };
 
-        $summary = $section === 'inventory' ? app(InventoryDashboardService::class)->summary() : null;
+        $summary = $section === 'inventory' && ! app(\App\Services\AuthorizationScopes\WarehouseScope::class)->restricted($request->user()) ? app(InventoryDashboardService::class)->summary() : null;
         $criticalProducts = $summary ? \App\Support\PanelPagination::collection(collect($summary['critical_products'])->sortBy('id')->values(), 'critical_page') : null;
 
         return view($view, ['criticalProducts' => $criticalProducts, 'commerceStats' => $commerceStats, 'recordAction' => $recordAction, 'recordId' => $request->route('id'), 'presentation' => $area === 'settings' ? app(InventorySettingsPresentation::class)->forSection($section, $request->route('catalog')) : null] + ['area' => $area, 'selectedCatalog' => $request->route('catalog'), 'selectedPackage' => $request->route('package'), 'section' => $section, 'eventId' => $event, 'catalogs' => $catalogs, 'permissions' => $permissions, 'summary' => $summary]);

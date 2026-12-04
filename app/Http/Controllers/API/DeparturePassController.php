@@ -15,6 +15,7 @@ class DeparturePassController extends Controller
     public function issue(Request $request, int $event)
     {
         app(InventoryAccess::class)->authorize($request->user(), 'inventory.departure.issue');
+        app(\App\Services\AuthorizationScopes\WarehouseScope::class)->event($request->user(), $event);
         $data = $request->validate(['technician_id' => ['required', 'integer', 'exists:users,id'], 'expires_at' => MobileContract::timestampRule(),
             'dispatches' => ['required', 'array', 'min:1'], 'dispatches.*' => ['array:id,version'],
             'dispatches.*.id' => ['required', 'integer', 'distinct'], 'dispatches.*.version' => ['present', 'nullable', 'integer', 'min:1']]);
@@ -25,6 +26,7 @@ class DeparturePassController extends Controller
     public function revoke(Request $request, int $event, int $pass)
     {
         app(InventoryAccess::class)->authorize($request->user(), 'inventory.departure.revoke');
+        app(\App\Services\AuthorizationScopes\WarehouseScope::class)->event($request->user(), $event);
         $data = $request->validate(['expected_version' => ['required', 'integer', 'min:1'], 'reason' => ['required', 'string', 'max:2000']]);
 
         return $this->write($request, 'departure:'.$event.':'.$pass.':revoke', $data, fn () => app(DeparturePassService::class)->revoke($event, $pass, $data, $request->user()), 200);

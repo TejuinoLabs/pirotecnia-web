@@ -12,7 +12,7 @@ class AdminCatalogController extends Controller
 {
     private function catalog(Request $request): string
     {
-        app(AdminAccess::class)->authorize($request->user());
+        app(AdminAccess::class)->authorize($request->user(), $request->isMethod('GET')?'events.view':'settings.manage');
 
         return $request->route('admin_catalog') ?? 'client-types';
     }

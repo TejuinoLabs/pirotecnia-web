@@ -8,6 +8,8 @@ use Livewire\Component;
 
 class PackageForm extends Component
 {
+    public function boot(): void { abort_unless(auth()->check(),403); app(\App\Services\Inventory\InventoryAccess::class)->authorize(auth()->user(),'packages.manage'); }
+
     public $name;
 
     public $description;

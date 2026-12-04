@@ -14,7 +14,7 @@
         ],
         'purchases' => ['purchases.index' => ['Compras y recepciones', 'purchases.view']],
         'events' => ['events.index' => ['Eventos', 'events.view'], 'inventory.preparations' => ['Preparación', 'events.prepare']],
-        default => ['inventories.index' => ['Inventario', 'inventory.view'], 'inventory.kardex' => ['Kardex', 'inventory.view'], 'inventory.audit' => ['Auditoría', 'audit.view']],
+        default => ['inventories.index' => ['Inventario', 'inventory.view'], 'inventory.needs' => ['Necesidades de inventario', 'inventory.view'], 'inventory.transfers' => ['Transferencias', 'inventory.view'], 'inventory.kardex' => ['Kardex', 'inventory.view'], 'inventory.audit' => ['Auditoría', 'audit.view']],
     };
 @endphp
 <nav class="mt-6 flex flex-wrap gap-3" aria-label="{{ $area === 'settings' ? 'Configuración' : 'Navegación del módulo' }}">

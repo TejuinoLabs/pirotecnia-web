@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
-use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
@@ -41,26 +40,12 @@ class AuthController extends Controller
 
     public function register()
     {
-        return view('auth.register');
+        return redirect()->route('login')->withErrors(['email' => 'Solicita al administrador que cree y autorice tu cuenta.']);
     }
 
     public function registerSubmit(Request $request)
     {
-        $request->validate([
-            'name' => 'required',
-            'email' => 'required|email',
-            'password' => 'required|confirmed',
-        ]);
-
-        $user = User::create([
-            'name' => $request->name,
-            'email' => $request->email,
-            'password' => bcrypt($request->password),
-        ]);
-
-        Auth::login($user);
-
-        return redirect()->route('dashboard');
+        return $this->register();
     }
 
     public function logout(Request $request)

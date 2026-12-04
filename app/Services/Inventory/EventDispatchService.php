@@ -8,7 +8,7 @@ class EventDispatchService
 {
     public function create(int $eventId, array $data, int $actor): array
     {
-        return DB::transaction(function () use ($eventId, $data, $actor) {
+        return app(InventoryTransaction::class)->run(function () use ($eventId, $data, $actor) {
             $event = InventoryData::activeEvent($eventId);
             InventoryData::assert(in_array($event->logistics_status, ['ready', 'dispatched', 'in_operation'], true), 'La preparación debe estar lista.');
             $picking = InventoryData::get('event_pickings', $data['picking_id'], true);
@@ -38,7 +38,7 @@ class EventDispatchService
 
     public function identify(int $id, array $data, int $actor): array
     {
-        return DB::transaction(function () use ($id, $data, $actor) {
+        return app(InventoryTransaction::class)->run(function () use ($id, $data, $actor) {
             $original = InventoryData::get('event_dispatches', $id);
             InventoryData::activeEvent($original->event_id);
             $dispatch = InventoryData::get('event_dispatches', $id, true);
@@ -71,7 +71,7 @@ class EventDispatchService
 
     public function confirm(int $id, int $actor): array
     {
-        return DB::transaction(function () use ($id, $actor) {
+        return app(InventoryTransaction::class)->run(function () use ($id, $actor) {
             $original = InventoryData::get('event_dispatches', $id);
             $event = InventoryData::activeEvent($original->event_id);
             $dispatch = InventoryData::get('event_dispatches', $id, true);
@@ -90,6 +90,7 @@ class EventDispatchService
             foreach ($items as $item) {
                 $allocation = InventoryData::get('requirement_allocations', $item->requirement_allocation_id, true);
                 InventoryData::assert($allocation->status === 'picked', 'Asignación no surtida.');
+                app(EventInventoryAssetService::class)->dispatch($item, $dispatch, $actor);
                 app(InventoryMovementService::class)->record($item->product_id, (float) $item->quantity, $dispatch->warehouse_location_id, $dispatch->destination_location_id, 'event_dispatch', $actor, 'Salida al técnico #'.$dispatch->technician_id, 'event_dispatch', $id, 'Evento #'.$dispatch->event_id);
                 // Adapter for old mobile checks; dispatch items remain the delivery source of truth.
                 DB::table('productables')->where('productable_type', \App\Models\Event::class)->where('productable_id', $dispatch->event_id)->where('product_id', $item->product_id)->update(['check_almacen' => true]);

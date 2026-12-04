@@ -6,7 +6,7 @@ use App\Http\Controllers\API\AdminMediaController;
 use App\Http\Middleware\AdminPermission;
 use Illuminate\Support\Facades\Route;
 
-Route::middleware(['auth:api', AdminPermission::class, 'throttle:120,1'])->group(function () {
+Route::middleware(['auth:api', 'throttle:120,1'])->group(function () {
     Route::delete('events/{id}', [AdminIntegrationController::class, 'destroyEvent'])->whereNumber('id');
     Route::prefix('admin')->group(function () {
         Route::post('media', [AdminMediaController::class, 'store']);

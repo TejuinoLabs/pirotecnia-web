@@ -14,6 +14,10 @@ use Tests\TestCase;
 class PackageBuilderTest extends TestCase
 {
     use RefreshDatabase;
+    protected function setUp(): void { parent::setUp();
+        $role = \App\Models\Role::firstOrCreate(['name'=>'admin']);
+        $this->actingAs(\App\Models\User::factory()->create(['role_id'=>$role->id,'phone'=>'3120000011']));
+    }
 
     public function test_it_allows_adding_materials_and_equipment_before_saving_the_package(): void
     {

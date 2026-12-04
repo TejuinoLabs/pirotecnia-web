@@ -12,6 +12,9 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware) {
+        $middleware->appendToPriorityList(\Illuminate\Auth\Middleware\Authenticate::class, \App\Http\Middleware\AuthorizationBoundary::class);
+        $middleware->appendToGroup('api', \App\Http\Middleware\AuthorizationBoundary::class);
+        $middleware->appendToGroup('web', \App\Http\Middleware\AuthorizationBoundary::class);
         $middleware->prependToGroup('api', \App\Http\Middleware\MeasurePerformance::class);
         $middleware->prependToGroup('web', \App\Http\Middleware\MeasurePerformance::class);
         $middleware->validateCsrfTokens(except: [

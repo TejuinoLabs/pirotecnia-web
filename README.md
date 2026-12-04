@@ -319,3 +319,23 @@ La comprobación de interacción del navegador se ejecuta con `node tests/Browse
 Captura con texto, voz, fotos y PDF, borradores recuperables, revisión y confirmación con Kardex, activos, devoluciones e incidencias. Acceso desde Inventario → Registrar con texto, voz o foto (`/inventory/intelligent`); integrado también en la app Flutter existente.
 
 Diagnóstico, esquema, permisos, instalación, contratos, validación y límites en [docs/INTELLIGENT_INVENTORY.md](docs/INTELLIGENT_INVENTORY.md). Requiere aplicar la migración aditiva del 3 de diciembre de 2026 y configurar el proveedor IA en el backend. No se aplicó sobre la base de trabajo ni se desplegó.
+
+## Distribuidores y Puestos
+
+Cuentas comerciales con miembros, consignación/crédito, custodia integrada al Kardex, ventas reportadas, pagos y aplicaciones explícitas, devoluciones, conciliación y captura multimodal. Panel `/commercial` y experiencia integrada en Flutter. Diagnóstico, arquitectura, API, migración, permisos, pruebas y límites: [docs/COMMERCIAL_ACCOUNTS.md](docs/COMMERCIAL_ACCOUNTS.md).
+
+## Roles y autorización
+
+RBAC centralizado sobre los roles existentes, gestión de usuarios/múltiples roles en `/authorization`, navegación por permisos, alcances de eventos/almacenes/cuentas/puntos de venta y revisión independiente de ajustes/cancelaciones. [Auditoría inicial](docs/authorization/AUDIT.md), [arquitectura, migración y límites](docs/authorization/IMPLEMENTATION.md), [matriz verificable](docs/authorization/MATRIX.md).
+
+## Inventario central
+
+Diagnóstico, reglas compartidas, interfaces, API y despliegue: [implementación de inventario](docs/inventory/IMPLEMENTATION.md). Evidencia automatizada y recorrido de los 25 escenarios: [validación](docs/inventory/VALIDATION.md).
+
+## Productos CSV
+
+Importación revisada y exportación compatibles con el archivo de productos de 21 columnas, variantes por REF/Handle y conteos físicos opcionales. [Contrato, recuperación, permisos y validación](docs/PRODUCT_CSV.md).
+
+### Consolidación de la importación existente
+
+La corrección agrupa un producto comercial por Handle y reutiliza `product_presentations` por REF, conservando los IDs operativos y las existencias independientes. Incluye diagnóstico sin escrituras, respaldo verificado, aplicación explícita y reversión auditada. La reparación de datos reales requiere autorización: [auditoría](docs/product-catalog/AUDIT.md), [procedimiento y recuperación](docs/product-catalog/REPAIR.md), [validación y conciliación](docs/product-catalog/VALIDATION.md).

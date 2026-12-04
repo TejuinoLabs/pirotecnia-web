@@ -11,7 +11,7 @@ class EventMapper {
     public static function fromModel(object $model): Event {
         return new Event(
             id: $model->id,
-            eventType: $model->typeEvent->name,
+            eventType: $model->typeEvent?->name ?? 'Sin tipo asignado',
             image: $model->image,
             package: "", // momentanamente
             date: $model->date,
@@ -20,11 +20,11 @@ class EventMapper {
             clientAddress: new Address(id: null, street:$model->client_address, neighborhood: "",city: "",state: "",country: "",zipCode: "",location: null),
             eventAddress: new Address(id: null, street:$model->event_address, neighborhood: "",city: "",state: "",country: "",zipCode: "",location: null),
             eventDate: $model->event_date,
-            discount: $model->discount,
-            advance: $model->advance,
-            travelExpenses: $model->travel_expenses,
-            price: $model->price,
-            notes: $model->notes,
+            discount: (string) ($model->discount ?? '0'),
+            advance: (string) ($model->advance ?? '0'),
+            travelExpenses: (string) ($model->travel_expenses ?? '0'),
+            price: (string) ($model->price ?? '0'),
+            notes: (string) ($model->notes ?? ''),
             reminderSendDate: $model->reminder_send_date,
             reminderSend: $model->reminder_send,
             fullPrice: $model->full_price,

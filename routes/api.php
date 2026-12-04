@@ -89,8 +89,8 @@ Route::middleware(['auth:api'])->group(function () {
     Route::get('/inventory', [InventoryController::class, 'index']);
     Route::get('/inventory/{id}', [InventoryController::class, 'show'])->whereNumber('id');
     Route::post('/inventory', [InventoryController::class, 'store']);
-    Route::put('/inventory/{id}', [InventoryController::class, 'update']);
-    Route::delete('/inventory/{id}', [InventoryController::class, 'destroy']);
+    Route::put('/inventory/{id}', [InventoryController::class, 'update'])->whereNumber('id');
+    Route::delete('/inventory/{id}', [InventoryController::class, 'destroy'])->whereNumber('id');
 
     // Purchase
     Route::get('/purchases', [PurchaseController::class, 'index']);
@@ -123,3 +123,10 @@ require __DIR__.'/admin_api.php';
 
 $registerCaptureRoutes = require __DIR__.'/intelligent_inventory.php';
 $registerCaptureRoutes('auth:api');
+
+$registerCommercialRoutes = require __DIR__.'/commercial.php';
+$registerCommercialRoutes('auth:api');
+
+Route::get('/me/authorization', [\App\Http\Controllers\API\AuthorizationController::class, 'me'])->middleware('auth:api');
+Route::get('/events/{id}/pdf', [EventController::class, 'pdf'])->whereNumber('id')->middleware('auth:api')->name('event.pdf');
+foreach (['authorization','adjustment_requests','cashier'] as $file) { $register = require __DIR__.'/'. $file.'.php'; $register('auth:api'); }

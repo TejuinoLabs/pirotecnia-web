@@ -3,12 +3,13 @@
 namespace App\Services\Inventory;
 
 use App\Models\Product;
+use App\Services\Commercial\Fixed;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 
 class SaleService
 {
-    public function validate(array $payload): array
+    public function validate(array $payload, bool $cashier = false): array
     {
         return Validator::make($payload, [
             'date' => ['required', 'date'], 'client_id' => ['nullable', 'integer', 'exists:users,id'],
@@ -18,20 +19,22 @@ class SaleService
             'warehouse_location_id' => ['required_if:status,completed', 'nullable', 'integer', 'exists:inventory_locations,id'],
             'status' => ['required', 'in:draft,completed'], 'notes' => ['nullable', 'string', 'max:2000'],
             'discount' => ['nullable', 'numeric', 'min:0', 'decimal:0,2'], 'tax' => ['nullable', 'numeric', 'min:0', 'decimal:0,2'],
-            'items' => ['required', 'array', 'min:1'], 'items.*' => ['array:product_id,quantity,unit_price'],
-            'items.*.product_id' => ['required', 'integer', 'distinct', 'exists:products,id'],
+            'items' => ['required', 'array', 'min:1'], 'items.*' => ['array:product_id,quantity,unit_price,price_tier,presentation_id'],
+            'items.*.product_id' => $cashier ? ['required', 'integer', 'exists:products,id'] : ['required', 'integer', 'distinct', 'exists:products,id'],
+            'items.*.presentation_id'=>['sometimes','integer','exists:product_presentations,id'], 'items.*.price_tier' => ['sometimes', 'in:unit,package,wholesale_package,distributor'],
             'items.*.quantity' => ['required', 'numeric', 'gt:0', 'decimal:0,3'],
             'items.*.unit_price' => ['required', 'numeric', 'min:0', 'decimal:0,2'],
         ])->validate();
     }
 
-    public function save(array $payload, int $actor, ?int $id = null): array
+    public function save(array $payload, int $actor, ?int $id = null, bool $allowUnrecordedStock = false): array
     {
-        $data = $this->validate($payload);
+        $data = $this->validate($payload, $allowUnrecordedStock);
 
-        return DB::transaction(function () use ($data, $actor, $id) {
+        return app(InventoryTransaction::class)->run(function () use ($data, $actor, $id, $allowUnrecordedStock) {
             $old = $id ? InventoryData::get('sales', $id, true) : null;
             if ($old) {
+                InventoryData::assert(! DB::table('cashier_receipts')->where('sale_id', $id)->exists(), 'Una venta de caja confirmada conserva su comprobante; solicita una cancelación independiente.');
                 InventoryData::assert($old->uses_operational_inventory && in_array($old->status, ['draft', 'completed'], true), 'Esta venta no admite edición.');
                 InventoryData::assert($old->status !== 'completed' || $data['status'] === 'completed', 'Una venta finalizada se cancela; no vuelve a borrador.');
             }
@@ -39,6 +42,9 @@ class SaleService
             $location = $data['warehouse_location_id'] ? InventoryData::get('inventory_locations', $data['warehouse_location_id']) : null;
             if ($location) {
                 app(InventoryLocationService::class)->assertStorage($location);
+            }
+            if ($allowUnrecordedStock) {
+                InventoryData::assert($id === null && $location && app(\App\Services\AuthorizationScopes\WarehouseScope::class)->saleLocation(\App\Models\User::findOrFail($actor), $location->id), 'La venta sin saldo registrado requiere un punto de venta autorizado.');
             }
             $ids = collect($data['items'])->pluck('product_id');
             if ($id) {
@@ -48,16 +54,17 @@ class SaleService
             if ($old?->status === 'completed') {
                 $this->restore($id, $actor, 'Corrección de venta #'.$id);
             }
-            $subtotal = round(collect($data['items'])->sum(fn ($item) => round($item['quantity'] * $item['unit_price'], 2)), 2);
-            $discount = (float) ($data['discount'] ?? 0);
+            $subtotal = (int) collect($data['items'])->sum(fn ($item) => $this->lineCents($item));
+            $discount = Fixed::parse($this->decimal($data['discount'] ?? 0));
             InventoryData::assert($discount <= $subtotal, 'El descuento no puede superar el subtotal.');
             $values = collect($data)->except('items')->all();
             $values['client_email'] = $values['client_email'] ?? '';
             $values['client_phone'] = $values['client_phone'] ?? '';
-            $values['discount'] = $discount;
-            $values['tax'] = $data['tax'] ?? 0;
-            $values['subtotal'] = $subtotal;
-            $values['total'] = round($subtotal - $discount + $values['tax'], 2);
+            $tax = Fixed::parse($this->decimal($data['tax'] ?? 0));
+            $values['discount'] = Fixed::money($discount);
+            $values['tax'] = Fixed::money($tax);
+            $values['subtotal'] = Fixed::money($subtotal);
+            $values['total'] = Fixed::money($subtotal - $discount + $tax);
             $values['uses_operational_inventory'] = true;
             if ($id) {
                 InventoryData::update('sales', $id, $values);
@@ -65,14 +72,36 @@ class SaleService
             } else {
                 $id = InventoryData::insert('sales', $values + ['created_by' => $actor]);
             }
+            $presentationsReady = \Illuminate\Support\Facades\Schema::hasTable('pos_open_stock');
             foreach (collect($data['items'])->sortBy('product_id') as $item) {
+                if (! $presentationsReady) {
+                    unset($item['price_tier']);
+                }
                 $product = $products[$item['product_id']];
                 InventoryData::assert((bool) $product->active && (bool) $product->is_sellable, 'El artículo '.$product->display_name.' no está disponible para venta.');
-                InventoryData::insert('operational_sale_items', ['sale_id' => $id, 'product_name' => $product->display_name, 'unit' => $product->unit, 'subtotal' => round($item['quantity'] * $item['unit_price'], 2), ...$item]);
+                $offer = $allowUnrecordedStock && $presentationsReady ? app(\App\Services\Products\ProductPresentationCatalog::class)->offer($product,isset($item['presentation_id'])?(int)$item['presentation_id']:null,$item['price_tier']??'unit') : null;
+                $snapshot = $offer ? ['price_tier' => $offer['key'], 'presentation_label' => $offer['presentation'], 'presentation_units' => $offer['units'], 'inventory_pack_size' => max(1, (int) $product->inventory_pack_size), 'opens_package' => (bool) $product->tracks_inventory && (int) $product->inventory_pack_size > 1 && $offer['units'] % $product->inventory_pack_size !== 0] : [];
+                $saleItemId = InventoryData::insert('operational_sale_items', ['sale_id' => $id, 'product_name' => $product->display_name, 'unit' => $offer ? $offer['label'] : $product->unit, 'subtotal' => Fixed::money($this->lineCents($item)), ...$item, ...$snapshot]);
                 if ($data['status'] === 'completed' && $product->tracks_inventory) {
-                    $stock = app(InventoryAvailabilityService::class)->stock($product, $location->id);
-                    InventoryData::assert($item['quantity'] <= $stock['available_stock'], 'Existencias disponibles insuficientes para '.$product->display_name.'.', 'INVENTORY_STOCK_INSUFFICIENT');
-                    app(InventoryMovementService::class)->record($product->id, (float) $item['quantity'], $location->id, null, 'sale', $actor, 'Venta #'.$id, 'sale', $id, 'Venta #'.$id);
+                    $cashier = app(\App\Services\AuthorizationScopes\WarehouseScope::class)->saleLocation(\App\Models\User::findOrFail($actor), $location->id);
+                    $stock = app(InventoryAvailabilityService::class)->stock($product, $location->id, context: app(InventoryAvailabilityService::class)->context($location->id, null, null, [$product->id], ! $cashier));
+                    if ($offer) {
+                        app(\App\Services\Cashier\ProductPresentationService::class)->fulfill($product, $location->id, $id, $saleItemId, (float) $item['quantity'], $offer, (float) $stock['available_stock'], $actor);
+
+                        continue;
+                    }
+                    if (! $allowUnrecordedStock) {
+                        InventoryData::assert($item['quantity'] <= $stock['available_stock'], 'Existencias disponibles insuficientes para '.$product->display_name.'.', 'INVENTORY_STOCK_INSUFFICIENT');
+                    }
+                    $deduct = round(min((float) $item['quantity'], (float) $stock['available_stock']), 3);
+                    if ($deduct > 0) {
+                        app(InventoryMovementService::class)->record($product->id, $deduct, $location->id, null, 'sale', $actor, 'Venta #'.$id, 'sale', $id, 'Venta #'.$id);
+                    }
+                    $pending = round((float) $item['quantity'] - $deduct, 3);
+                    if ($pending > 0) {
+                        $pendingId = InventoryData::insert('sale_stock_reconciliations', ['sale_item_id' => $saleItemId, 'product_id' => $product->id, 'location_id' => $location->id, 'quantity' => $pending, 'status' => 'pending']);
+                        app(AuditService::class)->record($actor, 'sale_stock_pending', 'sale_stock_reconciliation', $pendingId, ['sale_id' => $id, 'product_id' => $product->id, 'location_id' => $location->id, 'quantity' => $pending]);
+                    }
                 }
             }
             app(AuditService::class)->record($actor, $old ? 'sale_updated' : 'sale_created', 'sale', $id, $values, $old ? (array) $old : []);
@@ -81,20 +110,51 @@ class SaleService
         });
     }
 
+    // Existing legacy endpoints accept numeric JSON; all calculations use scaled integers.
+    private function decimal(mixed $value, int $scale = 2): string
+    {
+        return is_float($value) ? number_format($value, $scale, '.', '') : (string) $value;
+    }
+
+    private function lineCents(array $item): int
+    {
+        return Fixed::line(Fixed::parse($this->decimal($item['quantity'], 3), 3), Fixed::parse($this->decimal($item['unit_price'])));
+    }
+
     private function restore(int $id, int $actor, string $reason): void
     {
         $movements = DB::table('inventory_movements')->where('source_type', 'sale')->where('source_id', $id)->where('movement_type', 'sale')->orderBy('product_id')->get();
         foreach ($movements as $movement) {
             if (! DB::table('inventory_movements')->where('source_type', 'movement_correction')->where('source_id', $movement->id)->exists()) {
-                app(InventoryMovementService::class)->reverse($movement->id, $actor, $reason);
+                app(InventoryMovementService::class)->reverse($movement->id, $actor, $reason, true);
             }
         }
+        $sale = InventoryData::get('sales', $id);
+        $presentationsReady = \Illuminate\Support\Facades\Schema::hasTable('pos_open_stock');
+        foreach (($presentationsReady ? DB::table('operational_sale_items')->where('sale_id', $id)->where('opens_package', true)->get() : []) as $looseItem) {
+            app(\App\Services\Cashier\ProductPresentationService::class)->returnLoose($looseItem, $sale->warehouse_location_id, $actor);
+        }
+        foreach (DB::table('sale_stock_reconciliations')->whereIn('sale_item_id', DB::table('operational_sale_items')->where('sale_id', $id)->select('id'))->where('status', '!=', 'cancelled')->orderBy('product_id')->lockForUpdate()->get() as $pending) {
+            $opened = $presentationsReady && DB::table('operational_sale_items')->where('id', $pending->sale_item_id)->value('opens_package');
+            if ($opened) {
+                continue;
+            } // Opening remains consumed; cancellation returns loose units, never sealed packs.
+            if ($pending->status === 'reconciled') {
+                app(InventoryMovementService::class)->record($pending->product_id, (float) $pending->quantity, null, $pending->location_id, 'correction', $actor, $reason.' · devolución posterior al conteo físico', 'sale_pending_return', $pending->id);
+            }
+            InventoryData::update('sale_stock_reconciliations', $pending->id, ['status' => 'cancelled']);
+        }
+
     }
 
-    public function cancel(int $id, int $actor): array
+    public function cancel(int $id, int $actor, ?int $cancellationRequest = null): array
     {
-        return DB::transaction(function () use ($id, $actor) {
+        return app(InventoryTransaction::class)->run(function () use ($id, $actor, $cancellationRequest) {
             $sale = InventoryData::get('sales', $id, true);
+            if (DB::table('cashier_receipts')->where('sale_id', $id)->exists()) {
+                $approval = $cancellationRequest ? DB::table('sale_cancellation_requests')->where('id', $cancellationRequest)->where('sale_id', $id)->lockForUpdate()->first() : null;
+                InventoryData::assert($approval && $approval->status === 'approved' && $approval->reviewed_by === $actor && $approval->requested_by !== $actor && $sale->created_by !== $actor, 'La venta de caja requiere una solicitud y autorización independiente.');
+            }
             InventoryData::assert((bool) $sale->uses_operational_inventory, 'La venta anterior requiere conciliación manual.');
             if ($sale->status === 'cancelled') {
                 return $this->show($id);
@@ -113,6 +173,6 @@ class SaleService
 
     public function show(int $id): array
     {
-        return ['sale' => (array) InventoryData::get('sales', $id), 'items' => DB::table('operational_sale_items')->where('sale_id', $id)->orderBy('id')->get()->toArray()];
+        return ['sale' => (array) InventoryData::get('sales', $id), 'stock_reconciliation' => DB::table('sale_stock_reconciliations')->whereIn('sale_item_id', DB::table('operational_sale_items')->where('sale_id', $id)->select('id'))->get()->toArray(), 'items' => DB::table('operational_sale_items')->where('sale_id', $id)->orderBy('id')->get()->toArray()];
     }
 }

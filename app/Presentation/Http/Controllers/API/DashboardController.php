@@ -13,6 +13,7 @@ class DashboardController extends Controller {
         
         $resource = DashboardResource::collection($dashboardUseCase());
 
+        if(!app(\App\Services\Inventory\InventoryAccess::class)->allows(auth()->user(),'events.view')) return response()->json(['data'=>app(\App\Services\AuthorizationScopes\EventResourceAccess::class)->operational($resource->resolve(request()))]);
         return $resource;
     }
 }

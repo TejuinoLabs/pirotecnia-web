@@ -19,6 +19,8 @@ class AdminMediaController extends Controller
 
     public function download(string $media)
     {
+        $viewer=\App\Models\User::find(request()->integer('viewer_id'));
+        abort_unless($viewer && $viewer->status==='active' && hash_equals(app(AdminMediaService::class)->grantFingerprint($viewer),(string)request('grants')),403);
         $row = DB::table('admin_media')->where('id', $media)->first();
         abort_unless($row && Storage::disk('local')->exists($row->path), 404);
 

@@ -17,6 +17,12 @@ use Livewire\Component;
 
 class EventForm extends Component
 {
+    public function boot(): void
+    {
+        abort_unless(auth()->check(), 403);
+        app(\App\Services\Inventory\InventoryAccess::class)->authorize(auth()->user(), 'events.manage');
+    }
+
     public $event;
 
     public $packages;
@@ -123,7 +129,7 @@ class EventForm extends Component
         ];
 
         foreach ($this->selectedEmployeeIds() as $employeeId) {
-            $rules['employeeSalaries.' . $employeeId] = 'nullable|numeric|min:0|max:9999999999.99|decimal:0,2';
+            $rules['employeeSalaries.'.$employeeId] = 'nullable|numeric|min:0|max:9999999999.99|decimal:0,2';
         }
 
         if ($this->packageMode === 'registered') {
@@ -549,7 +555,23 @@ class EventForm extends Component
 
     private function saveEvent(): Event
     {
-        $event = $this->isEditMode ? Event::find($this->event->id) : new Event;
+        $event = $this->isEditMode ? Event::findOrFail($this->event->id) : new Event;
+        $access = app(\App\Services\Inventory\InventoryAccess::class);
+        $access->authorize(auth()->user(), 'events.manage');
+        if (! $access->allows(auth()->user(), 'events.financial.manage')) {
+            abort_unless((float) $this->parse_user_amount((string) $this->deposit) === (float) ($event->advance ?? 0), 403, 'El anticipo requiere autorización financiera.');
+        }
+        if ($event->exists) {
+            app(\App\Services\AuthorizationScopes\WarehouseScope::class)->event(auth()->user(), $event->id);
+            \App\Services\Inventory\InventoryData::activeEvent($event->id);
+            app(\App\Services\Admin\AdminEventService::class)->assertEditable($event->id);
+            $before = $event->employees()->pluck('employees.id')->map(fn ($id) => (int) $id)->sort()->values()->all();
+            $after = collect($this->selectedEmployeeIds())->map(fn ($id) => (int) $id)->sort()->values()->all();
+            \App\Services\Inventory\InventoryData::assert($before === $after || ! app(\App\Services\Mobile\MobileMaterialsService::class)->hasPendingCustody($event->id), 'Concilia la custodia antes de cambiar al personal asignado.');
+            if ($event->inventory_automation) {
+                app(\App\Services\Inventory\InventorySupplyService::class)->invalidate($event->id, auth()->id(), 'Se actualizó el contrato del evento.');
+            }
+        }
         $addEmployee = false;
         $selectedPackageIds = $this->selectedPackageIds();
         $selectedEmployeeIds = $this->selectedEmployeeIds();
@@ -683,6 +705,7 @@ class EventForm extends Component
 
     public function save()
     {
+        app(\App\Services\Inventory\InventoryAccess::class)->authorize(auth()->user(), 'events.manage');
         $this->validate();
         $this->processDiscount();
 
@@ -693,7 +716,7 @@ class EventForm extends Component
         // Coverage is advisory; a contract does not require physical stock now.
         $this->validateStock();
 
-        $event = \Illuminate\Support\Facades\DB::transaction(function () {
+        $event = app(\App\Services\Inventory\InventoryTransaction::class)->run(function () {
             $event = $this->saveEvent();
             $this->saveProductsInEvent($event);
             $this->syncEventEquipments($event);
@@ -707,9 +730,10 @@ class EventForm extends Component
 
     private function snapshotOperationalRequirements(Event $event): void
     {
-        if (auth()->id() && ! $event->products()->wherePivot('check_almacen', true)->exists()
-            && ! $event->equipments()->wherePivot('check_almacen', true)->exists()) {
-            app(\App\Services\Inventory\EventRequirementService::class)->snapshot($event, auth()->id());
+        if (auth()->id() && ($event->inventory_automation || (! $event->products()->wherePivot('check_almacen', true)->exists()
+            && ! $event->equipments()->wherePivot('check_almacen', true)->exists()))) {
+            app(\App\Services\Inventory\EventRequirementService::class)->reconcile($event, auth()->id());
+            app(\App\Services\Inventory\InventorySupplyService::class)->synchronize($event, auth()->id());
             app(\App\Services\Inventory\EventCoverageService::class)->coverage($event->id);
         }
     }
@@ -737,6 +761,7 @@ class EventForm extends Component
 
     public function saveAndContinue()
     {
+        app(\App\Services\Inventory\InventoryAccess::class)->authorize(auth()->user(), 'events.manage');
         $this->validate();
         $this->processDiscount();
 
@@ -744,7 +769,7 @@ class EventForm extends Component
             return null;
         }
 
-        $event = \Illuminate\Support\Facades\DB::transaction(function () {
+        $event = app(\App\Services\Inventory\InventoryTransaction::class)->run(function () {
             $event = $this->saveEvent();
             $this->saveProductsInEvent($event);
             $this->syncEventEquipments($event);
@@ -1113,18 +1138,8 @@ class EventForm extends Component
 
                 if ($productId > 0) {
                     if (! $inventory->products()->where('products.id', $productId)->exists()) {
-                        $location = \Illuminate\Support\Facades\DB::table('inventory_locations')->where('legacy_inventory_id', $inventory->id)->whereNotNull('adopted_at')->first();
-                        if ($location) {
-                            // New contracts add demand; inventory must come from a receipt or authorized adjustment.
-                            $inventory->products()->attach($productId, ['quantity' => 0, 'price' => $this->parseNumberInput($row['inventory_price'] ?? 0)]);
-                        } else {
-                            $inventory->products()->attach($productId, [
-                                'quantity' => max($this->parseNumberInput($row['inventory_quantity'] ?? 0), (float) $quantity),
-                                'price' => $this->parseNumberInput($row['inventory_price'] ?? 0),
-                                'check_employee' => false,
-                                'check_almacen' => false,
-                            ]);
-                        }
+                        // Contracts create demand; only a counted receipt creates physical stock.
+                        $inventory->products()->attach($productId, ['quantity' => 0, 'price' => $this->parseNumberInput($row['inventory_price'] ?? 0)]);
                     }
 
                     return $row;
@@ -1147,10 +1162,7 @@ class EventForm extends Component
                     'shape' => null,
                 ]);
 
-                $inventoryQuantity = max($this->parseNumberInput($row['inventory_quantity'] ?? 0), (float) $quantity);
-                if (\Illuminate\Support\Facades\DB::table('inventory_locations')->where('legacy_inventory_id', $inventory->id)->whereNotNull('adopted_at')->exists()) {
-                    $inventoryQuantity = 0;
-                }
+                $inventoryQuantity = 0;
                 $inventoryPrice = $this->parseNumberInput($row['inventory_price'] ?? 0);
 
                 $inventory->products()->attach($product->id, [

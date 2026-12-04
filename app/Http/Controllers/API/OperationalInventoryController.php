@@ -35,6 +35,9 @@ class OperationalInventoryController extends Controller
 
         return Product::query()->when($request->filled('category_id'), fn ($q) => $q->where('category_id', $request->integer('category_id')))->orderBy('id')->paginate(15)->withQueryString()->through(function ($product) {
             $data = $product->toArray();
+            if (auth()->user() && ! app(\App\Services\Inventory\InventoryAccess::class)->allows(auth()->user(), 'products.manage') && ! app(\App\Services\Inventory\InventoryAccess::class)->allows(auth()->user(), 'finance.reports.view') && ! app(\App\Services\Inventory\InventoryAccess::class)->allows(auth()->user(), 'purchases.view')) {
+                unset($data['purchase_cost'],$data['purchase_price'],$data['cost']);
+            }
             $data['image_url'] = app(\App\Services\Admin\AdminMediaService::class)->present($product->image_url);
 
             return $data;
@@ -43,6 +46,8 @@ class OperationalInventoryController extends Controller
 
     public function dashboard()
     {
+        abort_if(app(\App\Services\AuthorizationScopes\WarehouseScope::class)->restricted(request()->user()), 403, 'Consulta las existencias de tu almacén asignado.');
+
         return app(\App\Services\Inventory\InventoryDashboardAggregates::class)->summary();
     }
 
@@ -63,76 +68,20 @@ class OperationalInventoryController extends Controller
 
     public function inventory(Request $request)
     {
-        $data = $request->validate(['inventory_area' => ['nullable', 'in:polvorin,stand,raw_material'], 'location_id' => ['nullable', 'integer', 'exists:inventory_locations,id'], 'category_id' => ['nullable', 'integer', 'exists:categories,id']]);
-        $products = Product::when(isset($data['category_id']), fn ($q) => $q->where('category_id', $data['category_id']))->paginate(15)->withQueryString();
-        $area = $data['inventory_area'] ?? null;
-        if ($area && isset($data['location_id'])) {
-            $location = InventoryData::get('inventory_locations', $data['location_id']);
-            InventoryData::assert(app(\App\Services\Inventory\InventoryLocationService::class)->area($location) === $area, 'La ubicación no pertenece al área seleccionada.');
-        }
-        $demand = app(\App\Services\Inventory\InventoryDemandService::class)->project($data['location_id'] ?? null);
-        if ($area === 'stand') {
-            $demand = [];
-        } elseif ($area && ! isset($data['location_id'])) {
-            $demand = [];
-            foreach (DB::table('inventory_locations')->where('inventory_area', $area)->where('active', true)->where('type', 'warehouse')->pluck('id') as $location) {
-                foreach (app(\App\Services\Inventory\InventoryDemandService::class)->project($location) as $product => $quantity) {
-                    $demand[$product] = ($demand[$product] ?? 0) + $quantity;
-                }
-            }
-        }
-        $catalog = $products->getCollection();
-        app(ProductMatcherService::class)->loadAttributes($catalog);
-        $context = app(InventoryAvailabilityService::class)->context($data['location_id'] ?? null, null, $area, $catalog->pluck('id'));
-        $products->setCollection($catalog->map(fn ($p) => $p->attributesToArray() + app(InventoryAvailabilityService::class)->stock($p, $data['location_id'] ?? null, null, null, $demand, $area, $context)));
-
-        return $products;
+        return app(\App\Services\Inventory\InventoryStockService::class)->page($request->user(), $request->all());
     }
 
     public function movements(Request $request)
     {
-        $data = $request->validate(['product_id' => ['nullable', 'integer'], 'category_id' => ['nullable', 'integer'], 'location_id' => ['nullable', 'integer'], 'movement_type' => ['nullable', Rule::in(InventoryMovementService::TYPES)], 'date_from' => ['nullable', 'date'], 'date_to' => ['nullable', 'date'], 'event_id' => ['nullable', 'integer'], 'purchase_id' => ['nullable', 'integer'], 'created_by' => ['nullable', 'integer']]);
-        $query = DB::table('inventory_movements')->join('products', 'products.id', '=', 'product_id')->leftJoin('inventory_locations as origin', 'origin.id', '=', 'from_location_id')->leftJoin('inventory_locations as destination', 'destination.id', '=', 'to_location_id')->join('users', 'users.id', '=', 'created_by');
-        foreach (['product_id', 'movement_type', 'created_by'] as $field) {
-            if (isset($data[$field])) {
-                $query->where('inventory_movements.'.$field, $data[$field]);
-            }
-        }
-        if (isset($data['category_id'])) {
-            $query->where('products.category_id', $data['category_id']);
-        }
-        if (isset($data['location_id'])) {
-            $query->where(fn ($q) => $q->where('from_location_id', $data['location_id'])->orWhere('to_location_id', $data['location_id']));
-        }
-        if (isset($data['date_from'])) {
-            $query->where('occurred_at', '>=', $data['date_from'].' 00:00:00');
-        }
-        if (isset($data['date_to'])) {
-            $query->where('occurred_at', '<', \Carbon\CarbonImmutable::parse($data['date_to'])->addDay()->startOfDay()->toDateTimeString());
-        }
-        if (isset($data['event_id'])) {
-            $query->where(fn ($q) => $q->where(fn ($q) => $q->where('source_type', 'event_dispatch')->whereIn('source_id', DB::table('event_dispatches')->where('event_id', $data['event_id'])->select('id')))->orWhere(fn ($q) => $q->where('source_type', 'event_return')->whereIn('source_id', DB::table('event_returns')->where('event_id', $data['event_id'])->select('id'))));
-        }
-        if (isset($data['purchase_id'])) {
-            $query->where('source_type', 'purchase_receipt')->whereIn('source_id', DB::table('purchase_receipts')->where('purchase_id', $data['purchase_id'])->select('id'));
-        }
-        $query->select('inventory_movements.*', 'products.name as product_name', 'products.caliber as product_caliber', 'origin.name as origin', 'destination.name as destination', 'users.name as actor');
-        // Running balance reconstructed from the entire ledger, not just filtered rows.
-        $location = isset($data['location_id']) ? (int) $data['location_id'] : null;
-        $case = $location ? '(CASE WHEN ledger.to_location_id = ? THEN ledger.quantity ELSE 0 END - CASE WHEN ledger.from_location_id = ? THEN ledger.quantity ELSE 0 END)' : '(CASE WHEN ledger.to_location_id IS NOT NULL THEN ledger.quantity ELSE 0 END - CASE WHEN ledger.from_location_id IS NOT NULL THEN ledger.quantity ELSE 0 END)';
-        $query->selectRaw('(SELECT COALESCE(SUM('.$case.'), 0) FROM inventory_movements ledger WHERE ledger.product_id = inventory_movements.product_id AND ledger.id <= inventory_movements.id) as balance', $location ? [$location, $location] : []);
+        $ledger = app(\App\Services\Inventory\InventoryLedgerService::class);
 
-        return $query->orderByDesc('inventory_movements.id')->paginate(15)->withQueryString()->through(function ($movement) {
-            $movement->product_name = (new Product(['name' => $movement->product_name, 'caliber' => $movement->product_caliber]))->display_name;
-            unset($movement->product_caliber);
-
-            return $movement;
-        });
+        return $ledger->query($request->user(), $request->all())->orderByDesc('inventory_movements.id')->paginate(15)->withQueryString()->through(fn ($m) => $ledger->present($m));
     }
 
     public function balance(Request $request, int $product)
     {
         $data = $request->validate(['location_id' => ['required', 'integer', 'exists:inventory_locations,id']]);
+        app(\App\Services\AuthorizationScopes\WarehouseScope::class)->assert($request->user(), (int) $data['location_id']);
         $row = Product::findOrFail($product);
 
         return ['product_id' => $row->id, 'location_id' => (int) $data['location_id'], 'quantity' => (float) (DB::table('inventory_balances')->where('product_id', $product)->where('location_id', $data['location_id'])->value('quantity') ?? 0)];
@@ -140,7 +89,7 @@ class OperationalInventoryController extends Controller
 
     public function count(Request $request)
     {
-        $data = $request->validate(['product_id' => ['required', 'integer', 'exists:products,id'], 'location_id' => ['required', 'integer', 'exists:inventory_locations,id'], 'quantity' => ['required', 'numeric', 'min:0', 'decimal:0,3'], 'expected_quantity' => ['required', 'numeric', 'min:0', 'decimal:0,3'], 'purpose' => ['required', 'in:initial,correction'], 'notes' => ['required', 'string', 'max:2000']]);
+        $data = $request->validate(['product_id' => ['required', 'integer', 'exists:products,id'], 'location_id' => ['required', 'integer', 'exists:inventory_locations,id'], 'quantity' => ['required', 'numeric', 'min:0', 'decimal:0,3'], 'loose_quantity'=>['nullable','numeric','min:0','decimal:0,3'], 'expected_quantity' => ['required', 'numeric', 'min:0', 'decimal:0,3'], 'purpose' => ['required', 'in:initial,correction'], 'notes' => ['required', 'string', 'max:2000']]);
 
         return $this->idempotent($request, 'inventory:count', $data, fn () => app(InventoryMovementService::class)->count($data, $request->user()->id));
     }
@@ -148,7 +97,7 @@ class OperationalInventoryController extends Controller
     public function adjustment(Request $request)
     {
         $data = $request->validate(['product_id' => ['required', 'integer', 'exists:products,id'], 'location_id' => ['required', 'integer', 'exists:inventory_locations,id'], 'quantity' => ['required', 'numeric', 'gt:0', 'decimal:0,3'], 'direction' => ['required', 'in:in,out'], 'notes' => ['required', 'string', 'max:2000']]);
-        $id = DB::transaction(function () use ($data, $request) {
+        $id = app(\App\Services\Inventory\InventoryTransaction::class)->run(function () use ($data, $request) {
             $product = Product::whereKey($data['product_id'])->lockForUpdate()->firstOrFail();
             if ($data['direction'] === 'out') {
                 $stock = app(InventoryAvailabilityService::class)->stock($product, $data['location_id']);
@@ -256,7 +205,7 @@ class OperationalInventoryController extends Controller
     {
         $data = $request->validate(['name' => [$package ? 'sometimes' : 'required', 'string', 'max:255'], 'description' => ['nullable', 'string'], 'price' => [$package ? 'sometimes' : 'required', 'numeric', 'min:0'], 'duration' => [$package ? 'sometimes' : 'required', 'string'], 'event_type_id' => ['nullable', 'integer', 'exists:event_types,id'], 'experience_level_id' => ['nullable', 'integer', 'exists:experience_levels,id']]);
 
-        return DB::transaction(function () use ($data, $package, $request) {
+        return app(\App\Services\Inventory\InventoryTransaction::class)->run(function () use ($data, $package, $request) {
             $model = $package ? Package::findOrFail($package) : new Package;
             $model->fill($data + ['description' => ''])->save();
             app(AuditService::class)->record($request->user()->id, 'package_saved', 'package', $model->id, $data);
@@ -280,7 +229,7 @@ class OperationalInventoryController extends Controller
         $data['date'] = \Carbon\CarbonImmutable::parse($data['date'], config('mobile.event_timezone'))->toDateString();
         $data['event_date'] = \Carbon\CarbonImmutable::parse($data['event_date'], config('mobile.event_timezone'))->setTimezone(config('mobile.event_timezone'))->toDateTimeString();
 
-        return DB::transaction(function () use ($data, $request) {
+        return app(\App\Services\Inventory\InventoryTransaction::class)->run(function () use ($data, $request) {
             $quantity = $data['package_quantity'] ?? 1;
             unset($data['package_quantity']);
             $event = Event::create($data);
@@ -293,7 +242,7 @@ class OperationalInventoryController extends Controller
             foreach ($package->equipments as $equipment) {
                 $event->equipments()->attach($equipment->id, ['quantity' => $equipment->pivot->quantity * $quantity]);
             }
-            app(EventRequirementService::class)->snapshot($event, $request->user()->id);
+            app(\App\Services\Inventory\InventorySupplyService::class)->synchronize($event, $request->user()->id);
 
             return response()->json(['event' => $event->fresh()->toArray(), 'coverage' => app(EventCoverageService::class)->coverage($event->id)], 201);
         });
@@ -336,7 +285,23 @@ class OperationalInventoryController extends Controller
 
     public function preparations()
     {
-        return DB::table('events')->whereNotIn('logistics_status', ['closed'])->orderBy('event_date')->paginate(15)->withQueryString();
+        $scope = app(\App\Services\AuthorizationScopes\WarehouseScope::class);
+        $actor = request()->user();
+        $query = DB::table('events')->whereNotIn('logistics_status', ['closed']);
+        if ($scope->restricted($actor)) {
+            $ids = $scope->ids($actor);
+            $default = (int) DB::table('inventory_locations')->where('active', true)->where('type', 'warehouse')->min('id');
+            $query->where(fn ($q) => $q->whereIn('inventory_location_id', $ids)->when(in_array($default, $ids, true), fn ($q) => $q->orWhereNull('inventory_location_id'))->orWhereIn('id', DB::table('requirement_allocations as a')->join('event_requirements as r', 'r.id', '=', 'a.event_requirement_id')->whereIn('a.warehouse_location_id', $ids)->select('r.event_id')));
+        }
+        $page = $query->orderBy('event_date')->paginate(15)->withQueryString();
+        $supplies = app(\App\Services\Inventory\InventorySupplyService::class)->events($page->pluck('id')->all(), false, false);
+
+        return $page->through(function ($event) use ($actor, $supplies) {
+            $row = app(InventoryAccess::class)->allows($actor, 'events.financial.manage') ? (array) $event : app(\App\Services\AuthorizationScopes\EventResourceAccess::class)->operational($event);
+            $row['inventory_supply'] = $supplies[$event->id];
+
+            return $row;
+        });
     }
 
     public function preparation(int $event)
@@ -346,19 +311,19 @@ class OperationalInventoryController extends Controller
 
     public function startPreparation(Request $request, int $event)
     {
-        return app(EventPreparationService::class)->transition($event, false, $request->user()->id);
+        return $this->idempotent($request, 'event:'.$event.':preparation:start', [], fn () => app(EventPreparationService::class)->transition($event, false, $request->user()->id));
     }
 
     public function completePreparation(Request $request, int $event)
     {
-        return app(EventPreparationService::class)->transition($event, true, $request->user()->id);
+        return $this->idempotent($request, 'event:'.$event.':preparation:complete', [], fn () => app(EventPreparationService::class)->transition($event, true, $request->user()->id));
     }
 
     public function createPicking(Request $request, int $event)
     {
         $data = $request->validate(['warehouse_location_id' => ['required', 'integer', 'exists:inventory_locations,id']]);
 
-        return app(EventPickingService::class)->create($event, $data['warehouse_location_id'], $request->user()->id);
+        return $this->idempotent($request, 'event:'.$event.':picking:create', $data, fn () => app(EventPickingService::class)->create($event, $data['warehouse_location_id'], $request->user()->id));
     }
 
     public function picking(int $event, int $picking)
@@ -370,12 +335,12 @@ class OperationalInventoryController extends Controller
     {
         $data = $request->validate(['quantity_picked' => ['required', 'numeric', 'gt:0', 'decimal:0,3']]);
 
-        return app(EventPickingService::class)->confirm($event, $picking, $item, (float) $data['quantity_picked'], $request->user()->id);
+        return $this->idempotent($request, 'event:'.$event.':picking:'.$picking.':item:'.$item, $data, fn () => app(EventPickingService::class)->confirm($event, $picking, $item, (float) $data['quantity_picked'], $request->user()->id));
     }
 
     public function completePicking(Request $request, int $event, int $picking)
     {
-        return app(EventPickingService::class)->complete($event, $picking, $request->user()->id);
+        return $this->idempotent($request, 'event:'.$event.':picking:'.$picking.':complete', [], fn () => app(EventPickingService::class)->complete($event, $picking, $request->user()->id));
     }
 
     public function dispatches(int $event)
@@ -389,7 +354,7 @@ class OperationalInventoryController extends Controller
     {
         $data = $request->validate(['picking_id' => ['required', 'integer', 'exists:event_pickings,id'], 'technician_id' => ['required', 'integer', 'exists:users,id'], 'notes' => ['nullable', 'string', 'max:2000']]);
 
-        return app(EventDispatchService::class)->create($event, $data, $request->user()->id);
+        return $this->idempotent($request, 'event:'.$event.':dispatch:create', $data, fn () => app(EventDispatchService::class)->create($event, $data, $request->user()->id));
     }
 
     public function dispatch(int $dispatch)

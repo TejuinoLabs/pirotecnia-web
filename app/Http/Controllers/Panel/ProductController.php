@@ -3,14 +3,12 @@
 namespace App\Http\Controllers\Panel;
 
 use App\Http\Controllers\Controller;
-use App\Imports\ProductsImport;
 use App\Models\Event;
 use App\Models\Inventory;
 use App\Models\Product;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
-use Maatwebsite\Excel\Facades\Excel;
 
 class ProductController extends Controller
 {
@@ -239,21 +237,12 @@ class ProductController extends Controller
 
     public function import()
     {
-        return view('panel.settings.products.import');
+        return app(\App\Http\Controllers\API\ProductCsvController::class)->page(request());
     }
 
     public function importSubmit(Request $request)
     {
-        $request->validate([
-            'file' => 'required',
-        ]);
-
-        $file = $request->file('file');
-        $path = $file->storeAs('public/uploads', 'updatedProducts.xlsx');
-        $fullPath = storage_path('app/'.$path);
-        Excel::import(new ProductsImport, $fullPath);
-
-        return redirect()->route('settings.products.index');
+        return app(\App\Http\Controllers\API\ProductCsvController::class)->preview($request);
     }
 
     public function catalogo()

@@ -23,6 +23,9 @@ class EventEmployeeSalaryTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $role = \App\Models\Role::firstOrCreate(['name'=>'admin']);
+        $this->actingAs(\App\Models\User::factory()->create(['role_id'=>$role->id,'phone'=>'3120000011']));
+
         Queue::fake();
         $this->typeId = DB::table('event_types')->insertGetId(['name' => 'Especial', 'description' => 'Evento especial']);
         $this->package = Package::create(['name' => 'Show', 'description' => 'Show especial', 'price' => 1000]);

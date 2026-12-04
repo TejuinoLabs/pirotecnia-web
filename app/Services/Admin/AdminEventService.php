@@ -18,19 +18,18 @@ class AdminEventService
     {
         $model = Event::with(['packages', 'employees'])->findOrFail($id);
         $data = $model->toArray();
+        $data['inventory_supply'] = app(\App\Services\Inventory\InventorySupplyService::class)->event($id);
         $data['employees'] = $model->employees->map(fn ($row) => app(AdminEmployeeService::class)->show($row->id))->all();
 
         return $data;
     }
 
-    private function assertEditable(int $event): void
+    public function assertEditable(int $event): void
     {
-        MobileContract::conflict(! DB::table('event_dispatches')->where('event_id', $event)->exists()
-            && ! DB::table('event_pickings')->where('event_id', $event)->exists()
-            && ! DB::table('mobile_step_records')->where('event_id', $event)->exists()
-            && ! DB::table('mobile_step_overrides')->where('event_id', $event)->exists()
-            && ! DB::table('requirement_allocations')->whereIn('event_requirement_id', DB::table('event_requirements')->where('event_id', $event)->select('id'))->exists(),
-            'El evento tiene asignaciones, preparación o evidencia operativa; no se puede cambiar su contrato.', 'EVENT_OPERATIONAL_CONFLICT');
+        $automatic = DB::table('events')->where('id', $event)->where('inventory_automation', true)->exists();
+        $history = DB::table('event_dispatches')->where('event_id', $event)->exists() || DB::table('event_pickings')->where('event_id', $event)->exists() || DB::table('requirement_allocations')->whereIn('event_requirement_id', DB::table('event_requirements')->where('event_id', $event)->select('id'))->exists();
+        MobileContract::conflict(! DB::table('mobile_step_records')->where('event_id', $event)->exists() && ! DB::table('mobile_step_overrides')->where('event_id', $event)->exists() && ($automatic || ! $history), 'El evento tiene evidencia técnica o logística histórica pendiente de conciliar; no se puede cambiar su contrato.', 'EVENT_OPERATIONAL_CONFLICT');
+
     }
 
     public function update(int $id, array $payload, int $actor): array
@@ -42,7 +41,7 @@ class AdminEventService
             $data['event_date'] = \Carbon\CarbonImmutable::parse($data['event_date'], config('mobile.event_timezone'))->setTimezone(config('mobile.event_timezone'))->toDateTimeString();
         }
 
-        return DB::transaction(function () use ($id, $data, $actor) {
+        return app(\App\Services\Inventory\InventoryTransaction::class)->run(function () use ($id, $data, $actor) {
             $event = Event::whereKey($id)->lockForUpdate()->firstOrFail();
             MobileContract::conflict(! in_array($event->status, ['closed', 'cancelled'], true), 'Reabre el evento antes de editarlo.', 'EVENT_STATE_CONFLICT');
             $contractChanged = collect($data)->only(['event_date', 'event_address', 'event_type_id', 'package_id'])->contains(fn ($value, $key) => (string) $value !== (string) $event->$key)
@@ -50,6 +49,9 @@ class AdminEventService
             $old = $this->show($id);
             if ($contractChanged) {
                 $this->assertEditable($id);
+                if ($event->inventory_automation) {
+                    app(\App\Services\Inventory\InventorySupplyService::class)->invalidate($id, $actor, 'Cambió el contrato del evento.');
+                }
             }
             if (isset($data['event_date'])) {
                 $assigned = $event->employees()->pluck('employees.id');
@@ -70,12 +72,8 @@ class AdminEventService
                 foreach ($package->equipments as $item) {
                     $event->equipments()->attach($item->id, ['quantity' => $item->pivot->quantity * $quantity]);
                 }
-                $ids = DB::table('event_requirements')->where('event_id', $id)->pluck('id');
-                DB::table('requirement_constraints')->where('owner_type', 'event_requirement')->whereIn('owner_id', $ids)->delete();
-                DB::table('inventory_reservations')->where('event_id', $id)->delete();
-                DB::table('inventory_alerts')->where('event_id', $id)->delete();
-                DB::table('event_requirements')->where('event_id', $id)->delete();
-                app(EventRequirementService::class)->snapshot($event, $actor);
+                app(EventRequirementService::class)->reconcile($event, $actor);
+                app(\App\Services\Inventory\InventorySupplyService::class)->synchronize($event, $actor);
             }
             if ($contractChanged) {
                 $protocol = DB::table('mobile_event_protocols')->where('event_id', $id)->first();
@@ -94,7 +92,7 @@ class AdminEventService
     {
         $data = Validator::make($payload, ['employee_ids' => ['present', 'array'], 'employee_ids.*' => ['integer', 'distinct', 'exists:employees,id']])->validate();
 
-        return DB::transaction(function () use ($id, $data, $actor) {
+        return app(\App\Services\Inventory\InventoryTransaction::class)->run(function () use ($id, $data, $actor) {
             $event = Event::whereKey($id)->lockForUpdate()->firstOrFail();
             MobileContract::conflict(! in_array($event->status, ['closed', 'cancelled'], true), 'El evento no admite asignaciones.', 'EVENT_STATE_CONFLICT');
             $selected = DB::table('employees')->whereIn('id', $data['employee_ids'])->orderBy('id')->lockForUpdate()->get();
@@ -121,7 +119,7 @@ class AdminEventService
 
     public function transition(int $id, string $action, string $reason, int $actor): array
     {
-        return DB::transaction(function () use ($id, $action, $reason, $actor) {
+        return app(\App\Services\Inventory\InventoryTransaction::class)->run(function () use ($id, $action, $reason, $actor) {
             $event = InventoryData::get('events', $id, true);
             $allowed = ['confirm' => ['pending'], 'close' => ['confirmed'], 'reopen' => ['closed', 'cancelled'], 'cancel' => ['pending', 'confirmed']];
             MobileContract::conflict(isset($allowed[$action]) && in_array($event->status, $allowed[$action], true), 'Transición de evento no permitida.', 'EVENT_STATE_CONFLICT');
@@ -138,6 +136,9 @@ class AdminEventService
                     'Falta conciliar materiales, incidencias o bitácora operativa.', 'EVENT_CLOSURE_BLOCKED');
             }
             if ($action === 'cancel') {
+                foreach (DB::table('requirement_allocations')->whereIn('event_requirement_id', DB::table('event_requirements')->where('event_id', $id)->select('id'))->whereIn('status', ['reserved', 'picked'])->get() as $a) {
+                    app(\App\Services\Inventory\InventoryTransaction::class)->stock($a->product_id, $a->warehouse_location_id, $actor);
+                }
                 MobileContract::conflict(! DB::table('event_dispatches')->where('event_id', $id)->whereIn('status', ['confirmed', 'received'])->exists(), 'Concilia las entregas antes de cancelar.', 'EVENT_HAS_DISPATCHES');
                 DB::table('requirement_allocations')->whereIn('event_requirement_id', DB::table('event_requirements')->where('event_id', $id)->select('id'))->whereIn('status', ['reserved', 'picked'])->update(['status' => 'cancelled', 'updated_at' => now()]);
                 DB::table('inventory_reservations')->where('event_id', $id)->update(['status' => 'cancelled', 'updated_at' => now()]);
@@ -158,6 +159,10 @@ class AdminEventService
                 'confirm', 'reopen' => 'confirmed', 'close' => 'closed', default => 'cancelled'
             };
             InventoryData::update('events', $id, ['status' => $status] + ($action === 'reopen' && $event->status === 'cancelled' ? ['logistics_status' => 'pending'] : []));
+            if (in_array($action, ['reopen', 'confirm'], true) && $event->inventory_automation) {
+                app(\App\Services\Inventory\InventorySupplyService::class)->synchronize(Event::findOrFail($id), $actor);
+            }
+            app(\App\Services\Inventory\InventoryAlertService::class)->event($id);
             app(DeparturePassService::class)->invalidate($id, $actor, 'Estado administrativo actualizado: '.$reason);
             app(AuditService::class)->record($actor, 'admin_event_'.$action, 'event', $id, ['reason' => $reason, 'status' => $status], ['status' => $event->status]);
 

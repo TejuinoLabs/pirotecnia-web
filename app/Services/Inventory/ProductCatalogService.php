@@ -12,10 +12,14 @@ class ProductCatalogService
     public function save(array $payload, int $actor, ?int $id = null): array
     {
         $data = Validator::make($payload, [
+            'catalog_name'=>['sometimes','string','max:255'],
             'name' => [$id ? 'sometimes' : 'required', 'string', 'max:255'],
             'sku' => ['nullable', 'string', 'max:255', Rule::unique('products', 'sku')->ignore($id)],
             'image_url' => ['nullable', 'url:http,https', 'max:4096'],
             'product_role_id' => [$id ? 'sometimes' : 'required', 'exists:product_roles,id'],
+            'inventory_pack_size' => ['sometimes', 'integer', 'min:1', 'max:1000000'], 'open_unit_name' => ['sometimes', 'string', 'max:100'],
+            ...collect(['package', 'wholesale_package', 'distributor'])->flatMap(fn ($key) => ['price_'.$key => ['nullable', 'numeric', 'min:0', 'max:999999999.99', 'decimal:0,2'], 'units_'.$key => ['nullable', 'integer', 'min:1', 'max:1000000']])->all(),
+            'sales_group' => ['sometimes', 'in:toy,event,unclassified'],
             'category_id' => ['nullable', 'exists:categories,id'], 'caliber' => ['nullable', 'string', 'max:100'], 'description' => ['nullable', 'string'],
             'legacy_equipment_id' => ['nullable', 'integer', 'exists:equipments,id', Rule::unique('products', 'legacy_equipment_id')->ignore($id)],
             'unit' => [$id ? 'sometimes' : 'required', 'string', 'max:100'],
@@ -29,9 +33,25 @@ class ProductCatalogService
         ])->validate();
 
         return DB::transaction(function () use ($data, $id, $actor) {
+            if (! \Illuminate\Support\Facades\Schema::hasTable('pos_open_stock')) {
+                $newFields = ['inventory_pack_size', 'open_unit_name', 'price_package', 'price_wholesale_package', 'price_distributor', 'units_package', 'units_wholesale_package', 'units_distributor'];
+                foreach ($newFields as $field) {
+                    InventoryData::assert(! array_key_exists($field, $data), 'Aplica primero la migración de precios y paquetes abiertos para configurar presentaciones.');
+                }
+            }
             app(\App\Services\Admin\AdminMediaService::class)->assertReference($data['image_url'] ?? null, 'image');
             $product = $id ? Product::whereKey($id)->lockForUpdate()->firstOrFail() : new Product;
             $old = $product->toArray();
+            if ($id && ((isset($data['inventory_pack_size']) && (int) $data['inventory_pack_size'] !== (int) $product->inventory_pack_size) || (isset($data['open_unit_name']) && $data['open_unit_name'] !== $product->open_unit_name))) {
+                InventoryData::assert(! DB::table('operational_sale_items')->where('product_id', $id)->where('opens_package', true)->exists() && ! DB::table('pos_open_stock')->where('product_id', $id)->where('quantity', '>', 0)->exists(), 'El producto ya tiene historial de paquetes abiertos. Conserva su unidad y contenido; crea otra referencia para una presentación diferente.');
+            }
+
+            if ((array_key_exists('requires_document_review', $data) && ! (bool) $data['requires_document_review'] && (! $id || $product->requires_document_review)) || ($id && isset($data['product_role_id']) && (int) $data['product_role_id'] !== (int) $product->product_role_id)) {
+                app(InventoryAccess::class)->authorize(\App\Models\User::findOrFail($actor), 'inventory.capture.regulated');
+            }
+            if ($id && array_key_exists('tracks_inventory', $data) && ! $data['tracks_inventory']) {
+                InventoryData::assert(! DB::table('sale_stock_reconciliations')->where('product_id', $id)->where('status', 'pending')->exists(), 'Concilia las ventas pendientes mediante conteo físico antes de desactivar el control de inventario.');
+            }
             if ($id && array_key_exists('tracks_individual_assets', $data) && (bool) $data['tracks_individual_assets'] !== (bool) $product->tracks_individual_assets) {
                 InventoryData::assert(! DB::table('inventory_movements')->where('product_id', $id)->exists() && ! DB::table('inventory_assets')->where('product_id', $id)->exists(), 'Concilia el historial antes de cambiar el control individual de un artículo.');
             }
@@ -60,6 +80,9 @@ class ProductCatalogService
                 $fields['description'] = '';
             }
             $product->forceFill($fields)->save();
+            if(\Illuminate\Support\Facades\Schema::hasColumn('product_presentations','inventory_product_id')){
+                $prices=[];if(array_key_exists('sale_price',$fields))$prices['price']=$product->sale_price;if(array_key_exists('purchase_cost',$fields))$prices['cost']=$product->purchase_cost;if($prices)DB::table('product_presentations')->where('inventory_product_id',$product->id)->update($prices+['updated_at'=>now()]);
+            }
             if (array_key_exists('attributes', $data)) {
                 foreach ($data['attributes'] as $code => $value) {
                     if (in_array($code, ['shape', 'duration', 'shots'], true)) {
@@ -110,6 +133,9 @@ class ProductCatalogService
         }
 
         $data = $product->toArray();
+        if (auth()->user() && ! app(\App\Services\Inventory\InventoryAccess::class)->allows(auth()->user(), 'products.manage') && ! app(\App\Services\Inventory\InventoryAccess::class)->allows(auth()->user(), 'finance.reports.view') && ! app(\App\Services\Inventory\InventoryAccess::class)->allows(auth()->user(), 'purchases.view')) {
+            unset($data['purchase_cost'],$data['purchase_price'],$data['cost']);
+        }
         $data['image_url'] = app(\App\Services\Admin\AdminMediaService::class)->present($product->image_url);
 
         return $data + ['attributes' => $attributes + ['shape' => $product->shape, 'duration' => $product->duration, 'shots' => $product->shots], 'effects' => app(ProductMatcherService::class)->attribute($product, 'effects'), 'colors' => app(ProductMatcherService::class)->attribute($product, 'colors')];

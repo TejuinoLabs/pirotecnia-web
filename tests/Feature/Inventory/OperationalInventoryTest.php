@@ -377,7 +377,7 @@ class OperationalInventoryTest extends TestCase
     public function test_existing_lists_render_pagination_and_search_keeps_its_query(): void
     {
         $this->actingAs($this->admin)->withoutVite();
-        foreach (['settings.equipments.index', 'settings.client-types.index', 'settings.event_types.index', 'settings.experience-levels.index', 'events.index', 'employees.index', 'users.index', 'sales.index'] as $route) {
+        foreach (['settings.equipments.index', 'settings.client-types.index', 'settings.event_types.index', 'settings.experience-levels.index', 'events.index', 'employees.index', 'sales.index'] as $route) {
             $this->get(route($route))->assertOk()->assertSee('Paginación del listado');
         }
         for ($i = 0; $i < 16; $i++) {

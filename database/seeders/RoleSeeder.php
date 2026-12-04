@@ -19,6 +19,7 @@ class RoleSeeder extends Seeder
             ['name' => 'user', 'description' => 'User'],
         ];
 
-        Role::insert($roles);
+        foreach ($roles as $role) Role::firstOrCreate(['name' => $role['name']], ['description' => $role['description']]);
+        $this->call(AuthorizationSeeder::class);
     }
 }

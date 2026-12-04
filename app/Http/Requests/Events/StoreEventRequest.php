@@ -4,7 +4,6 @@ namespace App\Http\Requests\Events;
 
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\Exceptions\HttpResponseException;
-use Illuminate\Support\Facades\Auth;
 
 class StoreEventRequest extends FormRequest
 {
@@ -13,7 +12,7 @@ class StoreEventRequest extends FormRequest
      */
     public function authorize(): bool
     {
-        return Auth::user()->role_id === 2;
+        return $this->user() && app(\App\Services\Inventory\InventoryAccess::class)->allows($this->user(), 'events.manage');
     }
 
     /**

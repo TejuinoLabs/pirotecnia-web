@@ -41,7 +41,13 @@ class AdminMediaService
 
     public function url(string $id): string
     {
-        return URL::temporarySignedRoute('admin.media.download', now()->addMinutes(30), ['media' => $id]);
+        abort_unless(auth()->user(),403);
+        return URL::temporarySignedRoute('admin.media.download', now()->addMinutes(30), ['media' => $id,'viewer_id'=>auth()->id(),'grants'=>$this->grantFingerprint(auth()->user())]);
+    }
+
+    public function grantFingerprint(\App\Models\User $user): string
+    {
+        return hash('sha256',json_encode([app(\App\Services\Authorization\AuthorizationService::class)->effective($user), DB::table('authorization_scopes')->where('user_id',$user->id)->orderBy('id')->get(['kind','resource_id'])->all()],JSON_THROW_ON_ERROR));
     }
 
     public function present(?string $url): ?string

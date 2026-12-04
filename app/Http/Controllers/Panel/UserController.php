@@ -13,73 +13,13 @@ class UserController extends Controller
 {
     //
 
-    public function index()
-    {
-        $user = Auth::user();
-        $users = User::where('role_id', 2)
-            ->where('id', '!=', $user->id)
-            ->get();
-        $itemActive = 2;
-
-        return view('panel.users.index', compact('users', 'itemActive'));
-    }
-
-    public function create()
-    {
-        return view('panel.users.create');
-    }
-
-    public function store(Request $request)
-    {
-        $user = User::create([
-            'name' => $request->name,
-            'email' => $request->email,
-            'phone' => $request->phone,
-            'role_id' => 2,
-            'password' => bcrypt($request->password),
-        ]);
-
-        return redirect()->route('users.index');
-    }
-
-    public function edit($id)
-    {
-        $user = User::find($id);
-
-        return view('panel.users.edit', compact('user'));
-    }
-
-    public function update(Request $request, $id)
-    {
-        $request->validate([
-            'name' => 'required',
-            'email' => 'required|email',
-            'password' => 'required|confirmed',
-        ]);
-
-        $user = User::find($id);
-        $user->name = $request->name;
-        $user->email = $request->email;
-        $user->password = bcrypt($request->password);
-        $user->save();
-
-        return redirect()->route('users.index');
-    }
-
-    public function destroy($id)
-    {
-        $user = User::find($id);
-        $user->delete();
-
-        return redirect()->route('users.index');
-    }
-
-    public function show($id)
-    {
-        $user = User::find($id);
-
-        return view('panel.users.show', compact('user'));
-    }
+    public function index(){return redirect('/authorization');}
+    public function create(){return redirect('/authorization');}
+    public function edit($id){return redirect('/authorization');}
+    public function show($id){return redirect('/authorization');}
+    public function store(Request $request){app(\App\Services\Authorization\AuthorizationAdmin::class)->user($request->user(),$request->all());return redirect('/authorization');}
+    public function update(Request $request,$id){app(\App\Services\Authorization\AuthorizationAdmin::class)->user($request->user(),$request->all(),(int)$id);return redirect('/authorization');}
+    public function destroy($id){$u=User::findOrFail($id);app(\App\Services\Authorization\AuthorizationAdmin::class)->user(auth()->user(),['name'=>$u->name,'email'=>$u->email,'phone'=>$u->phone,'status'=>'inactive','reason'=>request('reason')],(int)$id);return redirect('/authorization');}
 
     public function indexEmployees()
     {

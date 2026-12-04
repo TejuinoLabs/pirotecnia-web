@@ -116,14 +116,14 @@ class ProductMatcherService
         return true;
     }
 
-    public function candidateContext(?int $location = null, ?int $ignoreAllocation = null): array
+    public function candidateContext(?int $location = null, ?int $ignoreAllocation = null, bool $applyUserScope = true): array
     {
         $products = Product::where('active', true)->where('is_event_usable', true)->get();
         $this->loadAttributes($products);
 
         return [
             'products' => $products,
-            'stock' => app(InventoryAvailabilityService::class)->context($location, $ignoreAllocation, null, $products->pluck('id')),
+            'stock' => app(InventoryAvailabilityService::class)->context($location, $ignoreAllocation, null, $products->pluck('id'), $applyUserScope),
             'rules' => DB::table('allocation_rules')->where('active', true)->orderByDesc('priority')->get(),
             'effects' => $products->mapWithKeys(fn ($p) => [$p->id => $this->attribute($p, 'effects')])->all(),
             'oldest' => DB::table('inventory_movements')->whereNotNull('to_location_id')->selectRaw('product_id, MIN(occurred_at) as oldest')->groupBy('product_id')->pluck('oldest', 'product_id')->all(),

@@ -17,7 +17,7 @@ class AdminEquipmentService
     {
         $equipment = (array) InventoryData::get('equipments', $id);
         $product = Product::where('legacy_equipment_id', $id)->first();
-        $equipment['quantity'] = $product ? DB::table('inventory_balances')->where('product_id', $product->id)->sum('quantity') : 0;
+        $equipment['quantity'] = $product ? DB::table('inventory_balances')->where('product_id', $product->id)->when(auth()->user() && app(\App\Services\AuthorizationScopes\WarehouseScope::class)->restricted(auth()->user()), fn ($q) => $q->whereIn('location_id', app(\App\Services\AuthorizationScopes\WarehouseScope::class)->ids(auth()->user())))->sum('quantity') : 0;
         $equipment['product_id'] = $product?->id;
         $equipment['active'] = (bool) $equipment['active'];
         $equipment['image_url'] = app(AdminMediaService::class)->present($equipment['image_url']);

@@ -1,0 +1,55 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><body class="bg-primary-900 text-on-primary"><pre id="result" style="white-space:pre-wrap">RUNNING</pre><section class="mx-auto mt-16 max-w-6xl space-y-6 px-4 py-8 sm:px-8" id="product-csv" data-base="/products/csv" data-user="77">
+    <header class="rounded-3xl bg-primary-800 p-6 sm:p-8">
+        <p class="font-bold text-secondary">Catálogo de productos</p>
+        <h1 class="mt-3 text-3xl font-bold">Importar y exportar productos CSV</h1>
+        <p class="mt-3 text-lg text-primary-200">Formato de 21 columnas: Handle, REF, variantes, precios y datos de inventario de Pirotecnia San Rafael.</p>
+        <a href="#" class="mt-4 inline-flex min-h-16 items-center text-lg text-secondary underline">Volver a productos</a>
+    </header>
+    <input id="product-csv-csrf" type="hidden" value="test">
+    <div class="rounded-2xl bg-primary-800 p-6">
+        <h2 class="text-2xl font-bold">1. Selecciona el archivo y revisa los cambios</h2>
+        <p class="mt-3 text-primary-200">Se crea o actualiza una variante por REF. Las filas con el mismo Handle heredan nombre y opciones. Los saldos vacíos nunca se convierten en cero. No se convierten cajas a piezas.</p>
+        <form id="product-csv-form" class="mt-5 space-y-5">
+            <label class="block space-y-2 text-lg">Archivo CSV UTF-8 (máximo 5 MB)<input class="block min-h-16 w-full rounded-xl border border-primary-600 bg-primary-900 p-4" type="file" name="file" accept=".csv,text/csv" required></label>
+            <div class="grid gap-5 md:grid-cols-2">
+                <label class="block space-y-2 text-lg">Tipo para productos nuevos<select name="product_role_id" class="block min-h-16 w-full rounded-xl border border-primary-600 bg-primary-900 p-4" required><option value="1">Producto</option></select></label>
+                <label class="block space-y-2 text-lg">Ubicación correspondiente al archivo<select name="location_id" class="block min-h-16 w-full rounded-xl border border-primary-600 bg-primary-900 p-4"><option value="">Sin existencias: solo catálogo</option><option value="9">Almacén central</option></select></label>
+            </div>
+            <label class="flex min-h-16 items-center gap-4 text-lg"><input name="apply_stock" type="checkbox" class="h-6 w-6">Importar existencias como conteo físico en la ubicación seleccionada</label>
+            <p class="text-primary-200">Los mínimos no vacíos se aplican a la ubicación seleccionada. Los artículos nuevos mantienen la revisión documental hasta su clasificación autorizada.</p>
+            <div class="flex flex-wrap gap-4"><button type="submit" class="min-h-16 rounded-xl bg-secondary px-6 py-4 text-lg font-bold text-on-secondary">Revisar archivo</button><button type="button" id="product-csv-export" class="min-h-16 rounded-xl border border-primary-600 px-6 py-4 text-lg text-secondary">Exportar este formato</button></div>
+            <p class="text-primary-200">La exportación incluye todo el catálogo. Sin ubicación, deja saldos y mínimos vacíos. Se genera una referencia estable para los productos que todavía no tienen REF.</p>
+        </form>
+    </div>
+    <p id="product-csv-message" class="hidden rounded-xl border border-primary-600 bg-primary-800 p-5 text-lg" role="status" aria-live="polite"></p>
+    <section id="product-csv-preview" class="hidden space-y-5 rounded-2xl bg-primary-800 p-6" aria-label="Vista previa de importación"></section>
+    <button id="product-csv-recover" type="button" class="hidden min-h-16 rounded-xl border border-primary-600 px-6 py-4 text-lg">Recuperar estado de importación</button>
+    <button id="product-csv-confirm" type="button" disabled class="hidden min-h-16 rounded-xl bg-secondary px-6 py-4 text-xl font-bold text-on-secondary disabled:opacity-50">Confirmar importación revisada</button>
+</section><script type="module">
+const errors=[];window.addEventListener('error',e=>errors.push(e.message));window.addEventListener('unhandledrejection',e=>errors.push(String(e.reason)));
+let n=0;const assert=(v,m)=>{if(!v)throw Error(m);n++;};const wait=async f=>{const until=Date.now()+4000;while(Date.now()<until){if(f())return;await new Promise(r=>setTimeout(r,10));}throw Error('Timeout '+f);};
+const original=window.fetch.bind(window), calls=[];let previews=0, confirms=0, downloaded=false;
+sessionStorage.clear();
+const preview={id:'same-uuid',valid:true,summary:{variants:203,groups:99,creates:203,updates:0,stock_changes:0,minimum_changes:0,warnings:['Los saldos vacíos se conservan.']},rows:[{row:2,ref:'00001',name:'Producto de prueba · c/25',action:'create',price:'12.50',tracks_inventory:false,stock:null}],errors:[],error_count:0};
+window.fetch=async(url,opts={})=>{url=String(url);if(!url.startsWith('/products/csv'))return original(url,opts);calls.push({url,opts});let data;
+if(url.endsWith('/preview')){previews++;assert(opts.body instanceof FormData,'CSV uses multipart upload');assert(opts.body.get('apply_stock')==='0','Physical count disabled by default');data=previews===1?{...preview,id:null,valid:false,errors:[{row:3,message:'REF duplicada'}],error_count:1}:previews===2?{...preview,id:null,valid:false,repair_required:{groups:85},errors:[{row:2,code:'CATALOG_REPAIR_REQUIRED',message:'El catálogo anterior necesita consolidarse: 85 productos tienen presentaciones separadas.'}],error_count:1}:preview;}
+else if(url.endsWith('/confirm')){confirms++;assert(url==='/products/csv/imports/same-uuid/confirm','Retry retains exact server UUID');if(confirms===1)throw Error('Respuesta perdida');data={created:203,updated:0,movement_ids:[],affected_events:[{event_id:88,missing:4}]};}
+else if(url.includes('/export?')){downloaded=true;assert(url.includes('location_id=9'),'Export selected location');return new Response('Handle,REF', {status:200});}
+else throw Error('Unexpected '+url);
+return new Response(JSON.stringify({data}),{headers:{'Content-Type':'application/json'}});};
+try {
+const manifest=await (await original('../../public/build/manifest.json')).json();for(const href of [manifest['resources/css/app.css'].file]){const l=document.createElement('link');l.rel='stylesheet';l.href='../../public/build/'+href;document.head.append(l);await new Promise(r=>{l.onload=r;l.onerror=r;});}
+assert(getComputedStyle(document.body).backgroundColor!=='rgba(0, 0, 0, 0)','Brand CSS loaded');await import('../../resources/js/product-csv.js');const form=document.getElementById('product-csv-form'),confirm=document.getElementById('product-csv-confirm');
+const transfer=new DataTransfer();transfer.items.add(new File(['csv'],'items.csv',{type:'text/csv'}));form.elements.file.files=transfer.files;
+form.requestSubmit();await wait(()=>document.getElementById('product-csv-preview').textContent.includes('REF duplicada'));
+assert(confirm.classList.contains('hidden'),'Invalid rows cannot confirm');assert(confirms===0,'Preview does not import');
+await wait(()=>!form.elements.file.disabled);form.requestSubmit();await wait(()=>document.getElementById('product-csv-preview').textContent.includes('Consolidación pendiente del catálogo'));assert(confirm.classList.contains('hidden'),'Pending consolidation cannot import');assert(document.getElementById('product-csv-message').textContent.includes('no necesitas corregir sus filas'),'Catalog repair is distinguished from CSV errors');assert(!document.getElementById('product-csv-preview').textContent.includes('85 errores'),'A single repair requirement does not become 85 invalid rows');
+await wait(()=>!form.elements.file.disabled);form.requestSubmit();await wait(()=>!confirm.disabled);assert(document.getElementById('product-csv-preview').textContent.includes('00001'),'REF retains leading zero');assert(document.querySelector('table').classList.contains('responsive-stack-table-dark'),'Preview preserves dark design');
+confirm.click();await wait(()=>confirms===1&&!confirm.disabled);assert(form.elements.file.disabled,'Unknown confirmation freezes file options');assert(sessionStorage.getItem('products.csv.pending.77')==='same-uuid','Pending UUID retained');confirm.click();await wait(()=>document.getElementById('product-csv-message').textContent.includes('203 referencias creadas'));
+assert(sessionStorage.getItem('products.csv.pending.77')===null,'Confirmed import clears recovery');assert(document.getElementById('product-csv-message').textContent.includes('#88: 4'),'Affected events visible');
+await wait(()=>!form.elements.file.disabled);form.elements.location_id.value='9';document.getElementById('product-csv-export').click();await wait(()=>downloaded&&!form.elements.file.disabled);
+// Keep preview on screen for responsive visual inspection.
+form.requestSubmit();await wait(()=>!confirm.disabled);assert(document.documentElement.scrollWidth<=innerWidth+1,'Page contains all content at viewport width');document.documentElement.style.fontSize='32px';await new Promise(r=>requestAnimationFrame(r));assert(document.documentElement.scrollWidth<=innerWidth+1,'Page remains contained at 200 percent text');document.documentElement.style.fontSize='16px';
+assert(errors.length===0,errors.join(';'));document.getElementById('result').textContent=`PASS ${n} assertions: multipart preview, validation, exact retry, affected events, export and responsive layout`;
+}catch(e){document.getElementById('result').textContent='FAIL '+e.stack;}
+</script></body></html>

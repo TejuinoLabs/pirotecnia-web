@@ -12,6 +12,7 @@ class AuditService
             'actor_id' => $actor, 'action' => $action, 'entity_type' => $type, 'entity_id' => $id,
             'old_values' => $old, 'new_values' => $values, 'ip' => request()->ip(),
             'user_agent' => request()->userAgent(), 'created_at' => now(),
+            'request_id' => request()->attributes->get('authorization_request_id'),
         ]));
     }
 }

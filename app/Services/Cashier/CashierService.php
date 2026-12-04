@@ -1,0 +1,269 @@
+<?php
+
+namespace App\Services\Cashier;
+
+use App\Models\Product;
+use App\Models\User;
+use App\Services\Admin\AdminMediaService;
+use App\Services\Commercial\Fixed;
+use App\Services\Inventory\AuditService;
+use App\Services\Inventory\IdempotencyService;
+use App\Services\Inventory\InventoryAccess;
+use App\Services\Inventory\InventoryData as Data;
+use App\Services\Inventory\SaleService;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
+
+/** A cashier owns sales, not the company-wide sales ledger or product prices. */
+class CashierService
+{
+    private function permit(User $actor, string $permission): void
+    {
+        app(InventoryAccess::class)->authorize($actor, $permission);
+    }
+
+    public function locations(User $actor)
+    {
+        $administrator = app(\App\Services\Authorization\AuthorizationService::class)->roles($actor)->whereIn('name', ['root', 'admin'])->isNotEmpty();
+
+        return DB::table('inventory_locations')->where('active', true)->whereIn('type', ['warehouse', 'stand'])
+            ->when(! $administrator, fn ($q) => $q->whereIn('id', DB::table('authorization_scopes')->where('user_id', $actor->id)->where('kind', 'sale_location')->select('resource_id')));
+    }
+
+    private function location(User $actor, int $id, bool $lock = false): void
+    {
+        $q = $this->locations($actor)->where('id', $id);
+        abort_unless(($lock ? $q->lockForUpdate() : $q)->first(), 404);
+    }
+
+    /** DB DECIMAL is a string on production MySQL; SQLite returns numeric scalars. */
+    private function decimal(mixed $value, int $scale = 2): string
+    {
+        return is_float($value) ? number_format($value, $scale, '.', '') : (string) $value;
+    }
+
+    public function context(User $actor, array $input = []): array
+    {
+        $this->permit($actor, 'sales.record_own');
+        $this->permit($actor, 'prices.view');
+        $f = Validator::make($input, ['q' => ['nullable', 'string', 'max:255'], 'group' => ['nullable', 'in:all,toy,event,unclassified'], 'page' => ['nullable', 'integer', 'min:1'], 'location_id' => ['nullable', 'integer']])->validate();
+        $locations = $this->locations($actor)->orderBy('name')->get(['id', 'name']);
+        $location = isset($f['location_id']) ? (int) $f['location_id'] : ($locations->count() === 1 ? $locations->first()->id : null);
+        if ($location !== null) {
+            $this->location($actor, $location);
+        }
+        if(app(\App\Services\Products\ProductCatalogGrouping::class)->ready())return app(\App\Services\Products\ProductPresentationCatalog::class)->cashier($actor,$f,$locations,$location);
+        // Browse the catalog before choosing a location; choosing one is required to sell.
+        $query = Product::where('active', true)
+            ->when(($f['group'] ?? 'all') !== 'all', fn ($q) => $q->where('sales_group', $f['group']))
+            ->when($f['q'] ?? null, fn ($q, $term) => $q->where(fn ($q) => $q->where('name', 'like', '%'.$term.'%')->orWhere('sku', 'like', '%'.$term.'%')->orWhere('caliber', 'like', '%'.$term.'%')));
+        $stockByProduct = [];
+        if ($location !== null) {
+            $catalog = (clone $query)->get();
+            app(\App\Services\Inventory\ProductMatcherService::class)->loadAttributes($catalog);
+            $context = app(\App\Services\Inventory\InventoryAvailabilityService::class)->context($location, null, null, $catalog->pluck('id'), false);
+            foreach ($catalog as $p) {
+                $stock = app(\App\Services\Inventory\InventoryAvailabilityService::class)->stock($p, $location, demandProjection: [], context: $context);
+                $stockByProduct[$p->id] = $stock;
+            }
+        }
+        $openStock = $location && \Illuminate\Support\Facades\Schema::hasTable('pos_open_stock') ? DB::table('pos_open_stock')->where('location_id', $location)->pluck('quantity', 'product_id') : collect();
+        $products = $query
+            ->orderByRaw("CASE sales_group WHEN 'toy' THEN 0 WHEN 'event' THEN 1 ELSE 2 END")
+            ->orderBy('name')->orderBy('id')->paginate(50)->through(function ($p) use ($stockByProduct, $location, $openStock) {
+                $stock = $stockByProduct[$p->id] ?? null;
+                $reasons = [];
+                if ($location === null) {
+                    $reasons[] = 'Selecciona un punto de venta para agregar este producto.';
+                }
+                if (! $p->is_sellable) {
+                    $reasons[] = 'El producto no está marcado como vendible.';
+                }
+                if ($p->requires_document_review) {
+                    $reasons[] = 'Revisión documental pendiente: requiere clasificación autorizada.';
+                }
+                if ($p->tracks_individual_assets) {
+                    $reasons[] = 'Este artículo requiere el procedimiento de activos individuales.';
+                }
+                $offers = app(ProductPresentationService::class)->offers($p);
+
+                return ['id' => $p->id, 'name' => $p->display_name, 'variant' => $p->caliber, 'unit' => $p->unit,
+                    'open_stock' => (float) ($openStock[$p->id] ?? 0), 'open_unit_name' => $p->open_unit_name, 'price_options' => $offers, 'inventory_pack_size' => (int) $p->inventory_pack_size,
+                    'sales_group' => $p->sales_group, 'unit_price' => $this->decimal($p->sale_price ?? 0),
+                    'image_url' => app(AdminMediaService::class)->present($p->image_url),
+                    'physical_stock' => $stock['physical_stock'] ?? null, 'available_stock' => $stock['available_stock'] ?? null, 'allows_unrecorded_stock' => true,
+                    'can_sell' => ! $reasons, 'sale_blockers' => $reasons, 'location_id' => $location,
+                    'status_label' => $location === null ? 'Selecciona el punto de venta; no se requiere stock registrado para comenzar.' : (! $p->tracks_inventory ? 'Venta sin control de existencias.' : 'Físico registrado: '.$stock['physical_stock'].' '.$p->unit.' · Libre: '.$stock['available_stock'].' '.$p->unit.' · Puedes vender; el faltante registrado quedará pendiente de conciliación.')];
+            });
+
+        return ['locations' => $locations, 'selected_location_id' => $location, 'products' => $products,
+            'location_notice' => $locations->isEmpty() ? 'Tu usuario no tiene puntos de venta activos autorizados. Un administrador debe asignarlos en Roles y permisos → Usuarios → Puntos de venta.' : ($location === null ? 'Selecciona un punto de venta para comenzar. Los productos ya están visibles y no requieren stock registrado.' : null),
+            'can_configure_products' => app(InventoryAccess::class)->allows($actor, 'products.manage'),
+            'empty_reason' => 'No hay productos activos para este filtro. El catálogo no requiere existencias registradas.'];
+    }
+
+    public function index(User $actor, array $input = []): array
+    {
+        $this->permit($actor, 'sales.view_own');
+        $f = Validator::make($input, ['page' => ['nullable', 'integer', 'min:1'], 'from' => ['nullable', 'date_format:Y-m-d'], 'to' => ['nullable', 'date_format:Y-m-d'], 'status' => ['nullable', 'in:completed,cancelled']])->validate();
+        $query = DB::table('sales')->where('created_by', $actor->id)->whereIn('warehouse_location_id', $this->locations($actor)->select('id'))
+            ->whereIn('id', DB::table('cashier_receipts')->select('sale_id'));
+        if ($f['from'] ?? null) {
+            $query->where('date', '>=', $f['from']);
+        }
+        if ($f['to'] ?? null) {
+            $query->where('date', '<=', $f['to']);
+        }
+        if ($f['status'] ?? null) {
+            $query->where('status', $f['status']);
+        }
+        $receipts = DB::table('cashier_receipts')->whereIn('sale_id', (clone $query)->where('status', 'completed')->select('id'));
+
+        return ['sales' => $query->orderByDesc('id')->paginate(15), 'received_cents' => (int) $receipts->sum('amount_cents')];
+    }
+
+    public function show(User $actor, int $id): array
+    {
+        $this->permit($actor, 'sales.view_own');
+        $sale = Data::get('sales', $id);
+        abort_unless($sale->created_by === $actor->id, 404);
+        $this->location($actor, $sale->warehouse_location_id);
+
+        return $this->present($id);
+    }
+
+    private function present(int $id): array
+    {
+        $receipt = DB::table('cashier_receipts')->where('sale_id', $id)->first();
+        abort_unless($receipt, 404);
+
+        return app(SaleService::class)->show($id) + ['receipt' => Data::json($receipt->receipt),
+            'cancellation_requests' => DB::table('sale_cancellation_requests')->where('sale_id', $id)->orderByDesc('id')->get()];
+    }
+
+    public function create(User $actor, array $input): array
+    {
+        $this->permit($actor, 'sales.record_own');
+        $this->permit($actor, 'prices.view');
+        $data = Validator::make($input, ['request_id' => ['required', 'uuid'], 'date' => ['required', 'date_format:Y-m-d', 'before_or_equal:'.now(config('mobile.event_timezone'))->toDateString()],
+            'client_name' => ['required', 'string', 'max:255'], 'client_address' => ['nullable', 'string', 'max:255'], 'client_phone' => ['nullable', 'string', 'max:100'], 'client_permit' => ['nullable', 'string', 'max:100'], 'warehouse_location_id' => ['required', 'integer'], 'notes' => ['nullable', 'string', 'max:2000'],
+            'method' => ['required', 'in:cash'], 'expected_total_cents' => ['nullable', 'integer', 'min:1'], 'items' => ['required', 'array', 'min:1', 'max:50'],
+            'items.*' => ['required', 'array:product_id,quantity,price_tier,entered_price,presentation_id,unit_weight_kg'], 'items.*.product_id' => ['required', 'integer'], 'items.*.price_tier' => ['sometimes', 'in:unit,package,wholesale_package,distributor'], 'items.*.presentation_id'=>['sometimes','integer','exists:product_presentations,id'], 'items.*.entered_price' => ['sometimes', 'string', 'regex:/^\d{1,9}(?:\.\d{1,2})?$/D'], 'items.*.unit_weight_kg' => ['nullable', 'string', 'regex:/^\d{1,5}(?:\.\d{1,3})?$/D'], 'items.*.quantity' => ['required', 'string', 'regex:/^\d{1,6}(?:\.\d{1,3})?$/D'],
+            'discount' => ['prohibited'], 'tax' => ['prohibited'], 'total' => ['prohibited'], 'created_by' => ['prohibited']])->validate();
+        $this->location($actor, $data['warehouse_location_id']);
+
+        return app(IdempotencyService::class)->run($actor->id, $data['request_id'], 'cashier:sale', $data, function () use ($actor, $data) {
+            $this->location($actor, $data['warehouse_location_id'], true);
+            $products = Product::whereIn('id', array_column($data['items'], 'product_id'))->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+            $items = [];
+            $total = 0;
+            $seen = [];
+            $weights = [];
+            foreach ($data['items'] as $line) {
+                $p = $products[$line['product_id']] ?? null;
+                Data::assert($p && $p->active && $p->is_sellable && ! $p->requires_document_review && ! $p->tracks_individual_assets, 'El artículo necesita otro procedimiento autorizado o no está disponible.');
+                $quantity = Fixed::parse($line['quantity'], 3);
+                Data::assert((int) $p->inventory_pack_size <= 1 || $quantity % 1000 === 0, 'Las presentaciones de paquetes se venden en cantidades enteras.');
+                $tier = $line['price_tier'] ?? 'unit';
+                Data::assert($tier === 'unit' || \Illuminate\Support\Facades\Schema::hasTable('pos_open_stock'), 'Activa la migración de presentaciones para vender Paquete, Paquete mayoreo o Distribuidor.', 'PRESENTATIONS_SETUP_REQUIRED');
+                $pair = $p->id.':'.$tier;
+                Data::assert(! isset($seen[$pair]), 'Combina las cantidades de la misma presentación en una sola partida.');
+                $seen[$pair] = true;
+                $weights[$pair] = $line['unit_weight_kg'] ?? null;
+                $offer = app(\App\Services\Products\ProductPresentationCatalog::class)->offer($p,isset($line['presentation_id'])?(int)$line['presentation_id']:null,$tier);
+                $price = Fixed::parse($offer['unit_price']);
+                if ($price <= 0) {
+                    Data::assert(isset($line['entered_price']), 'Captura el precio de la presentación antes de confirmar.', 'PRICE_REQUIRED');
+                    $price = Fixed::parse($line['entered_price']);
+                    Data::assert($price > 0, 'El precio capturado debe ser mayor a cero.', 'PRICE_REQUIRED');
+                    app(AuditService::class)->record($actor->id, 'pos_price_entered', 'product', $p->id, ['request_id' => $data['request_id'], 'price_tier' => $tier, 'unit_price' => Fixed::money($price), 'quantity' => $line['quantity']]);
+                } elseif (isset($line['entered_price'])) {
+                    Data::assert(false, 'Esta presentación ya tiene un precio configurado. Actualiza el catálogo y revisa la venta.', 'PRICE_CHANGED');
+                }
+                Data::assert($quantity > 0 && $price > 0, 'Se necesita cantidad y precio autorizado mayor a cero.');
+                $total += Fixed::line($quantity, $price);
+                $items[] = ['product_id' => $p->id, 'quantity' => Fixed::quantity($quantity), 'unit_price' => Fixed::money($price), 'price_tier' => $tier,...(isset($offer['presentation_id'])?['presentation_id'=>$offer['presentation_id']]:[])];
+            }
+            // A visual quote is not authority to set prices; reject a changed quote before charging.
+            if (isset($data['expected_total_cents'])) {
+                Data::assert($total === (int) $data['expected_total_cents'], 'El precio cambió. Busca de nuevo, quita y vuelve a agregar los artículos antes de confirmar. No se registró el cobro.', 'PRICE_CHANGED');
+            }
+            $saved = app(SaleService::class)->save(['date' => $data['date'], 'client_name' => $data['client_name'], 'client_address' => $data['client_address'] ?? null, 'client_phone' => $data['client_phone'] ?? '', 'warehouse_location_id' => $data['warehouse_location_id'], 'status' => 'completed', 'discount' => '0.00', 'tax' => '0.00', 'notes' => $data['notes'] ?? null, 'items' => $items], $actor->id, allowUnrecordedStock: true);
+            $receiptItems = array_map(function ($line) use ($weights) {
+                $line = (array) $line;
+                $weight = $weights[$line['product_id'].':'.($line['price_tier'] ?? 'unit')] ?? null;
+                $line['unit_weight_kg'] = $weight === null ? null : Fixed::quantity(Fixed::parse($weight, 3));
+                $line['total_weight_kg'] = $weight === null ? null : Fixed::quantity(intdiv(Fixed::parse((string) $line['quantity'], 3) * Fixed::parse($weight, 3) + 500, 1000));
+                return $line;
+            }, $saved['items']);
+            $receipt = ['folio' => 'CAJ-'.str_pad((string) $saved['sale']['id'], 8, '0', STR_PAD_LEFT), 'sale_id' => $saved['sale']['id'], 'currency' => 'MXN', 'amount_cents' => $total, 'method' => 'cash', 'received_by' => $actor->id, 'received_at' => now()->toIso8601String(), 'items' => $receiptItems, 'customer' => ['name' => $data['client_name'], 'address' => $data['client_address'] ?? '', 'phone' => $data['client_phone'] ?? '', 'permit' => $data['client_permit'] ?? ''], 'issuer' => config('cashier_receipt.issuer')];
+            Data::insert('cashier_receipts', ['sale_id' => $saved['sale']['id'], 'received_by' => $actor->id, 'amount_cents' => $total, 'method' => 'cash', 'receipt' => $receipt]);
+            app(AuditService::class)->record($actor->id, 'cashier_cash_received', 'sale', $saved['sale']['id'], ['amount_cents' => $total, 'method' => 'cash', 'request_id' => $data['request_id']]);
+
+            return $this->present($saved['sale']['id']);
+        });
+    }
+
+    public function requestCancellation(User $actor, int $id, array $input): array
+    {
+        $this->permit($actor, 'sales.cancel.request');
+        $this->show($actor, $id);
+        $data = Validator::make($input, ['request_id' => ['required', 'uuid'], 'reason' => ['required', 'string', 'min:5', 'max:2000']])->validate();
+
+        return DB::transaction(function () use ($actor, $id, $data) {
+            DB::table('users')->where('id', $actor->id)->lockForUpdate()->first();
+            $sale = Data::get('sales', $id, true);
+            $existing = DB::table('sale_cancellation_requests')->where('requested_by', $actor->id)->where('request_id', $data['request_id'])->lockForUpdate()->first();
+            if ($existing) {
+                Data::assert($existing->sale_id === $id && $existing->reason === $data['reason'], 'La solicitud ya tiene otro contenido.', 'IDEMPOTENCY_KEY_CONFLICT');
+
+                return (array) $existing;
+            }
+            Data::assert($sale->status === 'completed', 'La venta ya no admite solicitar cancelación.');
+            Data::assert(! DB::table('sale_cancellation_requests')->where('sale_id', $id)->where('status', 'pending')->exists(), 'Ya hay una solicitud pendiente.');
+            $key = Data::insert('sale_cancellation_requests', ['sale_id' => $id, 'requested_by' => $actor->id, 'request_id' => $data['request_id'], 'reason' => $data['reason']]);
+            app(AuditService::class)->record($actor->id, 'sale_cancellation_requested', 'sale', $id, ['request_id' => $key, 'reason' => $data['reason']]);
+
+            return (array) Data::get('sale_cancellation_requests', $key);
+        }, 3);
+    }
+
+    public function requests(User $actor): array
+    {
+        $this->permit($actor, 'sales.cancel.approve');
+        $q = DB::table('sale_cancellation_requests as r')->join('sales as s', 's.id', '=', 'r.sale_id');
+        if (! app(InventoryAccess::class)->allows($actor, 'sales.manage')) {
+            $q->whereIn('s.warehouse_location_id', $this->locations($actor)->select('id'));
+        }
+
+        return $q->orderByDesc('r.id')->paginate(15, ['r.*', 's.client_name', 's.date', 's.total'])->toArray();
+    }
+
+    public function decide(User $actor, int $id, string $action, string $reason): array
+    {
+        $this->permit($actor, 'sales.cancel.approve');
+        Data::assert(in_array($action, ['approve', 'reject']) && mb_strlen(trim($reason)) >= 5 && mb_strlen($reason) <= 2000, 'Explica la decisión.');
+        $hint = Data::get('sale_cancellation_requests', $id);
+
+        return DB::transaction(function () use ($actor, $id, $action, $reason, $hint) {
+            $sale = Data::get('sales', $hint->sale_id, true);
+            $request = Data::get('sale_cancellation_requests', $id, true);
+            if (! app(InventoryAccess::class)->allows($actor, 'sales.manage')) {
+                $this->location($actor, $sale->warehouse_location_id, true);
+            }
+            // Multiple roles do not remove independent review.
+            abort_if($request->requested_by === $actor->id || $sale->created_by === $actor->id, 403, 'La cancelación requiere otra persona autorizada.');
+            if ($request->status !== 'pending') {
+                return (array) $request;
+            }
+            Data::assert($sale->status === 'completed', 'La venta cambió; revisa su estado.');
+            Data::update('sale_cancellation_requests', $id, ['status' => $action === 'approve' ? 'approved' : 'rejected', 'reviewed_by' => $actor->id, 'reviewed_at' => now(), 'decision_reason' => $reason]);
+            if ($action === 'approve') {
+                app(SaleService::class)->cancel($sale->id, $actor->id, $id);
+            }
+            app(AuditService::class)->record($actor->id, 'sale_cancellation_'.$action, 'sale', $sale->id, ['request_id' => $id, 'reason' => $reason], ['status' => $request->status]);
+
+            return (array) Data::get('sale_cancellation_requests', $id);
+        }, 3);
+    }
+}

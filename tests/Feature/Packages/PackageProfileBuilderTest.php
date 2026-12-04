@@ -25,6 +25,7 @@ class PackageProfileBuilderTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+
         $this->withoutVite();
         DB::table('roles')->insert(['id' => 1, 'name' => 'admin', 'description' => 'Admin']);
         $this->actingAs(User::factory()->create(['role_id' => 1, 'phone' => '3121234567']));

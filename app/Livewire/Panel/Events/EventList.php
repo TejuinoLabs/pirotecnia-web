@@ -11,6 +11,8 @@ use Livewire\WithPagination;
 
 class EventList extends Component
 {
+    public function boot(): void { abort_unless(auth()->check(),403); app(\App\Services\Inventory\InventoryAccess::class)->authorize(auth()->user(),'events.view'); }
+
     use WithPagination;
 
     public $selectedDate;

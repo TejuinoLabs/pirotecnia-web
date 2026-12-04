@@ -139,7 +139,13 @@ class CaptureConcurrencyTest extends TestCase
         $errors = array_values(array_filter($results, fn ($r) => isset($r['error'])));
         $this->assertSame('INVENTORY_STOCK_INSUFFICIENT', $errors[0]['error']);
         $this->assertDatabaseHas('inventory_balances', ['location_id' => $this->location, 'quantity' => 3]);
-        $this->assertDatabaseHas('inventory_balances', ['location_id' => $this->destination, 'quantity' => 7]);
+        $this->assertDatabaseMissing('inventory_balances', ['location_id' => $this->destination, 'quantity' => 7]);
+        $transfer = DB::table('inventory_transfers')->where('status', 'in_transit')->first();
+        $this->assertNotNull($transfer);
+        $this->assertDatabaseHas('inventory_balances', ['location_id' => $transfer->transit_location_id, 'quantity' => 7]);
         $this->assertDatabaseCount('inventory_movements', 2);
+        app(\App\Services\Inventory\InventoryTransferService::class)->transition($transfer->id, $this->actor, 'receive');
+        $this->assertDatabaseHas('inventory_balances', ['location_id' => $this->destination, 'quantity' => 7]);
+        $this->assertDatabaseCount('inventory_movements', 3);
     }
 }

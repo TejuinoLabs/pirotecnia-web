@@ -19,7 +19,9 @@ class DashboardEmployeeCoverageTest extends TestCase
     {
         Carbon::setTestNow('2026-05-15 10:00:00');
 
+        $role = \App\Models\Role::create(['name'=>'admin','description'=>'Admin']);
         $user = User::create([
+            'role_id'=>$role->id,
             'name' => 'Admin',
             'email' => 'admin@example.com',
             'phone' => '3120000000',

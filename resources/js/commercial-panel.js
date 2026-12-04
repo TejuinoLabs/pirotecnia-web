@@ -1,0 +1,48 @@
+import { browserVoiceCapture } from './capture-voice.js';
+window.commercialAccounts = () => ({
+    ...browserVoiceCapture(),
+    base:'/inventory/operations/commercial/accounts', busy:false, error:'', stage:'', list:null, detail:null, account:null,
+    context:{users:{data:[]}}, catalog:{products:{data:[]},custody:[],locations:[]}, op:null, text:'', correction:'', requestId:null, submittedText:null,
+    q:'', from:'', to:'', filterType:'', filterStatus:'', folio:'', filterSeason:'', page:1,
+    accountForm:{name:'',type:'distributor',mode:'consignment',principal_id:null,active:true,authorization:'pending',contact:'',notes:'',document_reference:''},
+    memberForm:{user_id:null,active:true,can_report:true,can_receive:true}, showAccountForm:false,
+    applyAmount:'', applyCharge:null, pendingFinancial:null, reason:'', userQuery:'', productQuery:'', cutFrom:'', cutTo:'', season:'',
+    decimal(cents) { const n=BigInt(cents||0), a=n<0n?-n:n;return (n<0n?'-':'')+(a/100n).toString()+'.'+(a%100n).toString().padStart(2,'0'); },
+    money(cents) { const [whole,fraction]=this.decimal(cents).split('.');return '$'+whole.replace(/\B(?=(\d{3})+(?!\d))/g,',')+'.'+fraction; },
+    qty(milli) { return (Math.trunc(Number(milli)/1000))+'.'+String(Number(milli)%1000).padStart(3,'0'); },
+    labels:{delivery:'Entrega',sale:'Venta reportada',payment:'Pago',return:'Devolución',adjustment:'Ajuste autorizado',receipt:'Recepción',incident:'Incidencia',payment_reversal:'Reversión de pago',draft:'Borrador',pending:'En revisión',confirmed:'Confirmado',rejected:'Rechazado',reverted:'Revertido',cancelled:'Cancelado'},
+    async init(){await this.perform(async()=>{this.context=await this.api('/context'); await this.refreshList();});},
+    async api(path='',method='GET',body){
+        const headers={Accept:'application/json','X-CSRF-TOKEN':document.querySelector('[data-commercial-csrf]').dataset.commercialCsrf};
+        if(body && !(body instanceof FormData))headers['Content-Type']='application/json';
+        const r=await fetch(this.base+path,{method,headers,body:body instanceof FormData ? body:body?JSON.stringify(body):undefined});
+        const j=await r.json(); if(!r.ok)throw new Error(Object.values(j.errors||{}).flat().join(' ')||j.message||'No se pudo completar.');return j.data;
+    },
+    async perform(action,stage='Cargando…'){if(this.busy)return;this.busy=true;this.error='';this.stage=stage;try{await action();}catch(e){this.error=e.message;}finally{this.busy=false;this.stage='';}},
+    async refreshList(){this.list=await this.api('?q='+encodeURIComponent(this.q)+'&page='+this.page);},
+    async refresh(){if(this.account){const params=new URLSearchParams(); for(const [k,v] of Object.entries({from:this.from,to:this.to,type:this.filterType,status:this.filterStatus,folio:this.folio,season:this.filterSeason,page:this.page}))if(v)params.set(k,v);this.detail=await this.api('/'+this.account+'?'+params);}await this.refreshList();},
+    async select(id){if(this.pendingFinancial){this.error='Reintenta la aplicación pendiente antes de cambiar de cuenta.';return;}await this.perform(async()=>{this.account=id;this.page=1;this.op=null;this.text='';this.requestId=null;this.submittedText=null;this.detail=await this.api('/'+id);this.catalog=await this.api('/'+id+'/catalog');});},
+    async saveAccount(){await this.perform(async()=>{await this.api(this.accountForm.id?'/'+this.accountForm.id:'',this.accountForm.id?'PUT':'POST',this.accountForm);this.showAccountForm=false;await this.refresh();});},
+    editAccount(){this.accountForm={...this.detail.statement.account};this.showAccountForm=true;},
+    async saveMember(){await this.perform(async()=>{await this.api('/'+this.account+'/members','POST',this.memberForm);await this.refresh();});},
+    async searchUsers(){await this.perform(async()=>{this.context=await this.api('/context?q='+encodeURIComponent(this.userQuery));});},
+    async searchProducts(){await this.perform(async()=>{this.catalog=await this.api('/'+this.account+'/catalog?q='+encodeURIComponent(this.productQuery));});},
+    fresh(){this.op=null;this.requestId=null;this.submittedText=null;this.text='';this.correction='';this.error='';this.clearAudio();},
+    async ensure(){if(!this.op){this.requestId ||= crypto.randomUUID();this.submittedText ??= this.text;this.op=await this.api('/'+this.account+'/operations','POST',{request_id:this.requestId,text:this.submittedText});}},
+    async interpret(){await this.perform(async()=>{await this.ensure();this.op=await this.api(`/${this.account}/operations/${this.op.id}/process`,'POST',{version:this.op.version,correction:this.correction||null});this.correction='';},'Interpretando el reporte…');},
+    async manual(type='payment'){await this.perform(async()=>{await this.ensure();if(this.op.status!=='draft')throw new Error('Inicia un nuevo reporte para documentar otra operación.');this.op.proposal={type,currency:'MXN',date:'',amount:null,method:null,notes:'',reference:null,location_id:null,related_id:null,document_reviewed:false,duplicate_reviewed:false,difference:false,items:[]};if(['delivery','sale','return'].includes(type))this.addLine();});},
+    addLine(){this.op.proposal.items.push({name:'',product_id:null,delivery_line_id:null,quantity:'',unit:'',unit_price:'',consumer_amount:null,inventory_movement_id:null});},
+    source(line){const source=this.catalog.custody.find(c=>c.id===Number(line.delivery_line_id));if(source){line.product_id=source.product_id;line.unit=source.unit;line.unit_price=this.decimal(source.unit_price_cents);}},
+    product(line){const p=this.catalog.products?.data.find(p=>p.id===Number(line.product_id));if(p)line.unit=p.unit;},
+    deliveries(){return [...new Map(this.catalog.custody.map(c=>[c.delivery_id,{id:c.delivery_id,folio:'COM-'+String(c.delivery_id).padStart(8,'0')}])).values()];},
+    snapshot(c){return typeof c.snapshot==='string'?JSON.parse(c.snapshot):c.snapshot;},
+    async upload(file){if(!file)return;await this.perform(async()=>{await this.ensure();const reviewed=this.op.proposal?JSON.parse(JSON.stringify(this.op.proposal)):null;const f=new FormData();f.append('version',this.op.version);f.append('file',file);this.op=await this.api(`/${this.account}/operations/${this.op.id}/upload`,'POST',f);if(reviewed)this.op.proposal=reviewed;},'Guardando evidencia…');},
+    async save(){this.op=await this.api(`/${this.account}/operations/${this.op.id}`,'PUT',{version:this.op.version,proposal:this.op.proposal});},
+    async submit(){await this.perform(async()=>{const remote=await this.api(`/${this.account}/operations/${this.op.id}`);if(remote.status==='pending'||remote.status==='confirmed'){this.op=remote;await this.refresh();return;}await this.save();this.op=await this.api(`/${this.account}/operations/${this.op.id}/submit`,'POST',{version:this.op.version});await this.refresh();},'Enviando para validación…');},
+    async open(id){await this.perform(async()=>{this.op=await this.api(`/${this.account}/operations/${id}`);});},
+    async confirm(){await this.perform(async()=>{this.op=await this.api(`/${this.account}/operations/${this.op.id}/confirm`,'POST',{version:this.op.version});await this.refresh();},'Validando operación…');},
+    async decide(action){await this.perform(async()=>{this.op=await this.api(`/${this.account}/operations/${this.op.id}/${action}`,'POST',{reason:this.reason});await this.refresh();});},
+    async apply(){await this.perform(async()=>{if(!this.pendingFinancial)this.pendingFinancial={id:this.op.id,body:{request_id:crypto.randomUUID(),amount:this.applyAmount,charge_id:this.applyCharge||null}};if(this.pendingFinancial.id!==this.op.id)throw new Error('Resuelve primero la aplicación pendiente.');await this.api(`/${this.account}/operations/${this.pendingFinancial.id}/apply`,'POST',this.pendingFinancial.body);this.pendingFinancial=null;this.op=await this.api(`/${this.account}/operations/${this.op.id}`);await this.refresh();},'Aplicando abono explícito…');},
+    async reverse(){await this.perform(async()=>{this.op=await this.api(`/${this.account}/operations/${this.op.id}/reverse`,'POST',{request_id:crypto.randomUUID(),reason:this.reason});await this.refresh();});},
+    async cut(){await this.perform(async()=>{await this.api('/'+this.account+'/cuts','POST',{from:this.cutFrom,to:this.cutTo,season:this.season||null});await this.refresh();});},
+});

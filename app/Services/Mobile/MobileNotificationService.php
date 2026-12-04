@@ -14,4 +14,10 @@ class MobileNotificationService
             'data' => json_encode(['title' => $title, 'body' => $body, 'event_id' => $event], JSON_THROW_ON_ERROR),
             'created_at' => now(), 'updated_at' => now()]);
     }
+    public function commercial(User $recipient, string $id, int $account, int $operation, string $action): void
+    {
+        DB::table('notifications')->insertOrIgnore(['id' => $id, 'type' => 'commercial_update', 'notifiable_type' => $recipient->getMorphClass(), 'notifiable_id' => $recipient->id,
+            'data' => json_encode(['title' => 'Actualización de cuenta comercial', 'body' => 'Hay una operación para consultar o revisar.', 'commercial_account_id' => $account, 'operation_id' => $operation, 'action' => $action], JSON_THROW_ON_ERROR), 'created_at' => now(), 'updated_at' => now()]);
+    }
+
 }

@@ -13,7 +13,7 @@ class IdempotencyService
         }
         InventoryData::assert(strlen($key) <= 100, 'Idempotency-Key excede 100 caracteres.');
 
-        return DB::transaction(function () use ($actor, $key, $operation, $payload, $callback) {
+        return app(InventoryTransaction::class)->run(function () use ($actor, $key, $operation, $payload, $callback) {
             // Serialize retries per actor, including creation of a previously absent key.
             DB::table('users')->where('id', $actor)->lockForUpdate()->first();
             $hash = hash('sha256', json_encode($payload, JSON_THROW_ON_ERROR));

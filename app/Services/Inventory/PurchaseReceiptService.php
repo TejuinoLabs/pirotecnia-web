@@ -28,7 +28,7 @@ class PurchaseReceiptService
     {
         $data = $this->validate($data);
 
-        return DB::transaction(function () use ($data, $actor) {
+        return app(InventoryTransaction::class)->run(function () use ($data, $actor) {
             if (! empty($data['warehouse_location_id'])) {
                 app(InventoryLocationService::class)->assertStorage(InventoryData::get('inventory_locations', $data['warehouse_location_id']));
             }
@@ -70,7 +70,7 @@ class PurchaseReceiptService
 
     public function receive(int $id, array $data, int $actor): array
     {
-        return DB::transaction(function () use ($id, $data, $actor) {
+        return app(InventoryTransaction::class)->run(function () use ($id, $data, $actor) {
             $purchase = InventoryData::get('purchases', $id, true);
             InventoryData::assert($purchase->uses_operational_inventory && in_array($purchase->status, ['ordered', 'partial'], true), 'La compra no admite recepción.');
             $location = InventoryData::get('inventory_locations', $data['warehouse_location_id']);
@@ -99,7 +99,7 @@ class PurchaseReceiptService
 
     public function cancel(int $id, int $actor): array
     {
-        return DB::transaction(function () use ($id, $actor) {
+        return app(InventoryTransaction::class)->run(function () use ($id, $actor) {
             $purchase = InventoryData::get('purchases', $id, true);
             if ($purchase->uses_operational_inventory && $purchase->status === 'cancelled') {
                 return $this->show($id);
@@ -117,7 +117,7 @@ class PurchaseReceiptService
     {
         $data = $this->validate($data, true);
 
-        return DB::transaction(function () use ($id, $data, $actor) {
+        return app(InventoryTransaction::class)->run(function () use ($id, $data, $actor) {
             $purchase = InventoryData::get('purchases', $id, true);
             InventoryData::assert($purchase->uses_operational_inventory && in_array($purchase->status, ['draft', 'ordered', 'partial', 'received'], true), 'Esta compra no admite edición.');
             $hasReceipts = DB::table('purchase_receipts')->where('purchase_id', $id)->exists();

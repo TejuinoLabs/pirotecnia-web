@@ -235,10 +235,11 @@ class AdminIntegrationTest extends TestCase
         app(InventoryMovementService::class)->record($this->product, 10, null, $warehouse, 'adjustment_in', $this->admin->id, 'Apertura');
         foreach (array_slice($events, 0, 2) as $event) {
             InventoryData::insert('event_requirements', ['event_id' => $event->id, 'requirement_type' => 'specific_product', 'product_id' => $this->product, 'quantity_required' => 8, 'snapshot' => [], 'metadata' => [], 'allow_substitution' => false]);
+            app(\App\Services\Inventory\InventorySupplyService::class)->synchronize($event, $this->admin->id);
         }
         DB::enableQueryLog();
         DB::flushQueryLog();
-        $this->getJson('/api/inventory/dashboard')->assertOk()->assertJsonPath('upcoming_events', 61)->assertJsonPath('active_employees', 1)->assertJsonPath('deficit_events', 1)->assertJsonPath('low_stock_products', 0);
+        $this->getJson('/api/inventory/dashboard')->assertOk()->assertJsonPath('upcoming_events', 61)->assertJsonPath('active_employees', 1)->assertJsonPath('deficit_events', 1)->assertJsonPath('low_stock_products', 1);
         $firstCount = count(DB::getQueryLog());
         DB::disableQueryLog();
         for ($i = 0; $i < 80; $i++) {
@@ -246,23 +247,24 @@ class AdminIntegrationTest extends TestCase
         }
         DB::enableQueryLog();
         DB::flushQueryLog();
-        $this->getJson('/api/inventory/dashboard')->assertOk()->assertJsonPath('upcoming_events', 61)->assertJsonPath('low_stock_products', 80)->assertJsonPath('deficit_events', 1);
+        $this->getJson('/api/inventory/dashboard')->assertOk()->assertJsonPath('upcoming_events', 61)->assertJsonPath('low_stock_products', 81)->assertJsonPath('deficit_events', 1);
         $this->assertLessThanOrEqual($firstCount + 2, count(DB::getQueryLog()));
-        $this->assertLessThan(30, count(DB::getQueryLog()));
+        // Includes per-location minimums, transit and consignment; remains constant as products grow.
+        $this->assertLessThan(45, count(DB::getQueryLog()));
         DB::disableQueryLog();
         $this->getJson('/api/events?page=2')->assertOk()->assertJsonPath('data.current_page', 2)->assertJsonPath('data.total', 63)->assertJsonCount(10, 'data.events');
     }
 
-    public function test_event_contract_edits_cannot_invalidate_allocations_and_cancel_releases_only_reservations(): void
+    public function test_event_contract_edits_reconcile_automatic_reservations_and_cancel_preserves_physical_stock(): void
     {
         $package = $this->package();
         $event = $this->event($package);
         $warehouse = InventoryData::insert('inventory_locations', ['name' => 'Principal', 'code' => 'MAIN', 'type' => 'warehouse']);
         app(InventoryMovementService::class)->record($this->product, 20, null, $warehouse, 'adjustment_in', $this->admin->id, 'Apertura');
         $requirement = DB::table('event_requirements')->where('event_id', $event)->value('id');
-        app(\App\Services\Inventory\RequirementAllocationService::class)->allocate($event, $requirement, ['warehouse_location_id' => $warehouse, 'allocations' => [['product_id' => $this->product, 'quantity' => 12]]], $this->admin);
-        $this->putJson('/api/admin/events/'.$event, ['package_quantity' => 2, 'event_address' => 'Cambio'])->assertConflict()->assertJsonPath('code', 'EVENT_OPERATIONAL_CONFLICT');
-        $this->assertDatabaseHas('events', ['id' => $event, 'event_address' => 'Plaza central']);
+        $this->assertEquals(12, DB::table('requirement_allocations')->where('event_requirement_id', $requirement)->where('status', 'reserved')->sum('quantity'));
+        $this->putJson('/api/admin/events/'.$event, ['package_quantity' => 2, 'event_address' => 'Cambio'])->assertOk();
+        $this->assertDatabaseHas('events', ['id' => $event, 'event_address' => 'Cambio']);
         $this->postJson('/api/inventory/adjustments', ['product_id' => $this->product, 'location_id' => $warehouse, 'quantity' => 9, 'direction' => 'out', 'notes' => 'Salida manual'])->assertUnprocessable()->assertJsonPath('code', 'INVENTORY_STOCK_INSUFFICIENT');
         $this->deleteJson('/api/events/'.$event)->assertOk()->assertJsonPath('status', 'cancelled');
         $this->assertDatabaseCount('inventory_movements', 1);
@@ -270,7 +272,7 @@ class AdminIntegrationTest extends TestCase
         $this->assertDatabaseHas('requirement_allocations', ['event_requirement_id' => $requirement, 'status' => 'cancelled']);
         $this->assertDatabaseHas('inventory_balances', ['product_id' => $this->product, 'location_id' => $warehouse, 'quantity' => 20]);
         $this->postJson('/api/admin/events/'.$event.'/reopen', ['reason' => 'Retomar preparación'])->assertOk()->assertJsonPath('logistics_status', 'pending');
-        $this->postJson('/api/events/'.$event.'/requirements/'.$requirement.'/allocations', ['warehouse_location_id' => $warehouse, 'allocations' => [['product_id' => $this->product, 'quantity' => 12]]])->assertOk();
+        $this->assertEquals(20, DB::table('requirement_allocations')->where('event_requirement_id', $requirement)->where('status', 'reserved')->sum('quantity'));
     }
 
     public function test_assignments_reject_inactive_or_busy_staff_and_reopening_keeps_protocol_history(): void

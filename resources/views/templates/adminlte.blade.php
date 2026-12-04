@@ -30,6 +30,7 @@
         }
     </style>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
+    @stack('styles')
     @livewireStyles
 </head>
 
@@ -57,49 +58,17 @@
             </button>
         </div>
 
-        <nav class="flex-1 space-y-1">
-            <a class="mx-2 flex items-center gap-3 rounded-lg bg-primary-700 px-4 py-3 font-semibold text-secondary transition-transform scale-[0.98] active:scale-95"
-                href="{{ route('dashboard') }}">
-                <span class="material-symbols-outlined">dashboard</span>
-                <span>Inicio</span>
-            </a>
-            <a class="mx-2 flex items-center gap-3 px-4 py-3 text-primary-200 transition-colors duration-200 hover:bg-primary-700 hover:text-on-primary"
-                href="{{ route('employees.index') }}">
-                <span class="material-symbols-outlined">badge</span>
-                <span>Empleados</span>
-            </a>
-            <a class="mx-2 flex items-center gap-3 px-4 py-3 text-primary-200 transition-colors duration-200 hover:bg-primary-700 hover:text-on-primary"
-                href="{{ route('events.index') }}">
-                <span class="material-symbols-outlined">event_upcoming</span>
-                <span>Eventos</span>
-            </a>
-            <a class="mx-2 flex items-center gap-3 px-4 py-3 text-primary-200 transition-colors duration-200 hover:bg-primary-700 hover:text-on-primary"
-                href="{{ route('inventories.index') }}">
-                <span class="material-symbols-outlined">inventory_2</span>
-                <span>Inventario</span>
-            </a>
-            @if(auth()->check() && app(\App\Services\Inventory\InventoryAccess::class)->allows(auth()->user(), 'inventory.capture'))
-                <a class="mx-2 flex items-center gap-3 px-4 py-3 text-primary-200 transition-colors duration-200 hover:bg-primary-700 hover:text-on-primary"
-                    href="{{ route('inventory.intelligent') }}">
-                    <span class="material-symbols-outlined">auto_awesome</span>
-                    <span>Inventario inteligente</span>
+        <nav class="flex-1 space-y-1" aria-label="Módulos del panel">
+            <a href="/workspace" class="mx-2 flex items-center gap-3 rounded-lg px-4 py-3 text-primary-200 transition-colors duration-200 hover:bg-primary-700 hover:text-on-primary"><span class="material-symbols-outlined" aria-hidden="true">apps</span><span>Mis módulos</span></a>
+            @foreach(app(\App\Services\Authorization\AuthorizationService::class)->modules(auth()->user()) as $module)
+                @continue($module['web_path'] === '/workspace')
+                @php($active = request()->is(ltrim($module['web_path'], '/')) || ($module['web_path'] !== '/workspace' && request()->is(ltrim($module['web_path'], '/').'/*')))
+                <a href="{{ $module['web_path'] }}" @if($active) aria-current="page" @endif
+                    class="mx-2 flex items-center gap-3 rounded-lg px-4 py-3 transition-colors duration-200 hover:bg-primary-700 hover:text-on-primary {{ $active ? 'bg-primary-700 font-semibold text-secondary scale-[0.98] active:scale-95' : 'text-primary-200' }}">
+                    <span class="material-symbols-outlined" aria-hidden="true">{{ $module['icon'] }}</span>
+                    <span>{{ $module['title'] }}</span>
                 </a>
-            @endif
-            <a class="mx-2 flex items-center gap-3 px-4 py-3 text-primary-200 transition-colors duration-200 hover:bg-primary-700 hover:text-on-primary"
-                href="{{ route('purchases.index') }}">
-                <span class="material-symbols-outlined">shopping_cart</span>
-                <span>Compras</span>
-            </a>
-            <a class="mx-2 flex items-center gap-3 px-4 py-3 text-primary-200 transition-colors duration-200 hover:bg-primary-700 hover:text-on-primary"
-                href="{{ route('sales.index') }}">
-                <span class="material-symbols-outlined">payments</span>
-                <span>Ventas</span>
-            </a>
-            <a class="mx-2 flex items-center gap-3 px-4 py-3 text-primary-200 transition-colors duration-200 hover:bg-primary-700 hover:text-on-primary"
-                href="{{ route('settings.index') }}">
-                <span class="material-symbols-outlined">settings</span>
-                <span>Configuración</span>
-            </a>
+            @endforeach
         </nav>
 
         <div class="mt-auto px-4">
@@ -108,7 +77,7 @@
                     data-alt="Professional headshot of a mature business administrator with silver hair in a sharp navy suit, clean studio background"
                     src="https://lh3.googleusercontent.com/aida-public/AB6AXuA8Bl-k16pH2-oxzBS6OIqfTgCbeV3aCIzWFZrMOcObz-HwE1yfrd4xSgSmIyyFvfk50gWOjKKWbvXbw6C2qSu1MAD-05WvnY2cmSb64FkUxuhAWVUcmvFa0KHrlCPTBr6eo7NcnJOEdUIPAm3B04gPkpVZPVA7q1DZm4LvgUVi7IeAImHxR2O7efFMf3wrYZFAb-pg_PFUPWxx_Pll-VEVHMrVJkbvwJR11dYwkFbonobTHSCvkjoYdHa402GkwDn6WGFcLumR4uo" />
                 <div class="overflow-hidden">
-                    <p class="truncate text-sm font-semibold text-on-primary">Administrador</p>
+                    <p class="truncate text-sm font-semibold text-on-primary">{{ auth()->user()->name }}</p>
                     <p class="truncate text-xs text-primary-200">Sede Central</p>
                 </div>
             </div>

@@ -21,6 +21,8 @@ class AuthController extends Controller
                 return response()->json(['message' => 'La cuenta está desactivada.'], 403);
             }
             $token = $user->createToken('access_token')->accessToken;
+            $user->forceFill(app(\App\Services\Commercial\CommercialAccess::class)->capabilities($user));
+            $user->forceFill(['authorization' => app(\App\Services\Authorization\AuthorizationService::class)->contract($user)]);
             $data = [
                 'user' => $user,
                 'token' => $token,
@@ -36,10 +38,10 @@ class AuthController extends Controller
     }
 
     // Register
-    public function register(Request $request) {}
+    public function register(Request $request) { abort(410,'Los usuarios se crean desde Administración.'); }
 
     // Recovery
-    public function recovery(Request $request) {}
+    public function recovery(Request $request) { abort(410,'Contacta al administrador para recuperar el acceso.'); }
 
     public function logout(Request $request)
     {

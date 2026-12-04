@@ -1,6 +1,7 @@
 import "./bootstrap";
 import "./inventory-panel";
 import "./intelligent-inventory";
+import "./commercial-panel";
 import {
     Livewire,
     Alpine,
@@ -9,3 +10,8 @@ import {
 Livewire.start();
 
 window.Livewire = Livewire;
+import './authorization-panel.js';
+import './administrative-workflows.js';
+import './cashier-pos.js';
+
+import './product-csv.js';

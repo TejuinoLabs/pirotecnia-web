@@ -8,7 +8,7 @@ class EventReturnService
 {
     public function create(int $eventId, array $data, int $actor): array
     {
-        return DB::transaction(function () use ($eventId, $data, $actor) {
+        return app(InventoryTransaction::class)->run(function () use ($eventId, $data, $actor) {
             InventoryData::get('events', $eventId, true);
             $dispatch = InventoryData::get('event_dispatches', $data['event_dispatch_id'], true);
             abort_unless($dispatch->event_id === $eventId, 404);
@@ -46,7 +46,7 @@ class EventReturnService
 
     public function confirm(int $id, int $actor): array
     {
-        return DB::transaction(function () use ($id, $actor) {
+        return app(InventoryTransaction::class)->run(function () use ($id, $actor) {
             $original = InventoryData::get('event_returns', $id);
             InventoryData::get('events', $original->event_id, true);
             $return = InventoryData::get('event_returns', $id, true);
@@ -58,6 +58,7 @@ class EventReturnService
                     $damaged = InventoryData::get('inventory_locations', $return->damaged_location_id);
                     InventoryData::assert(in_array($damaged->type, ['damaged', 'quarantine'], true) && $damaged->active, 'Ubicación de daños inválida.');
                 }
+                app(EventInventoryAssetService::class)->receive($item, $return, $dispatch, $actor);
                 foreach (['returned' => ['event_return', $return->warehouse_location_id], 'damaged' => ['damage', $return->damaged_location_id], 'lost' => ['loss', null], 'consumed' => ['consumption', null]] as $field => [$type, $destination]) {
                     $quantity = (float) $item->{'quantity_'.$field};
                     if ($quantity > 0) {

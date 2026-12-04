@@ -25,6 +25,12 @@ class CaptureService
     {
         $this->access($actor);
         $draft = Data::get('inventory_capture_drafts', $id, $lock);
+        abort_unless($draft->context === 'inventory', 404);
+        if ($draft->user_id !== $actor->id && app(\App\Services\AuthorizationScopes\WarehouseScope::class)->restricted($actor)) {
+            $location = Data::json($draft->proposal)['location_id'] ?? null;
+            abort_unless($location, 404);
+            app(\App\Services\AuthorizationScopes\WarehouseScope::class)->assert($actor, (int) $location);
+        }
         abort_unless($draft->user_id === $actor->id || ($draft->status === 'confirmed' && (Data::json($draft->proposal)['responsible_id'] ?? null) === $actor->id) || app(InventoryAccess::class)->allows($actor, 'inventory.capture.review'), 404);
 
         return $draft;
@@ -37,7 +43,7 @@ class CaptureService
             $result[$field] = $draft->$field === null ? null : Data::json($draft->$field);
         }
         $result['evidence'] = DB::table('inventory_capture_evidence')->where('draft_id', $draft->id)->get(['id', 'mime', 'size', 'sha256', 'transcription', 'created_at'])->map(function ($file) use ($draft) {
-            $duplicate = DB::table('inventory_capture_evidence as e')->join('inventory_capture_drafts as d', 'd.id', '=', 'e.draft_id')->where('e.sha256', $file->sha256)->where('d.id', '!=', $draft->id)->where('d.status', 'confirmed')->exists();
+            $duplicate = DB::table('inventory_capture_evidence as e')->join('inventory_capture_drafts as d', 'd.id', '=', 'e.draft_id')->where('e.sha256', $file->sha256)->where('d.id', '!=', $draft->id)->where('d.status', 'confirmed')->where('d.context', 'inventory')->exists();
 
             return (array) $file + ['possible_duplicate' => $duplicate];
         })->all();
@@ -53,12 +59,12 @@ class CaptureService
         $this->access($actor);
         $data = Validator::make($input, ['request_id' => ['required', 'uuid'], 'text' => ['nullable', 'string', 'max:12000']])->validate();
 
-        return DB::transaction(function () use ($actor, $data) {
+        return app(\App\Services\Inventory\InventoryTransaction::class)->run(function () use ($actor, $data) {
             DB::table('users')->where('id', $actor->id)->lockForUpdate()->first();
             $draft = DB::table('inventory_capture_drafts')->where('user_id', $actor->id)->where('request_id', $data['request_id'])->first();
             if ($draft) {
                 $text = Data::json($draft->conversation)[0]['text'] ?? '';
-                Data::assert($text === ($data['text'] ?? ''), 'La solicitud ya tiene otro contenido.', 'IDEMPOTENCY_KEY_CONFLICT');
+                Data::assert($draft->context === 'inventory' && $text === ($data['text'] ?? ''), 'La solicitud ya tiene otro contenido.', 'IDEMPOTENCY_KEY_CONFLICT');
 
                 return $this->present($draft);
             }
@@ -79,7 +85,7 @@ class CaptureService
 
     public function process(int $id, User $actor, int $version, ?string $correction): array
     {
-        $draft = DB::transaction(function () use ($id, $actor, $version, $correction) {
+        $draft = app(\App\Services\Inventory\InventoryTransaction::class)->run(function () use ($id, $actor, $version, $correction) {
             $draft = $this->owned($id, $actor, true);
             $this->editable($draft, $version);
             $history = Data::json($draft->conversation);
@@ -141,7 +147,7 @@ class CaptureService
     {
         $data = $this->validateProposal($proposal);
 
-        return DB::transaction(function () use ($id, $actor, $version, $data) {
+        return app(\App\Services\Inventory\InventoryTransaction::class)->run(function () use ($id, $actor, $version, $data) {
             $draft = $this->owned($id, $actor, true);
             $this->editable($draft, $version);
             Data::update('inventory_capture_drafts', $id, ['proposal' => $data, 'version' => $version + 1, 'status' => 'pending_confirmation', 'error' => null]);
@@ -171,7 +177,7 @@ class CaptureService
 
     public function cancel(int $id, User $actor, int $version): array
     {
-        return DB::transaction(function () use ($id, $actor, $version) {
+        return app(\App\Services\Inventory\InventoryTransaction::class)->run(function () use ($id, $actor, $version) {
             $draft = $this->owned($id, $actor, true);
             $this->editable($draft, $version);
             Data::update('inventory_capture_drafts', $id, ['status' => 'cancelled', 'version' => $version + 1]);
@@ -183,7 +189,7 @@ class CaptureService
 
     public function confirm(int $id, User $actor, int $version): array
     {
-        return DB::transaction(function () use ($id, $actor, $version) {
+        return app(\App\Services\Inventory\InventoryTransaction::class)->run(function () use ($id, $actor, $version) {
             $draft = $this->owned($id, $actor, true);
             if ($draft->status === 'confirmed') {
                 return $this->present($draft);
@@ -195,6 +201,10 @@ class CaptureService
                 'entry' => app(InventoryAccess::class)->allows($actor, 'inventory.capture.receive') ? 'inventory.capture.receive' : 'inventory.adjust', 'issue', 'transfer' => 'inventory.dispatch', 'return' => 'inventory.return'
             };
             app(InventoryAccess::class)->authorize($actor, $permission);
+            app(\App\Services\AuthorizationScopes\WarehouseScope::class)->assert($actor, (int) $p['location_id']);
+            if (($p['destination_id'] ?? null) && $p['type'] !== 'transfer') {
+                app(\App\Services\AuthorizationScopes\WarehouseScope::class)->assert($actor, (int) $p['destination_id']);
+            }
             $location = Data::get('inventory_locations', $p['location_id']);
             app(InventoryLocationService::class)->assertStorage($location);
             if ($p['type'] === 'transfer') {
@@ -202,6 +212,7 @@ class CaptureService
                 app(InventoryLocationService::class)->assertStorage(Data::get('inventory_locations', $p['destination_id']));
             }
             if ($p['event_id'] ?? null) {
+                Data::assert($p['type'] !== 'issue', 'Para una salida de evento utiliza la preparación y entrega física: así se consume su propia reserva una sola vez.');
                 Data::activeEvent($p['event_id']);
             }
             if (in_array($p['type'], ['issue', 'return'])) {
@@ -214,6 +225,19 @@ class CaptureService
             Data::assert(! collect($evidence)->contains('possible_duplicate', true) || ($p['duplicate_reviewed'] ?? false), 'La evidencia ya aparece en una operación confirmada. Revisa el posible duplicado.');
             $products = Product::whereIn('id', array_column($p['items'], 'product_id'))->orderBy('id')->lockForUpdate()->get()->keyBy('id');
             $p['items'] = array_map(fn ($line) => array_replace($line, ['name' => $products[$line['product_id']]->display_name]), $p['items']);
+            if ($p['type'] === 'transfer') {
+                foreach ($p['items'] as $line) {
+                    Data::assert(CatalogResolver::normalize($products[$line['product_id']]->unit) === CatalogResolver::normalize($line['unit']), 'La unidad no coincide con el catálogo.');
+                }
+                $service = app(\App\Services\Inventory\InventoryTransferService::class);
+                $transfer = $service->create($actor, ['request_id' => $draft->request_id, 'from_location_id' => $p['location_id'], 'to_location_id' => $p['destination_id'], 'notes' => ($p['notes'] ?? '').' · Captura revisada #'.$id, 'items' => array_map(fn ($line) => collect($line)->only(['product_id', 'quantity', 'asset_ids'])->all(), $p['items'])], $id);
+                $sent = $service->transition($transfer['transfer']->id, $actor, 'send');
+                $receipt = ['folio' => 'IC-'.str_pad((string) $id, 8, '0', STR_PAD_LEFT), 'movement_ids' => $sent['items']->pluck('sent_movement_id')->all(), 'transfer_id' => $sent['transfer']->id, 'transfer_status' => 'in_transit', 'confirmed_by' => $actor->id, 'confirmed_at' => now()->toIso8601String(), 'proposal' => $p];
+                Data::update('inventory_capture_drafts', $id, ['status' => 'confirmed', 'receipt' => $receipt, 'version' => $version + 1]);
+                app(AuditService::class)->record($actor->id, 'capture_transfer_sent', 'inventory_capture', $id, $receipt);
+
+                return $this->present(Data::get('inventory_capture_drafts', $id));
+            }
             $movements = [];
             $usedAssets = [];
             foreach (collect($p['items'])->sortBy('product_id') as $line) {
@@ -277,9 +301,10 @@ class CaptureService
 
     public function requestCorrection(int $id, User $actor, string $reason): array
     {
-        return DB::transaction(function () use ($id, $actor, $reason) {
+        return app(\App\Services\Inventory\InventoryTransaction::class)->run(function () use ($id, $actor, $reason) {
             $draft = $this->owned($id, $actor, true);
             Data::assert($draft->status === 'confirmed', 'Solo se corrigen capturas confirmadas.');
+            Data::assert(empty(Data::json($draft->receipt)['transfer_id']), 'Confirma la recepción del traslado y registra un traslado de regreso para corregirlo.');
             if (! DB::table('inventory_capture_corrections')->where('draft_id', $id)->exists()) {
                 Data::insert('inventory_capture_corrections', ['draft_id' => $id, 'requested_by' => $actor->id, 'reason' => $reason]);
                 app(AuditService::class)->record($actor->id, 'capture_correction_requested', 'inventory_capture', $id, ['reason' => $reason]);
@@ -294,13 +319,14 @@ class CaptureService
     {
         app(InventoryAccess::class)->authorize($actor, 'inventory.adjust');
 
-        return DB::transaction(function () use ($id, $actor) {
+        return app(\App\Services\Inventory\InventoryTransaction::class)->run(function () use ($id, $actor) {
             $draft = $this->owned($id, $actor, true);
             $request = DB::table('inventory_capture_corrections')->where('draft_id', $id)->lockForUpdate()->first();
             Data::assert($request !== null, 'Primero registra una solicitud de corrección con motivo.');
             if ($request->status === 'compensated') {
                 return $this->present($draft);
             }
+            Data::assert(empty(Data::json($draft->receipt)['transfer_id']), 'El traslado conserva su historial. Confirma su recepción y registra un traslado de regreso; no se revierte la captura para inventar una devolución.');
             $p = Data::json($draft->receipt)['proposal'];
             $products = Product::whereIn('id', array_column($p['items'], 'product_id'))->orderBy('id')->lockForUpdate()->get()->keyBy('id');
             $moves = DB::table('inventory_movements')->where('source_type', 'intelligent_capture')->where('source_id', $id)->orderByDesc('id')->get();
@@ -352,7 +378,7 @@ class CaptureService
     {
         $data = Validator::make($input, ['request_id' => ['required', 'uuid'], 'description' => ['required', 'string', 'min:5', 'max:2000'], 'asset_id' => ['nullable', 'integer', 'exists:inventory_assets,id']])->validate();
 
-        return DB::transaction(function () use ($id, $actor, $data) {
+        return app(\App\Services\Inventory\InventoryTransaction::class)->run(function () use ($id, $actor, $data) {
             $draft = $this->owned($id, $actor, true);
             Data::assert($draft->status === 'confirmed', 'La incidencia requiere un movimiento confirmado.');
             DB::table('users')->where('id', $actor->id)->lockForUpdate()->first();
@@ -379,7 +405,7 @@ class CaptureService
     {
         app(InventoryAccess::class)->authorize($actor, 'inventory.adjust');
 
-        return DB::transaction(function () use ($id, $actor, $resolution) {
+        return app(\App\Services\Inventory\InventoryTransaction::class)->run(function () use ($id, $actor, $resolution) {
             $incident = Data::get('inventory_capture_incidents', $id, true);
             $draft = $this->owned($incident->draft_id, $actor, true);
             if ($incident->status === 'resolved') {

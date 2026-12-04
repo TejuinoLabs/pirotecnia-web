@@ -20,6 +20,16 @@
 @endsection
 
 @section('main-content')
+    @php($inventorySupply = app(\App\Services\Inventory\InventorySupplyService::class)->event((int)$event->id))
+    <section class="mx-4 mt-20 rounded-2xl border border-primary-600 bg-primary-800 p-6" aria-label="Abastecimiento de inventario">
+        <h2 class="text-2xl font-bold">{{ $inventorySupply['label'] }} · {{ $inventorySupply['percent'] }}%</h2>
+        <div class="mt-4 overflow-x-auto"><table class="responsive-stack-table responsive-stack-table-dark w-full text-left text-lg"><thead><tr>@foreach(['Producto','Requerido','Reservado','Entregado','Faltante'] as $label)<th class="p-3">{{ $label }}</th>@endforeach</tr></thead><tbody>
+        @foreach($inventorySupply['requirements'] as $row)<tr>@foreach(['name','required','reserved','delivered','missing'] as $key)<td class="border-t border-primary-600 p-3">{{ $row[$key] }}</td>@endforeach</tr>@endforeach
+        </tbody></table></div>
+        @foreach($inventorySupply['warnings'] as $warning)<p class="mt-3 text-warning">{{ $warning['message'] }}</p>@endforeach
+        @if(app(\App\Services\Inventory\InventoryAccess::class)->allows(auth()->user(),'events.prepare'))<a class="mt-4 inline-flex min-h-16 items-center rounded-xl border border-secondary px-5 text-xl text-secondary" href="{{ route('events.preparation',$event->id) }}">Preparar, entregar y devolver mercancía</a>@endif
+    </section>
+
     @php
         $eventDate = \Carbon\Carbon::parse($event->event_date, 'America/Mexico_City');
         $formatCurrency = fn($amount) => '$' . number_format((float) $amount, 2);

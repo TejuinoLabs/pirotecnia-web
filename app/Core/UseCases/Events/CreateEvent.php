@@ -25,13 +25,14 @@ class CreateEvent
     public function execute(Event $event, bool $validateInventory = true): ?Event
     {
         try {
-            return DB::transaction(function () use ($event, $validateInventory) {
+            return app(\App\Services\Inventory\InventoryTransaction::class)->run(function () use ($event, $validateInventory) {
                 $event = $this->storeEvent->execute($event);
                 $event = $event->withPackages($this->assignPackagesToEvent->execute($event)->packages ?? new Collection);
                 $event = $event->withProducts($this->assignProductsToEvent->execute($event)->products);
                 $event = $event->withEquipments($this->assignEquipmentsToEvent->execute($event)->equipments);
                 $event = $event->withEmployees($this->assignEmployeesToEvent->execute($event)->employees);
 
+                if(auth()->id()){app(\App\Services\Inventory\InventorySupplyService::class)->synchronize(\App\Models\Event::findOrFail($event->id),auth()->id());}
                 if ($validateInventory) {
                     $lowInventory = $this->checkLowInventoryByProducts->execute($event->products);
                     $event->lowInventoryProducts = $lowInventory;

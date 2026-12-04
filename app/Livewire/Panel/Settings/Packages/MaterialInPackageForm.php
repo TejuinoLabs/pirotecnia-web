@@ -11,6 +11,8 @@ use Livewire\WithPagination;
 
 class MaterialInPackageForm extends Component
 {
+    public function boot(): void { abort_unless(auth()->check(),403); app(\App\Services\Inventory\InventoryAccess::class)->authorize(auth()->user(),'packages.manage'); }
+
     use WithoutUrlPagination, WithPagination;
 
     public $package;

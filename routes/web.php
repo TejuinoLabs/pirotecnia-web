@@ -28,7 +28,7 @@ Route::post('/login', [AuthController::class, 'loginSubmit'])->name('login.submi
 Route::get('/register', [AuthController::class, 'register'])->name('register');
 Route::post('/register', [AuthController::class, 'registerSubmit'])->name('register.submit');
 
-Route::get('eventDetails/{id}', [EventController::class, 'showByWhatsapp'])->name('showByWhatsapp');
+Route::get('eventDetails/{id}', [EventController::class, 'showByWhatsapp'])->middleware('auth')->name('showByWhatsapp');
 
 Route::get('catalogo', [ProductController::class, 'catalogo']);
 
@@ -42,7 +42,7 @@ Route::get('legal/terms_of_service', function () {
 Route::get('/webhook', [ChatbotWaController::class, 'webhook']);
 Route::post('/webhook', [ChatbotWaController::class, 'recibe']);
 
-Route::post('/test/event', [EventController::class, 'test'])->name('test.event');
+// Removed obsolete unauthenticated test mutation endpoint.
 
 Route::middleware('auth')->group(function () {
     Route::get('/logout', [AuthController::class, 'logout'])->name('logout');
@@ -141,8 +141,8 @@ Route::middleware('auth')->group(function () {
     Route::get('settings/packages/{id}', [PackageController::class, 'show'])->name('packages.show');
 
     // Import products
-    Route::get('settings/products/import', [ProductController::class, 'import'])->name('products.import');
-    Route::post('settings/products/import', [ProductController::class, 'importSubmit'])->name('products.import.submit');
+    Route::get('settings/products/import', [\App\Http\Controllers\API\ProductCsvController::class, 'page'])->name('products.import');
+    Route::post('settings/products/import', [\App\Http\Controllers\API\ProductCsvController::class, 'preview'])->name('products.import.submit');
     // Products
     Route::get('settings/products/create', [ProductController::class, 'create'])->name('products.create');
     Route::post('settings/products', [ProductController::class, 'store'])->name('products.store');
@@ -195,6 +195,8 @@ Route::middleware('auth')->group(function () {
 
 Route::middleware('auth')->group(function () {
     Route::get('/inventory', fn () => redirect()->route('inventories.index'))->name('inventory.operations');
+    Route::get('/inventory/needs', [\App\Http\Controllers\Panel\OperationalInventoryPanelController::class, 'index'])->defaults('section', 'needs')->name('inventory.needs');
+    Route::get('/inventory/transfers', [\App\Http\Controllers\Panel\OperationalInventoryPanelController::class, 'index'])->defaults('section', 'transfers')->name('inventory.transfers');
     Route::get('/inventory/kardex', [\App\Http\Controllers\Panel\OperationalInventoryPanelController::class, 'index'])->defaults('section', 'kardex')->name('inventory.kardex');
     Route::get('/inventory/purchases', fn () => redirect()->route('purchases.index'))->name('inventory.purchases');
     Route::get('/inventory/catalogs', fn () => redirect()->route('settings.index'))->name('inventory.catalogs');
@@ -219,3 +221,15 @@ Route::get('/inventory/intelligent', function () {
     app(\App\Services\IntelligentInventory\CaptureService::class)->access(auth()->user());
     return view('panel.inventory.intelligent');
 })->middleware('auth')->name('inventory.intelligent');
+
+$registerCommercialRoutes = require __DIR__.'/commercial.php';
+$registerCommercialRoutes('auth', 'inventory/operations');
+Route::get('/commercial', fn () => view('panel.commercial.index'))->middleware('auth')->name('commercial.index');
+
+foreach (['authorization','adjustment_requests','cashier'] as $file) { $register = require __DIR__.'/'. $file.'.php'; $register('auth', 'inventory/operations'); }
+Route::middleware('auth')->group(function(){
+ Route::get('/authorization',function(){abort_unless(\Illuminate\Support\Facades\Gate::allows('users.view')||\Illuminate\Support\Facades\Gate::allows('roles.view'),403);return view('panel.authorization.index');});
+ Route::get('/workspace',fn()=>view('panel.authorization.workspace'));
+ Route::get('/cashier',[\App\Http\Controllers\API\CashierController::class,'page']);
+ Route::get('/inventory/adjustment-requests',function(){abort_unless(\Illuminate\Support\Facades\Gate::allows('inventory.adjustments.request')||\Illuminate\Support\Facades\Gate::allows('inventory.adjustments.approve'),403);return view('panel.inventory.adjustment-requests');});
+});

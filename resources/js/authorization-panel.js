@@ -1,0 +1,11 @@
+window.authorizationPanel=()=>({base:'/inventory/operations/authorization',busy:false,error:'',data:null,q:'',page:1,user:null,role:null,
+ async api(path='',method='GET',body){const r=await fetch(this.base+path,{method,headers:{Accept:'application/json','Content-Type':'application/json','X-CSRF-TOKEN':document.querySelector('[data-authorization-csrf]').dataset.authorizationCsrf},body:body?JSON.stringify(body):undefined});const j=await r.json();if(!r.ok)throw Error(Object.values(j.errors||{}).flat().join(' ')||j.message);return j.data;},
+ async run(f){if(this.busy)return;this.busy=true;this.error='';try{await f();}catch(e){this.error=e.message;}finally{this.busy=false;}},
+ init(){return this.run(()=>this.load());},async load(){this.data=await this.api('?q='+encodeURIComponent(this.q)+'&page='+this.page);},
+ modules(){return [...new Set(this.data.permissions.map(p=>p.module))].sort();},
+ editUser(u){this.role=null;this.user=u?{...JSON.parse(JSON.stringify(u)),roles:u.role_ids.map(Number),password:'',reason:''}:{name:'',email:'',phone:'',status:'active',roles:[],permissions:[],denials:[],scopes:[],employee_id:null,password:'',reason:''};},
+ editRole(r){this.user=null;this.role=r?{...JSON.parse(JSON.stringify(r)),reason:''}:{name:'',description:'',active:true,permissions:[],reason:''};},
+ async saveUser(){await this.run(async()=>{const payload={...this.user};delete payload.effective_permissions;delete payload.role_ids;if(!this.data.can_assign)for(const field of ['roles','permissions','denials','scopes'])delete payload[field];if(!payload.password)delete payload.password;await this.api('/users'+(payload.id?'/'+payload.id:''),payload.id?'PUT':'POST',payload);this.user=null;await this.load();});},
+ async saveRole(){await this.run(async()=>{await this.api('/roles'+(this.role.id?'/'+this.role.id:''),this.role.id?'PUT':'POST',this.role);this.role=null;await this.load();});},
+ addScope(){this.user.scopes.push({kind:'warehouse',resource_id:null});},
+});

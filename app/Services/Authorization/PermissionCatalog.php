@@ -1,0 +1,51 @@
+<?php
+
+namespace App\Services\Authorization;
+
+class PermissionCatalog
+{
+    public static function all(): array
+    {
+        $names = ['packages.manage', 'system.setup', 'events.create', 'platform.admin', 'dashboard.view', 'users.view', 'users.create', 'users.update', 'users.deactivate', 'roles.view', 'roles.manage', 'permissions.assign', 'employees.view', 'employees.manage', 'customers.view', 'customers.manage', 'events.view_assigned', 'events.assign_staff', 'events.financial.manage', 'products.view', 'products.manage', 'prices.view', 'equipment.view', 'equipment.manage', 'equipment.view_assigned', 'equipment.maintenance.manage', 'checklists.view', 'checklists.manage', 'settings.manage', 'packages.view', 'inventory.adjustments.request', 'inventory.adjustments.approve', 'commercial.receive', 'commercial.prices', 'commercial.manage', 'sales.view_own', 'sales.record_own', 'sales.cancel.request', 'sales.cancel.approve', 'finance.dashboard.view', 'finance.reports.view', 'compliance.documents.view', 'compliance.incidents.review'];
+        foreach (config('inventory.role_permissions', []) as $permissions) {
+            $names = array_merge($names, $permissions);
+        }
+        $names = array_merge($names, ['inventory.capture.regulated', 'inventory.capture.confirm', 'inventory.override_protected', 'rules.manage', 'mobile.override', 'mobile.protocol.manage']);
+        $result = [];
+        foreach (array_unique($names) as $name) {
+            $result[$name] = ['name' => $name, 'module' => explode('.', $name)[0], 'sensitive' => in_array($name, ['platform.admin', 'roles.manage', 'permissions.assign', 'inventory.adjust', 'inventory.adjustments.approve', 'inventory.capture.regulated', 'commercial.finance', 'commercial.prices', 'sales.cancel.approve', 'rules.manage'])];
+        }
+        ksort($result);
+
+        return $result;
+    }
+
+    public static function profiles(): array
+    {
+        $technician = ['events.view_assigned', 'equipment.view_assigned', 'inventory.capture', 'mobile.receive', 'mobile.record', 'mobile.correct_own', 'mobile.incident', 'mobile.return', 'mobile.attach', 'mobile.close'];
+
+        return [
+            'operations_manager' => ['label' => 'Coordinación de eventos', 'permissions' => ['events.view', 'events.manage', 'events.assign_staff', 'customers.view', 'customers.manage', 'employees.view', 'packages.view', 'products.view', 'equipment.view', 'checklists.view']],
+            'warehouse_manager' => ['label' => 'Encargado de almacén', 'permissions' => ['inventory.view', 'inventory.capture', 'inventory.capture.review', 'inventory.capture.receive', 'inventory.dispatch', 'inventory.return', 'inventory.departure.issue', 'inventory.departure.revoke', 'events.prepare', 'events.view', 'products.view', 'products.manage', 'equipment.view', 'purchases.view', 'purchases.receive', 'inventory.adjustments.request']],
+            'technician' => ['label' => 'Técnico / Instalador', 'permissions' => $technician],
+            'cashier' => ['label' => 'Vendedor / Cajero', 'permissions' => ['prices.view', 'sales.view_own', 'sales.record_own', 'sales.cancel.request']],
+            'finance_manager' => ['label' => 'Finanzas / Contabilidad', 'permissions' => ['commercial.view_all', 'commercial.report', 'commercial.finance', 'purchases.view', 'finance.dashboard.view', 'finance.reports.view', 'audit.view']],
+            'commercial_partner' => ['label' => 'Distribuidor / Administrador de puesto', 'permissions' => []],
+            'maintenance_manager' => ['label' => 'Mantenimiento', 'permissions' => ['equipment.view', 'equipment.maintenance.manage']],
+            'compliance_manager' => ['label' => 'Seguridad y cumplimiento', 'permissions' => ['checklists.view', 'compliance.documents.view', 'compliance.incidents.review', 'audit.view']],
+        ];
+    }
+
+    public static function defaults(string $role): array
+    {
+        if (in_array($role, ['root', 'admin'])) {
+            return array_keys(self::all());
+        }
+        $permissions = self::profiles()[$role]['permissions'] ?? config('inventory.role_permissions.'.$role, []);
+        if ($role === 'user') {
+            $permissions[] = 'events.view_assigned';
+        }
+
+        return array_values(array_unique($permissions));
+    }
+}

@@ -28,6 +28,8 @@ try {
     });
     const { targetId } = await command('Target.createTarget', { url: new URL(process.argv[2] || './inventory-constraints.html', import.meta.url).href });
     const { sessionId } = await command('Target.attachToTarget', { targetId, flatten: true });
+    const viewport = /^(\d+)x(\d+)$/.exec(process.argv[3] || '');
+    if (viewport) await command('Emulation.setDeviceMetricsOverride', {width: Number(viewport[1]), height: Number(viewport[2]), deviceScaleFactor: 1, mobile: false}, sessionId);
     if (process.argv[3] === 'mobile') await command('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true }, sessionId);
     const deadline = Date.now() + 15000;
     let result = '';
@@ -46,5 +48,5 @@ try {
 } finally {
     socket?.close(); browser.kill('SIGTERM');
     await new Promise(resolve => { if (browser.exitCode !== null) resolve(); else { browser.once('exit', resolve); setTimeout(resolve, 3000); } });
-    await rm(profile, { recursive: true, force: true });
+    await rm(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
 }

@@ -17,11 +17,11 @@ class PackageController extends Controller
         return response()->success($packages, 200);
     }
 
-    public function show($id) {}
+    public function show($id) { return app(OperationalInventoryController::class)->package((int)$id); }
 
-    public function store(Request $request) {}
+    public function store(Request $request) { return app(AdminIntegrationController::class)->savePackage($request); }
 
-    public function update(Request $request, $id) {}
+    public function update(Request $request, $id) { return app(AdminIntegrationController::class)->savePackage($request,(int)$id); }
 
-    public function destroy($id) {}
+    public function destroy($id) { return app(OperationalInventoryController::class)->deletePackage(request(),(int)$id); }
 }

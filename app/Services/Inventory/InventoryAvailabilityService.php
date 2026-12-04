@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\DB;
 class InventoryAvailabilityService
 {
     /** A calculation-local snapshot; callers must rebuild it after inventory writes. */
-    public function context(?int $locationId = null, ?int $ignoreAllocation = null, ?string $inventoryArea = null, ?iterable $productIds = null): array
+    public function context(?int $locationId = null, ?int $ignoreAllocation = null, ?string $inventoryArea = null, ?iterable $productIds = null, bool $applyUserScope = true): array
     {
         $balances = DB::table('inventory_balances')->join('inventory_locations', 'inventory_locations.id', '=', 'inventory_balances.location_id');
         if ($inventoryArea) {
@@ -36,13 +36,71 @@ class InventoryAvailabilityService
         if ($inventoryArea) {
             $incoming->whereIn('purchases.destination_location_id', DB::table('inventory_locations')->where('inventory_area', $inventoryArea)->select('id'));
         }
+        if ($applyUserScope && auth()->user() && app(\App\Services\AuthorizationScopes\WarehouseScope::class)->restricted(auth()->user())) {
+            $scope = app(\App\Services\AuthorizationScopes\WarehouseScope::class);
+            if ($locationId) {
+                $scope->assert(auth()->user(), $locationId);
+            }
+            $ids = $scope->ids(auth()->user());
+            $balances->whereIn('location_id', $ids);
+            $reserved->whereIn('warehouse_location_id', $ids);
+            $incoming->whereIn('purchases.destination_location_id', $ids);
+        }
         if ($productIds !== null) {
             $balances->whereIn('product_id', $productIds);
             $reserved->whereIn('product_id', $productIds);
             $incoming->whereIn('product_id', $productIds);
         }
 
+        $storageLocations = DB::table('inventory_locations')->where('active', true)->whereIn('type', ['warehouse', 'stand']);
+        if ($locationId) {
+            $storageLocations->where('id', $locationId);
+        } elseif ($inventoryArea) {
+            $storageLocations->where('inventory_area', $inventoryArea);
+        } else {
+            $storageLocations->where('type', 'warehouse');
+        }
+        if ($applyUserScope && auth()->user() && app(\App\Services\AuthorizationScopes\WarehouseScope::class)->restricted(auth()->user())) {
+            $storageLocations->whereIn('id', app(\App\Services\AuthorizationScopes\WarehouseScope::class)->ids(auth()->user()));
+        }
+        $storageIds = $storageLocations->pluck('id');
+        $reserved->whereIn('warehouse_location_id', $storageIds);
+        $incoming->whereIn('purchases.destination_location_id', $storageIds);
+        $minimumRows = DB::table('inventory_stock_policies')->whereIn('location_id', $storageIds)->when($productIds !== null, fn ($q) => $q->whereIn('product_id', $productIds))->get()->groupBy('product_id');
+        $minimums = $minimumRows->map(fn ($rows) => $rows->sum('minimum_stock'));
+        $minimumCounts = $minimumRows->map(fn ($rows) => $rows->count());
+        $defaultRestock = (int) DB::table('inventory_locations')->where('active', true)->where('type', 'warehouse')->min('id');
+        $shortage = DB::table('event_requirements as r')->join('events as e', 'e.id', '=', 'r.event_id')->whereNotNull('r.product_id')->whereNotIn('r.status', ['cancelled', 'closed', 'dispatched'])->whereNotIn('e.status', ['draft', 'quote', 'quotation', 'cancelled', 'closed'])->where('e.logistics_status', '!=', 'closed');
+        if ($locationId) {
+            $shortage->where(fn ($q) => $q->where('e.inventory_location_id', $locationId)->when($locationId === $defaultRestock, fn ($q) => $q->orWhereNull('e.inventory_location_id')));
+        }
+        if ($productIds !== null) {
+            $shortage->whereIn('r.product_id', $productIds);
+        }
+        $shortage = $shortage->selectRaw('r.product_id, SUM(CASE WHEN r.quantity_required > r.quantity_allocated THEN r.quantity_required - r.quantity_allocated ELSE 0 END) as total')->groupBy('r.product_id')->pluck('total', 'product_id');
+        $consigned = DB::table('commercial_lines as l')->join('commercial_operations as o', 'o.id', '=', 'l.operation_id')->join('inventory_movements as m', 'm.id', '=', 'l.inventory_movement_id')->where('o.type', 'delivery')->where('o.status', 'confirmed')->where('o.mode', 'consignment')->whereIn('m.from_location_id', $storageIds);
+        if ($productIds !== null) {
+            $consigned->whereIn('l.product_id', $productIds);
+        }
+        $consigned = $consigned->selectRaw("l.product_id, SUM(l.quantity_milli - COALESCE((SELECT SUM(used.quantity_milli) FROM commercial_lines used JOIN commercial_operations operation ON operation.id = used.operation_id WHERE used.delivery_line_id = l.id AND operation.status = 'confirmed' AND operation.type IN ('sale','return')),0))/1000.0 as total")->groupBy('l.product_id')->pluck('total', 'product_id');
+        $transit = DB::table('inventory_transfer_items as i')->join('inventory_transfers as t', 't.id', '=', 'i.transfer_id')->where('t.status', 'in_transit');
+        if ($locationId) {
+            $transit->where('t.to_location_id', $locationId);
+        }
+        if ($productIds !== null) {
+            $transit->whereIn('i.product_id', $productIds);
+        }
+        if ($inventoryArea) {
+            $transit->whereIn('t.to_location_id', DB::table('inventory_locations')->where('inventory_area', $inventoryArea)->select('id'));
+        }
+        if ($applyUserScope && auth()->user() && app(\App\Services\AuthorizationScopes\WarehouseScope::class)->restricted(auth()->user())) {
+            $ids = app(\App\Services\AuthorizationScopes\WarehouseScope::class)->ids(auth()->user());
+            $transit->whereIn('t.to_location_id', $ids);
+        }
+        $transit = $transit->selectRaw('i.product_id, SUM(i.quantity) as total')->groupBy('i.product_id')->pluck('total', 'i.product_id');
+
         return [
+            'minimums' => $minimums, 'minimum_counts' => $minimumCounts, 'storage_count' => $storageIds->count(), 'transit' => $transit, 'shortages' => $shortage, 'consigned' => $consigned,
             'physical' => $balances->selectRaw('product_id, SUM(quantity) as total')->groupBy('product_id')->pluck('total', 'product_id'),
             'reserved' => $reserved->selectRaw('product_id, SUM(quantity) as total')->groupBy('product_id')->pluck('total', 'product_id'),
             'incoming' => $incoming->selectRaw('product_id, SUM(quantity - received_quantity) as total')->groupBy('product_id')->pluck('total', 'product_id'),
@@ -60,10 +118,13 @@ class InventoryAvailabilityService
         $demandProjection ??= app(InventoryDemandService::class)->project($locationId);
         $demand = (float) ($demandProjection[$product->id] ?? 0);
         $available = max(0, $physical - $reservedStock - $protection['protected_stock']);
+        $minimum = (float) ($context['minimums'][$product->id] ?? 0) + max(0, ($context['storage_count'] ?? 1) - ($context['minimum_counts'][$product->id] ?? 0)) * (float) $product->minimum_stock;
+        $transit = (float) ($context['transit'][$product->id] ?? 0);
 
         return ['product_id' => $product->id, 'physical_stock' => $physical, 'reserved_stock' => $reservedStock,
             'protected_stock' => $protection['protected_stock'], 'available_stock' => $available,
-            'future_demand' => $demand, 'incoming_stock' => $incomingStock,
+            'future_demand' => $demand, 'incoming_stock' => $incomingStock, 'in_transit_stock' => $transit, 'minimum_stock' => $minimum,
+            'uncommitted_stock' => max(0, $physical - $reservedStock), 'shortage_stock' => (float) ($context['shortages'][$product->id] ?? max(0, $reservedStock - $physical)), 'consigned_stock' => (float) ($context['consigned'][$product->id] ?? 0),
             'projected_stock' => $physical - $protection['protected_stock'] - $demand + $incomingStock,
             'protection' => $protection];
     }

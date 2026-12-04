@@ -9,24 +9,7 @@ class InventoryAccess
 {
     public function allows(User $user, string $permission): bool
     {
-        if ($user->status !== 'active') {
-            return false;
-        }
-        $roles = $user->roles()->pluck('name')->merge([$user->role?->name])->filter()->all();
-        if (array_intersect($roles, ['root', 'admin'])) {
-            return true;
-        }
-        if (DB::table('inventory_permissions')->where('user_id', $user->id)->where('permission', $permission)->exists()) {
-            return true;
-        }
-        $defaults = config('inventory.role_permissions', []);
-        foreach ($roles as $role) {
-            if (in_array($permission, $defaults[$role] ?? [], true)) {
-                return true;
-            }
-        }
-
-        return false;
+        return app(\App\Services\Authorization\AuthorizationService::class)->allows($user, $permission);
     }
 
     public function authorize(User $user, string $permission): void

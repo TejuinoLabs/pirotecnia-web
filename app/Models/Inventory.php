@@ -5,7 +5,6 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\MorphToMany;
-use Illuminate\Support\Facades\DB;
 
 class Inventory extends Model
 {
@@ -22,70 +21,25 @@ class Inventory extends Model
 
     public static function updateQuantityProducts($event)
     {
-        // Operational events can only leave stock through a confirmed dispatch.
-        if (DB::table('event_requirements')->where('event_id', $event->id)->exists()
-            || DB::table('inventory_locations')->where('legacy_inventory_id', 1)->whereNotNull('adopted_at')->exists()) {
-            return;
-        }
-        $event->loadMissing(['products', 'equipments']);
-        $inventory = Inventory::with('products')->find(1);
+        // Compatibility adapter: assigning or queueing an event is never a physical delivery.
+        // Existing pivots remain untouched; the confirmed dispatch is the only stock exit.
 
-        if (! $inventory) {
-            return;
-        }
-
-        foreach ($event->products as $product) {
-            if ((bool) ($product->pivot->check_almacen ?? false)) {
-                continue;
-            }
-
-            $inventoryProduct = $inventory->products->find($product->id);
-
-            if (! $inventoryProduct) {
-                continue;
-            }
-
-            $quantityInventory = (float) ($inventoryProduct->pivot->quantity ?? 0);
-            $quantityEvent = (float) ($product->pivot->quantity ?? 0);
-
-            $inventory->products()->updateExistingPivot($product->id, [
-                'quantity' => max($quantityInventory - $quantityEvent, 0),
-            ]);
-        }
-
-        $event->products->each(function ($product) use ($event) {
-            $event->products()->updateExistingPivot($product->id, [
-                'check_almacen' => true,
-            ]);
-        });
-
-        $event->equipments->each(function ($equipment) use ($event) {
-            $event->equipments()->updateExistingPivot($equipment->id, [
-                'check_almacen' => true,
-            ]);
-        });
     }
 
     public static function reservedQuantityForProduct(int $productId): float
     {
-        return (float) DB::table('productables')
-            ->where('product_id', $productId)
-            ->where('productable_type', Event::class)
-            ->where('check_almacen', false)
-            ->sum('quantity');
+        return (float) (self::stockForProduct($productId)['reserved_stock'] ?? 0);
     }
 
     public static function availableQuantityForProduct(int $productId): float
     {
-        $inventory = Inventory::with('products')->find(1);
+        return (float) (self::stockForProduct($productId)['available_stock'] ?? 0);
+    }
 
-        if (! $inventory) {
-            return 0;
-        }
+    private static function stockForProduct(int $productId): array
+    {
+        $product = Product::find($productId);
 
-        $inventoryProduct = $inventory->products->find($productId);
-        $currentQuantity = (float) ($inventoryProduct?->pivot?->quantity ?? 0);
-
-        return max($currentQuantity - self::reservedQuantityForProduct($productId), 0);
+        return $product ? app(\App\Services\Inventory\InventoryAvailabilityService::class)->stock($product, demandProjection: []) : [];
     }
 }

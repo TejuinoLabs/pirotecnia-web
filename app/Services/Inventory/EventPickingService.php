@@ -8,14 +8,28 @@ class EventPickingService
 {
     public function create(int $eventId, int $location, int $actor): array
     {
-        return DB::transaction(function () use ($eventId, $location, $actor) {
+        return app(InventoryTransaction::class)->run(function () use ($eventId, $location, $actor) {
+            app(\App\Services\AuthorizationScopes\WarehouseScope::class)->assert(\App\Models\User::findOrFail($actor), $location);
             $event = InventoryData::activeEvent($eventId);
             InventoryData::assert($event->logistics_status === 'preparing', 'Inicia la preparación antes del picking.');
             $requirements = DB::table('event_requirements')->where('event_id', $eventId)->pluck('id');
-            $allocations = DB::table('requirement_allocations')->whereIn('event_requirement_id', $requirements)->where('warehouse_location_id', $location)->where('status', 'reserved')->whereNotIn('id', DB::table('event_picking_items')->select('requirement_allocation_id'))->lockForUpdate()->get();
+            $allocations = DB::table('requirement_allocations')->whereIn('event_requirement_id', $requirements)->where('warehouse_location_id', $location)->where('status', 'reserved')->whereNotIn('id', DB::table('event_picking_items as i')->join('event_pickings as p', 'p.id', '=', 'i.event_picking_id')->where('p.status', '!=', 'cancelled')->select('i.requirement_allocation_id'))->lockForUpdate()->get();
             InventoryData::assert($allocations->isNotEmpty(), 'No hay asignaciones pendientes para este almacén.');
             $id = InventoryData::insert('event_pickings', ['event_id' => $eventId, 'warehouse_location_id' => $location, 'started_by' => $actor, 'started_at' => now()]);
             foreach ($allocations as $allocation) {
+                // A cancelled picking retains its immutable item/allocation identity.
+                // Renew the remaining hold instead of reusing a historically unique item.
+                if (DB::table('event_picking_items')->where('requirement_allocation_id', $allocation->id)->exists()) {
+                    $old = $allocation;
+                    InventoryData::update('requirement_allocations', $old->id, ['status' => 'replaced']);
+                    $values = collect((array) $old)->except(['id', 'created_at', 'updated_at'])->all();
+                    $values['status'] = 'reserved';
+                    $values['allocated_by'] = $actor;
+                    $values['allocated_at'] = now();
+                    $new = InventoryData::insert('requirement_allocations', $values);
+                    app(AuditService::class)->record($actor, 'reservation_renewed_after_cancelled_picking', 'requirement_allocation', $new, ['previous_allocation_id' => $old->id, 'quantity' => $old->quantity]);
+                    $allocation = InventoryData::get('requirement_allocations', $new);
+                }
                 InventoryData::insert('event_picking_items', ['event_picking_id' => $id, 'event_requirement_id' => $allocation->event_requirement_id, 'requirement_allocation_id' => $allocation->id, 'product_id' => $allocation->product_id, 'quantity_required' => $allocation->quantity]);
             }
             app(AuditService::class)->record($actor, 'picking_created', 'event_picking', $id);
@@ -34,7 +48,7 @@ class EventPickingService
 
     public function confirm(int $eventId, int $id, int $itemId, float $quantity, int $actor): array
     {
-        return DB::transaction(function () use ($eventId, $id, $itemId, $quantity, $actor) {
+        return app(InventoryTransaction::class)->run(function () use ($eventId, $id, $itemId, $quantity, $actor) {
             InventoryData::activeEvent($eventId);
             $picking = InventoryData::get('event_pickings', $id, true);
             abort_unless($picking->event_id === $eventId, 404);
@@ -52,7 +66,7 @@ class EventPickingService
 
     public function complete(int $eventId, int $id, int $actor): array
     {
-        return DB::transaction(function () use ($eventId, $id, $actor) {
+        return app(InventoryTransaction::class)->run(function () use ($eventId, $id, $actor) {
             InventoryData::activeEvent($eventId);
             $picking = InventoryData::get('event_pickings', $id, true);
             abort_unless($picking->event_id === $eventId, 404);

@@ -29,6 +29,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        $this->app->singleton(\App\Services\Inventory\InventoryTransaction::class);
+        $this->app->bind(\App\Services\Commercial\CommercialInterpreter::class, \App\Services\Commercial\OpenAiCommercialInterpreter::class);
         $this->app->bind(\App\Services\IntelligentInventory\CaptureTranscriber::class, \App\Services\IntelligentInventory\OpenAiCaptureInterpreter::class);
         $this->app->bind(\App\Services\IntelligentInventory\CaptureInterpreter::class, \App\Services\IntelligentInventory\OpenAiCaptureInterpreter::class);
         $this->app->bind(EventRepositoryInterface::class, EloquentEventRepository::class);
@@ -47,6 +49,10 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        foreach (array_keys(\App\Services\Authorization\PermissionCatalog::all()) as $permission) {
+            \Illuminate\Support\Facades\Gate::define($permission, fn ($user) => app(\App\Services\Authorization\AuthorizationService::class)->allows($user, $permission));
+        }
+        \Livewire\Livewire::addPersistentMiddleware([\App\Http\Middleware\AuthorizationBoundary::class]);
         if (config('performance.enabled')) {
             \Illuminate\Support\Facades\DB::listen(function (\Illuminate\Database\Events\QueryExecuted $query) {
                 if ($this->app->bound('request')) {

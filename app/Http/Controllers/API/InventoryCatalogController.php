@@ -25,11 +25,12 @@ class InventoryCatalogController extends Controller
     {
         $catalog = $request->route('catalog');
 
-        return DB::table($this->table($catalog))->orderByDesc('id')->paginate(15)->withQueryString();
+        return DB::table($this->table($catalog))->when($catalog==='locations' && app(\App\Services\AuthorizationScopes\WarehouseScope::class)->restricted($request->user()),fn($q)=>$q->whereIn('id',app(\App\Services\AuthorizationScopes\WarehouseScope::class)->ids($request->user())))->orderByDesc('id')->paginate(15)->withQueryString();
     }
 
     public function show(Request $request, int $id)
     {
+        if($request->route('catalog')==='locations') app(\App\Services\AuthorizationScopes\WarehouseScope::class)->assert($request->user(),$id);
         return $this->record($request->route('catalog'), $id);
     }
 

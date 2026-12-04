@@ -9,9 +9,9 @@ class EventPdfCache
 {
     public function store(int $eventId, string $fingerprint, callable $render): string
     {
-        $path = 'pdf/event_'.$eventId.'.pdf';
+        $path = 'event-pdfs/event_'.$eventId.'.pdf';
         $key = 'event-pdf:'.$eventId;
-        $disk = Storage::disk('public');
+        $disk = Storage::disk('local');
         $isFresh = fn () => Cache::get($key) === $fingerprint && $disk->exists($path);
         if (! $isFresh()) {
             Cache::lock($key.':lock', 60)->block(15, function () use ($key, $fingerprint, $path, $render, $disk, $isFresh) {
@@ -25,6 +25,14 @@ class EventPdfCache
             });
         }
 
-        return asset('storage/'.$path);
+        return route('event.pdf', ['id' => $eventId]);
+    }
+
+    public function download(int $eventId)
+    {
+        $path = 'event-pdfs/event_'.$eventId.'.pdf';
+        abort_unless(Storage::disk('local')->exists($path), 404);
+
+        return Storage::disk('local')->response($path, 'evento-'.$eventId.'.pdf', ['Content-Type' => 'application/pdf', 'Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff']);
     }
 }

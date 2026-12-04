@@ -8,4 +8,6 @@ use Illuminate\Database\Eloquent\Model;
 class Role extends Model
 {
     use HasFactory;
+    protected $guarded = ['id'];
+    protected function casts(): array { return ['active'=>'boolean','permissions_configured'=>'boolean']; }
 }

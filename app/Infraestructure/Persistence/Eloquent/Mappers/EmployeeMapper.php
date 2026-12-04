@@ -11,10 +11,10 @@ class EmployeeMapper {
             name: $model->name,
             email: $model->email,
             phone: $model->phone,
-            address: $model->address,
-            salary: $model->salary,
+            address: (string) $model->address,
+            salary: (string) $model->salary,
             photo: $model->photo,
-            experienceLevel: $model->experienceLevel
+            experienceLevel: $model->experienceLevel?->name ?? ''
         );
     }
 }

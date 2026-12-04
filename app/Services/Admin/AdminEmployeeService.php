@@ -23,11 +23,12 @@ class AdminEmployeeService
 
     public function save(array $payload, User $actor, ?int $id = null): array
     {
-        app(AdminAccess::class)->authorize($actor);
+        app(AdminAccess::class)->authorize($actor, 'employees.manage');
 
         return DB::transaction(function () use ($payload, $actor, $id) {
             $employee = $id ? Employee::whereKey($id)->lockForUpdate()->firstOrFail() : new Employee;
             $user = $employee->user_id ? User::whereKey($employee->user_id)->lockForUpdate()->firstOrFail() : new User;
+            if($user->exists)abort_if(array_diff(app(\App\Services\Authorization\AuthorizationService::class)->potential($user),app(\App\Services\Authorization\AuthorizationService::class)->effective($actor)),403,'No puedes modificar credenciales de una cuenta con facultades superiores.');
             $required = $id && $user->exists ? 'sometimes' : 'required';
             $data = Validator::make($payload, [
                 'name' => [$required, 'string', 'max:255'], 'email' => [$required, 'email', 'max:255', Rule::unique('users')->ignore($user->id), Rule::unique('employees')->ignore($id)],
@@ -38,7 +39,11 @@ class AdminEmployeeService
             ])->validate();
             app(AdminMediaService::class)->assertReference($data['image_url'] ?? null, 'image');
             $role = DB::table('roles')->where('id', $data['role_id'] ?? $user->role_id)->first();
-            abort_unless($role && in_array($role->name, ['admin', 'user', 'technician'], true), 422, 'El rol debe ser administrador o personal operativo del catálogo real.');
+            abort_unless($role && $role->active && $role->name!=='root', 422, 'El rol debe ser administrador o personal operativo del catálogo real.');
+            if(!$user->exists || (isset($data['role_id']) && (int)$data['role_id']!==$user->role_id)){
+                $rolePermissions=$role->permissions_configured?DB::table('role_permissions')->where('role_id',$role->id)->pluck('permission')->all():\App\Services\Authorization\PermissionCatalog::defaults($role->name);
+                abort_if(array_diff($rolePermissions,app(\App\Services\Authorization\AuthorizationService::class)->effective($actor)),403,'No puedes conceder facultades superiores.');
+            }
             $root = app(AdminAccess::class)->isRoot($actor);
             abort_if(app(AdminAccess::class)->isRoot($user), 403, 'Una cuenta root no se administra como empleado.');
             if ($role->name === 'admin' || $user->role?->name === 'admin' || $user->roles()->where('name', 'admin')->exists()) {
@@ -51,11 +56,14 @@ class AdminEmployeeService
             if ($user->exists && isset($data['role_id']) && (int) $data['role_id'] !== $user->role_id) {
                 $this->assertNotInCustody($employee->id, $user->id);
             }
+            if (! $user->exists || (isset($data['role_id']) && (int) $data['role_id'] !== $user->role_id)) app(\App\Services\Authorization\AuthorizationService::class)->authorize($actor,'permissions.assign');
+            $oldPrimary = $user->role_id;
             $roleChanged = ! $user->exists || (isset($data['role_id']) && (int) $data['role_id'] !== $user->role_id);
             $user->fill(collect($data)->only(['name', 'email', 'phone', 'role_id', 'password'])->all());
             $user->forceFill(['status' => ($data['status'] ?? $employee->status ?? 'active') === 'inactive' ? 'inactive' : 'active'])->save();
             if ($roleChanged) {
-                $user->roles()->sync([$user->role_id]);
+                if($oldPrimary && $oldPrimary!==$user->role_id)$user->roles()->detach($oldPrimary);
+                $user->roles()->syncWithoutDetaching([$user->role_id]);
             } else {
                 $user->roles()->syncWithoutDetaching([$user->role_id]);
             }
@@ -76,7 +84,7 @@ class AdminEmployeeService
 
     public function archive(int $id, User $actor): array
     {
-        app(AdminAccess::class)->authorize($actor);
+        app(AdminAccess::class)->authorize($actor, 'employees.manage');
 
         return DB::transaction(function () use ($id, $actor) {
             $employee = Employee::whereKey($id)->lockForUpdate()->firstOrFail();

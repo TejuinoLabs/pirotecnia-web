@@ -25,6 +25,9 @@ class CreateEventSnapshotTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $role = \App\Models\Role::firstOrCreate(['name'=>'admin']);
+        $this->actingAs(\App\Models\User::factory()->create(['role_id'=>$role->id,'phone'=>'3120000011']));
+
         // The fixtures describe future events relative to this fixed capture date.
         Carbon::setTestNow('2026-04-25 12:00:00');
     }
@@ -149,13 +152,15 @@ class CreateEventSnapshotTest extends TestCase
         $this->assertSame(5000.0, (float) $snapshot->packages->first()->price);
         $this->assertSame(125.5, (float) $snapshot->products->first()->price);
 
+        // Authenticated events have operational requirements: only confirmed dispatch may deduct stock.
+        $this->assertDatabaseHas('event_requirements',['event_id'=>$event->id]);
         Inventory::updateQuantityProducts($event->fresh(['products', 'equipments']));
 
         $this->assertDatabaseHas('productables', [
             'product_id' => $product->id,
             'productable_type' => Inventory::class,
             'productable_id' => $inventory->id,
-            'quantity' => 46,
+            'quantity' => 50,
             'price' => 480,
         ]);
 
@@ -163,13 +168,13 @@ class CreateEventSnapshotTest extends TestCase
             'product_id' => $product->id,
             'productable_type' => Event::class,
             'productable_id' => $event->id,
-            'check_almacen' => 1,
+            'check_almacen' => 0,
         ]);
 
         $this->assertDatabaseHas('equipment_event', [
             'event_id' => $event->id,
             'equipment_id' => $equipment->id,
-            'check_almacen' => 1,
+            'check_almacen' => 0,
         ]);
     }
 
@@ -373,13 +378,15 @@ class CreateEventSnapshotTest extends TestCase
         $this->assertSame('', $contractItems[0]['cantidad']);
         $this->assertSame(0, $contractItems[0]['precio']);
 
+        // Authenticated events have operational requirements: only confirmed dispatch may deduct stock.
+        $this->assertDatabaseHas('event_requirements',['event_id'=>$event->id]);
         Inventory::updateQuantityProducts($event->fresh(['products', 'equipments']));
 
         $this->assertDatabaseHas('productables', [
             'product_id' => $product->id,
             'productable_type' => Inventory::class,
             'productable_id' => $inventory->id,
-            'quantity' => 22,
+            'quantity' => 25,
             'price' => 250,
         ]);
 
@@ -387,7 +394,7 @@ class CreateEventSnapshotTest extends TestCase
             'product_id' => $material->id,
             'productable_type' => Inventory::class,
             'productable_id' => $inventory->id,
-            'quantity' => 18,
+            'quantity' => 20,
             'price' => 90,
         ]);
 
@@ -395,18 +402,18 @@ class CreateEventSnapshotTest extends TestCase
             'product_id' => $product->id,
             'productable_type' => Event::class,
             'productable_id' => $event->id,
-            'check_almacen' => 1,
+            'check_almacen' => 0,
         ]);
 
         $this->assertDatabaseHas('productables', [
             'product_id' => $material->id,
             'productable_type' => Event::class,
             'productable_id' => $event->id,
-            'check_almacen' => 1,
+            'check_almacen' => 0,
         ]);
     }
 
-    public function test_it_creates_new_inventory_products_from_custom_events_and_reserves_them(): void
+    public function test_custom_event_creates_catalogue_and_demand_without_inventing_physical_stock(): void
     {
         Queue::fake();
 
@@ -456,7 +463,7 @@ class CreateEventSnapshotTest extends TestCase
             'product_id' => $product->id,
             'productable_type' => Inventory::class,
             'productable_id' => $inventory->id,
-            'quantity' => 15,
+            'quantity' => 0,
             'price' => 210,
         ]);
 
@@ -470,13 +477,15 @@ class CreateEventSnapshotTest extends TestCase
             'check_employee' => 0,
         ]);
 
+        // Authenticated events have operational requirements: only confirmed dispatch may deduct stock.
+        $this->assertDatabaseHas('event_requirements',['event_id'=>$event->id]);
         Inventory::updateQuantityProducts($event->fresh(['products', 'equipments']));
 
         $this->assertDatabaseHas('productables', [
             'product_id' => $product->id,
             'productable_type' => Inventory::class,
             'productable_id' => $inventory->id,
-            'quantity' => 12,
+            'quantity' => 0,
             'price' => 210,
         ]);
 
@@ -484,7 +493,7 @@ class CreateEventSnapshotTest extends TestCase
             'product_id' => $product->id,
             'productable_type' => Event::class,
             'productable_id' => $event->id,
-            'check_almacen' => 1,
+            'check_almacen' => 0,
         ]);
     }
 

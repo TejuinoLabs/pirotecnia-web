@@ -12,10 +12,34 @@ return function (string $auth, string $prefix = '') {
         foreach ([['get', 'sales', 'index'], ['post', 'sales', 'store'], ['get', 'sales/{id}', 'show'], ['put', 'sales/{id}', 'update'], ['delete', 'sales/{id}', 'destroy']] as [$method, $uri, $action]) {
             Route::$method($uri, [\App\Http\Controllers\API\SaleController::class, $action]);
         }
+        $presentations=\App\Http\Controllers\API\ProductPresentationController::class;
+        Route::get('products/catalog',[$presentations,'index']);
+        Route::post('products/catalog',[$presentations,'save']);
+        Route::get('products/catalog/{product}',[$presentations,'show'])->whereNumber('product');
+        Route::put('products/catalog/{product}',[$presentations,'save'])->whereNumber('product');
+        Route::get('products/{product}/presentations',[$presentations,'presentations'])->whereNumber('product');
+        Route::post('products/{product}/presentations',[$presentations,'savePresentation'])->whereNumber('product');
+        Route::put('products/{product}/presentations/{presentation}',[$presentations,'savePresentation'])->whereNumber(['product','presentation']);
+        Route::get('products/{product}/presentations/{presentation}/history',[$presentations,'history'])->whereNumber(['product','presentation']);
+        $csv=\App\Http\Controllers\API\ProductCsvController::class;
+        Route::get('products/csv/options',[$csv,'options']);
+        Route::get('products/csv/export',[$csv,'export']);
+        Route::post('products/csv/preview',[$csv,'preview'])->middleware('throttle:20,1');
+        Route::get('products/csv/imports/{import}',[$csv,'show'])->whereUuid('import');
+        Route::post('products/csv/imports/{import}/confirm',[$csv,'confirm'])->whereUuid('import')->middleware('throttle:20,1');
+        $ops = \App\Http\Controllers\API\InventoryOperationsController::class;
+        foreach ([
+            ['get', 'inventory/options', 'options'], ['get', 'inventory/events', 'events'], ['get', 'inventory/overview', 'overview'], ['get', 'inventory/needs', 'needs'], ['get', 'inventory/needs/export', 'exportNeeds'], ['get', 'inventory/movements/export', 'exportLedger'], ['get', 'inventory/health', 'health'],
+            ['get', 'inventory/supply-policy', 'policy'], ['put', 'inventory/supply-policy', 'savePolicy'], ['put', 'inventory/minimums', 'minimum'], ['post', 'inventory/quick-movements', 'movement'],
+            ['get', 'inventory/transfer-destinations', 'destinations'], ['get', 'inventory/transfers', 'transfers'], ['post', 'inventory/transfers', 'createTransfer'], ['get', 'inventory/transfers/{transfer}', 'transfer'], ['post', 'inventory/transfers/{transfer}/{action}', 'transitionTransfer'],
+            ['post', 'events/{event}/inventory-requirements', 'addRequirement'], ['patch', 'events/{event}/inventory-requirements/{requirement}', 'changeRequirement'], ['get', 'events/{event}/inventory-team', 'team'], ['get', 'events/{event}/inventory-supply', 'supply'], ['post', 'events/{event}/inventory-sync', 'sync'],
+        ] as [$verb,$uri,$method]) {
+            Route::$verb($uri, [$ops, $method]);
+        }
         $routes = [
             ['get', 'inventory/dashboard', 'dashboard', 'inventory.view'], ['get', 'inventory/audit', 'audits', 'audit.view'],
-            ['get', 'products', 'products', 'inventory.view'], ['post', 'products', 'saveProduct', 'packages.manage'],
-            ['get', 'products/{product}', 'product', 'inventory.view'], ['put', 'products/{product}', 'saveProduct', 'packages.manage'],
+            ['get', 'products', 'products', 'products.view'], ['post', 'products', 'saveProduct', 'products.manage'],
+            ['get', 'products/{product}', 'product', 'products.view'], ['put', 'products/{product}', 'saveProduct', 'products.manage'],
             ['get', 'inventory', 'inventory', 'inventory.view'], ['get', 'inventory/movements', 'movements', 'inventory.view'],
             ['get', 'inventory/balances/{product}', 'balance', 'inventory.view'], ['post', 'inventory/counts', 'count', 'inventory.adjust'],
             ['post', 'inventory/adjustments', 'adjustment', 'inventory.adjust'], ['post', 'inventory/movements/{movement}/reverse', 'correction', 'inventory.adjust'],

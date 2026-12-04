@@ -1,0 +1,15 @@
+# Auditoría previa a consolidación
+
+Se inspeccionaron esquema, modelos, servicios, rutas y clientes Laravel/Flutter antes de modificar la implementación de esta reparación. Laravel 12, PHP 8.5, motor operativo por `products.id`; Flutter conserva su arquitectura y repositorios actuales.
+
+Causa raíz: `ProductCsvService` crea/actualiza una fila `products` por REF. `product_csv_variants` conserva Handle y opciones pero no relaciona esas variantes con `product_presentations`, tabla existente desde diciembre de 2025. El POS pagina directamente los productos, por eso muestra una tarjeta por REF. El agrupamiento no se pierde en el CSV: el vínculo falta en el catálogo persistido.
+
+Archivo localizado: `export_items-3.csv` en Downloads, SHA-256 `244b28fa769e21506b58c106bff43de7a29ec9e8514fff20cd9910c4e25192e9`. Contiene 203 filas/referencias y 99 Handle; 85 grupos tienen varias presentaciones y 104 registros son redundantes en el catálogo comercial. Consulta local inicial: 323 productos totales, 203 importados coincidentes por REF exacta; los otros 120 no se incluyen en la reparación por similitud de nombres. `product_presentations` no tiene asociaciones con las referencias afectadas.
+
+Se revisaron balances y movimientos por almacén, reservas/asignaciones, picking/despacho/devolución, requerimientos y pivotes de eventos/paquetes, compras, ventas operativas y heredadas, custodia y líneas comerciales, pagos y saldos, capturas, alias, activos, mínimos, colores/efectos/atributos, imágenes, carritos y recuperación de cobros. Las referencias importadas no tienen operaciones relacionadas según la consulta inicial; se preparan pruebas con todos esos escenarios porque el estado puede cambiar antes de aplicar. El reporte privado de diagnóstico inicial se generó en `/tmp/product-import-initial-audit.json`; no se incorporó el catálogo privado al repositorio.
+
+Estrategia: reutilizar `product_presentations` para agrupar el catálogo. Conservar los IDs de inventario existentes como adaptadores de cada presentación al motor operativo, y archivar sus entradas comerciales redundantes mediante metadatos, sin desactivar la mercancía que eventos, reservas o distribuidores necesitan. No borrar ni reescribir referencias históricas. Un producto principal por Handle; una presentación por REF. El stock de distintas REF se mantiene independiente. No se suman saldos ni se deducen equivalencias de nombres como c/12 o c/25. El control de paquetes abiertos ya autorizado permanece en su servicio actual.
+
+El diagnóstico no escribe en la base. La aplicación tendrá bloqueo central, verificación del plan, respaldo, mapeo permanente, auditoría, comparación posterior y reversión de metadatos con control de cambios. No implica autorización para aplicar una reparación sobre datos reales.
+
+Actualización posterior: el propietario autorizó expresamente la consolidación local y la revisión documental de las 203 referencias. La reparación fue aplicada y verificada; consultar `REPAIR.md` y `VALIDATION.md` para el estado actual y los respaldos privados.

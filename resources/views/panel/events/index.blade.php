@@ -86,11 +86,11 @@
                     </p>
 
                     <div class="mt-8 flex flex-wrap gap-3">
-                        <a href="{{ route('events.create') }}"
+                        @can('events.manage')<a href="{{ route('events.create') }}"
                             class="inline-flex items-center gap-2 rounded-xl bg-secondary px-5 py-3 text-sm font-bold text-on-secondary shadow-lg shadow-secondary/20 transition-all hover:bg-secondary-600 active:scale-95">
                             <span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">add_circle</span>
                             Crear evento
-                        </a>
+                        </a>@endcan
                         <a href="#event-schedule"
                             class="inline-flex items-center gap-2 rounded-xl bg-primary-700 px-5 py-3 text-sm font-semibold text-on-primary transition-colors hover:bg-primary-600">
                             <span class="material-symbols-outlined">calendar_month</span>
@@ -309,11 +309,11 @@
                                             title="Ver evento">
                                             <span class="material-symbols-outlined">visibility</span>
                                         </a>
-                                        <a href="{{ route('events.edit', $event->id) }}"
+                                        @can('events.manage')<a href="{{ route('events.edit', $event->id) }}"
                                             class="inline-flex items-center justify-center rounded-lg p-2 text-primary-200 transition-all hover:bg-secondary/10 hover:text-secondary"
                                             title="Editar evento">
                                             <span class="material-symbols-outlined">edit</span>
-                                        </a>
+                                        </a>@endcan
                                         @if ($canPrepareEvents)
                                             <a href="{{ route('events.preparation', $event->id) }}"
                                                 class="inline-flex items-center justify-center rounded-lg p-2 text-primary-200 transition-all hover:bg-secondary/10 hover:text-secondary"
@@ -322,7 +322,7 @@
                                                 Preparar
                                             </a>
                                         @endif
-                                        <form action="{{ route('events.destroy', $event->id) }}" method="POST">
+                                        @can('events.manage')<form action="{{ route('events.destroy', $event->id) }}" method="POST">
                                             @csrf
                                             @method('DELETE')
                                             <button
@@ -331,7 +331,7 @@
                                                 type="submit">
                                                 <span class="material-symbols-outlined">delete</span>
                                             </button>
-                                        </form>
+                                        </form>@endcan
                                     </div>
                                 </td>
                             </tr>
@@ -350,11 +350,11 @@
                                         <p class="mt-3 text-xs font-semibold uppercase tracking-[0.22em] text-secondary">
                                             {{ $rangeLabel }}
                                         </p>
-                                        <a href="{{ route('events.create') }}"
+                                        @can('events.manage')<a href="{{ route('events.create') }}"
                                             class="mt-6 inline-flex items-center gap-2 rounded-xl bg-secondary px-5 py-3 text-sm font-bold text-on-secondary transition-colors hover:bg-secondary-600">
                                             <span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">add_circle</span>
                                             Registrar evento
-                                        </a>
+                                        </a>@endcan
                                     </div>
                                 </td>
                             </tr>
@@ -369,11 +369,11 @@
                     {{ \Illuminate\Support\Str::plural('evento', $events->count()) }} dentro de
                     <span class="font-semibold text-on-primary">{{ $rangeLabel }}</span>.
                 </p>
-                <a href="{{ route('events.create') }}"
+                @can('events.manage')<a href="{{ route('events.create') }}"
                     class="inline-flex items-center gap-2 font-semibold text-secondary transition-colors hover:text-secondary-300">
                     <span class="material-symbols-outlined text-base">add_circle</span>
                     Agregar evento
-                </a>
+                </a>@endcan
             </div>
         </section>
     </div>

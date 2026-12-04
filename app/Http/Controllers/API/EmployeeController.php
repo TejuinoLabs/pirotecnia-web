@@ -12,7 +12,7 @@ class EmployeeController extends Controller
 {
     public function index(Request $request)
     {
-        app(AdminAccess::class)->authorize($request->user());
+        app(AdminAccess::class)->authorize($request->user(), 'employees.view');
         $request->validate(['page' => ['sometimes', 'integer', 'min:1']]);
 
         return DB::table('employees')->orderBy('id')->paginate(20)->through(fn ($row) => app(AdminEmployeeService::class)->show($row->id));
@@ -20,7 +20,7 @@ class EmployeeController extends Controller
 
     public function show(Request $request, int $id)
     {
-        app(AdminAccess::class)->authorize($request->user());
+        app(AdminAccess::class)->authorize($request->user(), 'employees.view');
 
         return app(AdminEmployeeService::class)->show($id);
     }

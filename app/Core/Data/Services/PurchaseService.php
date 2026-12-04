@@ -3,7 +3,6 @@
 namespace App\Core\Data\Services;
 
 use App\Core\Data\Entities\Purchase;
-use App\Models\Inventory as ModelsInventory;
 use App\Models\Purchase as ModelsPurchase;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -236,33 +235,7 @@ class PurchaseService
 
     private function increaseMainInventory(Collection $products): void
     {
-        $inventory = ModelsInventory::with('products')->find(1);
-
-        if (! $inventory) {
-            $inventory = new ModelsInventory;
-            $inventory->id = 1;
-            $inventory->name = 'Polvorin 1';
-            $inventory->location = 'Rancho el Tequeque';
-            $inventory->save();
-            $inventory->load('products');
-        }
-
-        foreach ($products as $product) {
-            $inventoryProduct = $inventory->products->firstWhere('id', $product['product_id']);
-
-            if ($inventoryProduct) {
-                $inventory->products()->updateExistingPivot($product['product_id'], [
-                    'quantity' => (float) ($inventoryProduct->pivot->quantity ?? 0) + $product['quantity'],
-                    'price' => $product['price'],
-                ]);
-
-                continue;
-            }
-
-            $inventory->products()->attach($product['product_id'], [
-                'quantity' => $product['quantity'],
-                'price' => $product['price'],
-            ]);
-        }
+        // A historical purchase record is not a physical receipt. Active purchase URLs
+        // use PurchaseReceiptService; only its confirmed receipt writes the Kardex.
     }
 }

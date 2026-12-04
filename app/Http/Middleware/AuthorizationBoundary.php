@@ -1,0 +1,101 @@
+<?php
+
+namespace App\Http\Middleware;
+
+use App\Services\Authorization\AuthorizationService;
+use Closure;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+
+/** Outer boundary for legacy routes; resource/domain services still check individual objects. */
+class AuthorizationBoundary
+{
+    public function handle(Request $r, Closure $next)
+    {
+        $r->attributes->set('authorization_request_id', (string) Str::uuid());
+        $user = $r->user();
+        if ($user) {
+            abort_unless(DB::table('users')->where('id', $user->id)->where('status', 'active')->exists(), 403, 'La cuenta está desactivada.');
+        }
+        $class = $r->route()?->getControllerClass();
+        $action = $r->route()?->getActionMethod();
+        if (! $class || ! str_starts_with($class, 'App\\')) {
+            return $next($r);
+        }
+        $short = class_basename($class);
+        $read = in_array($action, ['index', 'show', 'create', 'edit', 'catalogo', 'getEventsByEmployee', 'profile']);
+        if ($user && ! $r->isMethod('GET') && $r->has('advance') && ! app(AuthorizationService::class)->allows($user, 'events.financial.manage')) {
+            $id = $r->route('id') ?? $r->route('event');
+            $old = $id ? DB::table('events')->where('id', $id)->value('advance') : 0;
+            abort_unless((string) ($r->input('advance') ?: 0) === (string) ($old ?: 0), 403, 'El anticipo requiere autorización financiera independiente.');
+        }
+        if ($short === 'StallController' || ($short === 'InventoryController')) {
+            abort(410, 'Usa el módulo operativo autorizado; esta ruta heredada fue retirada.');
+        }
+        // These surfaces enforce action+resource scopes in their services.
+        if (in_array($short, ['ProductPresentationController','ProductCsvController','InventoryOperationsController', 'CommercialController', 'IntelligentInventoryController', 'OperationalInventoryController', 'InventoryCatalogController', 'DeparturePassController', 'TechnicianMobileController', 'MobileEventController', 'MobileController', 'CashierController', 'AdjustmentRequestController', 'AuthorizationController'])) {
+            return $next($r);
+        }
+        if (str_contains($class, '\\Auth\\') || $short === 'AuthController') {
+            return $next($r);
+        }
+        if (in_array($short, ['NotificationController', 'UserController']) && str_contains($class, '\\API\\')) {
+            return $next($r);
+        }
+        if ($short === 'PerformanceController') {
+            $permission = 'platform.admin';
+        } elseif ($short === 'DashboardController' && $r->is('home')) {
+            return $next($r);
+        } elseif ($short === 'DashboardController') {
+            $permission = str_contains($class, 'Presentation') ? 'events.view_assigned' : 'dashboard.view';
+        } elseif ($short === 'EventController') {
+            if (in_array($action, ['show', 'eventDetails'])) {
+                abort_unless($user && (app(AuthorizationService::class)->allows($user, 'events.view') || app(AuthorizationService::class)->allows($user, 'events.view_assigned')), 403);
+
+                return $next($r);
+            }
+            $permission = $action === 'getEventsByEmployee' ? 'events.view_assigned' : (in_array($action, ['index', 'showByWhatsapp', 'showContract', 'pdf']) ? 'events.view' : 'events.manage');
+        } elseif ($short === 'UserController') {
+            $permission = str_contains(strtolower($action), 'employee') ? ($read ? 'employees.view' : 'employees.manage') : ($read ? 'users.view' : 'users.update');
+        } elseif ($short === 'EmployeeController') {
+            $permission = $read ? 'employees.view' : 'employees.manage';
+        } elseif ($short === 'ProductController') {
+            if ($action === 'catalogo') {
+                return $next($r);
+            }$permission = $read ? 'products.view' : 'products.manage';
+        } elseif ($short === 'EquipmentController') {
+            $permission = $read ? 'equipment.view' : 'equipment.manage';
+        } elseif ($short === 'PackageController') {
+            $permission = $read ? 'packages.view' : 'packages.manage';
+        } elseif ($short === 'PurchaseController') {
+            $permission = $read ? 'purchases.view' : 'purchases.create';
+        } elseif ($short === 'SaleController') {
+            $permission = $read ? 'sales.view' : 'sales.manage';
+        } elseif ($short === 'AdminIntegrationController') {
+            $permission = $action === 'savePackage' ? 'packages.manage' : ($action === 'employees' ? 'events.assign_staff' : 'events.manage');
+        } elseif ($short === 'AdminCatalogController') {
+            $permission = $read ? 'events.view' : 'settings.manage';
+        } elseif ($short === 'AdminMediaController') {
+            $permission = $action === 'download' ? null : 'events.manage';
+        } elseif ($short === 'OperationalInventoryPanelController') {
+            $permission = $r->route('section') === 'audit' ? 'audit.view' : ($r->route('section') === 'events' ? 'events.prepare' : 'inventory.view');
+        } elseif ($short === 'InventorySettingsController') {
+            $permission = 'products.view';
+        } elseif (in_array($short, ['SettingsController', 'SetupWizardController', 'MenuController', 'ProductRoleController', 'EventTypeController', 'ExperienceLevelController', 'ClientTypeController', 'MobileProtocolUpgradeController'])) {
+            $permission = 'settings.manage';
+        } elseif ($short === 'SearchController') {
+            $permission = 'platform.admin';
+        } elseif ($short === 'ChatbotWaController') {
+            return $next($r);
+        } else {
+            $permission = 'platform.admin';
+        }
+        if ($permission !== null) {
+            abort_unless($user, 401);
+            app(AuthorizationService::class)->authorize($user, $permission);
+        }
+
+        return $next($r);
+    }
+}

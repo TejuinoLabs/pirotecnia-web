@@ -43,11 +43,11 @@
                     Administra el equipo operativo, técnico y de seguridad utilizado en los eventos.
                 </p>
             </div>
-            <a href="{{ route('equipments.create') }}"
+            @can('equipment.manage')<a href="{{ route('equipments.create') }}"
                 class="flex items-center gap-2 rounded-xl bg-secondary px-6 py-3 font-bold text-on-secondary shadow-lg shadow-secondary/20 transition-all hover:bg-secondary-600">
                 <span class="material-symbols-outlined">add_circle</span>
                 Nuevo equipamiento
-            </a>
+            </a>@endcan
         </div>
 
         <div class="mb-12 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
@@ -261,22 +261,22 @@
                                     </td>
                                     <td class="px-6 py-4" data-label="Acciones">
                                         <div class="flex items-center justify-center gap-2">
-                                            <a href="{{ route('equipments.edit', $equipment['id']) }}"
+                                            @can('equipment.manage')<a href="{{ route('equipments.edit', $equipment['id']) }}"
                                                 class="inline-flex rounded-lg p-2 text-primary-200 transition-colors hover:bg-primary-700/70 hover:text-secondary"
                                                 title="Editar equipo">
                                                 <span class="material-symbols-outlined text-[20px]">edit</span>
-                                            </a>
+                                            </a>@endcan
                                             <button
                                                 class="inline-flex rounded-lg p-2 text-primary-200 transition-colors hover:bg-error/10 hover:text-error"
                                                 onclick="confirmDelete({{ $equipment['id'] }})" title="Eliminar equipo"
                                                 type="button">
                                                 <span class="material-symbols-outlined text-[20px]">delete</span>
                                             </button>
-                                            <form action="{{ route('equipments.destroy', $equipment['id']) }}"
+                                            @can('equipment.manage')<form action="{{ route('equipments.destroy', $equipment['id']) }}"
                                                 class="hidden" id="deleteForm-{{ $equipment['id'] }}" method="POST">
                                                 @csrf
                                                 @method('DELETE')
-                                            </form>
+                                            </form>@endcan
                                         </div>
                                     </td>
                                 </tr>

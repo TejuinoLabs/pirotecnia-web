@@ -8,6 +8,8 @@ use Livewire\WithPagination;
 
 class ProductsTable extends Component
 {
+    public function boot(): void { abort_unless(auth()->check(),403); app(\App\Services\Inventory\InventoryAccess::class)->authorize(auth()->user(),'products.view'); }
+
     use WithPagination;
 
     public $productId;
