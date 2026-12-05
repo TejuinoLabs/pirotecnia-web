@@ -343,3 +343,5 @@ La corrección agrupa un producto comercial por Handle y reutiliza `product_pres
 ### Resolución de precio e inventario desde el POS
 
 El POS web y Flutter permiten preparar productos sin precio o stock, resolver precios pendientes y guardar la tarifa de una presentación con autorización, conservando la conciliación de inventario y la auditoría. [Reglas, permisos, API y despliegue](docs/POS_RESOLUTION.md).
+
+La cancelación desde el panel conserva el historial y libera reservas mediante el flujo administrativo existente. Operación y despliegue: [Cancelación de eventos](docs/EVENT_CANCELLATION.md).
