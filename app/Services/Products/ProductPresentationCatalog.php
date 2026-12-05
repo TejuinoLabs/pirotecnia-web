@@ -19,12 +19,29 @@ class ProductPresentationCatalog
     public function index(User $actor, array $input = [])
     {
         app(InventoryAccess::class)->authorize($actor, 'products.view');
+        $filters = Validator::make($input, ['q' => ['nullable', 'string', 'max:255'], 'page' => ['nullable', 'integer', 'min:1']])->validate();
+        $grouped = app(ProductCatalogGrouping::class)->ready();
         $q = Product::query();
-        if (app(ProductCatalogGrouping::class)->ready()) {
+        if ($grouped) {
             $q->whereNull('catalog_parent_id');
         }
+        $term = trim($filters['q'] ?? '');
+        if ($term !== '') {
+            $like = '%'.$term.'%';
+            $matches = Product::query()->where(function ($search) use ($like, $grouped) {
+                $search->where('name', 'like', $like)->orWhere('sku', 'like', $like);
+                if ($grouped) {
+                    $search->orWhere('catalog_name', 'like', $like)
+                        ->orWhereIn('id', DB::table('product_presentations')->where('name', 'like', $like)->orWhere('sku', 'like', $like)->orWhere('barcode', 'like', $like)->select('inventory_product_id'));
+                }
+                if (\Illuminate\Support\Facades\Schema::hasTable('product_csv_variants')) {
+                    $search->orWhereIn('id', DB::table('product_csv_variants')->where('reference', 'like', $like)->orWhere('barcode', 'like', $like)->select('product_id'));
+                }
+            });
+            $q->whereIn('id', $grouped ? $matches->selectRaw('COALESCE(catalog_parent_id, id)') : $matches->select('id'));
+        }
 
-        return $q->orderBy('id')->paginate(15)->through(function ($p) use ($actor) {
+        return $q->orderBy('id')->paginate(15)->withQueryString()->through(function ($p) use ($actor) {
             $row = array_merge($p->toArray(), ['name' => $p->catalog_name ?: $p->name, 'display_name' => $p->catalog_name ?: $p->display_name]);
             if (! app(InventoryAccess::class)->allows($actor, 'products.manage') && ! app(InventoryAccess::class)->allows($actor, 'finance.reports.view') && ! app(InventoryAccess::class)->allows($actor, 'purchases.view')) {
                 unset($row['purchase_cost'],$row['purchase_price'],$row['cost']);
