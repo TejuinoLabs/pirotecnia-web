@@ -55,3 +55,11 @@ Estos controles no necesitan otra migración ni cambian precios o existencias. L
 Validación de cantidad y captura de precio: 302 pruebas Laravel / 3192 aserciones, 190 pruebas Flutter y 58 aserciones de navegador en móvil/escritorio. Incluye precio cero, tarifa nula, importe inválido, precio configurado protegido, cantidad del modal, cancelación sin modificar el borrador, reintento y catálogo sin cambios. Análisis Flutter sin incidencias; recursos web y Blade compilados.
 
 Validación adicional del contador web: 78 aserciones de navegador móvil, con sincronización del carrito, cantidades independientes por presentación, incremento unitario, decremento hasta cero, precio manual y reintento bloqueado. Vite y JavaScript verificados.
+
+## Presentación real, tarifa y revisión
+
+El selector de presentación del POS enumera una sola vez cada presentación real (por ejemplo, Abejita c/25 y c/u). El selector desplegable de tarifa conserva Precio base, Paquete, Paquete mayoreo y Distribuidor para la presentación elegida, incluidos precios sin configurar que se resuelven mediante el modal existente. Cambiar de presentación selecciona su precio base; no cambia inventarios, equivalencias ni precios hermanos. Las etiquetas evitan repetir c/25 dentro del mismo nombre.
+
+Productos muestra por cada presentación su REF, precio base, estado activo y estado documental por separado. Crear, guardar o activar no concluye la revisión. La acción **Marcar revisión concluida** pide confirmación explícita y actualiza exclusivamente `requires_document_review` de la identidad física seleccionada, por el servicio de catálogo existente, con auditoría y permisos `products.manage` e `inventory.capture.regulated`. No marca automáticamente otras referencias ni importa una autorización desde otra base de datos.
+
+El enlace del POS a la configuración abre otra pestaña y conserva el carrito. Al volver al POS o restaurar la página desde la caché de navegación, se vuelve a consultar el catálogo; se omite la recarga si hay una operación pendiente, un modal o una operación en curso. Así se actualiza una revisión concluida sin reutilizar el bloqueo anterior. La API sigue comprobando el estado vigente al cobrar.
