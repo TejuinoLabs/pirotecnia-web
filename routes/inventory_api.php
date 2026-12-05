@@ -12,6 +12,18 @@ return function (string $auth, string $prefix = '') {
         foreach ([['get', 'sales', 'index'], ['post', 'sales', 'store'], ['get', 'sales/{id}', 'show'], ['put', 'sales/{id}', 'update'], ['delete', 'sales/{id}', 'destroy']] as [$method, $uri, $action]) {
             Route::$method($uri, [\App\Http\Controllers\API\SaleController::class, $action]);
         }
+        $search = \App\Http\Controllers\API\ProductSearchController::class;
+        Route::get('products/search/options', [$search, 'options']);
+        Route::get('products/search/families', [$search, 'families']);
+        Route::post('products/search/families', [$search, 'saveFamily']);
+        Route::put('products/search/families/{family}', [$search, 'saveFamily'])->whereNumber('family');
+        Route::post('products/search/assign', [$search, 'assign']);
+        Route::get('products/search/misses', [$search, 'misses']);
+        Route::post('products/search/misses/{miss}/resolve', [$search, 'resolve'])->whereNumber('miss');
+        Route::get('products/search/export', [$search, 'export']);
+        Route::post('products/search/import', [$search, 'import'])->middleware('throttle:20,1');
+        Route::get('products/{product}/search-terms', [$search, 'terms'])->whereNumber('product');
+        Route::put('products/{product}/search-terms', [$search, 'saveTerms'])->whereNumber('product');
         $presentations=\App\Http\Controllers\API\ProductPresentationController::class;
         Route::get('products/catalog',[$presentations,'index']);
         Route::post('products/catalog',[$presentations,'save']);
