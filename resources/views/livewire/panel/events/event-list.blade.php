@@ -23,7 +23,7 @@
         <tbody>
             @forelse ($events as $event)
                 <tr>
-                    <td>{{ $event->package->name }}</td>
+                    <td>{{ $event->package?->name ?? 'Personalizado' }} @if($event->status === 'cancelled')<span>· Cancelado</span>@endif</td>
                     <td>{{ $event->event_date }}</td>
                     <td>{{ $event->event_address }}</td>
                     <td>{{ $event->phone }}</td>                    
@@ -31,18 +31,12 @@
                         <a href="{{ route('events.show', $event) }}" class="btn btn-info btn-sm">
                             <i class="fas fa-eye"></i>
                         </a>
-                        <a href="{{ route('events.edit', $event) }}" class="btn btn-warning btn-sm">
-                            <i class="fas fa-edit"></i>
-                        </a>
-                        <form id="deleteForm-{{ $event->id }}" action="{{ route('events.destroy', $event) }}"
-                            method="POST" style="display: inline">
-                            @csrf
-                            @method('DELETE')
-                            <button class="btn btn-danger btn-sm" type="button"
-                                onclick="confirmDelete({{ $event->id }})">
-                                <i class="fas fa-trash"></i>
-                            </button>
-                        </form>
+                        @can('events.manage')
+                            @if(!in_array($event->status, ['cancelled', 'closed'], true))
+                                <a href="{{ route('events.edit', $event) }}" class="btn btn-warning btn-sm">Editar</a>
+                                <a href="{{ route('events.show', $event) }}#cancel-event" class="btn btn-danger btn-sm">Cancelar evento</a>
+                            @endif
+                        @endcan
                     </td>
                 </tr>
             @empty

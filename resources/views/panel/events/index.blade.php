@@ -52,14 +52,15 @@
             return max($subtotal - $discountAmount + (float) $event->travel_expenses, 0);
         };
 
-        $eventsToday = $events->filter(fn($event) => \Carbon\Carbon::parse($event->event_date, 'America/Mexico_City')->isToday())->count();
+        $activeEvents = $events->reject(fn($event) => in_array($event->status, ['cancelled', 'closed'], true));
+        $eventsToday = $activeEvents->filter(fn($event) => \Carbon\Carbon::parse($event->event_date, 'America/Mexico_City')->isToday())->count();
         $eventsWithCrew = $events->filter(fn($event) => $event->employees->isNotEmpty())->count();
         $customEvents = $events->filter(fn($event) => $event->packages->isEmpty() && $event->products->isNotEmpty())->count();
-        $projectedRevenue = $events->sum(fn($event) => $resolveEventTotal($event));
-        $upcomingEventsCount = $events->filter(fn($event) => \Carbon\Carbon::parse($event->event_date, 'America/Mexico_City')->gte($now->copy()->startOfDay()))->count();
+        $projectedRevenue = $events->reject(fn($event) => $event->status === 'cancelled')->sum(fn($event) => $resolveEventTotal($event));
+        $upcomingEventsCount = $activeEvents->filter(fn($event) => \Carbon\Carbon::parse($event->event_date, 'America/Mexico_City')->gte($now->copy()->startOfDay()))->count();
         $nearestEvent =
-            $events->first(fn($event) => \Carbon\Carbon::parse($event->event_date, 'America/Mexico_City')->gte($now->copy()->startOfDay())) ?:
-            $events->first();
+            $activeEvents->first(fn($event) => \Carbon\Carbon::parse($event->event_date, 'America/Mexico_City')->gte($now->copy()->startOfDay())) ?:
+            $activeEvents->first();
     @endphp
 
     <div class="mx-auto mt-16 w-full max-w-[1600px] space-y-8 px-4 py-6 sm:p-8">
@@ -235,7 +236,15 @@
                                 $responsible = $event->employees->first();
                                 $eventTotal = $resolveEventTotal($event);
 
-                                if ($eventDate->lt($now->copy()->startOfDay())) {
+                                if ($event->status === 'cancelled') {
+                                    $statusLabel = 'Cancelado';
+                                    $statusBadge = 'border-error/30 bg-error/10 text-error';
+                                    $statusDot = 'bg-error';
+                                } elseif ($event->status === 'closed') {
+                                    $statusLabel = 'Cerrado';
+                                    $statusBadge = 'border-primary-600/60 bg-primary-700/70 text-primary-100';
+                                    $statusDot = 'bg-primary-200';
+                                } elseif ($eventDate->lt($now->copy()->startOfDay())) {
                                     $statusLabel = 'Finalizado';
                                     $statusBadge = 'border-primary-600/60 bg-primary-700/70 text-primary-100';
                                     $statusDot = 'bg-primary-200';
@@ -309,12 +318,14 @@
                                             title="Ver evento">
                                             <span class="material-symbols-outlined">visibility</span>
                                         </a>
+                                        @if(!in_array($event->status, ['cancelled', 'closed'], true))
                                         @can('events.manage')<a href="{{ route('events.edit', $event->id) }}"
                                             class="inline-flex items-center justify-center rounded-lg p-2 text-primary-200 transition-all hover:bg-secondary/10 hover:text-secondary"
                                             title="Editar evento">
                                             <span class="material-symbols-outlined">edit</span>
                                         </a>@endcan
-                                        @if ($canPrepareEvents)
+                                        @endif
+                                        @if ($canPrepareEvents && !in_array($event->status, ['cancelled', 'closed'], true))
                                             <a href="{{ route('events.preparation', $event->id) }}"
                                                 class="inline-flex items-center justify-center rounded-lg p-2 text-primary-200 transition-all hover:bg-secondary/10 hover:text-secondary"
                                                 title="Preparar evento">
@@ -322,16 +333,11 @@
                                                 Preparar
                                             </a>
                                         @endif
-                                        @can('events.manage')<form action="{{ route('events.destroy', $event->id) }}" method="POST">
-                                            @csrf
-                                            @method('DELETE')
-                                            <button
-                                                class="inline-flex items-center justify-center rounded-lg p-2 text-primary-200 transition-all hover:bg-error/10 hover:text-error"
-                                                onclick="return confirm('¿Deseas eliminar este evento?')" title="Eliminar evento"
-                                                type="submit">
-                                                <span class="material-symbols-outlined">delete</span>
-                                            </button>
-                                        </form>@endcan
+                                        @can('events.manage')
+                                            @if(in_array($event->status, ['pending', 'confirmed'], true))
+                                                <a href="{{ route('events.show', $event->id) }}#cancel-event" class="inline-flex min-h-12 items-center rounded-lg p-2 text-error" aria-label="Cancelar evento de {{ $event->client_name }}">Cancelar</a>
+                                            @endif
+                                        @endcan
                                     </div>
                                 </td>
                             </tr>

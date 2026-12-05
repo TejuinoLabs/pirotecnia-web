@@ -20,6 +20,29 @@
 @endsection
 
 @section('main-content')
+    <section id="cancel-event" class="mx-4 mt-6 rounded-2xl border border-primary-600 bg-primary-800 p-6" aria-label="Estado y cancelación del evento">
+        @if(session('status'))<p role="status" class="mb-4 text-accent">{{ session('status') }}</p>@endif
+        @if($errors->any())
+            <div role="alert" class="mb-4 text-error"><ul>@foreach($errors->all() as $message)<li>{{ $message }}</li>@endforeach</ul></div>
+        @endif
+        @if($event->status === 'cancelled')
+            <h2 class="text-2xl font-bold">Evento cancelado</h2>
+            <p class="mt-2">El contrato y su historial se conservan para consulta. Este evento ya no reserva inventario.</p>
+        @elseif(in_array($event->status, ['pending', 'confirmed'], true))
+            @can('events.manage')
+                <details @if($errors->any()) open @endif>
+                    <summary class="min-h-12 cursor-pointer text-xl font-bold text-error">Cancelar evento</summary>
+                    <form action="{{ route('events.cancel', $event->id) }}" method="POST" class="mt-4 space-y-4">
+                        @csrf
+                        <p>Se conservará el historial y se liberarán las reservas. Si hay mercancía entregada, primero debe conciliarse su devolución. Los anticipos no se reembolsan automáticamente.</p>
+                        <label for="cancellation-reason" class="block font-semibold">Motivo de cancelación</label>
+                        <textarea id="cancellation-reason" name="reason" required maxlength="2000" rows="3" class="w-full rounded-xl border border-primary-600 bg-primary-900 p-3 text-on-primary">{{ old('reason') }}</textarea>
+                        <button type="submit" class="inline-flex min-h-12 items-center rounded-xl border border-error px-5 py-3 font-bold text-error">Confirmar cancelación</button>
+                    </form>
+                </details>
+            @endcan
+        @endif
+    </section>
     @php
         $inventorySupply = app(\App\Services\Inventory\InventorySupplyService::class)->event((int) $event->id);
     @endphp
@@ -29,13 +52,17 @@
         @foreach($inventorySupply['requirements'] as $row)<tr>@foreach(['name','required','reserved','delivered','missing'] as $key)<td class="border-t border-primary-600 p-3">{{ $row[$key] }}</td>@endforeach</tr>@endforeach
         </tbody></table></div>
         @foreach($inventorySupply['warnings'] as $warning)<p class="mt-3 text-warning">{{ $warning['message'] }}</p>@endforeach
-        @if(app(\App\Services\Inventory\InventoryAccess::class)->allows(auth()->user(),'events.prepare'))<a class="mt-4 inline-flex min-h-16 items-center rounded-xl border border-secondary px-5 text-xl text-secondary" href="{{ route('events.preparation',$event->id) }}">Preparar, entregar y devolver mercancía</a>@endif
+        @if(!in_array($event->status, ['cancelled', 'closed'], true) && app(\App\Services\Inventory\InventoryAccess::class)->allows(auth()->user(),'events.prepare'))<a class="mt-4 inline-flex min-h-16 items-center rounded-xl border border-secondary px-5 text-xl text-secondary" href="{{ route('events.preparation',$event->id) }}">Preparar, entregar y devolver mercancía</a>@endif
     </section>
 
     @php
         $eventDate = \Carbon\Carbon::parse($event->event_date, 'America/Mexico_City');
         $formatCurrency = fn($amount) => '$' . number_format((float) $amount, 2);
-        $statusLabel = $eventDate->isPast() ? 'Finalizado' : ($eventDate->isToday() ? 'Hoy' : 'Programado');
+        $statusLabel = match ($event->status) {
+            'cancelled' => 'Cancelado',
+            'closed' => 'Cerrado',
+            default => $eventDate->isPast() ? 'Finalizado' : ($eventDate->isToday() ? 'Hoy' : 'Programado'),
+        };
         $roleLabels = [
             1 => 'Producto',
             2 => 'Material',
@@ -73,7 +100,10 @@
             $discountLabel .= ' (' . number_format($discountValue * 100, 0) . '%)';
         }
 
-        if ($statusLabel === 'Hoy') {
+        if ($statusLabel === 'Cancelado') {
+            $statusBadgeClass = 'border-error/30 bg-error/10 text-error';
+            $statusDotClass = 'bg-error';
+        } elseif ($statusLabel === 'Hoy') {
             $statusBadgeClass = 'border-warning/30 bg-warning/10 text-warning';
             $statusDotClass = 'bg-warning';
         } elseif ($statusLabel === 'Finalizado') {
@@ -170,7 +200,7 @@
                 </p>
 
                 <div class="mt-8 grid gap-3">
-                    @if (app(\App\Services\Inventory\InventoryAccess::class)->allows(auth()->user(), 'events.prepare'))
+                    @if (!in_array($event->status, ['cancelled', 'closed'], true) && app(\App\Services\Inventory\InventoryAccess::class)->allows(auth()->user(), 'events.prepare'))
                         <a href="{{ route('events.preparation', $event->id) }}"
                             class="inline-flex items-center justify-between rounded-2xl bg-on-primary/10 px-5 py-4 text-sm font-semibold text-on-primary transition-colors hover:bg-on-primary/20">
                             <span class="flex items-center gap-3">
@@ -202,6 +232,8 @@
                         <span class="material-symbols-outlined text-primary-200">arrow_outward</span>
                     </a>
 
+                    @if(!in_array($event->status, ['cancelled', 'closed'], true))
+                    @can('events.manage')
                     <form action="{{ route('events.send-reminder', $event->id) }}" method="POST">
                         @csrf
                         <button
@@ -223,6 +255,9 @@
                         </span>
                         <span class="material-symbols-outlined">arrow_forward</span>
                     </a>
+
+                    @endcan
+                    @endif
 
                     {{-- <button
                         class="flex items-center justify-between rounded-2xl bg-accent px-5 py-4 text-sm font-bold text-on-accent shadow-lg shadow-accent/20 transition-all hover:bg-accent-600 active:scale-[0.99]"

@@ -20,6 +20,7 @@ class EventCalendar extends Component
         $dateLocal = $utcDateTime->format('Y-m-d H:i:s');
         $events = Event::with(['packages', 'products', 'packages.products', 'packages.products.products'])
             ->where('event_date', '>', $dateLocal)
+            ->whereNotIn('status', ['cancelled', 'closed'])
             ->get()
             ->map(function ($event) {
                 return $event;
