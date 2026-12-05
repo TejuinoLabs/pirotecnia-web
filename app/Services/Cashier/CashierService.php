@@ -81,9 +81,6 @@ class CashierService
                 if (! $p->is_sellable) {
                     $reasons[] = 'El producto no está marcado como vendible.';
                 }
-                if ($p->requires_document_review) {
-                    $reasons[] = 'Revisión documental pendiente: requiere clasificación autorizada.';
-                }
                 if ($p->tracks_individual_assets) {
                     $reasons[] = 'Este artículo requiere el procedimiento de activos individuales.';
                 }
@@ -164,7 +161,7 @@ class CashierService
             $priceChanges = [];
             foreach ($data['items'] as $line) {
                 $p = $products[$line['product_id']] ?? null;
-                Data::assert($p && $p->active && $p->is_sellable && ! $p->requires_document_review && ! $p->tracks_individual_assets, 'El artículo necesita otro procedimiento autorizado o no está disponible.');
+                Data::assert($p && $p->active && $p->is_sellable && ! $p->tracks_individual_assets, 'El artículo necesita otro procedimiento autorizado o no está disponible.');
                 $quantity = Fixed::parse($line['quantity'], 3);
                 Data::assert((int) $p->inventory_pack_size <= 1 || $quantity % 1000 === 0, 'Las presentaciones de paquetes se venden en cantidades enteras.');
                 $tier = $line['price_tier'] ?? 'unit';
@@ -239,7 +236,7 @@ class CashierService
         return app(IdempotencyService::class)->run($actor->id, $data['request_id'], 'cashier:catalog-price', $data, function () use ($actor, $data) {
             $this->location($actor, $data['location_id'], true);
             $product = Product::whereKey($data['product_id'])->lockForUpdate()->firstOrFail();
-            Data::assert($product->active && $product->is_sellable && ! $product->requires_document_review && ! $product->tracks_individual_assets, 'La presentación requiere otro procedimiento autorizado.');
+            Data::assert($product->active && $product->is_sellable && ! $product->tracks_individual_assets, 'La presentación requiere otro procedimiento autorizado.');
             $offer = app(\App\Services\Products\ProductPresentationCatalog::class)->offer($product, $data['presentation_id'] ?? null, $data['price_tier']);
             Data::assert(Fixed::parse($data['expected_price']) === Fixed::parse($offer['unit_price']), 'El precio cambió. Actualiza el catálogo antes de guardarlo.', 'PRICE_CHANGED');
             $field = $data['price_tier'] === 'unit' ? 'sale_price' : 'price_'.$data['price_tier'];

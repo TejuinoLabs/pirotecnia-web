@@ -342,14 +342,16 @@ class AuthorizationTest extends TestCase
         $toy->forceFill(['name' => 'Z Juguetería', 'description' => '', 'product_role_id' => 1, 'unit' => 'pz', 'requires_document_review' => false, 'is_sellable' => true, 'sale_price' => 10, 'sales_group' => 'toy'])->save();
         app(InventoryMovementService::class)->record($toy->id, 5, null, $location, 'adjustment_in', $this->admin->id, 'Conteo de prueba');
         $this->actingAs($cashier, 'api');
-        $this->getJson('/api/cashier/context')->assertOk()->assertJsonPath('data.products.data.0.id', $toy->id)->assertJsonPath('data.products.data.0.can_sell', true)->assertJsonPath('data.products.data.1.id', $id)->assertJsonPath('data.products.data.1.can_sell', false)->assertJsonPath('data.products.data.1.physical_stock', 100);
+        $this->getJson('/api/cashier/context')->assertOk()->assertJsonPath('data.products.data.0.id', $toy->id)->assertJsonPath('data.products.data.0.can_sell', true)->assertJsonPath('data.products.data.1.id', $id)->assertJsonPath('data.products.data.1.can_sell', true)->assertJsonPath('data.products.data.1.physical_stock', 100);
         $event = $this->getJson('/api/cashier/context?group=event')->assertOk()->assertJsonCount(1, 'data.products.data')->json('data.products.data.0');
-        $this->assertStringContainsString('documental', implode(' ', $event['sale_blockers']));
+        $this->assertSame([], $event['sale_blockers']);
         $body = ['request_id' => (string) Str::uuid(), 'date' => now()->toDateString(), 'client_name' => 'Cliente', 'warehouse_location_id' => $location, 'method' => 'cash', 'items' => [['product_id' => $id, 'quantity' => '1']]];
-        $this->postJson('/api/cashier/sales', $body)->assertUnprocessable();
-        $this->actingAs($this->admin, 'api')->putJson('/api/products/'.$id, ['requires_document_review' => false, 'sales_group' => 'event'])->assertOk();
-        $this->actingAs($cashier, 'api')->getJson('/api/cashier/context?group=event')->assertOk()->assertJsonPath('data.products.data.0.can_sell', true);
         $this->postJson('/api/cashier/sales', $body)->assertCreated();
+        $this->assertDatabaseHas('products', ['id' => $id, 'requires_document_review' => true]);
+        Product::whereKey($id)->update(['is_sellable' => false]);
+        $this->getJson('/api/cashier/context?group=event')->assertOk()->assertJsonPath('data.products.data.0.can_sell', false);
+        $body['request_id'] = (string) Str::uuid();
+        $this->postJson('/api/cashier/sales', $body)->assertUnprocessable();
         $this->assertDatabaseHas('inventory_balances', ['product_id' => $id, 'location_id' => $location, 'quantity' => 99]);
         $this->getJson('/api/cashier/context?group=invalid')->assertUnprocessable();
     }

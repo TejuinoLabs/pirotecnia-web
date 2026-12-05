@@ -476,11 +476,11 @@ class ProductCatalogRepairTest extends TestCase
         $reviewed = collect($card['price_options'])->where('product_id', $this->ids[1]);
         $this->assertCount(4, $reviewed);
         foreach ($reviewed as $option) {
-            $this->assertFalse($option['requires_document_review']);
+            $this->assertArrayNotHasKey('requires_document_review', $option);
             $this->assertTrue($option['can_sell']);
             $this->assertStringNotContainsString('c/u · c/u', $option['presentation']);
         }
-        $this->assertTrue(collect($card['price_options'])->firstWhere('product_id', $this->ids[0])['requires_document_review']);
+        $this->assertTrue(collect($card['price_options'])->firstWhere('product_id', $this->ids[0])['can_sell']);
         $this->assertEquals($price, Product::findOrFail($this->ids[1])->sale_price);
         $this->assertDatabaseCount('inventory_movements', 0);
         DB::table('user_permission_denials')->insert(['user_id' => $this->admin->id, 'permission' => 'inventory.capture.regulated']);

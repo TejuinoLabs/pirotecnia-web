@@ -69,6 +69,56 @@ class CashierResolutionTest extends TestCase
         return DB::table('product_presentations')->where('inventory_product_id', $this->missing->id)->value('id');
     }
 
+    public function test_existing_products_can_be_sold_without_manually_changing_documentary_flags(): void
+    {
+        $this->priced->forceFill(['requires_document_review' => true])->save();
+        $this->grouped();
+        $cards = $this->getJson('/api/cashier/context?location_id='.$this->location)->assertOk()->json('data.products.data');
+        $option = collect($cards[0]['price_options'])->firstWhere('product_id', $this->priced->id);
+        $this->assertTrue($option['can_sell']);
+        $this->assertSame([], $option['sale_blockers']);
+        $this->assertArrayNotHasKey('requires_document_review', $option);
+        $this->postJson('/api/cashier/sales', $this->sale($this->priced))->assertCreated();
+        $this->assertDatabaseHas('products', ['id' => $this->priced->id, 'requires_document_review' => true]);
+        $this->assertDatabaseHas('sale_stock_reconciliations', ['product_id' => $this->priced->id, 'quantity' => 2, 'status' => 'pending']);
+    }
+
+    public function test_creating_an_active_presentation_is_enough_to_sell_it_without_classification_permission(): void
+    {
+        $this->priced->forceFill(['requires_document_review' => true])->save();
+        DB::table('user_permission_denials')->insert(['user_id' => $this->admin->id, 'permission' => 'inventory.capture.regulated']);
+        $data = $this->postJson('/api/products/'.$this->priced->id.'/presentations', ['name' => 'c/25', 'sku' => 'NEW-25', 'price' => '95.00', 'unit' => 'c/25', 'is_active' => true])->assertOk()->json();
+        $presentation = collect($data['presentations'])->firstWhere('sku', 'NEW-25');
+        $product = Product::findOrFail($presentation['inventory_product_id']);
+        $this->assertTrue((bool) $product->requires_document_review);
+        $cards = $this->getJson('/api/cashier/context?location_id='.$this->location.'&q=NEW-25')->assertOk()->json('data.products.data');
+        $this->assertTrue(collect($cards[0]['price_options'])->firstWhere('presentation_id', $presentation['id'])['can_sell']);
+        $this->postJson('/api/cashier/sales', $this->sale($product, ['presentation_id' => $presentation['id'], 'quantity' => '1']))->assertCreated();
+    }
+
+    public function test_missing_price_can_be_saved_and_sold_without_documentary_review(): void
+    {
+        $this->missing->forceFill(['requires_document_review' => true])->save();
+        DB::table('user_permission_denials')->insert(['user_id' => $this->admin->id, 'permission' => 'inventory.capture.regulated']);
+        $this->postJson('/api/cashier/prices', $this->price($this->missing))->assertOk();
+        $this->postJson('/api/cashier/sales', $this->sale($this->missing, ['quantity' => '1']))->assertCreated();
+        $this->assertDatabaseHas('products', ['id' => $this->missing->id, 'requires_document_review' => true]);
+    }
+
+    public function test_removing_manual_review_preserves_inactive_unsellable_and_individual_asset_restrictions(): void
+    {
+        $this->grouped();
+        foreach ([['is_sellable' => false], ['tracks_individual_assets' => true], ['active' => false]] as $restriction) {
+            $this->priced->forceFill(array_replace(['requires_document_review' => true, 'is_sellable' => true, 'tracks_individual_assets' => false, 'active' => true], $restriction));
+            $this->priced->save();
+            $this->postJson('/api/cashier/sales', $this->sale($this->priced, ['quantity' => '1']))->assertUnprocessable();
+        }
+        $this->priced->forceFill(['active' => true])->save();
+        DB::table('product_presentations')->where('inventory_product_id', $this->priced->id)->update(['is_active' => false]);
+        $this->postJson('/api/cashier/sales', $this->sale($this->priced, ['quantity' => '1']))->assertUnprocessable();
+        $this->assertDatabaseCount('sales', 0);
+    }
+
     public function test_catalog_includes_missing_price_missing_balance_and_every_price_tier(): void
     {
         $data = $this->getJson('/api/cashier/context?location_id='.$this->location)->assertOk()->assertJsonCount(2, 'data.products.data')->json('data');

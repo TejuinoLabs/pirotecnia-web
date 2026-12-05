@@ -187,7 +187,7 @@ class ProductPresentationCatalog
                     if ($presentation) {
                         $o = $this->withPresentation($o, $presentation, $p->id);
                         $o['key'] = 'presentation:'.$presentation->id.':'.$tier;
-                    }$options[] = array_merge($o, ['product_id' => $p->id, 'price_tier' => $tier, 'reference' => $p->sku ?: ($references[$p->id] ?? null), 'barcode' => $barcodes[$p->id] ?? $presentation?->barcode, 'inventory_unit' => $p->unit, 'requires_document_review' => (bool) $p->requires_document_review, 'tracks_inventory' => (bool) $p->tracks_inventory, 'inventory_registered' => $isRegistered, 'inventory_pack_size' => max(1, (int) $p->inventory_pack_size), 'available_units' => $availableUnits, 'available_quantity' => $availableUnits === null ? null : round($availableUnits / max(1, $o['units']), 3), 'can_sell' => ! $reasons, 'sale_blockers' => $reasons, 'available_stock' => $s['available_stock'] ?? null, 'physical_stock' => $s['physical_stock'] ?? null, 'availability_label' => $location === null ? 'Selecciona punto de venta' : (! $p->tracks_inventory ? 'Sin control de stock' : ($availableUnits > 0 ? 'Disponible: '.round($availableUnits / max(1, $o['units']), 3).' · '.$o['label'] : ($isRegistered ? 'Sin stock registrado · venta permitida' : 'Inventario no registrado · venta permitida')))]);
+                    }$options[] = array_merge($o, ['product_id' => $p->id, 'price_tier' => $tier, 'reference' => $p->sku ?: ($references[$p->id] ?? null), 'barcode' => $barcodes[$p->id] ?? $presentation?->barcode, 'inventory_unit' => $p->unit, 'tracks_inventory' => (bool) $p->tracks_inventory, 'inventory_registered' => $isRegistered, 'inventory_pack_size' => max(1, (int) $p->inventory_pack_size), 'available_units' => $availableUnits, 'available_quantity' => $availableUnits === null ? null : round($availableUnits / max(1, $o['units']), 3), 'can_sell' => ! $reasons, 'sale_blockers' => $reasons, 'available_stock' => $s['available_stock'] ?? null, 'physical_stock' => $s['physical_stock'] ?? null, 'availability_label' => $location === null ? 'Selecciona punto de venta' : (! $p->tracks_inventory ? 'Sin control de stock' : ($availableUnits > 0 ? 'Disponible: '.round($availableUnits / max(1, $o['units']), 3).' · '.$o['label'] : ($isRegistered ? 'Sin stock registrado · venta permitida' : 'Inventario no registrado · venta permitida')))]);
                 }
             }$first = $options[0] ?? [];
 
@@ -205,8 +205,6 @@ class ProductPresentationCatalog
             $r[] = 'Selecciona un punto de venta.';
         }if (! $p->is_sellable) {
             $r[] = 'La presentación no está marcada como vendible.';
-        }if ($p->requires_document_review) {
-            $r[] = 'Revisión documental pendiente: requiere clasificación autorizada.';
         }if ($p->tracks_individual_assets) {
             $r[] = 'La presentación requiere activos individuales.';
         }
