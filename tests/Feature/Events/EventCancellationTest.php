@@ -31,6 +31,7 @@ class EventCancellationTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->travelTo(now()->startOfWeek()->addDay()->setTime(12, 0));
         $role = Role::firstOrCreate(['name' => 'admin']);
         $this->admin = User::factory()->create(['role_id' => $role->id, 'phone' => '3120000001']);
         $this->actingAs($this->admin);
