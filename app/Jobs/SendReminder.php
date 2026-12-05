@@ -42,6 +42,11 @@ class SendReminder implements ShouldQueue
      */
     public function handle(): void
     {
+        // Delayed jobs may have been queued before the event was cancelled.
+        $current = $this->event?->fresh();
+        if (! $current || in_array($current->status, ['cancelled', 'closed'], true)) {
+            return;
+        }
         switch ($this->method) {
             case 'sms':
                 $this->sendSms();

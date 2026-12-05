@@ -10,6 +10,10 @@ class Reminder
 {
     public static function send(Event $event, $method, $days, $sendToOwner = false)
     {
+        if (in_array($event->fresh()?->status, ['cancelled', 'closed'], true)) {
+            return;
+        }
+
         // Ejecuta el job para enviar el recordatorio
 
         $now = Carbon::now('America/Mexico_City');
