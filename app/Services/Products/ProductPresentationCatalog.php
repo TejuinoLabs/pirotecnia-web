@@ -25,21 +25,7 @@ class ProductPresentationCatalog
         if ($grouped) {
             $q->whereNull('catalog_parent_id');
         }
-        $term = trim($filters['q'] ?? '');
-        if ($term !== '') {
-            $like = '%'.$term.'%';
-            $matches = Product::query()->where(function ($search) use ($like, $grouped) {
-                $search->where('name', 'like', $like)->orWhere('sku', 'like', $like);
-                if ($grouped) {
-                    $search->orWhere('catalog_name', 'like', $like)
-                        ->orWhereIn('id', DB::table('product_presentations')->where('name', 'like', $like)->orWhere('sku', 'like', $like)->orWhere('barcode', 'like', $like)->select('inventory_product_id'));
-                }
-                if (\Illuminate\Support\Facades\Schema::hasTable('product_csv_variants')) {
-                    $search->orWhereIn('id', DB::table('product_csv_variants')->where('reference', 'like', $like)->orWhere('barcode', 'like', $like)->select('product_id'));
-                }
-            });
-            $q->whereIn('id', $grouped ? $matches->selectRaw('COALESCE(catalog_parent_id, id)') : $matches->select('id'));
-        }
+        $q = app(ProductSearch::class)->apply($q, $filters['q'] ?? '', $grouped);
 
         return $q->orderBy('id')->paginate(15)->withQueryString()->through(function ($p) use ($actor) {
             $row = array_merge($p->toArray(), ['name' => $p->catalog_name ?: $p->name, 'display_name' => $p->catalog_name ?: $p->display_name]);
@@ -64,7 +50,7 @@ class ProductPresentationCatalog
     {
         app(InventoryAccess::class)->authorize($actor, 'products.manage');
         InventoryData::assert(app(ProductCatalogGrouping::class)->ready(), 'Aplica la migración de consolidación.');
-        $data = Validator::make($input, ['name' => ['required', 'string', 'max:255'], 'sku' => ['required', 'string', 'max:255', Rule::unique('product_presentations', 'sku')->ignore($id)], 'barcode' => ['nullable', 'string', 'max:255'], 'price' => ['nullable', 'numeric', 'min:0', 'max:999999999.99', 'decimal:0,2'], 'cost' => ['nullable', 'numeric', 'min:0', 'decimal:0,2'], 'unit' => ['required', 'string', 'max:100'], 'is_active' => ['required', 'boolean'], 'tracks_inventory' => ['sometimes', 'boolean'], 'requires_document_review' => ['sometimes', 'boolean'], 'inventory_pack_size' => ['sometimes', 'integer', 'min:1', 'max:1000000'], 'open_unit_name' => ['sometimes', 'string', 'max:100']])->validate();
+        $data = Validator::make($input, ['name' => ['required', 'string', 'max:255'], 'sku' => ['required', 'string', 'max:255', Rule::unique('product_presentations', 'sku')->ignore($id)], 'barcode' => ['nullable', 'string', 'max:255'], 'qr_code' => ['sometimes', 'nullable', 'string', 'max:255'], 'price' => ['nullable', 'numeric', 'min:0', 'max:999999999.99', 'decimal:0,2'], 'cost' => ['nullable', 'numeric', 'min:0', 'decimal:0,2'], 'unit' => ['required', 'string', 'max:100'], 'is_active' => ['required', 'boolean'], 'tracks_inventory' => ['sometimes', 'boolean'], 'requires_document_review' => ['sometimes', 'boolean'], 'inventory_pack_size' => ['sometimes', 'integer', 'min:1', 'max:1000000'], 'open_unit_name' => ['sometimes', 'string', 'max:100']])->validate();
 
         return app(InventoryTransaction::class)->run(function () use ($actor, $root, $id, $data) {
             $parent = Product::whereKey($root)->lockForUpdate()->firstOrFail();
@@ -91,7 +77,7 @@ class ProductPresentationCatalog
             $stock = app(ProductCatalogService::class)->save($payload, $actor->id, $old?->inventory_product_id);
             $stockId = $stock['id'];
             DB::table('products')->where('id', $stockId)->where('id', '!=', $root)->update(['catalog_parent_id' => $root, 'catalog_archived_at' => now()]);
-            $values = ['product_id' => $root, 'inventory_product_id' => $stockId, 'sku' => $data['sku'], 'name' => $data['name'], 'barcode' => $data['barcode'] ?? '', 'price' => $data['price'] ?? null, 'cost' => $data['cost'] ?? null, 'multiplier_to_base' => $old->multiplier_to_base ?? 1, 'is_active' => $data['is_active'], 'inventory_mode' => $old->inventory_mode ?? 'independent', 'equivalence_verified' => (bool) ($old->equivalence_verified ?? false)];
+            $values = ['product_id' => $root, 'inventory_product_id' => $stockId, 'sku' => $data['sku'], 'name' => $data['name'], 'barcode' => $data['barcode'] ?? '', 'qr_code' => $data['qr_code'] ?? $old->qr_code ?? null, 'price' => $data['price'] ?? null, 'cost' => $data['cost'] ?? null, 'multiplier_to_base' => $old->multiplier_to_base ?? 1, 'is_active' => $data['is_active'], 'inventory_mode' => $old->inventory_mode ?? 'independent', 'equivalence_verified' => (bool) ($old->equivalence_verified ?? false)];
             $pid = $old ? $old->id : InventoryData::insert('product_presentations', $values);
             if ($old) {
                 InventoryData::update('product_presentations', $pid, $values);
@@ -125,6 +111,7 @@ class ProductPresentationCatalog
     private function withPresentation(array $offer, object $p, int $stockId): array
     {
         $offer['presentation_id'] = $p->id;
+        $offer['qr_code'] = $p->qr_code ?? null;
         $offer['presentation_name'] = $p->name;
         $offer['price_tier_label'] = $offer['key'] === 'unit' ? 'Precio base' : ProductPresentationService::LABELS[$offer['key']];
         $offer['catalog_product_id'] = $p->product_id;
@@ -144,16 +131,13 @@ class ProductPresentationCatalog
     public function cashier(User $actor, array $f, $locations, ?int $location): array
     {
         $q = Product::where('active', true);
+        if ($f['category_id'] ?? null) $q->where('category_id', $f['category_id']);
         if (($f['group'] ?? 'all') !== 'all') {
             $q->where(fn ($w) => $w->where('sales_group', $f['group'])->whereNull('catalog_parent_id')->orWhereIn('catalog_parent_id', Product::whereNull('catalog_parent_id')->where('sales_group', $f['group'])->select('id')));
         }
-        if ($f['q'] ?? null) {
-            $term = '%'.$f['q'].'%';
-            $q->where(fn ($w) => $w->where('name', 'like', $term)->orWhere('catalog_name', 'like', $term)->orWhere('sku', 'like', $term)->orWhereIn('id', DB::table('product_csv_variants')->where('reference', 'like', $term)->orWhere('barcode', 'like', $term)->select('product_id')));
-        }
-        $matched = $q->get(['id', 'catalog_parent_id']);
-        $roots = $matched->map(fn ($p) => $p->catalog_parent_id ?: $p->id)->unique();
-        $page = Product::whereIn('id', $roots)->where('active', true)->whereNull('catalog_parent_id')->orderByRaw("CASE sales_group WHEN 'toy' THEN 0 WHEN 'event' THEN 1 ELSE 2 END")->orderBy('name')->orderBy('id')->paginate(50);
+        $q->whereNull('catalog_parent_id');
+        $q = app(ProductSearch::class)->apply($q, $f['q'] ?? '', true);
+        $page = $q->orderByRaw("CASE sales_group WHEN 'toy' THEN 0 WHEN 'event' THEN 1 ELSE 2 END")->orderBy('name')->orderBy('id')->paginate(50);
         $ids = $page->pluck('id');
         $members = Product::where('active', true)->where(fn ($w) => $w->whereIn('id', $ids)->orWhereIn('catalog_parent_id', $ids))->orderBy('id')->get();
         $presentations = DB::table('product_presentations')->whereIn('product_id', $ids)->whereIn('id', DB::table('product_csv_variants')->whereNotNull('presentation_id')->select('presentation_id'))->orderBy('id')->get()->keyBy('inventory_product_id');
@@ -191,11 +175,11 @@ class ProductPresentationCatalog
                 }
             }$first = $options[0] ?? [];
 
-            return ['id' => $root->id, 'name' => $root->catalog_name ?: $root->display_name, 'variant' => $root->caliber, 'unit' => $root->unit, 'sales_group' => $root->sales_group, 'image_url' => app(\App\Services\Admin\AdminMediaService::class)->present($photo), 'price_options' => $options, 'unit_price' => $first['unit_price'] ?? '0.00', 'can_sell' => collect($options)->contains(fn ($o) => $o['can_sell']), 'sale_blockers' => $first['sale_blockers'] ?? ['No hay presentaciones activas.'], 'allows_unrecorded_stock' => true, 'available_stock' => $first['available_stock'] ?? null, 'physical_stock' => $first['physical_stock'] ?? null, 'location_id' => $location, 'status_label' => $first['availability_label'] ?? 'Sin presentaciones activas'];
+            return ['search_match' => $root->search_match, 'id' => $root->id, 'name' => $root->catalog_name ?: $root->display_name, 'variant' => $root->caliber, 'unit' => $root->unit, 'sales_group' => $root->sales_group, 'image_url' => app(\App\Services\Admin\AdminMediaService::class)->present($photo), 'price_options' => $options, 'unit_price' => $first['unit_price'] ?? '0.00', 'can_sell' => collect($options)->contains(fn ($o) => $o['can_sell']), 'sale_blockers' => $first['sale_blockers'] ?? ['No hay presentaciones activas.'], 'allows_unrecorded_stock' => true, 'available_stock' => $first['available_stock'] ?? null, 'physical_stock' => $first['physical_stock'] ?? null, 'location_id' => $location, 'category_id' => $root->category_id, 'status_label' => $first['availability_label'] ?? 'Sin presentaciones activas'];
         });
         $page->setCollection($rows);
 
-        return ['locations' => $locations, 'selected_location_id' => $location, 'products' => $page, 'can_configure_products' => app(InventoryAccess::class)->allows($actor, 'products.manage'), 'can_request_stock' => app(InventoryAccess::class)->allows($actor, 'inventory.adjustments.request'), 'can_save_prices' => app(InventoryAccess::class)->allows($actor, 'products.manage'), 'can_override_prices' => app(InventoryAccess::class)->allows($actor, 'products.manage'), 'can_regularize_inventory' => (app(InventoryAccess::class)->allows($actor, 'inventory.adjust') && app(InventoryAccess::class)->allows($actor, 'inventory.view')) || app(InventoryAccess::class)->allows($actor, 'inventory.adjustments.request'), 'location_notice' => $locations->isEmpty() ? 'Asigna un punto de venta autorizado a este usuario.' : ($location === null ? 'Selecciona el punto de venta para comenzar.' : null), 'empty_reason' => 'No hay productos o presentaciones que coincidan con la búsqueda.'];
+        return ['locations' => $locations, 'selected_location_id' => $location, 'products' => $page, 'categories' => DB::table('categories')->orderBy('name')->get(['id', 'name']), 'can_configure_products' => app(InventoryAccess::class)->allows($actor, 'products.manage'), 'can_request_stock' => app(InventoryAccess::class)->allows($actor, 'inventory.adjustments.request'), 'can_save_prices' => app(InventoryAccess::class)->allows($actor, 'products.manage'), 'can_override_prices' => app(InventoryAccess::class)->allows($actor, 'products.manage'), 'can_regularize_inventory' => (app(InventoryAccess::class)->allows($actor, 'inventory.adjust') && app(InventoryAccess::class)->allows($actor, 'inventory.view')) || app(InventoryAccess::class)->allows($actor, 'inventory.adjustments.request'), 'location_notice' => $locations->isEmpty() ? 'Asigna un punto de venta autorizado a este usuario.' : ($location === null ? 'Selecciona el punto de venta para comenzar.' : null), 'empty_reason' => 'No hay productos o presentaciones que coincidan con la búsqueda.'];
     }
 
     private function blockers(Product $p, ?int $location): array

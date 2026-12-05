@@ -150,7 +150,7 @@ class ProductService
     public function searchProducts(string $searchTerm): Collection
     {
         try {
-            $eloquentProducts = ModelsProduct::where('name', 'like', '%'.$searchTerm.'%')->get();
+            $eloquentProducts = app(\App\Services\Products\ProductSearch::class)->apply(ModelsProduct::query(), $searchTerm)->get();
             $products = $eloquentProducts->map(function ($eloquentProduct) {
                 return new Product(
                     $eloquentProduct->id,

@@ -201,11 +201,12 @@ class SearchController extends Controller
     private function searchProducts(string $query, bool $isNumericQuery): LengthAwarePaginator
     {
         $like = '%'.$query.'%';
+        $smartIds = app(\App\Services\Products\ProductSearch::class)->apply(Product::where('product_role_id', '!=', 3), $query)->pluck('id');
 
         return Product::query()
             ->where('product_role_id', '!=', 3)
-            ->where(function ($search) use ($like, $query, $isNumericQuery) {
-                $search->where('name', 'like', $like)
+            ->where(function ($search) use ($like, $query, $isNumericQuery, $smartIds) {
+                $search->whereIn('id', $smartIds)->orWhere('name', 'like', $like)
                     ->orWhere('description', 'like', $like)
                     ->orWhere('unit', 'like', $like)
                     ->orWhere('duration', 'like', $like)

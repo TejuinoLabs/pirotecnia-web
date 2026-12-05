@@ -93,9 +93,7 @@ class IntelligentInventoryController extends Controller
             $events->whereIn('events.id', DB::table('employee_event')->join('employees', 'employees.id', '=', 'employee_id')->where('employees.user_id', $r->user()->id)->select('event_id'));
         }
         $products = Product::where('active', true)->where('tracks_inventory', true);
-        if ($r->filled('q')) {
-            $products->where('name', 'like', '%'.$r->input('q').'%');
-        }
+        $products = app(\App\Services\Products\ProductSearch::class)->apply($products, $r->input('q'));
         $custodies = DB::table('inventory_capture_custodies')->whereColumn('returned_quantity', '<', 'quantity');
         if(app(\App\Services\AuthorizationScopes\WarehouseScope::class)->restricted($r->user())) $custodies->whereIn('draft_id',DB::table('inventory_capture_drafts')->whereIn('proposal->location_id',app(\App\Services\AuthorizationScopes\WarehouseScope::class)->ids($r->user()))->select('id'));
         if (! $view) {
@@ -121,8 +119,8 @@ class IntelligentInventoryController extends Controller
         $d = $r->validate(['product_id' => ['required', 'integer', 'exists:products,id'], 'name' => ['required', 'string', 'max:255']]);
         $name = CatalogResolver::normalize($d['name']);
         Data::assert($name !== '', 'Alias vacío.');
-        abort_if(DB::table('inventory_product_aliases')->where('normalized', $name)->exists(), 422, 'El alias ya existe.');
-        $id = Data::insert('inventory_product_aliases', ['product_id' => $d['product_id'], 'normalized' => $name, 'created_by' => $r->user()->id]);
+        abort_if(DB::table('inventory_product_aliases')->where('product_id', $d['product_id'])->where('kind', 'alias')->where('normalized', $name)->exists(), 422, 'El alias ya existe.');
+        $id = Data::insert('inventory_product_aliases', ['product_id' => $d['product_id'], 'normalized' => $name, 'alias' => $d['name'], 'kind' => 'alias', 'active' => true, 'created_by' => $r->user()->id]);
         app(AuditService::class)->record($r->user()->id, 'alias_approved', 'inventory_alias', $id, $d);
 
         return response()->json(['data' => ['id' => $id]], 201);

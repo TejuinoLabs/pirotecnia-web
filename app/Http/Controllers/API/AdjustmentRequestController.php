@@ -23,7 +23,7 @@ class AdjustmentRequestController extends Controller
         app(AdjustmentRequestService::class)->visible($request->user());
         $request->validate(['q' => ['nullable', 'string', 'max:255'], 'page' => ['nullable', 'integer', 'min:1']]);
 
-        return ['products' => Product::where('active', true)->where('tracks_inventory', true)->where('tracks_individual_assets', false)->when($request->filled('q'), fn ($q) => $q->where('name', 'like', '%'.$request->input('q').'%'))->orderBy('name')->paginate(50, ['id', 'name', 'unit']), 'locations' => app(\App\Services\AuthorizationScopes\WarehouseScope::class)->locations($request->user(), DB::table('inventory_locations'))->where('active', true)->whereIn('type', ['warehouse', 'stand'])->get(['id', 'name'])];
+        return ['products' => app(\App\Services\Products\ProductSearch::class)->apply(Product::where('active', true)->where('tracks_inventory', true)->where('tracks_individual_assets', false), $request->input('q'))->orderBy('name')->paginate(50, ['id', 'name', 'unit']), 'locations' => app(\App\Services\AuthorizationScopes\WarehouseScope::class)->locations($request->user(), DB::table('inventory_locations'))->where('active', true)->whereIn('type', ['warehouse', 'stand'])->get(['id', 'name'])];
     }
 
     public function store(Request $request)

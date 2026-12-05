@@ -46,7 +46,7 @@ class CashierService
     {
         $this->permit($actor, 'sales.record_own');
         $this->permit($actor, 'prices.view');
-        $f = Validator::make($input, ['q' => ['nullable', 'string', 'max:255'], 'group' => ['nullable', 'in:all,toy,event,unclassified'], 'page' => ['nullable', 'integer', 'min:1'], 'location_id' => ['nullable', 'integer']])->validate();
+        $f = Validator::make($input, ['q' => ['nullable', 'string', 'max:255'], 'category_id' => ['nullable', 'integer', 'exists:categories,id'], 'group' => ['nullable', 'in:all,toy,event,unclassified'], 'page' => ['nullable', 'integer', 'min:1'], 'location_id' => ['nullable', 'integer']])->validate();
         $locations = $this->locations($actor)->orderBy('name')->get(['id', 'name']);
         $location = isset($f['location_id']) ? (int) $f['location_id'] : ($locations->count() === 1 ? $locations->first()->id : null);
         if ($location !== null) {
@@ -57,8 +57,10 @@ class CashierService
         }
         // Browse the catalog before choosing a location; choosing one is required to sell.
         $query = Product::where('active', true)
+            ->when($f['category_id'] ?? null, fn ($q, $id) => $q->where('category_id', $id))
             ->when(($f['group'] ?? 'all') !== 'all', fn ($q) => $q->where('sales_group', $f['group']))
-            ->when($f['q'] ?? null, fn ($q, $term) => $q->where(fn ($q) => $q->where('name', 'like', '%'.$term.'%')->orWhere('sku', 'like', '%'.$term.'%')->orWhere('caliber', 'like', '%'.$term.'%')));
+;
+        $query = app(\App\Services\Products\ProductSearch::class)->apply($query, $f['q'] ?? '');
         $stockByProduct = [];
         if ($location !== null) {
             $catalog = (clone $query)->get();
@@ -97,7 +99,7 @@ class CashierService
 
         return ['locations' => $locations, 'selected_location_id' => $location, 'products' => $products,
             'location_notice' => $locations->isEmpty() ? 'Tu usuario no tiene puntos de venta activos autorizados. Un administrador debe asignarlos en Roles y permisos → Usuarios → Puntos de venta.' : ($location === null ? 'Selecciona un punto de venta para comenzar. Los productos ya están visibles y no requieren stock registrado.' : null),
-            'can_configure_products' => app(InventoryAccess::class)->allows($actor, 'products.manage'),
+            'categories' => DB::table('categories')->orderBy('name')->get(['id', 'name']), 'can_configure_products' => app(InventoryAccess::class)->allows($actor, 'products.manage'),
             'empty_reason' => 'No hay productos activos para este filtro. El catálogo no requiere existencias registradas.'];
     }
 

@@ -58,7 +58,7 @@ class MaterialInPackageForm extends Component
     private function updateMaterials()
     {
         $this->materials = Product::where('product_role_id', '!=', 3)->orderBy('name', 'ASC')->when($this->type, function ($query) {
-            return $query->where('name', 'like', '%'.$this->type.'%');
+            return app(\App\Services\Products\ProductSearch::class)->apply($query, $this->type);
         })->when($this->shot > 0, function ($query) {
             return $query->where('shots', $this->shot);
         })->when($this->caliber, function ($query) {

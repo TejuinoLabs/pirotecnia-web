@@ -104,7 +104,7 @@ class CommercialController extends Controller
     {
         $this->access->account($r->user(), $account);
         $r->validate(['q' => ['nullable', 'string', 'max:255'], 'page' => ['nullable', 'integer', 'min:1']]);
-        $products = $this->access->staff($r->user(), 'deliver') ? Product::where('active', true)->where('tracks_inventory', true)->where('tracks_individual_assets', false)->when($r->filled('q'), fn ($q) => $q->where('name', 'like', '%'.$r->input('q').'%'))->orderBy('name')->paginate(50, ['id', 'name', 'unit', 'requires_document_review']) : null;
+        $products = $this->access->staff($r->user(), 'deliver') ? app(\App\Services\Products\ProductSearch::class)->apply(Product::where('active', true)->where('tracks_inventory', true)->where('tracks_individual_assets', false), $r->input('q'))->orderBy('name')->paginate(50, ['id', 'name', 'unit', 'requires_document_review']) : null;
 
         return response()->json(['data' => ['products' => $products, 'custody' => $this->statements->custody($account), 'locations' => DB::table('inventory_locations')->where('active', true)->whereIn('type', ['warehouse', 'stand'])->get(['id', 'name'])]]);
     }

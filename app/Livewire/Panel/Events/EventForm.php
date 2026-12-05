@@ -942,7 +942,7 @@ class EventForm extends Component
         return Product::with('inventories')
             ->where('product_role_id', '!=', 3)
             ->when($this->customProductSearch !== '', function ($query) {
-                $query->where('name', 'like', '%'.trim($this->customProductSearch).'%');
+                app(\App\Services\Products\ProductSearch::class)->apply($query, $this->customProductSearch);
             })
             ->orderBy('name', 'ASC')
             ->limit(30)

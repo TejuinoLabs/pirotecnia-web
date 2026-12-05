@@ -22,7 +22,8 @@ class InventoryStockService
         if ($area && $location) {
             InventoryData::assert(app(InventoryLocationService::class)->area(InventoryData::get('inventory_locations', $location)) === $area, 'La ubicación no pertenece al área seleccionada.');
         }
-        $catalog = Product::when($f['category_id'] ?? null, fn ($q, $id) => $q->where('category_id', $id))->when($f['q'] ?? null, fn ($q, $term) => $q->where(fn ($q) => $q->where('name', 'like', '%'.$term.'%')->orWhere('sku', 'like', '%'.$term.'%')->orWhere('caliber', 'like', '%'.$term.'%')))->orderBy('name')->orderBy('id')->get();
+        $query = Product::when($f['category_id'] ?? null, fn ($q, $id) => $q->where('category_id', $id));
+        $catalog = app(\App\Services\Products\ProductSearch::class)->apply($query, $f['q'] ?? '')->orderBy('name')->orderBy('id')->get();
         $demand = $area === 'stand' ? [] : app(InventoryDemandService::class)->project($location);
         if ($area && $area !== 'stand' && ! $location) {
             $demand = [];

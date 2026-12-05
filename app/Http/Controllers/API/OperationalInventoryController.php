@@ -31,9 +31,10 @@ class OperationalInventoryController extends Controller
 {
     public function products(Request $request)
     {
-        $request->validate(['page' => ['sometimes', 'integer', 'min:1'], 'category_id' => ['nullable', 'integer']]);
+        $request->validate(['page' => ['sometimes', 'integer', 'min:1'], 'q' => ['nullable', 'string', 'max:255'], 'category_id' => ['nullable', 'integer']]);
 
-        return Product::query()->when($request->filled('category_id'), fn ($q) => $q->where('category_id', $request->integer('category_id')))->orderBy('id')->paginate(15)->withQueryString()->through(function ($product) {
+        $query = Product::query()->when($request->filled('category_id'), fn ($q) => $q->where('category_id', $request->integer('category_id')));
+        return app(\App\Services\Products\ProductSearch::class)->apply($query, $request->input('q'))->orderBy('id')->paginate(15)->withQueryString()->through(function ($product) {
             $data = $product->toArray();
             if (auth()->user() && ! app(\App\Services\Inventory\InventoryAccess::class)->allows(auth()->user(), 'products.manage') && ! app(\App\Services\Inventory\InventoryAccess::class)->allows(auth()->user(), 'finance.reports.view') && ! app(\App\Services\Inventory\InventoryAccess::class)->allows(auth()->user(), 'purchases.view')) {
                 unset($data['purchase_cost'],$data['purchase_price'],$data['cost']);
