@@ -119,6 +119,29 @@ class CashierResolutionTest extends TestCase
         $this->assertDatabaseCount('sales', 0);
     }
 
+    public function test_cash_payment_validates_received_amount_and_retries_the_same_receipt(): void
+    {
+        $body = $this->sale($this->priced, ['quantity' => '2']);
+        $body['cash_received_cents'] = 1999;
+        $this->postJson('/api/cashier/sales', $body)->assertUnprocessable()->assertJsonPath('code', 'CASH_INSUFFICIENT');
+        $this->assertDatabaseCount('sales', 0);
+        $body['request_id'] = (string) Str::uuid();
+        $body['cash_received_cents'] = 5000;
+        $response = $this->postJson('/api/cashier/sales', $body)->assertCreated()->assertJsonPath('data.receipt.cash_received_cents', 5000)->assertJsonPath('data.receipt.change_cents', 3000);
+        $this->postJson('/api/cashier/sales', $body)->assertCreated()->assertJsonPath('data.receipt', $response->json('data.receipt'));
+        $this->assertDatabaseCount('sales', 1);
+        $this->assertDatabaseCount('cashier_receipts', 1);
+    }
+
+    public function test_category_filter_and_category_name_search_keep_authorized_products(): void
+    {
+        $category = InventoryData::insert('categories', ['name' => 'Categoría de búsqueda', 'code' => 'SEARCH']);
+        $this->priced->forceFill(['category_id' => $category])->save();
+        $this->getJson('/api/cashier/context?location_id='.$this->location.'&category_id='.$category)->assertOk()->assertJsonCount(1, 'data.products.data')->assertJsonPath('data.products.data.0.id', $this->priced->id);
+        $this->getJson('/api/cashier/context?location_id='.$this->location.'&q='.urlencode('Categoría de búsqueda'))->assertOk()->assertJsonCount(1, 'data.products.data');
+        $this->getJson('/api/cashier/context?category_id=9999999')->assertUnprocessable();
+    }
+
     public function test_catalog_includes_missing_price_missing_balance_and_every_price_tier(): void
     {
         $data = $this->getJson('/api/cashier/context?location_id='.$this->location)->assertOk()->assertJsonCount(2, 'data.products.data')->json('data');

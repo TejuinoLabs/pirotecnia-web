@@ -148,7 +148,7 @@ class CashierService
         $this->permit($actor, 'prices.view');
         $data = Validator::make($input, ['request_id' => ['required', 'uuid'], 'date' => ['required', 'date_format:Y-m-d', 'before_or_equal:'.now(config('mobile.event_timezone'))->toDateString()],
             'client_name' => ['required', 'string', 'max:255'], 'client_address' => ['nullable', 'string', 'max:255'], 'client_phone' => ['nullable', 'string', 'max:100'], 'client_permit' => ['nullable', 'string', 'max:100'], 'warehouse_location_id' => ['required', 'integer'], 'notes' => ['nullable', 'string', 'max:2000'],
-            'method' => ['required', 'in:cash'], 'expected_total_cents' => ['nullable', 'integer', 'min:1'], 'items' => ['required', 'array', 'min:1', 'max:50'],
+            'method' => ['required', 'in:cash'], 'cash_received_cents' => ['sometimes', 'integer', 'min:1', 'max:999999999999'], 'expected_total_cents' => ['nullable', 'integer', 'min:1'], 'items' => ['required', 'array', 'min:1', 'max:50'],
             'items.*' => ['required', 'array:product_id,quantity,price_tier,entered_price,presentation_id,unit_weight_kg,price_override,expected_unit_price'], 'items.*.product_id' => ['required', 'integer'], 'items.*.price_tier' => ['sometimes', 'in:unit,package,wholesale_package,distributor'], 'items.*.presentation_id' => ['sometimes', 'integer', 'exists:product_presentations,id'], 'items.*.entered_price' => ['sometimes', 'string', 'regex:/^\d{1,9}(?:\.\d{1,2})?$/D'], 'items.*.price_override' => ['sometimes', 'boolean'], 'items.*.expected_unit_price' => ['sometimes', 'string', 'regex:/^\d{1,9}(?:\.\d{1,2})?$/D'], 'items.*.unit_weight_kg' => ['nullable', 'string', 'regex:/^\d{1,5}(?:\.\d{1,3})?$/D'], 'items.*.quantity' => ['required', 'string', 'regex:/^\d{1,6}(?:\.\d{1,3})?$/D'],
             'discount' => ['prohibited'], 'tax' => ['prohibited'], 'total' => ['prohibited'], 'created_by' => ['prohibited']])->validate();
         $this->location($actor, $data['warehouse_location_id']);
@@ -197,6 +197,7 @@ class CashierService
             if (isset($data['expected_total_cents'])) {
                 Data::assert($total === (int) $data['expected_total_cents'], 'El precio cambió. Busca de nuevo, quita y vuelve a agregar los artículos antes de confirmar. No se registró el cobro.', 'PRICE_CHANGED');
             }
+            Data::assert(! isset($data['cash_received_cents']) || $data['cash_received_cents'] >= $total, 'El efectivo recibido no cubre el total. No se registró la venta.', 'CASH_INSUFFICIENT');
             $saved = app(SaleService::class)->save(['date' => $data['date'], 'client_name' => $data['client_name'], 'client_address' => $data['client_address'] ?? null, 'client_phone' => $data['client_phone'] ?? '', 'warehouse_location_id' => $data['warehouse_location_id'], 'status' => 'completed', 'discount' => '0.00', 'tax' => '0.00', 'notes' => $data['notes'] ?? null, 'items' => $items], $actor->id, allowUnrecordedStock: true);
             foreach ($priceChanges as $change) {
                 app(AuditService::class)->record($actor->id, 'pos_price_entered', 'product', $change['product_id'], $change + ['sale_id' => $saved['sale']['id'], 'location_id' => $data['warehouse_location_id'], 'request_id' => $data['request_id']]);
@@ -210,8 +211,12 @@ class CashierService
                 return $line;
             }, $saved['items']);
             $receipt = ['folio' => 'CAJ-'.str_pad((string) $saved['sale']['id'], 8, '0', STR_PAD_LEFT), 'sale_id' => $saved['sale']['id'], 'currency' => 'MXN', 'amount_cents' => $total, 'method' => 'cash', 'received_by' => $actor->id, 'received_at' => now()->toIso8601String(), 'items' => $receiptItems, 'customer' => ['name' => $data['client_name'], 'address' => $data['client_address'] ?? '', 'phone' => $data['client_phone'] ?? '', 'permit' => $data['client_permit'] ?? ''], 'issuer' => config('cashier_receipt.issuer')];
+            if (isset($data['cash_received_cents'])) {
+                $receipt['cash_received_cents'] = (int) $data['cash_received_cents'];
+                $receipt['change_cents'] = $data['cash_received_cents'] - $total;
+            }
             Data::insert('cashier_receipts', ['sale_id' => $saved['sale']['id'], 'received_by' => $actor->id, 'amount_cents' => $total, 'method' => 'cash', 'receipt' => $receipt]);
-            app(AuditService::class)->record($actor->id, 'cashier_cash_received', 'sale', $saved['sale']['id'], ['amount_cents' => $total, 'method' => 'cash', 'request_id' => $data['request_id']]);
+            app(AuditService::class)->record($actor->id, 'cashier_cash_received', 'sale', $saved['sale']['id'], ['amount_cents' => $total, 'method' => 'cash', 'cash_received_cents' => $data['cash_received_cents'] ?? null, 'change_cents' => isset($data['cash_received_cents']) ? $data['cash_received_cents'] - $total : null, 'request_id' => $data['request_id']]);
 
             return $this->present($saved['sale']['id']);
         });
