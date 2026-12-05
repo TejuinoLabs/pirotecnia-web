@@ -462,6 +462,32 @@ class ProductCatalogRepairTest extends TestCase
         $this->assertDatabaseHas('product_presentations', ['sku' => 'RENAMED', 'price' => 25, 'cost' => 8]);
     }
 
+    public function test_explicit_review_of_one_reference_matches_its_pos_option_without_changing_its_sibling(): void
+    {
+        DB::table('products')->whereIn('id', $this->ids)->update(['requires_document_review' => true]);
+        $this->repair();
+        $presentation = DB::table('product_presentations')->where('sku', '00002')->first();
+        $price = Product::findOrFail($this->ids[1])->sale_price;
+        $this->putJson('/api/products/catalog/'.$presentation->inventory_product_id, ['requires_document_review' => false])->assertOk();
+        $cards = $this->getJson('/api/cashier/context?location_id='.$this->location)->assertOk()->json('data.products.data');
+        $card = collect($cards)->firstWhere('id', $this->ids[0]);
+        $this->assertTrue($card['can_sell']);
+        $this->assertSame(['c/12', 'c/u'], collect($card['price_options'])->pluck('presentation_name')->unique()->values()->all());
+        $reviewed = collect($card['price_options'])->where('product_id', $this->ids[1]);
+        $this->assertCount(4, $reviewed);
+        foreach ($reviewed as $option) {
+            $this->assertFalse($option['requires_document_review']);
+            $this->assertTrue($option['can_sell']);
+            $this->assertStringNotContainsString('c/u · c/u', $option['presentation']);
+        }
+        $this->assertTrue(collect($card['price_options'])->firstWhere('product_id', $this->ids[0])['requires_document_review']);
+        $this->assertEquals($price, Product::findOrFail($this->ids[1])->sale_price);
+        $this->assertDatabaseCount('inventory_movements', 0);
+        DB::table('user_permission_denials')->insert(['user_id' => $this->admin->id, 'permission' => 'inventory.capture.regulated']);
+        $this->putJson('/api/products/catalog/'.$this->ids[0], ['requires_document_review' => false])->assertForbidden();
+        $this->assertDatabaseHas('products', ['id' => $this->ids[0], 'requires_document_review' => true]);
+    }
+
     public function test_document_review_is_explicit_per_presentation_and_reimport_does_not_reset_it(): void
     {
         DB::table('products')->whereIn('id', $this->ids)->update(['requires_document_review' => true]);

@@ -57,7 +57,7 @@ class ProductPresentationCatalog
         $p = Product::findOrFail($id);
         $root = $p->catalog_parent_id ?: $id;
 
-        return ['product_id' => $root, 'name' => Product::findOrFail($root)->catalog_name ?: Product::findOrFail($root)->name, 'presentations' => DB::table('product_presentations as v')->leftJoin('products as s', 's.id', '=', 'v.inventory_product_id')->where('v.product_id', $root)->select('v.*', 's.unit', 's.tracks_inventory', 's.is_sellable', 's.requires_document_review', 's.inventory_pack_size', 's.open_unit_name', 's.image_url')->orderBy('v.id')->get()->toArray()];
+        return ['product_id' => $root, 'name' => Product::findOrFail($root)->catalog_name ?: Product::findOrFail($root)->name, 'presentations' => DB::table('product_presentations as v')->leftJoin('products as s', 's.id', '=', 'v.inventory_product_id')->where('v.product_id', $root)->select('v.*', 's.unit', 's.tracks_inventory', 's.is_sellable', 's.requires_document_review', 's.inventory_pack_size', 's.open_unit_name', 's.image_url')->orderBy('v.id')->get()->map(fn ($row) => array_merge((array) $row, ['requires_document_review' => (bool) ($row->requires_document_review ?? true), 'is_active' => (bool) $row->is_active, 'tracks_inventory' => (bool) $row->tracks_inventory, 'is_sellable' => (bool) $row->is_sellable]))->all()];
     }
 
     public function save(User $actor, int $root, array $input, ?int $id = null): array
@@ -125,6 +125,8 @@ class ProductPresentationCatalog
     private function withPresentation(array $offer, object $p, int $stockId): array
     {
         $offer['presentation_id'] = $p->id;
+        $offer['presentation_name'] = $p->name;
+        $offer['price_tier_label'] = $offer['key'] === 'unit' ? 'Precio base' : ProductPresentationService::LABELS[$offer['key']];
         $offer['catalog_product_id'] = $p->product_id;
         $offer['stock_product_id'] = $stockId;
         if ($offer['key'] === 'unit') {
@@ -133,7 +135,7 @@ class ProductPresentationCatalog
             $offer['presentation'] = $p->name;
             $offer['requires_price'] = (float) ($p->price ?? 0) <= 0;
         } else {
-            $offer['presentation'] = $p->name.' · '.$offer['presentation'];
+            $offer['presentation'] = $p->name.' · '.ProductPresentationService::LABELS[$offer['key']];
         }
 
         return $offer;
@@ -185,7 +187,7 @@ class ProductPresentationCatalog
                     if ($presentation) {
                         $o = $this->withPresentation($o, $presentation, $p->id);
                         $o['key'] = 'presentation:'.$presentation->id.':'.$tier;
-                    }$options[] = array_merge($o, ['product_id' => $p->id, 'price_tier' => $tier, 'reference' => $p->sku ?: ($references[$p->id] ?? null), 'barcode' => $barcodes[$p->id] ?? $presentation?->barcode, 'inventory_unit' => $p->unit, 'tracks_inventory' => (bool) $p->tracks_inventory, 'inventory_registered' => $isRegistered, 'inventory_pack_size' => max(1, (int) $p->inventory_pack_size), 'available_units' => $availableUnits, 'available_quantity' => $availableUnits === null ? null : round($availableUnits / max(1, $o['units']), 3), 'can_sell' => ! $reasons, 'sale_blockers' => $reasons, 'available_stock' => $s['available_stock'] ?? null, 'physical_stock' => $s['physical_stock'] ?? null, 'availability_label' => $location === null ? 'Selecciona punto de venta' : (! $p->tracks_inventory ? 'Sin control de stock' : ($availableUnits > 0 ? 'Disponible: '.round($availableUnits / max(1, $o['units']), 3).' · '.$o['label'] : ($isRegistered ? 'Sin stock registrado · venta permitida' : 'Inventario no registrado · venta permitida')))]);
+                    }$options[] = array_merge($o, ['product_id' => $p->id, 'price_tier' => $tier, 'reference' => $p->sku ?: ($references[$p->id] ?? null), 'barcode' => $barcodes[$p->id] ?? $presentation?->barcode, 'inventory_unit' => $p->unit, 'requires_document_review' => (bool) $p->requires_document_review, 'tracks_inventory' => (bool) $p->tracks_inventory, 'inventory_registered' => $isRegistered, 'inventory_pack_size' => max(1, (int) $p->inventory_pack_size), 'available_units' => $availableUnits, 'available_quantity' => $availableUnits === null ? null : round($availableUnits / max(1, $o['units']), 3), 'can_sell' => ! $reasons, 'sale_blockers' => $reasons, 'available_stock' => $s['available_stock'] ?? null, 'physical_stock' => $s['physical_stock'] ?? null, 'availability_label' => $location === null ? 'Selecciona punto de venta' : (! $p->tracks_inventory ? 'Sin control de stock' : ($availableUnits > 0 ? 'Disponible: '.round($availableUnits / max(1, $o['units']), 3).' · '.$o['label'] : ($isRegistered ? 'Sin stock registrado · venta permitida' : 'Inventario no registrado · venta permitida')))]);
                 }
             }$first = $options[0] ?? [];
 
