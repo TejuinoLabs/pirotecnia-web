@@ -28,6 +28,23 @@ Route::post('/login', [AuthController::class, 'loginSubmit'])->name('login.submi
 Route::get('/register', [AuthController::class, 'register'])->name('register');
 Route::post('/register', [AuthController::class, 'registerSubmit'])->name('register.submit');
 
+// Only possession of a valid, purpose-scoped encrypted token grants the customer PDF.
+Route::get('contratos/{token}', \App\Http\Controllers\PublicEventContractController::class)
+    ->where('token', '[A-Za-z0-9_-]{80,1024}')
+    ->withoutMiddleware(\App\Http\Middleware\AuthorizationBoundary::class)
+    ->middleware('throttle:60,1')->name('contracts.public');
+// Compatibility with a WhatsApp URL-button base that uses the old path, now with a token.
+Route::get('eventDetailsContract/{token}', \App\Http\Controllers\PublicEventContractController::class)
+    ->where('token', '[A-Za-z0-9_-]{80,1024}')
+    ->withoutMiddleware(\App\Http\Middleware\AuthorizationBoundary::class)
+    ->middleware('throttle:60,1');
+
+// Public compatibility for customer links that were already shared with a numeric ID.
+Route::get('eventDetailsContract/{id}', [\App\Http\Controllers\PublicEventContractController::class, 'legacy'])
+    ->whereNumber('id')
+    ->withoutMiddleware(\App\Http\Middleware\AuthorizationBoundary::class)
+    ->middleware('throttle:30,1')->name('showContract');
+
 Route::get('eventDetails/{id}', [EventController::class, 'showByWhatsapp'])->middleware('auth')->name('showByWhatsapp');
 
 Route::get('catalogo', [ProductController::class, 'catalogo']);
@@ -94,7 +111,6 @@ Route::middleware('auth')->group(function () {
     Route::delete('panel/events/{id}', [EventController::class, 'destroy'])->name('events.destroy');
     Route::post('panel/events/{id}/cancel', [EventController::class, 'cancel'])->whereNumber('id')->name('events.cancel');
     Route::get('panel/events/{id}', [EventController::class, 'show'])->name('events.show');
-    Route::get('eventDetailsContract/{id}', [EventController::class, 'showContract'])->name('showContract');
 
     // Send reminder
     Route::post('panel/events/{id}/reminder', [EventController::class, 'reminder'])->name('events.send-reminder');

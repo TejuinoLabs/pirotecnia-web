@@ -117,10 +117,18 @@ class EventController extends Controller
     public function showContract($id)
     {
         app(\App\Services\Inventory\InventoryAccess::class)->authorize(auth()->user(), 'events.view');
+        return $this->contractResponse((int) $id);
+    }
+
+    // Shared renderer: access is checked by the authenticated action or the scoped public token.
+    public function contractResponse(int $id)
+    {
+        abort_unless(Event::whereKey($id)->exists(), 404);
         $event = app(GetEvent::class)->execute($id);
+        abort_unless($event, 404);
         $pdf = $this->generateContrato($event);
 
-        return response($pdf, 200, ['Content-Type' => 'application/pdf', 'Content-Disposition' => 'inline; filename=contrato-'.$id.'.pdf', 'Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff']);
+        return response($pdf, 200, ['Content-Type' => 'application/pdf', 'Content-Disposition' => 'inline; filename="contrato.pdf"', 'Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff', 'X-Robots-Tag' => 'noindex, nofollow, noarchive', 'Referrer-Policy' => 'no-referrer']);
     }
 
     private function generateContrato($data)
@@ -158,7 +166,7 @@ class EventController extends Controller
             'discount' => $data->discount,
             'total' => $price - $data->discount + $data->travel_expenses,
         ];
-        $pdf = new PdfQuoteFiller;
+        $pdf = app(PdfQuoteFiller::class);
 
         return $pdf->fill($data);
     }

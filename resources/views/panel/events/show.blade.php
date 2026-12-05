@@ -222,15 +222,27 @@
                         <span class="material-symbols-outlined text-primary-200">arrow_outward</span>
                     </a>
 
-                    <a href="{{ route('showContract', $event->id) }}"
+                    @can('events.view')
+                    @php
+                        $publicContractUrl = app(\App\Services\Events\PublicContractLink::class)->url($event->id);
+                    @endphp
+                    <a href="{{ $publicContractUrl }}"
                         class="inline-flex items-center justify-between rounded-2xl bg-on-primary/10 px-5 py-4 text-sm font-semibold text-on-primary transition-colors hover:bg-on-primary/20"
                         rel="noreferrer" target="_blank">
                         <span class="flex items-center gap-3">
                             <span class="material-symbols-outlined text-accent">contract</span>
-                            Imprimir contrato
+                            Contrato público del cliente
                         </span>
                         <span class="material-symbols-outlined text-primary-200">arrow_outward</span>
                     </a>
+
+                    <div x-data="{copied:false,failed:false}" class="space-y-2">
+                        <button type="button" class="w-full rounded-2xl bg-secondary px-5 py-4 text-sm font-semibold text-on-secondary"
+                            @click="copied=false;failed=false;try { await navigator.clipboard.writeText($refs.contractLink.value);copied=true } catch(error) { failed=true;$nextTick(()=>{$refs.contractLink.focus();$refs.contractLink.select()}) }">Copiar enlace para el cliente</button>
+                        <input x-cloak x-show="failed" x-ref="contractLink" type="url" readonly value="{{ $publicContractUrl }}" aria-label="Enlace público del contrato para copiar" class="w-full rounded-xl border border-primary-600 bg-primary-900 p-3 text-on-primary" @focus="$el.select()">
+                        <p role="status" aria-live="polite" x-text="copied?'Enlace copiado. El cliente puede abrirlo sin iniciar sesión.':failed?'Copia manualmente el enlace seleccionado.':''"></p>
+                    </div>
+                    @endcan
 
                     @if(!in_array($event->status, ['cancelled', 'closed'], true))
                     @can('events.manage')

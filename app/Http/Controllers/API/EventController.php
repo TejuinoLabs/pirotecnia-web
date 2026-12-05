@@ -61,7 +61,7 @@ class EventController extends Controller
             $event->id, $fingerprint, fn () => Pdf::loadHTML($html)->output()
         );
 
-        return response()->success($event, 200);
+        return response()->success(get_object_vars($event) + ['contract_url' => app(\App\Services\Events\PublicContractLink::class)->url($event->id)], 200);
     }
 
     public function pdf(Request $request, int $id)
@@ -94,7 +94,7 @@ class EventController extends Controller
     {
         $event = app(CreateEvent::class)->execute(Event::fromArray($request->all()));
 
-        return $event;
+        return $event ? get_object_vars($event) + ['contract_url' => app(\App\Services\Events\PublicContractLink::class)->url($event->id)] : $event;
     }
 
     private function generateContrato($data)
