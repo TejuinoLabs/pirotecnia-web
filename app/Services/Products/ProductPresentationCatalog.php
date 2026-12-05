@@ -101,14 +101,22 @@ class ProductPresentationCatalog
         InventoryData::assert((int) $p->inventory_product_id === $stock->id && (bool) $p->is_active, 'La presentación no está disponible para este artículo.');
         $root = Product::findOrFail($p->product_id);
         InventoryData::assert((bool) $root->active, 'El producto principal está inactivo.');
+
+        return $this->withPresentation($offer, $p, $stock->id);
+    }
+
+    private function withPresentation(array $offer, object $p, int $stockId): array
+    {
         $offer['presentation_id'] = $p->id;
         $offer['catalog_product_id'] = $p->product_id;
-        $offer['stock_product_id'] = $stock->id;
-        if ($tier === 'unit') {
+        $offer['stock_product_id'] = $stockId;
+        if ($offer['key'] === 'unit') {
             $offer['unit_price'] = number_format((float) ($p->price ?? 0), 2, '.', '');
             $offer['label'] = $p->name;
             $offer['presentation'] = $p->name;
             $offer['requires_price'] = (float) ($p->price ?? 0) <= 0;
+        } else {
+            $offer['presentation'] = $p->name.' · '.$offer['presentation'];
         }
 
         return $offer;
@@ -138,7 +146,11 @@ class ProductPresentationCatalog
                 $stock[$p->id] = app(\App\Services\Inventory\InventoryAvailabilityService::class)->stock($p, $location, demandProjection: [], context: $context);
             }
         }
-        $rows = $page->getCollection()->map(function ($root) use ($members, $presentations, $stock, $location) {
+        $registered = $location ? DB::table('inventory_balances')->where('location_id', $location)->whereIn('product_id', $members->pluck('id'))->pluck('product_id')->all() : [];
+        $loose = $location && \Illuminate\Support\Facades\Schema::hasTable('pos_open_stock') ? DB::table('pos_open_stock')->where('location_id', $location)->whereIn('product_id', $members->pluck('id'))->pluck('quantity', 'product_id') : collect();
+        $barcodes = DB::table('product_csv_variants')->whereIn('product_id', $members->pluck('id'))->pluck('barcode', 'product_id');
+        $references = DB::table('product_csv_variants')->whereIn('product_id', $members->pluck('id'))->pluck('reference', 'product_id');
+        $rows = $page->getCollection()->map(function ($root) use ($members, $presentations, $stock, $location, $registered, $loose, $barcodes, $references) {
             $options = [];
             $photo = $root->image_url;
             foreach ($members->filter(fn ($p) => $p->id === $root->id || (int) $p->catalog_parent_id === $root->id) as $p) {
@@ -149,14 +161,14 @@ class ProductPresentationCatalog
                     $photo = $p->image_url;
                 }$reasons = $this->blockers($p, $location);
                 $s = $stock[$p->id] ?? null;
+                $isRegistered = in_array($p->id, $registered) || isset($loose[$p->id]);
+                $availableUnits = $location && $p->tracks_inventory ? round(max(0, (float) ($s['available_stock'] ?? 0)) * max(1, (int) $p->inventory_pack_size) + (float) ($loose[$p->id] ?? 0), 3) : null;
                 foreach (app(ProductPresentationService::class)->offers($p) as $o) {
-                    if ($presentation && $o['key'] !== 'unit' && (float) $o['unit_price'] <= 0) {
-                        continue;
-                    }$tier = $o['key'];
+                    $tier = $o['key'];
                     if ($presentation) {
-                        $o = $this->offer($p, $presentation->id, $tier);
+                        $o = $this->withPresentation($o, $presentation, $p->id);
                         $o['key'] = 'presentation:'.$presentation->id.':'.$tier;
-                    }$options[] = array_merge($o, ['product_id' => $p->id, 'price_tier' => $tier, 'reference' => $p->sku, 'can_sell' => ! $reasons, 'sale_blockers' => $reasons, 'available_stock' => $s['available_stock'] ?? null, 'physical_stock' => $s['physical_stock'] ?? null, 'availability_label' => $location === null ? 'Selecciona punto de venta' : (! $p->tracks_inventory ? 'Sin control de stock' : (($s['available_stock'] ?? 0) > 0 ? 'Disponible: '.$s['available_stock'].' '.$p->unit : 'Sin saldo registrado · venta permitida'))]);
+                    }$options[] = array_merge($o, ['product_id' => $p->id, 'price_tier' => $tier, 'reference' => $p->sku ?: ($references[$p->id] ?? null), 'barcode' => $barcodes[$p->id] ?? $presentation?->barcode, 'inventory_unit' => $p->unit, 'tracks_inventory' => (bool) $p->tracks_inventory, 'inventory_registered' => $isRegistered, 'inventory_pack_size' => max(1, (int) $p->inventory_pack_size), 'available_units' => $availableUnits, 'available_quantity' => $availableUnits === null ? null : round($availableUnits / max(1, $o['units']), 3), 'can_sell' => ! $reasons, 'sale_blockers' => $reasons, 'available_stock' => $s['available_stock'] ?? null, 'physical_stock' => $s['physical_stock'] ?? null, 'availability_label' => $location === null ? 'Selecciona punto de venta' : (! $p->tracks_inventory ? 'Sin control de stock' : ($availableUnits > 0 ? 'Disponible: '.round($availableUnits / max(1, $o['units']), 3).' · '.$o['label'] : ($isRegistered ? 'Sin stock registrado · venta permitida' : 'Inventario no registrado · venta permitida')))]);
                 }
             }$first = $options[0] ?? [];
 
@@ -164,7 +176,7 @@ class ProductPresentationCatalog
         });
         $page->setCollection($rows);
 
-        return ['locations' => $locations, 'selected_location_id' => $location, 'products' => $page, 'can_configure_products' => app(InventoryAccess::class)->allows($actor, 'products.manage'), 'location_notice' => $locations->isEmpty() ? 'Asigna un punto de venta autorizado a este usuario.' : ($location === null ? 'Selecciona el punto de venta para comenzar.' : null), 'empty_reason' => 'No hay productos o presentaciones que coincidan con la búsqueda.'];
+        return ['locations' => $locations, 'selected_location_id' => $location, 'products' => $page, 'can_configure_products' => app(InventoryAccess::class)->allows($actor, 'products.manage'), 'can_request_stock' => app(InventoryAccess::class)->allows($actor, 'inventory.adjustments.request'), 'can_save_prices' => app(InventoryAccess::class)->allows($actor, 'products.manage'), 'can_override_prices' => app(InventoryAccess::class)->allows($actor, 'products.manage'), 'can_regularize_inventory' => (app(InventoryAccess::class)->allows($actor, 'inventory.adjust') && app(InventoryAccess::class)->allows($actor, 'inventory.view')) || app(InventoryAccess::class)->allows($actor, 'inventory.adjustments.request'), 'location_notice' => $locations->isEmpty() ? 'Asigna un punto de venta autorizado a este usuario.' : ($location === null ? 'Selecciona el punto de venta para comenzar.' : null), 'empty_reason' => 'No hay productos o presentaciones que coincidan con la búsqueda.'];
     }
 
     private function blockers(Product $p, ?int $location): array

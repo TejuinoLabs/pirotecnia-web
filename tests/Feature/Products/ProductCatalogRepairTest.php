@@ -223,7 +223,8 @@ class ProductCatalogRepairTest extends TestCase
         $this->repair();
         $r = $this->getJson('/api/cashier/context?location_id='.$this->location)->assertOk()->assertJsonCount(2, 'data.products.data')->json('data.products.data');
         $a = collect($r)->firstWhere('name', 'Abejorro');
-        $this->assertCount(2, $a['price_options']);
+        $this->assertCount(8, $a['price_options']);
+        $this->assertCount(2, collect($a['price_options'])->where('price_tier','unit'));
         $p = collect($a['price_options'])->firstWhere('reference', '00002');
         $this->assertSame($this->ids[1], $p['product_id']);
         $this->assertEquals('25.00', $p['unit_price']);
