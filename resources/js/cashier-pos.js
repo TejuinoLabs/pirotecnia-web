@@ -20,6 +20,13 @@ window.cashierPOS = (user, review, own, record) => ({
  get total(){return this.form.items.reduce((n,l)=>n+(l.price_pending||l.unit_price==null?0n:this.cents(l.unit_price)*BigInt(l.count)),0n);},
  cents(price){const [whole,decimal='']=String(price).split('.');return BigInt(whole)*100n+BigInt(decimal.padEnd(2,'0').slice(0,2));},
  priceOptions(p){return p.price_options?.length?p.price_options:[{key:'unit',label:'Unidad',unit_price:p.unit_price,unit_name:p.unit,units:1}];},
+ presentationKey(p,o){return o.presentation_id?'presentation:'+o.presentation_id:'product:'+(o.product_id||p.product_id||p.id);},
+ presentationOptions(p){const seen=new Set();return this.priceOptions(p).filter(o=>{const key=this.presentationKey(p,o);if(seen.has(key))return false;seen.add(key);return true;});},
+ presentationName(p,o=this.offer(p)){return o.presentation_name||p.unit||o.presentation||o.label;},
+ rateLabel(o){return o.price_tier_label||({unit:'Precio base',package:'Paquete',wholesale_package:'Paquete mayoreo',distributor:'Distribuidor'}[o.price_tier||o.key])||o.label;},
+ presentationRates(p){const key=this.presentationKey(p,this.offer(p));return this.priceOptions(p).filter(o=>this.presentationKey(p,o)===key);},
+ selectPresentation(p,key){if(this.locked)return;const options=this.priceOptions(p).filter(o=>this.presentationKey(p,o)===key);p.selected_tier=(options.find(o=>(o.price_tier||o.key)==='unit')||options[0])?.key;this.error='';this.blockedProduct=null;},
+ refreshCatalog(){if(!this.canRecord||!this.context||this.locked||document.visibilityState==='hidden')return;return this.search();},
  offer(p){return this.priceOptions(p).find(o=>o.key===(p.selection_key||p.price_tier||p.selected_tier))||this.priceOptions(p)[0];},
  count(id,tier='unit'){return this.form.items.find(l=>l.product_id===id&&(l.price_tier||'unit')===tier)?.count||0;},
  cardCount(p){const o=this.offer(p);return this.count(o.product_id||p.product_id||p.id,o.price_tier||o.key);},
@@ -53,7 +60,7 @@ window.cashierPOS = (user, review, own, record) => ({
  lineStock(l){return this.stockState(l,this.offer(l));},
  add(p,amount=1){
   if(this.locked)return;const o=this.offer(p),id=o.product_id||p.product_id||p.id;
-  if(p.can_sell===false||o.can_sell===false){this.error=(o.sale_blockers?.length?o.sale_blockers:(p.sale_blockers||['Selecciona el punto de venta y revisa la configuración del producto.'])).join(' ');this.blockedProduct=id;return;}
+  if(p.can_sell===false||o.can_sell===false){this.error=p.name+' · '+this.presentationName(p,o)+': '+(o.sale_blockers?.length?o.sale_blockers:(p.sale_blockers||['Selecciona el punto de venta y revisa la configuración del producto.'])).join(' ');this.blockedProduct=id;return;}
   amount=Number(amount);if(!Number.isInteger(amount)||amount<1||amount>999999){this.error='Ingresa una cantidad entera entre 1 y 999999.';return;}
   const line=this.form.items.find(l=>l.product_id===id&&(l.price_tier||'unit')===(o.price_tier||o.key));
   if((line?.count||0)+amount>999999){this.error='Máximo 999999 por presentación.';return;}
