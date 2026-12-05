@@ -92,6 +92,7 @@ Route::middleware('auth')->group(function () {
     Route::get('panel/events/create', [EventController::class, 'create'])->name('events.create');
     Route::get('panel/events/{id}/edit', [EventController::class, 'edit'])->name('events.edit');
     Route::delete('panel/events/{id}', [EventController::class, 'destroy'])->name('events.destroy');
+    Route::post('panel/events/{id}/cancel', [EventController::class, 'cancel'])->whereNumber('id')->name('events.cancel');
     Route::get('panel/events/{id}', [EventController::class, 'show'])->name('events.show');
     Route::get('eventDetailsContract/{id}', [EventController::class, 'showContract'])->name('showContract');
 

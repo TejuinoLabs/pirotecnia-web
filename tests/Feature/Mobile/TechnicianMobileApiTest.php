@@ -62,6 +62,19 @@ class TechnicianMobileApiTest extends TestCase
         $this->prepareDispatch();
     }
 
+    public function test_web_cancellation_rejects_an_unreconciled_dispatch_without_mutating_inventory(): void
+    {
+        $before = DB::table('inventory_balances')->orderBy('id')->get()->toArray();
+        $allocations = DB::table('requirement_allocations')->orderBy('id')->get()->toArray();
+        $this->actingAs($this->admin, 'web')->from(route('events.show', $this->event))
+            ->post(route('events.cancel', $this->event), ['reason' => 'Cancelación con salida pendiente'])
+            ->assertRedirect(route('events.show', $this->event))->assertSessionHasErrors('inventory');
+        $this->assertSame('pending', $this->event->fresh()->status);
+        $this->assertEquals($before, DB::table('inventory_balances')->orderBy('id')->get()->toArray());
+        $this->assertEquals($allocations, DB::table('requirement_allocations')->orderBy('id')->get()->toArray());
+        $this->assertDatabaseMissing('inventory_audits', ['action' => 'admin_event_cancel', 'entity_id' => $this->event->id]);
+    }
+
     private function prepareDispatch(bool $confirm = true): void
     {
         app(EventRequirementService::class)->snapshot($this->event, $this->admin->id);

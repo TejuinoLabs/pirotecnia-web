@@ -58,12 +58,19 @@ class EventController extends Controller
         return view('panel.events.edit', compact('event'));
     }
 
-    public function destroy($id)
+    public function destroy(Request $request, int $id)
     {
-        $event = Event::findOrFail($id);
-        $event->delete();
+        // Retain the legacy URL without deleting contracts or operational history.
+        return $this->cancel($request, $id);
+    }
 
-        return redirect()->route('events.index');
+    public function cancel(Request $request, int $id)
+    {
+        app(\App\Services\Inventory\InventoryAccess::class)->authorize($request->user(), 'events.manage');
+        $data = $request->validate(['reason' => ['required', 'string', 'max:2000']]);
+        app(\App\Services\Admin\AdminEventService::class)->transition($id, 'cancel', $data['reason'], $request->user()->id);
+
+        return redirect()->route('events.show', $id)->with('status', 'Evento cancelado. Se conservó el historial y se liberaron sus reservas.');
     }
 
     public function show($id)

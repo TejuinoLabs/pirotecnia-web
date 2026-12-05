@@ -120,7 +120,17 @@ class AdminEventService
     public function transition(int $id, string $action, string $reason, int $actor): array
     {
         return app(\App\Services\Inventory\InventoryTransaction::class)->run(function () use ($id, $action, $reason, $actor) {
+            $user = \App\Models\User::findOrFail($actor);
+            app(\App\Services\Inventory\InventoryAccess::class)->authorize($user, 'events.manage');
+            app(\App\Services\AuthorizationScopes\WarehouseScope::class)->event($user, $id);
             $event = InventoryData::get('events', $id, true);
+            if ($action === 'cancel') {
+                $reason = trim($reason);
+                Validator::make(['reason' => $reason], ['reason' => ['required', 'string', 'max:2000']])->validate();
+                if ($event->status === 'cancelled') {
+                    return $this->show($id);
+                }
+            }
             $allowed = ['confirm' => ['pending'], 'close' => ['confirmed'], 'reopen' => ['closed', 'cancelled'], 'cancel' => ['pending', 'confirmed']];
             MobileContract::conflict(isset($allowed[$action]) && in_array($event->status, $allowed[$action], true), 'Transición de evento no permitida.', 'EVENT_STATE_CONFLICT');
             if (in_array($action, ['close', 'cancel'], true)) {
@@ -141,6 +151,8 @@ class AdminEventService
                 }
                 MobileContract::conflict(! DB::table('event_dispatches')->where('event_id', $id)->whereIn('status', ['confirmed', 'received'])->exists(), 'Concilia las entregas antes de cancelar.', 'EVENT_HAS_DISPATCHES');
                 DB::table('requirement_allocations')->whereIn('event_requirement_id', DB::table('event_requirements')->where('event_id', $id)->select('id'))->whereIn('status', ['reserved', 'picked'])->update(['status' => 'cancelled', 'updated_at' => now()]);
+                DB::table('event_requirements')->where('event_id', $id)->whereNotIn('status', ['closed', 'dispatched'])->update(['status' => 'cancelled', 'quantity_allocated' => 0, 'updated_at' => now()]);
+                app(\App\Services\Inventory\InventorySupplyService::class)->invalidate($id, $actor, 'Evento cancelado: '.$reason);
                 DB::table('inventory_reservations')->where('event_id', $id)->update(['status' => 'cancelled', 'updated_at' => now()]);
                 DB::table('event_dispatches')->where('event_id', $id)->whereIn('status', ['draft', 'preparing', 'prepared'])->update(['status' => 'cancelled', 'updated_at' => now()]);
                 DB::table('event_pickings')->where('event_id', $id)->where('status', 'in_progress')->update(['status' => 'cancelled', 'updated_at' => now()]);
