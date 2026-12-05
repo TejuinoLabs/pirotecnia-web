@@ -1,0 +1,28 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><body>
+<pre id="result">RUNNING</pre><div id="inventory-panel" data-base="/inventory/operations" data-section="products" data-area="settings"><h1 id="inventory-title"></h1><div id="inventory-actions"></div><div id="inventory-toolbar"></div><div id="inventory-feedback" class="hidden"></div><div id="inventory-content"></div><dialog id="inventory-dialog"><button id="inventory-dialog-close">Cerrar</button><h2 id="inventory-dialog-title"></h2><div id="inventory-dialog-content"></div></dialog><input id="inventory-csrf" value="test-csrf"></div>
+<script id="inventory-config" type="application/json">{"permissions":["products.view","products.manage","inventory.capture.regulated"],"catalogs":{"categories":[]}}</script>
+<script type="module">
+let n=0,allowReview=false;const writes=[],errors=[];window.addEventListener('error',e=>errors.push(e.message));window.addEventListener('unhandledrejection',e=>errors.push(String(e.reason)));
+const rows=[{id:101,product_id:1,inventory_product_id:1,name:'c/25',sku:'ABE-25',price:'95.00',unit:'c/25',is_active:true,requires_document_review:true},{id:102,product_id:1,inventory_product_id:2,name:'c/u',sku:'ABE-U',price:'5.00',unit:'c/u',is_active:true,requires_document_review:true}];
+const product={id:1,name:'Abejita',unit:'c/25',effects:[],colors:[],attributes:[],active:true};
+window.confirm=()=>allowReview;
+window.fetch=async(path,options={})=>{const url=new URL(path,location.href);let data;
+ if(url.pathname.endsWith('/products/catalog/2')&&options.method==='PUT'){const body=JSON.parse(options.body);writes.push({path:url.pathname,body});rows[1].requires_document_review=false;data={id:2,requires_document_review:false};}
+ else if(url.pathname.endsWith('/products/1/presentations'))data={product_id:1,name:'Abejita',presentations:rows};
+ else if(url.pathname.endsWith('/products/catalog/1'))data=product;
+ else if(url.pathname.endsWith('/products/catalog'))data={data:[product],current_page:1,last_page:1,total:1};
+ else throw Error('Unexpected request '+path);
+ return new Response(JSON.stringify(data),{headers:{'Content-Type':'application/json'}});
+};
+const assert=(v,m)=>{if(!v)throw Error(m);n++;};
+const wait=async f=>{const end=Date.now()+5000;while(Date.now()<end){if(f())return;await new Promise(r=>setTimeout(r,10));}throw Error('Timeout');};
+const click=(parent,text)=>{const button=[...parent.querySelectorAll('button')].find(b=>b.textContent.endsWith(text));assert(button,'Button '+text);button.click();};
+try{
+ await import('../../resources/js/inventory-panel.js');const content=document.getElementById('inventory-content'),dialog=document.getElementById('inventory-dialog-content');await wait(()=>content.querySelector('table'));
+ click(content,'Detalle');await wait(()=>dialog.textContent.includes('Administrar presentaciones'));click(dialog,'Administrar presentaciones');await wait(()=>dialog.textContent.includes('Revisión documental')&&dialog.querySelectorAll('tbody tr').length===2);
+ assert(dialog.textContent.includes('Revisión documental'),'Documentary state has its own column');assert(dialog.textContent.includes('Precio base'),'Base price is distinct from tariffs');assert(dialog.querySelectorAll('tbody tr').length===2,'Exactly two real presentations');
+ let second=dialog.querySelectorAll('tbody tr')[1];click(second,'Marcar revisión concluida');await new Promise(r=>setTimeout(r,30));assert(writes.length===0,'Cancelling review confirmation writes nothing');allowReview=true;click(second,'Marcar revisión concluida');await wait(()=>writes.length===1&&dialog.textContent.includes('Concluida'));
+ assert(writes[0].path.endsWith('/products/catalog/2'),'Review targets the selected physical reference');assert(JSON.stringify(writes[0].body)==='{"requires_document_review":false}','Review changes no prices stock or sibling fields');assert(rows[0].requires_document_review&& !rows[1].requires_document_review,'Sibling remains pending');assert(dialog.querySelectorAll('tbody tr')[1].textContent.includes('Concluida'),'Table immediately shows concluded review');assert(rows[0].price==='95.00'&&rows[1].price==='5.00','Prices remain unchanged');assert(errors.length===0,errors.join(';'));
+ document.getElementById('result').textContent=`PASS ${n} assertions: real presentations, review confirmation, precise reference and unchanged sibling prices`;
+}catch(e){document.getElementById('result').textContent='FAIL '+e.stack;}
+</script></body></html>
