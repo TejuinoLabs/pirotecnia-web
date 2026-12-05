@@ -1,3 +1,4 @@
+import { createLiveSearch } from './live-search.js';
 import { formatInventoryQuantity } from './inventory-quantity.js';
 import { catalogAutocomplete } from './catalog-autocomplete.js';
 import { constraintEditor, filtersToConstraints, constraintsToFilters, describeConstraints } from './inventory-constraints.js';
@@ -14,6 +15,7 @@ if (root) {
     const dialog = document.getElementById('inventory-dialog');
     const dialogContent = document.getElementById('inventory-dialog-content');
     const section = root.dataset.section;
+    let productsSearch = null, productQuery = new URLSearchParams(location.search).get('q') || '';
     const isSettings = ['settings', 'commerce'].includes(root.dataset.area);
     const headerActions = document.getElementById('inventory-actions');
     const eventId = Number(root.dataset.event);
@@ -222,15 +224,17 @@ if (root) {
             parent.append(empty);
         }
     }
-    function paged(data, columns, parent, actions, path) {
+    function paged(data, columns, parent, actions, path, isCurrent = () => true) {
         const area = el('div', null, 'space-y-4'); parent.append(area);
         const show = page => {
             area.replaceChildren(); table(page.data || [], columns, area, actions, false);
             const nav = el('nav', null, isSettings ? 'flex flex-wrap items-center justify-between gap-3 bg-primary-700/40 px-6 py-5' : 'mt-4 flex items-center gap-3'); nav.setAttribute('aria-label', 'Paginación del listado'); area.append(nav);
             const go = async number => {
+                if (!isCurrent()) return;
                 const [endpoint, query = ''] = path.split('?');
                 const params = new URLSearchParams(query); params.set('page', number);
-                show(await api(`${endpoint}?${params}`));
+                const result = await api(`${endpoint}?${params}`);
+                if (isCurrent()) show(result);
             };
             const previous = button('Anterior', () => go(page.current_page - 1), nav); previous.disabled = !page.prev_page_url;
             nav.append(el('span', `Página ${page.current_page || 1} de ${page.last_page || 1} · ${page.total || 0} registros`, 'px-3 py-2 text-sm'));
@@ -323,10 +327,29 @@ if (root) {
         title.textContent = isSettings ? 'Listado de productos' : 'Productos';
         if(permissions.has('products.manage'))link('Importar / exportar CSV','/settings/products/import');
         createButton('products.manage', 'Nuevo artículo', () => form('Artículo', productFields(), d => api('products/catalog', 'POST', d)));
-        paged(await api('products/catalog'), [['name', 'Producto'], ['sku', 'SKU'], [r => options('categories').find(x => x[0] === r.category_id)?.[1], 'Categoría'], [r=>({toy:'Juguetería pirotécnica',event:'Eventos',unclassified:'Sin clasificar'}[r.sales_group]||'Sin clasificar'),'Grupo de venta'], ['unit', 'Unidad'], ['active', 'Estado']], content, (r, td) => {
-            button('Detalle', () => productDetail(r.id), td);
-            canButton('products.manage', 'Editar', async () => form('Editar artículo', productFields(), d => api(`products/catalog/${r.id}`, 'PUT', d), await api(`products/catalog/${r.id}`)), td);
-        }, 'products/catalog');
+        productsSearch?.dispose();
+        const search = inputField(field('q', 'Buscar por nombre, REF o código de barras', 'search', { optional: true }), {q: productQuery});
+        search.input.maxLength = 255; search.input.autocomplete = 'off';
+        const searchStatus = el('p', '', 'text-sm text-primary-200'); searchStatus.setAttribute('role', 'status');
+        toolbar.append(search.wrapper, searchStatus);
+        const controller = createLiveSearch({
+            request: term => api('products/catalog?'+new URLSearchParams({q: term})),
+            apply: (data, term, current) => {
+                content.replaceChildren(); feedback.classList.add('hidden');
+                paged(data, [['name', 'Producto'], ['sku', 'SKU'], [r => options('categories').find(x => x[0] === r.category_id)?.[1], 'Categoría'], [r=>({toy:'Juguetería pirotécnica',event:'Eventos',unclassified:'Sin clasificar'}[r.sales_group]||'Sin clasificar'),'Grupo de venta'], ['unit', 'Unidad'], ['active', 'Estado']], content, (r, td) => {
+                    button('Detalle', () => productDetail(r.id), td);
+                    canButton('products.manage', 'Editar', async () => form('Editar artículo', productFields(), d => api(`products/catalog/${r.id}`, 'PUT', d), await api(`products/catalog/${r.id}`)), td);
+                }, 'products/catalog?'+new URLSearchParams({q: term}), current);
+                searchStatus.textContent = data.total ? `${data.total} productos encontrados` : 'No hay productos que coincidan con la búsqueda.';
+            },
+            error: e => { searchStatus.textContent = 'No se pudo actualizar la búsqueda.'; msg(e.message, true); },
+            busy: value => { content.setAttribute('aria-busy', String(value)); if(value) searchStatus.textContent = 'Buscando productos…'; },
+        });
+        productsSearch = controller;
+        search.input.addEventListener('input', () => { productQuery = search.input.value.trim(); controller.schedule(productQuery); });
+        search.input.addEventListener('keydown', e => { if(e.key === 'Enter') { e.preventDefault(); productQuery = search.input.value.trim(); controller.run(productQuery); } });
+        button('Buscar', () => controller.run(productQuery));
+        await controller.run(productQuery);
         const productId = new URLSearchParams(location.search).get('product_id');
         if (productId && /^\d+$/.test(productId)) await productDetail(Number(productId));
     }

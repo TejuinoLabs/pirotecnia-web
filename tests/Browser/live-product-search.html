@@ -1,0 +1,36 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><body>
+<pre id="result">RUNNING</pre>
+<div id="inventory-panel" data-base="/inventory/operations" data-section="products" data-area="settings">
+<h1 id="inventory-title"></h1><div id="inventory-actions"></div><div id="inventory-toolbar"></div><div id="inventory-feedback" class="hidden"></div><div id="inventory-content"></div>
+<dialog id="inventory-dialog"><button id="inventory-dialog-close">Cerrar</button><h2 id="inventory-dialog-title"></h2><div id="inventory-dialog-content"></div></dialog><input id="inventory-csrf" value="test-csrf">
+</div><script id="inventory-config" type="application/json">{"permissions":["products.view"],"catalogs":{"categories":[]}}</script>
+<script type="module">
+const errors=[],requests=[];window.addEventListener('error',e=>errors.push(e.message));window.addEventListener('unhandledrejection',e=>errors.push(String(e.reason)));
+let n=0,releaseOld,releasePage;
+const wait=async f=>{const end=Date.now()+5000;while(Date.now()<end){if(f())return;await new Promise(r=>setTimeout(r,10));}throw Error('Timeout');};
+const assert=(v,m)=>{if(!v)throw Error(m);n++;};
+window.fetch=async path=>{
+ const url=new URL(path,location.href),q=url.searchParams.get('q')||'',page=Number(url.searchParams.get('page')||1);requests.push({q,page});
+ if(q==='viejo')await new Promise(r=>releaseOld=r);
+ if(q==='nuevo'&&page===2)await new Promise(r=>releasePage=r);
+ const data=q==='nada'?[]:[{id:1,name:q?`Producto ${q} página ${page}`:'Catálogo completo',sku:'REF-1',unit:'pz',active:true,sales_group:'toy'}];
+ return new Response(JSON.stringify({data,total:data.length?30:0,current_page:page,last_page:2,prev_page_url:page>1?'previous':null,next_page_url:page<2?'next':null}),{headers:{'Content-Type':'application/json'}});
+};
+try{
+ await import('../../resources/js/inventory-panel.js');
+ const content=document.getElementById('inventory-content');await wait(()=>content.textContent.includes('Catálogo completo'));
+ const input=document.querySelector('#inventory-toolbar input[type=search]');assert(input,'Real-time search is present');input.focus();
+ const type=text=>{input.value=text;input.dispatchEvent(new Event('input',{bubbles:true}));};
+ const start=requests.length;type('C');type('Co');type('Cometa');await wait(()=>content.textContent.includes('Producto Cometa'));
+ assert(requests.length===start+1,'Rapid typing creates only one request');assert(document.activeElement===input,'Search retains keyboard focus while results change');
+ type('viejo');await wait(()=>releaseOld);type('nuevo');await wait(()=>content.textContent.includes('Producto nuevo'));releaseOld();await new Promise(r=>setTimeout(r,50));assert(content.textContent.includes('Producto nuevo')&&!content.textContent.includes('Producto viejo'),'Late response never replaces new results');
+ const next=[...content.querySelectorAll('button')].find(b=>b.textContent.endsWith('Siguiente'));next.click();await wait(()=>releasePage);
+ type('limpio');await wait(()=>content.textContent.includes('Producto limpio'));releasePage();await new Promise(r=>setTimeout(r,50));assert(content.textContent.includes('Producto limpio'),'Old pagination cannot overwrite a new search');
+ assert(requests.some(r=>r.q==='nuevo'&&r.page===2),'Pagination preserves the query');
+ type('nada');await wait(()=>document.querySelector('#inventory-toolbar [role=status]').textContent.includes('No hay productos'));assert(!content.textContent.includes('Producto limpio'),'Empty result clears previous products');
+ type('');await wait(()=>content.textContent.includes('Catálogo completo'));assert(requests.at(-1).page===1,'Clearing resets to first page');
+ const before=requests.length;type('ENTER');input.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));await wait(()=>content.textContent.includes('Producto ENTER'));await new Promise(r=>setTimeout(r,300));assert(requests.length===before+1,'Enter runs immediately without a duplicate debounce request');
+ assert(!document.querySelector('#inventory-actions button'),'Read-only user receives no editing controls');assert(errors.length===0,errors.join(';'));
+ document.getElementById('result').textContent=`PASS ${n} assertions: live product search, debounce, races, pagination, clearing, keyboard and read-only permissions`;
+}catch(e){document.getElementById('result').textContent='FAIL '+e.stack;}
+</script></body></html>
