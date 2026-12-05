@@ -82,7 +82,19 @@ class InventoryAvailabilityService
         if ($productIds !== null) {
             $consigned->whereIn('l.product_id', $productIds);
         }
-        $consigned = $consigned->selectRaw("l.product_id, SUM(l.quantity_milli - COALESCE((SELECT SUM(used.quantity_milli) FROM commercial_lines used JOIN commercial_operations operation ON operation.id = used.operation_id WHERE used.delivery_line_id = l.id AND operation.status = 'confirmed' AND operation.type IN ('sale','return')),0))/1000.0 as total")->groupBy('l.product_id')->pluck('total', 'product_id');
+        // Aggregate usage per delivery before grouping products so each query
+        // groups explicitly by its own key, without a correlated l.id lookup.
+        $usedConsignments = DB::table('commercial_lines as used')
+            ->join('commercial_operations as operation', 'operation.id', '=', 'used.operation_id')
+            ->whereNotNull('used.delivery_line_id')
+            ->where('operation.status', 'confirmed')
+            ->whereIn('operation.type', ['sale', 'return'])
+            ->selectRaw('used.delivery_line_id, SUM(used.quantity_milli) as quantity_milli')
+            ->groupBy('used.delivery_line_id');
+        $consigned = $consigned
+            ->leftJoinSub($usedConsignments, 'consignment_usage', 'consignment_usage.delivery_line_id', '=', 'l.id')
+            ->selectRaw('l.product_id, SUM(l.quantity_milli - COALESCE(consignment_usage.quantity_milli, 0))/1000.0 as total')
+            ->groupBy('l.product_id')->pluck('total', 'product_id');
         $transit = DB::table('inventory_transfer_items as i')->join('inventory_transfers as t', 't.id', '=', 'i.transfer_id')->where('t.status', 'in_transit');
         if ($locationId) {
             $transit->where('t.to_location_id', $locationId);

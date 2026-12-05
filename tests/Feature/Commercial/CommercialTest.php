@@ -115,6 +115,26 @@ class CommercialTest extends TestCase
         $this->assertDatabaseHas('inventory_balances', ['product_id' => $this->product, 'location_id' => $this->warehouse, 'quantity' => 720]);
     }
 
+    public function test_availability_sums_remaining_consignments_by_delivery_and_source_location(): void
+    {
+        $service = app(\App\Services\Inventory\InventoryAvailabilityService::class);
+        $this->assertEquals(0, $service->context($this->warehouse)['consigned'][$this->product] ?? 0);
+        $first = $this->delivery('100');
+        $second = $this->delivery('50');
+        $this->sale($first['lines'][0]['id'], '20');
+        $this->sale($first['lines'][0]['id'], '10');
+        $this->sale($second['lines'][0]['id'], '5', 'return');
+        $this->report($this->proposal('sale', ['items' => [['delivery_line_id' => $first['lines'][0]['id'], 'quantity' => '7', 'unit' => 'pz']]]), false);
+
+        $context = $service->context($this->warehouse, productIds: [$this->product]);
+        $this->assertEquals(115, $context['consigned'][$this->product]);
+        $other = Data::insert('inventory_locations', ['name' => 'Otro almacén', 'code' => 'OTHER', 'type' => 'warehouse']);
+        $this->assertCount(0, $service->context($other)['consigned']);
+        $this->assertCount(0, $service->context($this->warehouse, productIds: [])['consigned']);
+        DB::table('inventory_locations')->whereIn('type', ['warehouse', 'stand'])->update(['active' => false]);
+        $this->assertCount(0, $service->context(productIds: [$this->product])['consigned']);
+    }
+
     public function test_two_partial_payments_have_independent_receipts_and_explicit_applications(): void
     {
         $this->report($this->proposal('adjustment', ['amount' => '10000.00']));
