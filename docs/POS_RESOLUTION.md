@@ -54,6 +54,8 @@ Las restricciones de producto inactivo/no vendible, presentación desactivada, r
 
 ## Búsqueda y lectores
 
+El POS y `/settings/products` actualizan los resultados al escribir, con una espera de 250 ms para agrupar pulsaciones. Borrar la búsqueda restaura el catálogo y reinicia la página. Los resultados y errores anteriores se descartan incluso durante la espera; la paginación conserva el filtro. La búsqueda del POS conserva el carrito y Enter ejecuta inmediatamente la lectura de códigos sin repetir la solicitud pendiente. En Productos se busca por nombre, SKU/REF y código de barras, incluyendo las presentaciones agrupadas y mostrando su principal una sola vez. Se mantienen permisos y controles del catálogo.
+
 Se admite búsqueda por nombre, REF/SKU y código de barras. Los lectores que escriben un código de barras o QR como texto y terminan con Enter seleccionan la coincidencia exacta y abren el mismo flujo de resolución. El QR debe contener la referencia o código del catálogo. Las coincidencias ambiguas se dejan para selección del vendedor. No se interpreta una URL/orden arbitraria como una instrucción de venta.
 
 ## Archivos principales
