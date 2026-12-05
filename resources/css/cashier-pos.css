@@ -57,3 +57,5 @@ body.pos-sale-mode .pos{position:fixed;inset:0;z-index:60;overflow-y:auto;margin
 .pos .price-dialog::backdrop{background:rgba(0,0,0,.7)}
 
 .pos .card-availability{font-size:.8em;line-height:1.3;margin:6px 0}
+
+.pos .resolution-photo{max-width:140px;max-height:100px;object-fit:contain}
