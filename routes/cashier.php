@@ -5,6 +5,8 @@ use Illuminate\Support\Facades\Route;
 
 return function (string $auth, string $prefix = '') {
     Route::middleware([$auth, 'throttle:90,1'])->prefix($prefix.'/cashier')->group(function () {
+        Route::post('stock-requests', [Cashier::class, 'requestStock']);
+        Route::post('prices', [Cashier::class, 'savePrice']);
         Route::get('context', [Cashier::class, 'context']);
         Route::get('sales', [Cashier::class, 'index']);
         Route::post('sales', [Cashier::class, 'store']);

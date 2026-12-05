@@ -34,6 +34,16 @@ class CashierController extends Controller
         return ['data' => $this->cashier->show($request->user(), $sale)];
     }
 
+    public function requestStock(Request $request)
+    {
+        return ['data' => $this->cashier->requestStock($request->user(), $request->all())];
+    }
+
+    public function savePrice(Request $request)
+    {
+        return ['data' => $this->cashier->savePrice($request->user(), $request->all())];
+    }
+
     public function pdf(Request $request, int $sale)
     {
         return app(\App\Services\Cashier\CashierReceiptPdf::class)->download($request->user(), $sale);

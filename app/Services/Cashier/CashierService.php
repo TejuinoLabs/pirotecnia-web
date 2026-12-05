@@ -52,7 +52,9 @@ class CashierService
         if ($location !== null) {
             $this->location($actor, $location);
         }
-        if(app(\App\Services\Products\ProductCatalogGrouping::class)->ready())return app(\App\Services\Products\ProductPresentationCatalog::class)->cashier($actor,$f,$locations,$location);
+        if (app(\App\Services\Products\ProductCatalogGrouping::class)->ready()) {
+            return app(\App\Services\Products\ProductPresentationCatalog::class)->cashier($actor, $f, $locations, $location);
+        }
         // Browse the catalog before choosing a location; choosing one is required to sell.
         $query = Product::where('active', true)
             ->when(($f['group'] ?? 'all') !== 'all', fn ($q) => $q->where('sales_group', $f['group']))
@@ -148,7 +150,7 @@ class CashierService
         $data = Validator::make($input, ['request_id' => ['required', 'uuid'], 'date' => ['required', 'date_format:Y-m-d', 'before_or_equal:'.now(config('mobile.event_timezone'))->toDateString()],
             'client_name' => ['required', 'string', 'max:255'], 'client_address' => ['nullable', 'string', 'max:255'], 'client_phone' => ['nullable', 'string', 'max:100'], 'client_permit' => ['nullable', 'string', 'max:100'], 'warehouse_location_id' => ['required', 'integer'], 'notes' => ['nullable', 'string', 'max:2000'],
             'method' => ['required', 'in:cash'], 'expected_total_cents' => ['nullable', 'integer', 'min:1'], 'items' => ['required', 'array', 'min:1', 'max:50'],
-            'items.*' => ['required', 'array:product_id,quantity,price_tier,entered_price,presentation_id,unit_weight_kg'], 'items.*.product_id' => ['required', 'integer'], 'items.*.price_tier' => ['sometimes', 'in:unit,package,wholesale_package,distributor'], 'items.*.presentation_id'=>['sometimes','integer','exists:product_presentations,id'], 'items.*.entered_price' => ['sometimes', 'string', 'regex:/^\d{1,9}(?:\.\d{1,2})?$/D'], 'items.*.unit_weight_kg' => ['nullable', 'string', 'regex:/^\d{1,5}(?:\.\d{1,3})?$/D'], 'items.*.quantity' => ['required', 'string', 'regex:/^\d{1,6}(?:\.\d{1,3})?$/D'],
+            'items.*' => ['required', 'array:product_id,quantity,price_tier,entered_price,presentation_id,unit_weight_kg,price_override,expected_unit_price'], 'items.*.product_id' => ['required', 'integer'], 'items.*.price_tier' => ['sometimes', 'in:unit,package,wholesale_package,distributor'], 'items.*.presentation_id' => ['sometimes', 'integer', 'exists:product_presentations,id'], 'items.*.entered_price' => ['sometimes', 'string', 'regex:/^\d{1,9}(?:\.\d{1,2})?$/D'], 'items.*.price_override' => ['sometimes', 'boolean'], 'items.*.expected_unit_price' => ['sometimes', 'string', 'regex:/^\d{1,9}(?:\.\d{1,2})?$/D'], 'items.*.unit_weight_kg' => ['nullable', 'string', 'regex:/^\d{1,5}(?:\.\d{1,3})?$/D'], 'items.*.quantity' => ['required', 'string', 'regex:/^\d{1,6}(?:\.\d{1,3})?$/D'],
             'discount' => ['prohibited'], 'tax' => ['prohibited'], 'total' => ['prohibited'], 'created_by' => ['prohibited']])->validate();
         $this->location($actor, $data['warehouse_location_id']);
 
@@ -159,6 +161,7 @@ class CashierService
             $total = 0;
             $seen = [];
             $weights = [];
+            $priceChanges = [];
             foreach ($data['items'] as $line) {
                 $p = $products[$line['product_id']] ?? null;
                 Data::assert($p && $p->active && $p->is_sellable && ! $p->requires_document_review && ! $p->tracks_individual_assets, 'El artículo necesita otro procedimiento autorizado o no está disponible.');
@@ -170,30 +173,41 @@ class CashierService
                 Data::assert(! isset($seen[$pair]), 'Combina las cantidades de la misma presentación en una sola partida.');
                 $seen[$pair] = true;
                 $weights[$pair] = $line['unit_weight_kg'] ?? null;
-                $offer = app(\App\Services\Products\ProductPresentationCatalog::class)->offer($p,isset($line['presentation_id'])?(int)$line['presentation_id']:null,$tier);
+                $offer = app(\App\Services\Products\ProductPresentationCatalog::class)->offer($p, isset($line['presentation_id']) ? (int) $line['presentation_id'] : null, $tier);
                 $price = Fixed::parse($offer['unit_price']);
-                if ($price <= 0) {
-                    Data::assert(isset($line['entered_price']), 'Captura el precio de la presentación antes de confirmar.', 'PRICE_REQUIRED');
+                $oldPrice = Fixed::money($price);
+                if ($line['price_override'] ?? false) {
+                    $this->permit($actor, 'products.manage');
+                    Data::assert(isset($line['entered_price'], $line['expected_unit_price']) && Fixed::parse($line['expected_unit_price']) === $price, 'El precio del catálogo cambió. Revisa la presentación antes de continuar.', 'PRICE_CHANGED');
                     $price = Fixed::parse($line['entered_price']);
-                    Data::assert($price > 0, 'El precio capturado debe ser mayor a cero.', 'PRICE_REQUIRED');
-                    app(AuditService::class)->record($actor->id, 'pos_price_entered', 'product', $p->id, ['request_id' => $data['request_id'], 'price_tier' => $tier, 'unit_price' => Fixed::money($price), 'quantity' => $line['quantity']]);
+                } elseif ($price <= 0) {
+                    Data::assert(isset($line['entered_price']), 'Resuelve el precio pendiente de la presentación antes de confirmar.', 'PRICE_REQUIRED');
+                    $price = Fixed::parse($line['entered_price']);
                 } elseif (isset($line['entered_price'])) {
                     Data::assert(false, 'Esta presentación ya tiene un precio configurado. Actualiza el catálogo y revisa la venta.', 'PRICE_CHANGED');
                 }
+                if (isset($line['entered_price'])) {
+                    Data::assert($price > 0, 'El precio capturado debe ser mayor a cero.', 'PRICE_REQUIRED');
+                    $priceChanges[] = ['product_id' => $p->id, 'presentation_id' => $offer['presentation_id'] ?? null, 'price_tier' => $tier, 'previous_price' => $oldPrice, 'unit_price' => Fixed::money($price), 'quantity' => $line['quantity'], 'type' => 'sale_only'];
+                }
                 Data::assert($quantity > 0 && $price > 0, 'Se necesita cantidad y precio autorizado mayor a cero.');
                 $total += Fixed::line($quantity, $price);
-                $items[] = ['product_id' => $p->id, 'quantity' => Fixed::quantity($quantity), 'unit_price' => Fixed::money($price), 'price_tier' => $tier,...(isset($offer['presentation_id'])?['presentation_id'=>$offer['presentation_id']]:[])];
+                $items[] = ['product_id' => $p->id, 'quantity' => Fixed::quantity($quantity), 'unit_price' => Fixed::money($price), 'price_tier' => $tier, ...(isset($offer['presentation_id']) ? ['presentation_id' => $offer['presentation_id']] : [])];
             }
             // A visual quote is not authority to set prices; reject a changed quote before charging.
             if (isset($data['expected_total_cents'])) {
                 Data::assert($total === (int) $data['expected_total_cents'], 'El precio cambió. Busca de nuevo, quita y vuelve a agregar los artículos antes de confirmar. No se registró el cobro.', 'PRICE_CHANGED');
             }
             $saved = app(SaleService::class)->save(['date' => $data['date'], 'client_name' => $data['client_name'], 'client_address' => $data['client_address'] ?? null, 'client_phone' => $data['client_phone'] ?? '', 'warehouse_location_id' => $data['warehouse_location_id'], 'status' => 'completed', 'discount' => '0.00', 'tax' => '0.00', 'notes' => $data['notes'] ?? null, 'items' => $items], $actor->id, allowUnrecordedStock: true);
+            foreach ($priceChanges as $change) {
+                app(AuditService::class)->record($actor->id, 'pos_price_entered', 'product', $change['product_id'], $change + ['sale_id' => $saved['sale']['id'], 'location_id' => $data['warehouse_location_id'], 'request_id' => $data['request_id']]);
+            }
             $receiptItems = array_map(function ($line) use ($weights) {
                 $line = (array) $line;
                 $weight = $weights[$line['product_id'].':'.($line['price_tier'] ?? 'unit')] ?? null;
                 $line['unit_weight_kg'] = $weight === null ? null : Fixed::quantity(Fixed::parse($weight, 3));
                 $line['total_weight_kg'] = $weight === null ? null : Fixed::quantity(intdiv(Fixed::parse((string) $line['quantity'], 3) * Fixed::parse($weight, 3) + 500, 1000));
+
                 return $line;
             }, $saved['items']);
             $receipt = ['folio' => 'CAJ-'.str_pad((string) $saved['sale']['id'], 8, '0', STR_PAD_LEFT), 'sale_id' => $saved['sale']['id'], 'currency' => 'MXN', 'amount_cents' => $total, 'method' => 'cash', 'received_by' => $actor->id, 'received_at' => now()->toIso8601String(), 'items' => $receiptItems, 'customer' => ['name' => $data['client_name'], 'address' => $data['client_address'] ?? '', 'phone' => $data['client_phone'] ?? '', 'permit' => $data['client_permit'] ?? ''], 'issuer' => config('cashier_receipt.issuer')];
@@ -201,6 +215,38 @@ class CashierService
             app(AuditService::class)->record($actor->id, 'cashier_cash_received', 'sale', $saved['sale']['id'], ['amount_cents' => $total, 'method' => 'cash', 'request_id' => $data['request_id']]);
 
             return $this->present($saved['sale']['id']);
+        });
+    }
+
+    public function requestStock(User $actor, array $input): array
+    {
+        $this->permit($actor, 'sales.record_own');
+        $location = Validator::make($input, ['location_id' => ['required', 'integer']])->validate();
+        $this->location($actor, $location['location_id']);
+
+        return app(\App\Services\Inventory\AdjustmentRequestService::class)->create($actor, $input);
+    }
+
+    public function savePrice(User $actor, array $input): array
+    {
+        $this->permit($actor, 'sales.record_own');
+        $this->permit($actor, 'products.manage');
+        $data = Validator::make($input, ['request_id' => ['required', 'uuid'], 'location_id' => ['required', 'integer'], 'product_id' => ['required', 'integer'], 'presentation_id' => ['nullable', 'integer'], 'price_tier' => ['required', 'in:unit,package,wholesale_package,distributor'], 'expected_price' => ['required', 'string', 'regex:/^\d{1,9}(?:\.\d{1,2})?$/D'], 'unit_price' => ['required', 'string', 'regex:/^\d{1,9}(?:\.\d{1,2})?$/D']])->validate();
+        $this->location($actor, $data['location_id']);
+        Data::assert(Fixed::parse($data['unit_price']) > 0, 'Captura un precio mayor a cero.', 'PRICE_REQUIRED');
+        Data::assert($data['price_tier'] === 'unit' || \Illuminate\Support\Facades\Schema::hasTable('pos_open_stock'), 'Activa la migración de presentaciones para guardar esa tarifa.', 'PRESENTATIONS_SETUP_REQUIRED');
+
+        return app(IdempotencyService::class)->run($actor->id, $data['request_id'], 'cashier:catalog-price', $data, function () use ($actor, $data) {
+            $this->location($actor, $data['location_id'], true);
+            $product = Product::whereKey($data['product_id'])->lockForUpdate()->firstOrFail();
+            Data::assert($product->active && $product->is_sellable && ! $product->requires_document_review && ! $product->tracks_individual_assets, 'La presentación requiere otro procedimiento autorizado.');
+            $offer = app(\App\Services\Products\ProductPresentationCatalog::class)->offer($product, $data['presentation_id'] ?? null, $data['price_tier']);
+            Data::assert(Fixed::parse($data['expected_price']) === Fixed::parse($offer['unit_price']), 'El precio cambió. Actualiza el catálogo antes de guardarlo.', 'PRICE_CHANGED');
+            $field = $data['price_tier'] === 'unit' ? 'sale_price' : 'price_'.$data['price_tier'];
+            app(\App\Services\Inventory\ProductCatalogService::class)->save([$field => $data['unit_price']], $actor->id, $product->id);
+            app(AuditService::class)->record($actor->id, 'pos_catalog_price_saved', 'product', $product->id, ['presentation_id' => $offer['presentation_id'] ?? null, 'price_tier' => $data['price_tier'], 'previous_price' => $offer['unit_price'], 'unit_price' => $data['unit_price'], 'type' => 'catalog', 'location_id' => $data['location_id'], 'request_id' => $data['request_id']]);
+
+            return ['product_id' => $product->id, 'presentation_id' => $offer['presentation_id'] ?? null, 'price_tier' => $data['price_tier'], 'unit_price' => $data['unit_price']];
         });
     }
 
