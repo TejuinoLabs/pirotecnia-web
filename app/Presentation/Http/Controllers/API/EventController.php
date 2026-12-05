@@ -14,7 +14,9 @@ class EventController extends Controller
         $global = app(\App\Services\AuthorizationScopes\EventResourceAccess::class)->authorize($request->user(), $id);
         $event = $eventDetailUseCase($id);
 
-        return $global ? $event : app(\App\Services\AuthorizationScopes\EventResourceAccess::class)->operational($event);
+        $data = $global ? $event->toArray() : app(\App\Services\AuthorizationScopes\EventResourceAccess::class)->operational($event);
+        $url = app(\App\Services\Events\MobileEventPdfLink::class)->url($request->user(), $id);
+        return array_merge($data, ['pdf_url' => $url, 'pdfUrl' => $url]);
     }
 
     public function createEvent(CreateEventRequest $createEventRequest, CreateEventUseCase $createEventUseCase)

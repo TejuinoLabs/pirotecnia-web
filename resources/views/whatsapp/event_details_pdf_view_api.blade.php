@@ -73,11 +73,14 @@
     <p><strong>Tipo de Evento:</strong> {{ $event->event_type }}</p>
     <p><strong>Teléfono:</strong> {{ $event->phone }}</p>
     <p><strong>Cliente:</strong> {{ $event->client_name }}</p>
+    @if(!($operational ?? false))
     <p><strong>Dirección de cliente:</strong> {{ $event->client_address }}</p>
+    @endif
     <p><strong>Dirección del evento:</strong> {{ $event->event_address }}</p>
     <p><strong>Fecha del evento:</strong> {{ date('j \d\e F \d\e Y \a \l\a\s g:ia', strtotime($event->event_date)) }}
     </p>
     <p><strong>Configuración:</strong> {{ $event->package ?: 'Sin paquete asignado' }}</p>
+    @if(!($operational ?? false))
     <p><strong>Total del evento:</strong> ${{ $event->full_price }}</p>
     @if ($event->discount <= 1)
         <p><strong>Descuento:</strong> ${{ $event->discount * $event->full_price }}</p>
@@ -86,6 +89,8 @@
     @endif
     <p><strong>Anticipo:</strong> ${{ $event->advance }}</p>
     <p><strong>Saldo:</strong> ${{ $event->balance }}</p>
+
+    @endif
 
     @foreach ($event->employees as $index => $employee)
         <p><strong>Responsable {{ $index + 1 }}:</strong> {{ $employee->name }}</p>

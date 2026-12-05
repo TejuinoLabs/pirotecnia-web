@@ -1,4 +1,5 @@
 import './administrative-workflows.js';
+import { watchPosViewport } from './pos-viewport.js';
 import { posPreferences } from './pos-preferences.js';
 import { createLiveSearch } from './live-search.js';
 
@@ -6,6 +7,7 @@ import { createLiveSearch } from './live-search.js';
 window.cashierPOS = (user, review, own, record) => ({
  ...window.administrativeWorkflow('cashier', review, own),
  async run(f){if(this.busy)return;this.busy=true;this.error='';try{await f();}catch(e){this.error=e.status?e.message:'Sin conexión o respuesta no válida. Conservamos el borrador; vuelve a intentar.';}finally{this.busy=false;}},
+ viewportCleanup:null,keyboardOpen:false,searchKeyboard:false,
  paymentOpen:false,cashReceived:'',paymentError:'',mobilePane:'catalog',category:'',viewport:window.innerWidth,dialogTrigger:null,
  pdfBusy:false,pdfError:'',
  stockSaving:false,stockCount:'',stockReason:'',stockStatus:'',priceSaving:false,priceDraft:null,priceInput:'',priceError:'',blockedProduct:null, canRecord:record, saleMode:false, group:'all', settings:false, history:false, confirming:false, pending:null, catalogPage:1,
@@ -14,6 +16,7 @@ window.cashierPOS = (user, review, own, record) => ({
  async init(){
   try{const p=JSON.parse(localStorage.getItem('pos.accessibility.'+user)||'{}'); this.prefs=posPreferences(p);}catch(e){this.prefError='No se pudo leer la configuración local.';}
   document.body.classList.add('pos-workspace');
+  this.$nextTick(()=>{if(!this.$root?.isConnected)return;this.viewportCleanup=watchPosViewport(this.$root,state=>{this.keyboardOpen=state.keyboard;this.searchKeyboard=state.searchKeyboard;});});
   const d=new Date(); this.form.date=[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
   await this.run(async()=>{if(this.canRecord)await this.catalog();await this.load();});
  },
@@ -33,7 +36,7 @@ window.cashierPOS = (user, review, own, record) => ({
  openSettings(){this.settings=true;this.showDialog('settingsDialog');},
  closeSettings(){this.settings=false;this.closeDialog('settingsDialog');},
  openClient(){if(!this.locked)this.showDialog('clientDialog','clientInput');},
- clearSearch(){this.q='';return this.search();},
+ clearSearch(){this.q='';this.$refs.searchInput?.focus({preventScroll:true});return this.search();},
  changeCategory(){return this.search();},
  openPayment(){if(this.pending){this.paymentOpen=true;this.showDialog('paymentDialog');return;}if(this.locked)return;if(this.hasPendingPrices||!this.form.items.length||!this.form.warehouse_location_id){this.error=this.hasPendingPrices?'Asigna los precios pendientes desde el carrito.':'Selecciona un punto de venta y agrega al menos un artículo.';this.mobilePane='cart';return;}this.form.client_name=this.form.client_name.trim()||'Venta al público';this.cashReceived=this.money(this.total).slice(1);this.paymentError='';this.paymentOpen=true;this.showDialog('paymentDialog','cashInput');},
  closePayment(){if(this.pending||this.busy){this.paymentError='Recupera el comprobante de la misma operación antes de cerrar.';return;}this.paymentOpen=false;this.closeDialog('paymentDialog');},
@@ -66,7 +69,7 @@ window.cashierPOS = (user, review, own, record) => ({
  },
  catalog(page=1){return this.searchController().run(this.catalogQuery(page));},
  queueSearch(){if(this.busy||this.pending||this.priceDraft)return;this.error='';this.blockedProduct=null;this.searchController().schedule(this.catalogQuery());},
- destroy(){this.catalogSearch?.dispose();document.body.classList.remove('pos-workspace','pos-sale-mode');},
+ destroy(){this.viewportCleanup?.();this.catalogSearch?.dispose();document.body.classList.remove('pos-workspace','pos-sale-mode');},
  async changeLocation(id){if(this.locked){this.form.warehouse_location_id=this.catalogLocation;return;}if(this.form.items.length&&!window.confirm('Cambiar de punto descartará este borrador. ¿Continuar?')){this.form.warehouse_location_id=this.catalogLocation;return;}this.form.items=[];this.form.warehouse_location_id=id;this.visibleProducts=[];await this.run(()=>this.catalog());},
  async changeGroup(value){if(this.busy)return;this.group=value;await this.search();},
  async toggleSaleMode(){this.saleMode=!this.saleMode;document.body.classList.toggle('pos-sale-mode',this.saleMode);if(!this.saleMode&&document.fullscreenElement){try{await document.exitFullscreen();}catch{}}},

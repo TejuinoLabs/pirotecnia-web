@@ -107,7 +107,7 @@ class ReadPerformanceTest extends TestCase
         $pdf->shouldReceive('output')->twice()->andReturn('%PDF-test');
         \Barryvdh\DomPDF\Facade\Pdf::shouldReceive('loadHTML')->twice()->andReturn($pdf);
 
-        $this->getJson('/api/event/'.$event->id)->assertOk()->assertJsonPath('data.pdf_url', route('event.pdf', ['id' => $event->id]));
+        $this->getJson('/api/event/'.$event->id)->assertOk()->assertJsonStructure(['data'=>['pdf_url']]);
         $this->getJson('/api/event/'.$event->id)->assertOk();
         $event->update(['notes' => 'Nuevo acuerdo']);
         $this->getJson('/api/event/'.$event->id)->assertOk()->assertJsonPath('data.notes', 'Nuevo acuerdo');

@@ -28,6 +28,12 @@ Route::post('/login', [AuthController::class, 'loginSubmit'])->name('login.submi
 Route::get('/register', [AuthController::class, 'register'])->name('register');
 Route::post('/register', [AuthController::class, 'registerSubmit'])->name('register.submit');
 
+// Older mobile apps open PDF URLs in an external browser without Passport headers.
+Route::get('documentos/eventos/{token}.pdf', \App\Http\Controllers\MobileEventPdfController::class)
+    ->where('token', '[A-Za-z0-9_-]{80,2048}')
+    ->withoutMiddleware(\App\Http\Middleware\AuthorizationBoundary::class)
+    ->middleware('throttle:60,1')->name('events.pdf.mobile');
+
 // Only possession of a valid, purpose-scoped encrypted token grants the customer PDF.
 Route::get('contratos/{token}', \App\Http\Controllers\PublicEventContractController::class)
     ->where('token', '[A-Za-z0-9_-]{80,1024}')

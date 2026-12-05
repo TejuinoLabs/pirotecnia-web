@@ -51,17 +51,15 @@ class EventController extends Controller
         \App\Services\Inventory\InventoryData::get('events', $id);
         $event = app(GetEvent::class)->execute($id);
         abort_unless($event, 404);
+        $pdfUrl = app(\App\Services\Events\MobileEventPdfLink::class)->url($actor, $id);
         if (! $global) {
-            return response()->success(app(\App\Services\AuthorizationScopes\EventResourceAccess::class)->operational($event), 200);
+            $data = app(\App\Services\AuthorizationScopes\EventResourceAccess::class)->operational($event);
+            return response()->success($data + ['pdf_url' => $pdfUrl, 'pdfUrl' => $pdfUrl], 200);
         }
-        $this->preparePdfData($event);
-        $html = view('whatsapp.event_details_pdf_view_api', compact('event'))->render();
-        $fingerprint = hash('sha256', $html);
-        $event->pdf_url = app(\App\Services\Performance\EventPdfCache::class)->store(
-            $event->id, $fingerprint, fn () => Pdf::loadHTML($html)->output()
-        );
+        app(\App\Services\Events\EventPdfDocument::class)->store($event, false);
+        $event->pdf_url = $pdfUrl;
 
-        return response()->success(get_object_vars($event) + ['contract_url' => app(\App\Services\Events\PublicContractLink::class)->url($event->id)], 200);
+        return response()->success(get_object_vars($event) + ['pdfUrl' => $pdfUrl, 'contract_url' => app(\App\Services\Events\PublicContractLink::class)->url($event->id)], 200);
     }
 
     public function pdf(Request $request, int $id)
@@ -71,23 +69,6 @@ class EventController extends Controller
         $this->show($request, $id);
 
         return app(\App\Services\Performance\EventPdfCache::class)->download($id);
-    }
-
-    private function preparePdfData($event): void
-    {
-        if ($event) {
-            $price = (float) $event->price > 0 ? (float) $event->price : (float) $event->packages->sum('price');
-            $event->full_price = $price;
-            $event->package = $event->packages->pluck('name')->implode(', ');
-            if ($event->package === '' && $event->products->isNotEmpty()) {
-                $event->package = 'Paquete personalizado';
-            }
-            if ($event->discount > 1) {
-                $event->balance = ($price - $event->discount) - $event->advance + $event->travel_expenses;
-            } else {
-                $event->balance = ($price - ($price * $event->discount)) - $event->advance + $event->travel_expenses;
-            }
-        }
     }
 
     public function store(StoreEventRequest $request)

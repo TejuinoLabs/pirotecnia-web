@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {posViewportState} from '../../resources/js/pos-viewport.js';
+const tablet = {height:834,offsetTop:0,scale:1,layoutHeight:834,baselineHeight:834,editing:false,searching:false};
+test('normal viewport uses visible dimensions without compacting',()=>assert.deepEqual(posViewportState(tablet),{height:834,top:0,keyboard:false,searchKeyboard:false}));
+test('Safari keyboard resizes and pans the shell',()=>assert.deepEqual(posViewportState({...tablet,height:420,offsetTop:42,editing:true,searching:true}),{height:420,top:42,keyboard:true,searchKeyboard:true}));
+test('keyboard detection also works when layout height shrinks',()=>assert.equal(posViewportState({...tablet,height:420,layoutHeight:420,editing:true,searching:true}).searchKeyboard,true));
+test('numeric and payment keyboards never hide the search header as search mode',()=>{const state=posViewportState({...tablet,height:420,editing:true});assert.equal(state.keyboard,true);assert.equal(state.searchKeyboard,false);});
+test('pinch zoom is not treated as a software keyboard',()=>assert.deepEqual(posViewportState({...tablet,height:417,offsetTop:100,scale:2,editing:true,searching:true}),{height:834,top:0,keyboard:false,searchKeyboard:false}));
+test('transient zero height does not collapse the workspace',()=>assert.equal(posViewportState({...tablet,height:0}).height,834));

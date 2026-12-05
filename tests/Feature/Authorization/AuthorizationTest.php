@@ -215,7 +215,7 @@ class AuthorizationTest extends TestCase
         $events[0]->employees()->attach($e, ['salary' => '900']);
         $this->actingAs($u, 'api')->getJson('/api/event/'.$events[1]->id)->assertForbidden();
         $this->getJson('/api/v2/event/'.$events[1]->id)->assertForbidden();
-        $this->getJson('/api/event/'.$events[0]->id)->assertOk()->assertJsonMissingPath('data.price')->assertJsonMissingPath('data.pdf_url')->assertJsonMissingPath('data.advance');
+        $this->getJson('/api/event/'.$events[0]->id)->assertOk()->assertJsonMissingPath('data.price')->assertJsonStructure(['data'=>['pdf_url']])->assertJsonMissingPath('data.advance');
         $this->getJson('/api/v2/event/'.$events[0]->id)->assertOk()->assertJsonMissingPath('price');
         $this->getJson('/api/v2/dashboard')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $events[0]->id);
         $this->getJson('/api/events/'.$events[0]->id.'/pdf')->assertForbidden();

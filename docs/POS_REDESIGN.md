@@ -93,3 +93,13 @@ node tests/Browser/run-inventory-constraints.mjs './cashier-accessibility.html?m
 Desplegar conjuntamente PHP, Blade y **todo `public/build` con su manifiesto**; no basta publicar el código fuente JavaScript. En este proyecto los assets compilados están ignorados por Git. Después ejecutar `php artisan view:clear` y `php artisan view:cache`, y actualizar cualquier caché de aplicación/CDN que entregue los assets anteriores. Si la plataforma usa workers persistentes, reiniciarlos mediante su proceso habitual. Verificar `/cashier` con un usuario autorizado, ubicación y una venta de prueba controlada. No se requiere migración por este rediseño.
 
 Flutter: usar el SDK fijado en `.fvm/flutter_sdk`; ejecutar `flutter test` y `flutter analyze lib/features/pos test/features/pos`. Generar y distribuir las versiones firmadas mediante el proceso existente. El APK debug y la compilación del simulador son evidencias locales, no paquetes para publicar en tiendas.
+
+## Ajuste del buscador con teclado de iPad — 5 de diciembre de 2026
+
+El terminal se ajusta al alto y desplazamiento del `VisualViewport`: el teclado de Safari puede reducir el área visible sin reducir la ventana de diseño. `resources/js/pos-viewport.js` observa esos cambios, foco y orientación, y elimina sus escuchas al salir del POS. El zoom por gesto no se interpreta como apertura del teclado.
+
+El buscador permanece fuera del desplazamiento de resultados. El texto actual también se muestra debajo del campo, para poder leerlo aunque el cursor desplace horizontalmente una búsqueda larga. **Limpiar** mantiene el foco y **Listo** permite ocultar el teclado. Mientras se escribe con el teclado abierto se ocultan temporalmente el encabezado y los filtros secundarios y se compactan las imágenes, conservando los controles de productos y el carrito. El diálogo de efectivo también queda dentro del área visible cuando se escribe en él.
+
+Validación específica: 12 pruebas JavaScript; pruebas del Blade real con Alpine/Livewire en iPad horizontal 1194×834 (Estándar), iPad vertical 834×1194 (XL), tablet 1024×768 (Accesible), móvil 390×844 y escritorio 1440×900. Las pruebas simulan reducción/desplazamiento del viewport, scroll, conservación del texto, limpieza, foco, carrito y cobro. Se comprobó también la vista compilada y la separación del diseño administrativo. No se validó un teclado físico de iPad ni Safari en un dispositivo real.
+
+Para desplegar este ajuste se necesitan la vista Blade y los nuevos assets: ejecutar `npm run build` y publicar **todo `public/build` con su manifiesto**, junto con `resources/views/panel/cashier/index.blade.php`. Limpiar/recompilar vistas conforme al proceso habitual. No requiere migraciones ni una actualización de Flutter.

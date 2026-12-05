@@ -5,7 +5,7 @@
 @section('content')
 <section x-cloak class="pos" x-data="cashierPOS(@js(auth()->id()),@js($canReview),@js(\Illuminate\Support\Facades\Gate::allows('sales.view_own')),@js($canRecord))" data-workflow-csrf="{{ csrf_token() }}"
  :data-mode="visualMode" :data-size="prefs.enabled?prefs.size:'normal'" :data-text="prefs.enabled?prefs.text:1" :data-theme="prefs.theme" :data-pane="mobilePane"
- :class="{'high-contrast':prefs.contrast,'accessibility-enabled':prefs.enabled}"
+ :class="{'high-contrast':prefs.contrast,'accessibility-enabled':prefs.enabled,'keyboard-open':keyboardOpen,'search-keyboard':searchKeyboard}"
  :style="{'--pos-text':prefs.enabled?prefs.text:1,'--columns':columns,'--image-adjust':prefs.image,'--button-adjust':prefs.buttons}"
  @beforeunload.window="beforeLeave($event)" @focus.window="refreshCatalog()" @visibilitychange.document="refreshCatalog()" @pageshow.window="if($event.persisted) refreshCatalog()" @resize.window="viewport=window.innerWidth">
     <header class="pos-header">
@@ -26,9 +26,10 @@
     <main class="layout" :hidden="history||!!selected?.receipt">
         <section class="catalog-pane" aria-label="Catálogo visual">
             <div class="catalog-head">
-                <div class="search-row"><label><span class="sr-only">Nombre, SKU, código de barras, QR o categoría</span><input x-ref="searchInput" type="search" maxlength="255" autocomplete="off" placeholder="Buscar producto, referencia o categoría" x-model="q" @input="queueSearch()" @keydown.enter.prevent="search(true)" :disabled="busy||pending!==null||priceDraft!==null"></label><button @click="clearSearch()" :disabled="busy" aria-label="Limpiar búsqueda">Limpiar</button><button @click="$refs.searchInput.focus()" aria-label="Leer código de barras o QR">▥ <span class="desktop-label">Escanear</span></button></div>
+                <div class="search-row"><label><span class="sr-only">Nombre, SKU, código de barras, QR o categoría</span><input x-ref="searchInput" type="search" maxlength="255" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" placeholder="Buscar producto, referencia o categoría" x-model="q" @input="queueSearch()" @keydown.enter.prevent="search(true)" :disabled="busy||pending!==null||priceDraft!==null"></label><button @click="clearSearch()" :disabled="busy" aria-label="Limpiar búsqueda">Limpiar</button><button @click="$refs.searchInput.focus()" aria-label="Leer código de barras o QR">▥ <span class="desktop-label">Escanear</span></button><button class="dismiss-keyboard" :hidden="!searchKeyboard" @click="$refs.searchInput.blur()" aria-label="Ocultar teclado y ver resultados">Listo</button></div>
+                <p class="search-query" :hidden="!q.trim()">Búsqueda: <strong x-text="q"></strong></p>
                 <div class="catalog-filters"><div class="groups" role="group" aria-label="Grupo de productos"><template x-for="g in [{id:'all',name:'Todos'},{id:'toy',name:'Juguetería'},{id:'event',name:'Eventos'},{id:'unclassified',name:'Otros'}]" :key="g.id"><button @click="changeGroup(g.id)" :aria-pressed="group===g.id" :disabled="busy" x-text="g.name"></button></template></div><label><span class="sr-only">Categoría</span><select x-model="category" @change="changeCategory()" :disabled="busy"><option value="">Todas las categorías</option><template x-for="c in (context?.categories||[])" :key="c.id"><option :value="c.id" x-text="c.name"></option></template></select></label><button @click="openSettings()" aria-label="Cambiar tamaño de las tarjetas">Aa</button></div>
-                <p role="status" :hidden="!context?.location_notice" x-text="context?.location_notice"></p><p role="status" :hidden="!catalogLoading">Buscando productos…</p>
+                <p class="catalog-notice" role="status" :hidden="!context?.location_notice" x-text="context?.location_notice"></p><p class="search-status" role="status" :hidden="!catalogLoading">Buscando productos…</p>
             </div>
             <div class="catalog-scroll">
                 <p class="empty-state" :hidden="visibleProducts.length>0" x-text="context?.empty_reason||'Busca un producto para comenzar.'"></p>
