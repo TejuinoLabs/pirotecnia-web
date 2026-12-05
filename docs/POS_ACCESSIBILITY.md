@@ -1,3 +1,5 @@
+> Estado actual (5 de diciembre de 2026): consultar [POS_REDESIGN.md](POS_REDESIGN.md). Las secciones siguientes registran fases anteriores y pueden describir comportamientos sustituidos.
+
 # Punto de venta: accesibilidad P0
 
 **Regla vigente del POS:** una presentación activa y vendible está disponible sin revisión documental manual. Esta regla sustituye las referencias históricas de este documento al bloqueo documental de caja. Se mantienen permisos, ubicación, control de activos, resolución de precios e inventario. La marca documental del catálogo permanece para las operaciones especiales que la utilizan, sin modificaciones masivas de datos.
