@@ -50,11 +50,11 @@ window.cashierPOS = (user, review, own, record) => ({
  async search(scan=false){if(this.busy||this.pending||this.priceDraft)return;this.error='';const query=this.catalogQuery();const applied=await this.searchController().run(query);if(!applied||!scan||this.locked)return;const matches=[];for(const p of this.visibleProducts)for(const o of this.priceOptions(p))if([o.reference,o.barcode].includes(query.q)&&!matches.some(m=>(m.o.product_id||m.p.id)===(o.product_id||p.id)))matches.push({p,o});if(matches.length===1){const {p,o}=matches[0];p.selected_tier=o.key;this.add(p);}else if(matches.length>1)this.status='Varias referencias coinciden con el código; selecciona la presentación.';},
  async catalogNext(delta){await this.run(()=>this.catalog(this.catalogPage+delta));},
  stockState(p,o,amount=0,editing=false){
-  const tracks=o.tracks_inventory===true||p.tracks_inventory===true,untracked=o.tracks_inventory===false,stockId=o.product_id||p.product_id||p.id,tier=o.price_tier||o.key;
+  const tracks=(o.tracks_inventory??p.tracks_inventory)===true,untracked=(o.tracks_inventory??p.tracks_inventory)===false,stockId=o.product_id||p.product_id||p.id,tier=o.price_tier||o.key;
   const units=Number(o.units||1),availableUnits=o.available_units==null?null:Number(o.available_units);
   const requestedUnits=this.form.items.filter(l=>l.product_id===stockId&&!(editing&&(l.price_tier||'unit')===tier)).reduce((n,l)=>n+Number(l.count)*Number(l.offer_units||1),0)+Number(amount)*units;
   const available=availableUnits===null?null:availableUnits/units,requested=requestedUnits/units,missing=available===null?0:Math.max(0,requested-available);
-  return {tracks,untracked,available,requested,missing,warning:untracked||(tracks&&available!==null&&missing>0),unregistered:tracks&&o.inventory_registered===false,location:this.context?.locations?.find(l=>l.id===this.form.warehouse_location_id)?.name||'Punto de venta seleccionado'};
+  return {tracks,untracked,available,requested,missing,warning:tracks&&available!==null&&missing>0,unregistered:tracks&&o.inventory_registered===false,location:this.context?.locations?.find(l=>l.id===this.form.warehouse_location_id)?.name||'Punto de venta seleccionado'};
  },
  stockMessage(s){if(s.untracked)return 'Sin control de stock; existencias no verificables. '+s.location;if(!s.tracks||s.available===null)return '';return (s.unregistered?'Inventario no registrado. ':'')+(s.missing>0?`Existencias insuficientes: tienes ${Number(s.available.toFixed(3))} presentaciones registradas y solicitas ${Number(s.requested.toFixed(3))}. Faltan ${Number(s.missing.toFixed(3))}. `:`Disponibles: ${Number(s.available.toFixed(3))}. `)+s.location;},
  lineStock(l){return this.stockState(l,this.offer(l));},
