@@ -20,7 +20,9 @@
 @endsection
 
 @section('main-content')
-    @php($inventorySupply = app(\App\Services\Inventory\InventorySupplyService::class)->event((int)$event->id))
+    @php
+        $inventorySupply = app(\App\Services\Inventory\InventorySupplyService::class)->event((int) $event->id);
+    @endphp
     <section class="mx-4 mt-20 rounded-2xl border border-primary-600 bg-primary-800 p-6" aria-label="Abastecimiento de inventario">
         <h2 class="text-2xl font-bold">{{ $inventorySupply['label'] }} · {{ $inventorySupply['percent'] }}%</h2>
         <div class="mt-4 overflow-x-auto"><table class="responsive-stack-table responsive-stack-table-dark w-full text-left text-lg"><thead><tr>@foreach(['Producto','Requerido','Reservado','Entregado','Faltante'] as $label)<th class="p-3">{{ $label }}</th>@endforeach</tr></thead><tbody>
