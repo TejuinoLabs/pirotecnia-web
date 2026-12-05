@@ -1,5 +1,8 @@
 # Punto de venta: accesibilidad P0
 
+**Regla vigente del POS:** una presentación activa y vendible está disponible sin revisión documental manual. Esta regla sustituye las referencias históricas de este documento al bloqueo documental de caja. Se mantienen permisos, ubicación, control de activos, resolución de precios e inventario. La marca documental del catálogo permanece para las operaciones especiales que la utilizan, sin modificaciones masivas de datos.
+
+
 Fecha de verificación: 3 de diciembre de 2026. La accesibilidad forma parte de la definición de terminado. La entrega implementa y verifica los aspectos automatizables; **la aceptación P0 permanece abierta** hasta las verificaciones físicas y de usabilidad descritas al final.
 
 ## Comportamiento implementado

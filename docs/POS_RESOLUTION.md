@@ -50,7 +50,7 @@ La confirmación conserva la política de venta sin stock ya existente: descuent
 
 El modal permite solicitar un conteo físico real y su motivo sin cerrar el POS. `POST /api/cashier/stock-requests` delega en `AdjustmentRequestService`, comprueba permisos y ubicación y conserva la revisión independiente y el control de saldo esperado. Solicitar el ajuste no cambia existencias. Productos sin control de stock ofrecen acceso a su configuración al administrador; los ajustes directos siguen usando la interfaz existente.
 
-Las restricciones de producto inactivo/no vendible, presentación desactivada, revisión documental, activos identificados, sesión y autorización de ubicación siguen vigentes.
+Las restricciones de producto inactivo/no vendible, presentación desactivada, activos identificados, sesión y autorización de ubicación siguen vigentes. El POS permite vender presentaciones activas sin revisión documental manual, incluidas las existentes. La marca histórica del catálogo conserva su uso en operaciones especiales y no se cambia automáticamente.
 
 ## Búsqueda y lectores
 
