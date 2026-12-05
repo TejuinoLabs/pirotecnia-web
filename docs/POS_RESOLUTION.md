@@ -14,9 +14,9 @@ Web y Flutter ahora permiten preparar todas las presentaciones activas autorizad
 | Ausente o cero | Cualquier saldo | Abre el modal para capturar o dejar pendiente |
 | Configurado | Cero o insuficientes | Abre el modal con precio precargado y diferencia de inventario |
 | Cualquiera | Sin registro de inventario | Muestra que falta registro y permite continuar |
-| Configurado | Control de stock desactivado | Informa que las existencias no son verificables y permite continuar |
+| Configurado | Control de stock desactivado | Agrega directamente sin modal; no verifica existencias |
 
-El modal muestra foto o alternativa, nombre, REF/código, presentación, cantidad, ubicación, disponibilidad y faltante cuando son conocidos, precio actual y subtotal. No se inventa un saldo de cero para un producto cuyo control de inventario está desactivado. El dato omitido permanece desconocido.
+El modal muestra foto o alternativa, nombre, REF/código, presentación, cantidad, ubicación, disponibilidad y faltante cuando son conocidos, precio actual y subtotal. No se inventa un saldo de cero para un producto cuyo control de inventario está desactivado. El dato omitido permanece desconocido. Desactivar el control de stock no representa un faltante ni abre el modal cuando hay precio. La configuración de la presentación seleccionada prevalece sobre la del principal; sin precio, se conserva la captura por modal.
 
 ## Precios y permisos
 

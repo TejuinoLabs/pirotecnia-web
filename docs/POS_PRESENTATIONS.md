@@ -65,3 +65,9 @@ Crear una presentación activa con permisos de catálogo basta para que esté di
 La marca histórica `requires_document_review` permanece sin cambios para los controles de operaciones especiales que ya la utilizan; no se falsean revisiones ni se actualizan masivamente productos. El POS no la interpreta como un bloqueo. La API de caja publica disponibilidad y comprueba las mismas reglas al confirmar, también para clientes móviles. No requiere migración ni una reparación de datos en producción.
 
 El enlace del POS a la configuración abre otra pestaña y conserva el carrito. Al volver al POS o restaurar la página desde la caché de navegación, se vuelve a consultar el catálogo; se omite la recarga si hay una operación pendiente, un modal o una operación en curso. Así se recuperan precios, estados y presentaciones vigentes sin descartar el carrito. La API sigue comprobando el estado vigente al cobrar.
+
+## Recursos de producción
+
+Los cambios de Blade y JavaScript se despliegan juntos. Una vista nueva con un `public/build` anterior puede dejar vacíos los selectores y sus etiquetas, aunque los datos existan: faltan las funciones de presentación/tarifa en el JavaScript servido. La prueba del POS utiliza ahora el Livewire/Alpine instalado en el panel, no una instancia diferente de Alpine.
+
+Después de desplegar el código, ejecutar `npm ci --include=dev`, `npm run build` y `php artisan view:clear`. Si se compila fuera del servidor, subir juntos `public/build/manifest.json` y todos los archivos de `public/build/assets`, respetando sus rutas, y luego renovar la página. El manifiesto debe apuntar al archivo nuevo; subir solo PHP/Blade no actualiza los recursos compilados. No requiere cambios en productos ni en existencias.
