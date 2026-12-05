@@ -1,0 +1,45 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><body><pre id="result">RUNNING</pre><main id="editor"></main><main id="manager"></main><script type="module">
+import {catalogAutocomplete} from '../../resources/js/catalog-autocomplete.js';
+import {productSearchEditor,productSearchManager} from '../../resources/js/product-search-admin.js';
+let n=0;const assert=(v,m)=>{if(!v)throw Error(m);n++;};const tick=()=>new Promise(r=>setTimeout(r,30));
+const editor=document.querySelector('#editor'),manager=document.querySelector('#manager'),calls=[];
+let saved={product_id:1,aliases:['Cebollita'],keywords:['Chispa'],family_ids:[1]};
+let families=[{id:1,name:'Cañones',normalized:'canones',aliases:['Truenos'],active:true},{id:2,name:'Luces',normalized:'luces',aliases:[],active:true}];
+let misses=[{id:1,term:'Cebollitas',search_count:5,last_searched_at:'2026-12-05'}];
+const api=async(path,method='GET',body)=>{
+ calls.push({path,method,body});
+ if(path==='products/1/search-terms'){if(method==='PUT')saved={product_id:1,...body};return saved;}
+ if(path==='products/search/families'){if(method==='POST'){const f={id:3,...body};families.push(f);return f;}return {data:families};}
+ if(path==='products/search/assign')return body;
+ if(path.startsWith('products/search/misses?'))return {data:misses};
+ if(path.includes('/resolve')){misses=[];return {resolved:true};}
+ if(path==='products/search/import')return {imported_rows:1};
+ throw Error(path);
+};
+const click=(host,label)=>{const b=[...host.querySelectorAll('button')].find(b=>b.textContent===label);assert(!!b,'Button '+label);b.click();return b;};
+try{
+ await productSearchEditor({api,host:editor,productId:1});
+ assert(editor.textContent.includes('Cebollita'),'Existing alias shown');
+ assert(editor.querySelector('[aria-label="Eliminar Cebollita"]'),'Removable alias has label');
+ const input=editor.querySelector('fieldset input[type=text]');input.value='Cebolla';input.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}));
+ assert(editor.textContent.includes('Cebolla'),'Enter adds alias');
+ editor.querySelector('[aria-label="Editar Cebollita"]').click();assert(input.value==='Cebollita','Alias can be edited');input.value='Cebollita nueva';click(editor,'Agregar término');
+ const filter=editor.querySelector('input[type=search]');filter.value='Luces';filter.dispatchEvent(new Event('input'));assert(!editor.querySelector('fieldset:nth-of-type(3)').textContent.includes('Cañones'),'Family filter');
+ const check=editor.querySelector('input[type=checkbox]');check.checked=true;check.dispatchEvent(new Event('change'));
+ click(editor,'Guardar nombres alternativos y búsqueda');await tick();
+ assert(saved.aliases.includes('Cebolla')&&saved.aliases.includes('Cebollita nueva'),'Terms saved together');assert(saved.family_ids.includes(1)&&saved.family_ids.includes(2),'Filtering preserves selected families');
+ assert(!Object.keys(saved).some(k=>/price|stock|quantity/.test(k)),'Terms never send commercial data');
+ await productSearchManager({api,host:manager,selectedIds:[1,2],products:[{id:1,name:'Cometa'}],exportUrl:'/export'});
+ assert(manager.textContent.includes('2 productos seleccionados'),'Bulk selection count');
+ const family=manager.querySelector('select');family.value='1';click(manager,'Asignar familia');await tick();assert(calls.some(c=>c.path.endsWith('/assign')&&c.body.product_ids.length===2),'One request assigns selected products');
+ assert(manager.querySelector('a[href="/export"]'),'CSV download');
+ assert(manager.textContent.includes('5 búsquedas'),'Miss count displayed');
+ const product=[...manager.querySelectorAll('select')].find(s=>s.textContent.includes('Cometa'));product.value='1';click(manager,'Asociar término revisado');await tick();assert(calls.some(c=>c.path.includes('/resolve')&&c.body.product_id===1),'Miss mapped manually');assert(manager.textContent.includes('Sin términos pendientes'),'Resolved miss removed');
+ click(manager,'Crear familia');assert(manager.textContent.includes('Alias de familia'),'Family alias editor');
+ const form=[...manager.querySelectorAll('h3')].find(h=>h.textContent==='Nueva familia').parentElement;form.querySelector('input[type=text]').value='Familia nueva';click(form,'Guardar familia');await tick();assert([...manager.querySelector('select').options].some(o=>o.textContent==='Familia nueva'),'New families are immediately available for bulk assignment');
+ let release;
+ const remote = catalogAutocomplete({label:'Producto',name:'product_id',description:'',products:()=>[{id:1,name:'Cometa',active:true}],roles:[],createProduct:()=>{throw Error('No duplicate product allowed');},searchProducts:async q=>{if(q==='LENTO')await new Promise(r=>release=r);return [{id:1,name:q==='LENTO'?'Respuesta anterior':'Cometa',active:true}];}});
+ document.body.append(remote.wrapper);const search=remote.wrapper.querySelector('[role=combobox]');search.focus();await tick();search.value='LENTO';search.dispatchEvent(new Event('input'));await new Promise(r=>setTimeout(r,300));assert(!!release,'Debounced remote query starts');search.value='Cebollita';search.dispatchEvent(new Event('input'));await new Promise(r=>setTimeout(r,350));release();await tick();assert(remote.wrapper.textContent.includes('Cometa')&&!remote.wrapper.textContent.includes('Respuesta anterior'),'Only latest central search result is shown');assert(!remote.input.value,'Alias does not auto select an item');search.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true,cancelable:true}));search.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}));assert(remote.input.value==='1','Keyboard selects official product after alias lookup');assert(document.activeElement===search,'Search does not move focus unexpectedly');
+ document.getElementById('result').textContent=`PASS ${n} assertions: editable tags, searchable families, bulk assignment, CSV access and reviewed misses`;
+}catch(e){document.getElementById('result').textContent='FAIL '+e.stack;}
+</script></body></html>

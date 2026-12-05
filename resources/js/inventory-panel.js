@@ -1,3 +1,4 @@
+import { productSearchEditor, productSearchManager } from './product-search-admin.js';
 import { createLiveSearch } from './live-search.js';
 import { formatInventoryQuantity } from './inventory-quantity.js';
 import { catalogAutocomplete } from './catalog-autocomplete.js';
@@ -15,6 +16,7 @@ if (root) {
     const dialog = document.getElementById('inventory-dialog');
     const dialogContent = document.getElementById('inventory-dialog-content');
     const section = root.dataset.section;
+    const selectedSearchProducts = new Set();
     let productsSearch = null, productQuery = new URLSearchParams(location.search).get('q') || '';
     const isSettings = ['settings', 'commerce'].includes(root.dataset.area);
     const headerActions = document.getElementById('inventory-actions');
@@ -83,6 +85,11 @@ if (root) {
             return { spec, ...catalogAutocomplete({
                 label: spec.label, name: spec.name, description: values.description || '', selectedId: values[spec.name],
                 products: () => config.catalogs.products || [], roles: config.catalogs.product_roles || [],
+                searchProducts: async query => {
+                    const data=await api('products/search/options?'+new URLSearchParams({q:query}));
+                    for(const product of data.data){const old=config.catalogs.products.find(p=>p.id===product.id);if(!old)config.catalogs.products.push(product);}
+                    return data.data;
+                },
                 createProduct: async details => {
                     const product = await spec.createProduct(details, values);
                     const catalogProduct = { ...product, name: product.display_name || product.name };
@@ -170,6 +177,10 @@ if (root) {
         const warn = e => { if (pending) { e.preventDefault(); e.returnValue = ''; } }; window.addEventListener('beforeunload', warn);
         dialog.addEventListener('cancel', e => { if (pending) e.preventDefault(); });
         f.addEventListener('submit', async e => { e.preventDefault(); save.disabled = true; try { pending ??= JSON.parse(JSON.stringify([readFields(fields), collectRows()])); dialog.dataset.pending = 'true'; f.querySelectorAll('input,select,textarea,button:not([type=submit])').forEach(input=>input.disabled=true); const result = await submit(pending[0], pending[1], key); pending = null; dialog.dataset.pending = '';  window.removeEventListener('beforeunload', warn); dialog.close(); msg('Operación guardada.'); if (result?.affected_events?.length) { msg('Conteo registrado. Eventos afectados: ' + result.affected_events.map(e => `#${e.event_id}: ${e.missing} unidades faltantes`).join(' · ')); await load(); return; } const record = result?.sale || result?.purchase; if (root.dataset.area === 'commerce' && record?.id) window.location.assign(`/panel/${section}/${record.id}`); else window.location.reload(); } catch (error) { if (error.status === 422 || error.definiteValidation) { pending = null; dialog.dataset.pending = ''; key = crypto.randomUUID(); f.querySelectorAll('input,select,textarea,button').forEach(input=>input.disabled=false); if(error.definiteValidation)f.dispatchEvent(new Event('inventory:validation')); } errors.textContent = error.message + (pending ? ' Vuelve a guardar para consultar o completar exactamente la misma operación.' : ''); } finally { save.disabled = Boolean(f.dataset.refreshing); } });
+        if(section === 'products' && label === 'Editar artículo' && values.id && permissions.has('products.manage')) {
+            const details = el('details'); details.append(el('summary','Nombres alternativos y búsqueda')); const host = el('div',null,'space-y-4'); details.append(host); let loaded = false;
+            details.addEventListener('toggle', () => { if(details.open && !loaded) { loaded = true; productSearchEditor({api,host,productId:values.id}); } }); f.append(details);
+        }
         dialogContent.append(f); dialog.showModal(); return f;
     }
     document.getElementById('inventory-dialog-close').addEventListener('click', () => { if (dialog.dataset.pending) { msg('Recupera la operación pendiente con Guardar antes de cerrar.',true); return; } dialog.close(); });
@@ -318,7 +329,7 @@ if (root) {
     async function presentations(id){
         const data=await api(`products/${id}/presentations`);id=data.product_id||id;document.getElementById('inventory-dialog-title').textContent='Presentaciones · '+(data.name||id);dialogContent.replaceChildren();
         if(data.setup_required){dialogContent.append(el('p','Aplica primero la migración de consolidación para administrar presentaciones.'));dialog.showModal();return;}
-        const specs=[field('name','Presentación (c/u, c/12...)'),field('sku','REF / SKU'),field('barcode','Código de barras','text',{optional:true}),field('price','Precio','number',{optional:true,min:0}),field('cost','Costo','number',{optional:true,min:0}),field('unit','Unidad de inventario'),field('is_active','Presentación activa','checkbox',{value:true}),field('tracks_inventory','Controla inventario independiente','checkbox',{value:true})];
+        const specs=[field('name','Presentación (c/u, c/12...)'),field('sku','REF / SKU'),field('barcode','Código de barras','text',{optional:true}),field('qr_code','Contenido del QR registrado','text',{optional:true}),field('price','Precio','number',{optional:true,min:0}),field('cost','Costo','number',{optional:true,min:0}),field('unit','Unidad de inventario'),field('is_active','Presentación activa','checkbox',{value:true}),field('tracks_inventory','Controla inventario independiente','checkbox',{value:true})];
         const edit=p=>{dialog.close();form(p?'Editar presentación':'Nueva presentación',specs,d=>api(`products/${id}/presentations${p?'/'+p.id:''}`,p?'PUT':'POST',d),p||{});};
         button('Agregar presentación',()=>edit(null),dialogContent);dialogContent.append(el('p','Cada fila es una presentación real. Al crearla y dejarla activa queda disponible en el punto de venta, sin revisiones manuales. Paquete, Paquete mayoreo y Distribuidor son tarifas de esa presentación.','my-4 text-primary-200'));
         table(data.presentations,[['name','Presentación'],['sku','REF'],['price','Precio base'],[p=>p.is_active?'Sí':'No','Activa']],dialogContent,(p,td)=>{button('Editar',()=>edit(p),td);button('Historial',async()=>{const ledger=await api(`products/${id}/presentations/${p.id}/history`);dialogContent.replaceChildren();paged(ledger,[['occurred_at','Fecha'],['movement_type','Movimiento'],['quantity','Cantidad'],['reference','Referencia']],dialogContent);},td);});dialog.showModal();
@@ -327,8 +338,9 @@ if (root) {
         title.textContent = isSettings ? 'Listado de productos' : 'Productos';
         if(permissions.has('products.manage'))link('Importar / exportar CSV','/settings/products/import');
         createButton('products.manage', 'Nuevo artículo', () => form('Artículo', productFields(), d => api('products/catalog', 'POST', d)));
+        if(permissions.has('products.manage'))button('Familias, búsqueda y asignación masiva',async()=>{document.getElementById('inventory-dialog-title').textContent='Administrar familias y búsqueda'; dialogContent.replaceChildren(); await productSearchManager({api,host:dialogContent,selectedIds:[...selectedSearchProducts],products:config.catalogs.products,exportUrl:base+'/products/search/export'});dialog.showModal();});
         productsSearch?.dispose();
-        const search = inputField(field('q', 'Buscar por nombre, REF o código de barras', 'search', { optional: true }), {q: productQuery});
+        const search = inputField(field('q', 'Buscar por nombre, alias, familia, REF o código', 'search', { optional: true }), {q: productQuery});
         search.input.maxLength = 255; search.input.autocomplete = 'off';
         const searchStatus = el('p', '', 'text-sm text-primary-200'); searchStatus.setAttribute('role', 'status');
         toolbar.append(search.wrapper, searchStatus);
@@ -337,6 +349,7 @@ if (root) {
             apply: (data, term, current) => {
                 content.replaceChildren(); feedback.classList.add('hidden');
                 paged(data, [['name', 'Producto'], ['sku', 'SKU'], [r => options('categories').find(x => x[0] === r.category_id)?.[1], 'Categoría'], [r=>({toy:'Juguetería pirotécnica',event:'Eventos',unclassified:'Sin clasificar'}[r.sales_group]||'Sin clasificar'),'Grupo de venta'], ['unit', 'Unidad'], ['active', 'Estado']], content, (r, td) => {
+                    if(permissions.has('products.manage')) { const label=el('label','Seleccionar'); const check=el('input');check.type='checkbox';check.checked=selectedSearchProducts.has(r.id);check.setAttribute('aria-label','Seleccionar '+r.name+' para familia');check.addEventListener('change',()=>check.checked?selectedSearchProducts.add(r.id):selectedSearchProducts.delete(r.id));label.prepend(check);td.append(label); }
                     button('Detalle', () => productDetail(r.id), td);
                     canButton('products.manage', 'Editar', async () => form('Editar artículo', productFields(), d => api(`products/catalog/${r.id}`, 'PUT', d), await api(`products/catalog/${r.id}`)), td);
                 }, 'products/catalog?'+new URLSearchParams({q: term}), current);

@@ -1,3 +1,4 @@
+import { createLiveSearch } from './live-search.js';
 const normalize = value => String(value).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('es').trim().replace(/\s+/g, ' ');
 
 export function catalogMatches(products, query) {
@@ -6,7 +7,7 @@ export function catalogMatches(products, query) {
         .sort((a, b) => Number(normalize(b.name) === normalize(query)) - Number(normalize(a.name) === normalize(query)) || a.name.localeCompare(b.name, 'es'));
 }
 
-export function catalogAutocomplete({ label, name, description, selectedId, products, roles, createProduct }) {
+export function catalogAutocomplete({ label, name, description, selectedId, products, roles, createProduct, searchProducts }) {
     const make = (tag, text, className = '') => {
         const node = document.createElement(tag); node.className = className;
         if (text != null) node.textContent = text;
@@ -65,9 +66,9 @@ export function catalogAutocomplete({ label, name, description, selectedId, prod
         });
         creation.append(open);
     }
-    function render() {
+    function draw(found) {
         if (saving) return;
-        matches = catalogMatches(products(), search.value); active = -1;
+        matches = found; active = -1;
         list.replaceChildren(); creation.replaceChildren(); search.removeAttribute('aria-activedescendant');
         matches.forEach((product, index) => {
             const option = make('button', product.name, 'block w-full px-4 py-3 text-left text-sm text-on-primary hover:bg-primary-700');
@@ -78,8 +79,20 @@ export function catalogAutocomplete({ label, name, description, selectedId, prod
         status.textContent = input.value ? `Seleccionado: ${products().find(product => Number(product.id) === Number(input.value))?.name ?? search.value}` : `${matches.length} coincidencias. Selecciona un producto.`;
         if (!matches.length) { status.textContent = 'Sin coincidencias.'; if (search.value.trim()) offerCreation(); }
     }
-    search.addEventListener('input', () => { input.value = ''; validate(); render(); });
-    search.addEventListener('focus', render);
+    const remote = searchProducts ? createLiveSearch({
+        request: query => searchProducts(query),
+        apply: found => { if(wrapper.isConnected && wrapper.contains(document.activeElement)) draw(found); },
+        busy: value => { search.setAttribute('aria-busy',String(value)); if(value) { close(); creation.replaceChildren();status.textContent='Buscando productos…'; } },
+        error: error => { close();creation.replaceChildren();status.textContent=error.message || 'No se pudo buscar. Vuelve a intentar.'; },
+    }) : null;
+    function render(debounce = false) {
+        if(saving) return;
+        if(remote) { debounce ? remote.schedule(search.value) : remote.run(search.value); }
+        else draw(catalogMatches(products(),search.value));
+    }
+    search.maxLength = 255;
+    search.addEventListener('input', () => { input.value = ''; validate(); render(true); });
+    search.addEventListener('focus', () => render());
     search.addEventListener('keydown', event => {
         if (['ArrowDown', 'ArrowUp'].includes(event.key) && matches.length) {
             event.preventDefault(); list.hidden = false; search.setAttribute('aria-expanded', 'true');
@@ -89,6 +102,6 @@ export function catalogAutocomplete({ label, name, description, selectedId, prod
         } else if (event.key === 'Escape' && !list.hidden) { event.preventDefault(); event.stopPropagation(); close(); }
     });
     wrapper.addEventListener('focusout', event => { if (!wrapper.contains(event.relatedTarget)) close(); });
-    wrapper.append(caption, search, input, list, status, creation); validate(); render();
+    wrapper.append(caption, search, input, list, status, creation); validate(); draw(catalogMatches(products(),search.value));
     return { wrapper, input };
 }

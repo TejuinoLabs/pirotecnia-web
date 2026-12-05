@@ -58,6 +58,9 @@
                                     <input type="text" name="unit" id="unit" class="form-control"
                                         value="{{ $product->unit }}">
                                 </div>
+                                @can('products.manage')
+                                <details class="my-4"><summary>Nombres alternativos y búsqueda</summary><div data-product-search-editor="{{ $product->id }}" data-search-base="{{ url('/inventory/operations') }}" data-search-csrf="{{ csrf_token() }}" class="space-y-4 p-4"></div></details>
+                                @endcan
                                 {{-- Button --}}
                                 <button type="submit" class="btn btn-primary">Guardar</button>
                             </form>
