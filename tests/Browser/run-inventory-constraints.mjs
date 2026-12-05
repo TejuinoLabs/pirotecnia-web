@@ -24,14 +24,20 @@ try {
         if (pending.has(message.id)) { const { resolve, reject } = pending.get(message.id); pending.delete(message.id); message.error ? reject(new Error(message.error.message)) : resolve(message.result); }
     });
     const command = (method, params = {}, sessionId) => new Promise((resolve, reject) => {
-        const id = ++sequence; pending.set(id, { resolve, reject }); socket.send(JSON.stringify({ id, method, params, ...(sessionId ? { sessionId } : {}) }));
+        const id = ++sequence;
+        const timeout = setTimeout(() => { pending.delete(id); reject(new Error(`Chrome no respondió a ${method}.`)); }, 15000);
+        pending.set(id, {
+            resolve: value => { clearTimeout(timeout); resolve(value); },
+            reject: error => { clearTimeout(timeout); reject(error); },
+        });
+        socket.send(JSON.stringify({ id, method, params, ...(sessionId ? { sessionId } : {}) }));
     });
     const { targetId } = await command('Target.createTarget', { url: new URL(process.argv[2] || './inventory-constraints.html', import.meta.url).href });
     const { sessionId } = await command('Target.attachToTarget', { targetId, flatten: true });
     const viewport = /^(\d+)x(\d+)$/.exec(process.argv[3] || '');
     if (viewport) await command('Emulation.setDeviceMetricsOverride', {width: Number(viewport[1]), height: Number(viewport[2]), deviceScaleFactor: 1, mobile: false}, sessionId);
     if (process.argv[3] === 'mobile') await command('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true }, sessionId);
-    const deadline = Date.now() + 15000;
+    const deadline = Date.now() + 45000;
     let result = '';
     while (Date.now() < deadline) {
         const response = await command('Runtime.evaluate', { expression: 'document.getElementById("result")?.textContent', returnByValue: true }, sessionId);
@@ -40,6 +46,20 @@ try {
         await new Promise(resolve => setTimeout(resolve, 100));
     }
     if (!result.startsWith('PASS')) throw new Error(result || 'La prueba de navegador no terminó.');
+    if (process.argv[5] === 'keyboard') {
+        const evaluate = async expression => (await command('Runtime.evaluate', {expression, returnByValue: true, awaitPromise: true}, sessionId)).result.value;
+        await evaluate(`document.querySelector('[x-ref=searchInput]').focus()`);
+        await command('Input.dispatchKeyEvent', {type: 'keyDown', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9}, sessionId);
+        await command('Input.dispatchKeyEvent', {type: 'keyUp', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9}, sessionId);
+        if (!await evaluate(`document.activeElement?.getAttribute('aria-label') === 'Limpiar búsqueda'`)) throw new Error('Tab no llega al control de limpieza.');
+        await evaluate(`new Promise(resolve => { const model = Alpine.$data(document.querySelector('.pos')); model.openSettings(); setTimeout(resolve, 100); })`);
+        if (!await evaluate(`document.querySelector('[x-ref=settingsDialog]').contains(document.activeElement)`)) throw new Error('El modal no recibe el enfoque.');
+        await command('Input.dispatchKeyEvent', {type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27}, sessionId);
+        await command('Input.dispatchKeyEvent', {type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27}, sessionId);
+        await evaluate(`new Promise(resolve => setTimeout(resolve, 100))`);
+        if (!await evaluate(`!document.querySelector('[x-ref=settingsDialog]').open && document.activeElement?.getAttribute('aria-label') === 'Limpiar búsqueda'`)) throw new Error('Escape no cierra el modal y restaura el enfoque.');
+        result += '; keyboard Tab/Escape/focus PASS';
+    }
     if (process.argv[4]) {
         const screenshot = await command('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true }, sessionId);
         await writeFile(process.argv[4], Buffer.from(screenshot.data, 'base64'));

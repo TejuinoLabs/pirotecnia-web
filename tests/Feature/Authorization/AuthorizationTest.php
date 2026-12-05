@@ -46,7 +46,7 @@ class AuthorizationTest extends TestCase
     public function test_web_design_keeps_original_shell_and_isolates_pos_styles(): void
     {
         $this->actingAs($this->admin, 'web');
-        $this->get('/cashier')->assertOk()->assertSee('id="app-sidebar"', false)->assertSee('bg-primary-900', false)->assertSee('cashier-pos', false)->assertSee('pos mt-16', false);
+        $this->get('/cashier')->assertOk()->assertSee('id="app-sidebar"', false)->assertSee('bg-primary-900', false)->assertSee('cashier-pos', false)->assertSee('class="pos"', false);
         $this->get('/home')->assertOk()->assertSee('id="app-sidebar"', false)->assertSee('bg-primary-900', false)->assertDontSee('cashier-pos', false);
         \Illuminate\Support\Facades\Auth::guard('web')->logout();
         $this->get('/login')->assertOk()->assertSee('md:w-1/2', false)->assertSee('login-accessible', false)->assertSee('data-password-toggle', false)->assertDontSee('cashier-pos', false);
