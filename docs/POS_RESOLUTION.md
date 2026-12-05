@@ -1,0 +1,69 @@
+# Venta con precio o inventario pendientes
+
+## Diagnóstico y resultado
+
+Antes de este cambio, la captura de precio aparecía solo cuando el precio era nulo/cero. Se podía vender con existencias por conciliar, pero no se informaba la diferencia al agregar. Flutter conservaba además un bloqueo de cantidad cuando no recibía la bandera de venta sin stock. No había estado de precio pendiente ni guardado de precios desde el POS. Las presentaciones importadas ocultaban tarifas adicionales sin precio.
+
+Web y Flutter ahora permiten preparar todas las presentaciones activas autorizadas, sin filtrar por precio o existencias. La ausencia de precio se representa mediante `price_pending=true` y precio nulo; no se interpreta como una venta gratuita. Si la presentación ya está en el carrito, el modal muestra su nueva cantidad total y reemplaza esa partida al resolverla, sin volver a sumar la cantidad anterior. El modal admite precio temporal, guardado autorizado en catálogo, precio pendiente o cancelación. El carrito permite resolver/revisar precios, cambiar cantidades y eliminar partidas; el subtotal conocido excluye los precios pendientes y la confirmación queda bloqueada hasta resolverlos.
+
+## Matriz del modal
+
+| Precio | Existencias | Resultado |
+|---|---|---|
+| Configurado | Suficientes | Agrega directamente |
+| Ausente o cero | Cualquier saldo | Abre el modal para capturar o dejar pendiente |
+| Configurado | Cero o insuficientes | Abre el modal con precio precargado y diferencia de inventario |
+| Cualquiera | Sin registro de inventario | Muestra que falta registro y permite continuar |
+| Configurado | Control de stock desactivado | Informa que las existencias no son verificables y permite continuar |
+
+El modal muestra foto o alternativa, nombre, REF/código, presentación, cantidad, ubicación, disponibilidad y faltante cuando son conocidos, precio actual y subtotal. No se inventa un saldo de cero para un producto cuyo control de inventario está desactivado. El dato omitido permanece desconocido.
+
+## Precios y permisos
+
+Se reutilizan los permisos existentes, sin otorgar facultades automáticamente ni añadir roles:
+
+| Acción | Permiso y controles |
+|---|---|
+| Preparar el carrito y confirmar | `sales.record_own`, `prices.view`, ubicación de venta autorizada |
+| Capturar precio temporal cuando falta | Facultad de registrar la propia venta; importe positivo validado en servidor |
+| Cambiar temporalmente un precio ya configurado | `products.manage`, además de registrar la venta; comparación con el precio esperado |
+| Guardar precio en catálogo | `products.manage`, ubicación autorizada y comparación con el precio anterior |
+| Solicitar regularización | `inventory.adjustments.request`; no cambia saldos |
+| Aprobar la regularización | `inventory.adjustments.approve` y revisión independiente, por el flujo existente |
+| Ajustes directos | Mecanismos existentes y sus permisos de inventario; no se ejecutan automáticamente desde la venta |
+
+Un cajero sin administración de productos puede asignar un precio faltante para su venta, pero no cambiar un precio configurado ni guardarlo en el catálogo. El modal precarga ese precio como solo lectura. Esto mantiene las restricciones financieras existentes.
+
+`POST /api/cashier/prices` y su equivalente de sesión web reciben UUID, ubicación, identidad física, presentación, tarifa, precio esperado y nuevo precio. La operación es idempotente, transaccional y usa el servicio de catálogo existente. Solo actualiza esa presentación/tarifa. Un cambio concurrente invalida el precio esperado. Un fallo de transporte conserva el mismo UUID/cuerpo para recuperar el resultado sin duplicar la modificación.
+
+Los precios temporales configurados requieren `price_override=true` y `expected_unit_price`; el servidor comprueba el permiso y el valor vigente. No basta con enviar un precio desde el cliente. Los precios sin resolver y las capturas cero se rechazan antes de crear la venta. Actualmente no existe una política de venta gratuita: el cero del catálogo conserva su significado de precio no configurado.
+
+La auditoría registra actor y fecha, producto/presentación/tarifa, precio anterior y asignado, tipo (`sale_only` o `catalog`), ubicación y UUID. El precio temporal confirmado incluye el ID de venta. No se modifica el catálogo por capturar un precio temporal.
+
+## Inventario y consignación
+
+La disponibilidad se calcula con el motor existente y el almacén elegido. Se conserva la separación entre mercancía propia, custodia/consignación y reservas. Los saldos de otra ubicación o cuenta comercial no se ofrecen como stock del punto de venta.
+
+Para advertencias se publican `tracks_inventory`, `inventory_registered`, `inventory_unit`, `inventory_pack_size`, `available_units` y `physical_stock`. Las unidades disponibles combinan paquetes libres y el saldo registrado de unidades sueltas. El cliente suma lo solicitado en el carrito por identidad física y factores autorizados de cada presentación; no deduce equivalencias de c/25, millares, cajas ni bolsas.
+
+La confirmación conserva la política de venta sin stock ya existente: descuenta solo el inventario libre real y registra el resto en `sale_stock_reconciliations`. No crea entradas ficticias, no toma mercancía consignada ni genera saldos físicos negativos. El conteo posterior concilia las partidas pendientes por el mecanismo existente.
+
+El modal permite solicitar un conteo físico real y su motivo sin cerrar el POS. `POST /api/cashier/stock-requests` delega en `AdjustmentRequestService`, comprueba permisos y ubicación y conserva la revisión independiente y el control de saldo esperado. Solicitar el ajuste no cambia existencias. Productos sin control de stock ofrecen acceso a su configuración al administrador; los ajustes directos siguen usando la interfaz existente.
+
+Las restricciones de producto inactivo/no vendible, presentación desactivada, revisión documental, activos identificados, sesión y autorización de ubicación siguen vigentes.
+
+## Búsqueda y lectores
+
+Se admite búsqueda por nombre, REF/SKU y código de barras. Los lectores que escriben un código de barras o QR como texto y terminan con Enter seleccionan la coincidencia exacta y abren el mismo flujo de resolución. El QR debe contener la referencia o código del catálogo. Las coincidencias ambiguas se dejan para selección del vendedor. No se interpreta una URL/orden arbitraria como una instrucción de venta.
+
+## Archivos principales
+
+Laravel: `CashierService`, `ProductPresentationCatalog`, `CashierController`, `routes/cashier.php`, `cashier-pos.js`, vista y CSS del POS. Pruebas: `CashierResolutionTest`, adaptación de la prueba de catálogo y fixture real de Blade/Alpine en navegador.
+
+Flutter: `pos_model.dart`, `pos_screen.dart`, nuevas pruebas `pos_resolution_test.dart`, pruebas POS/inventario adaptadas y referencia visual del iPad actualizada por el nuevo acceso a revisar precios.
+
+## Despliegue y comprobaciones
+
+No se añadieron migraciones ni dependencias y no se modificaron datos de la base real. Se requiere el esquema operativo y de presentaciones ya existente. Desplegar backend y recursos compilados con `npm run build`, y distribuir la aplicación Flutter actualizada. Las nuevas capacidades provienen del contexto del servidor; la API vuelve a validarlas en cada operación. No se deben ampliar permisos de cajeros para habilitar edición de catálogo.
+
+Se verificaron escenarios de precio/stock, pendientes y resolución, reintento de guardado, tarifas hermanas intactas, conversiones, permisos, ausencia de entradas ficticias, consignación y lectura de códigos. Validación final: Laravel, 348 pruebas y 3,515 aserciones; Flutter, 205 pruebas y análisis del módulo POS sin incidencias; navegador, 103 aserciones en móvil y otras 103 en escritorio. También pasaron la compilación Vite, la compilación de vistas Blade, el APK Android de depuración y la compilación iOS para simulador arm64. No se validó una distribución firmada para dispositivos físicos. Las capturas muestran el modal en móvil/escritorio; las pruebas Flutter incluyen móviles e iPad con texto máximo.

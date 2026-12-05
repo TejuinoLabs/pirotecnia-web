@@ -339,3 +339,7 @@ Importación revisada y exportación compatibles con el archivo de productos de 
 ### Consolidación de la importación existente
 
 La corrección agrupa un producto comercial por Handle y reutiliza `product_presentations` por REF, conservando los IDs operativos y las existencias independientes. Incluye diagnóstico sin escrituras, respaldo verificado, aplicación explícita y reversión auditada. La reparación de datos reales requiere autorización: [auditoría](docs/product-catalog/AUDIT.md), [procedimiento y recuperación](docs/product-catalog/REPAIR.md), [validación y conciliación](docs/product-catalog/VALIDATION.md).
+
+### Resolución de precio e inventario desde el POS
+
+El POS web y Flutter permiten preparar productos sin precio o stock, resolver precios pendientes y guardar la tarifa de una presentación con autorización, conservando la conciliación de inventario y la auditoría. [Reglas, permisos, API y despliegue](docs/POS_RESOLUTION.md).
