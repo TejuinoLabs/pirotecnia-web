@@ -8,7 +8,7 @@ let n=0;const assert=(c,m)=>{if(!c)throw Error(m);n++;};
 let op=null,confirmations=0,applied=[];
 const summary={received_cents:3000000,sold_cents:1800000,custody_cents:1000000,due_cents:600000,paid_cents:1200000,unapplied_cents:0,credit_cents:0,pending_payments_cents:0};
 const account={id:1,name:'Cuenta de prueba',type:'stand',mode:'consignment',summary};
-const detail={statement:{...summary,account,opening_cents:0,balance_cents:600000,open_incidents:0,reconciliation:{physical_matches:true,financial_matches:true},custody:[],timeline:{data:[]}},operations:{data:[],last_page:1},members:[],cuts:{data:[]},permissions:{report:true,receive:true,finance:true,review:true}};
+const detail={statement:{...summary,account,opening_cents:0,balance_cents:600000,open_incidents:0,reconciliation:{physical_matches:true,financial_matches:true},custody:[],timeline:{data:[]}},operations:{data:[],last_page:1},members:[],cuts:{data:[]},seasons:[{id:7,name:'Navidad',principal_name:'Responsable'}],permissions:{report:true,receive:true,finance:true,review:true}};
 try {
  const html=await(await originalFetch('../../resources/views/panel/commercial/index.blade.php')).text();
  const manifest=await(await originalFetch('../../public/build/manifest.json')).json();
@@ -17,9 +17,10 @@ try {
   const method=options.method||'GET',body=typeof options.body==='string'?JSON.parse(options.body):{};let data;
   if(url.endsWith('/context'))data={users:{data:[]},can_manage:false};
   else if(/accounts\?/.test(url))data={accounts:{data:[account],last_page:1},totals:{...summary,distributors:0,stands:1,incidents:0,pending_returns:0}};
+  else if(url.endsWith('/1/seasons/7'))data={season:{id:7,name:'Navidad',principal_name:'Responsable',from_date:'2026-12-01',to_date:'2026-12-31'},delivered_cents:100000,returned_cents:40000,paid_cents:80000,remaining_cents:0,credit_cents:20000,pending_count:0};
   else if(url.endsWith('/1/catalog'))data={products:{data:[]},custody:[],locations:[]};
   else if(url.endsWith('/accounts/1') || /accounts\/1\?/.test(url))data=detail;
-  else if(url.endsWith('/operations') && method==='POST')data=op={id:8,version:1,status:'draft',folio:'COM-00000008',conversation:[{text:body.text}],evidence:[],applications:[],proposal:null,amount_cents:0};
+  else if(url.endsWith('/operations') && method==='POST')data=op={id:8,version:1,status:'draft',folio:'COM-00000008',conversation:[{text:body.text}],evidence:[],applications:[],proposal:null,amount_cents:0,registered_name:'Operador de prueba',created_at:'2026-12-03'};
   else if(url.endsWith('/operations/8') && method==='GET')data=op;
   else if(url.endsWith('/operations/8') && method==='PUT')data=op={...op,type:body.proposal.type,version:2,proposal:body.proposal,amount_cents:300000};
   else if(url.endsWith('/submit'))data=op={...op,status:'pending',version:3};
@@ -33,13 +34,16 @@ try {
  await wait(()=>model.list&&!model.busy);await model.select(1);
  assert(document.body.textContent.includes('$6,000.00'),'Debt separate from custody');
  assert(model.money(1)==='$0.01'&&model.money(-1)==='$-0.01','Exact cents display');
- model.text='Aboné 3000 pesos';await model.manual('payment');model.op.proposal.date='2026-12-03';model.op.proposal.amount='3000.00';model.op.proposal.method='cash';
+ model.selectedSeason=7;model.text='Aboné 3000 pesos';await model.manual('payment');model.op.proposal.date='2026-12-03';model.op.proposal.amount='3000.00';model.op.proposal.method='cash';
  await model.submit();await Alpine.nextTick();
  assert(model.op.status==='pending'&&confirmations===0,'Reporting never confirms payment');
  assert(document.body.textContent.includes('Detalle para revisión'),'Submitted details remain reviewable');
  await model.confirm();assert(confirmations===1&&model.op.receipt.folio==='COM-00000008','Authorized receipt');
  model.applyAmount='30.00';await model.apply();model.applyAmount='99.00';await model.apply();
  assert(applied.length===2&&applied[0].request_id===applied[1].request_id&&applied[1].amount==='30.00','Lost application retry retains key and amount');
+ model.op.season_id=7;await model.selectSeason();await Alpine.nextTick();
+ assert(document.body.textContent.includes('Dinero a favor: $200.00'),'Season credit projected');
+ assert([...document.querySelectorAll('button')].filter(b=>b.textContent==='Aplicar abono explícito').every(b=>b.offsetParent===null),'Season payments have no sale application action');
  assert(errors.length===0,errors.join(';'));
  assert(document.documentElement.scrollWidth<=window.innerWidth+1,'No horizontal overflow');
  document.getElementById('result').textContent=`PASS ${n} assertions: financial summary, manual report, review, receipt and immutable payment retry`;
