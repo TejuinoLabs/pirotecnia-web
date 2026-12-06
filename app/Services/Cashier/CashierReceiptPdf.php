@@ -7,10 +7,10 @@ use Barryvdh\DomPDF\Facade\Pdf;
 
 class CashierReceiptPdf
 {
-    public function download(User $actor, int $sale)
+    public function download(User $actor, int $sale, bool $salesView = false)
     {
         // Reuse the same ownership, permission and sale-location checks as the receipt screen.
-        $data = app(CashierService::class)->show($actor, $sale);
+        $data = $salesView ? app(CashierService::class)->showForSales($actor, $sale) : app(CashierService::class)->show($actor, $sale);
         $receipt = $data['receipt'];
         $data['customer'] = $receipt['customer'] ?? [
             'name' => $data['sale']['client_name'],

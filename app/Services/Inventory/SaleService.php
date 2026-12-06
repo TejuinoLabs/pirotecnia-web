@@ -13,15 +13,17 @@ class SaleService
     {
         return Validator::make($payload, [
             'date' => ['required', 'date'], 'client_id' => ['nullable', 'integer', 'exists:users,id'],
+            'customer_id' => ['nullable', 'integer', 'exists:clients,id'],
             'client_type_id' => ['nullable', 'integer', 'exists:client_types,id'],
             'client_name' => ['required', 'string', 'max:255'], 'client_phone' => ['nullable', 'string', 'max:255'],
+            'client_permit' => ['sometimes', 'nullable', 'string', 'max:100'],
             'client_email' => ['nullable', 'email', 'max:255'], 'client_address' => ['nullable', 'string', 'max:255'],
             'warehouse_location_id' => ['required_if:status,completed', 'nullable', 'integer', 'exists:inventory_locations,id'],
             'status' => ['required', 'in:draft,completed'], 'notes' => ['nullable', 'string', 'max:2000'],
             'discount' => ['nullable', 'numeric', 'min:0', 'decimal:0,2'], 'tax' => ['nullable', 'numeric', 'min:0', 'decimal:0,2'],
             'items' => ['required', 'array', 'min:1'], 'items.*' => ['array:product_id,quantity,unit_price,price_tier,presentation_id'],
             'items.*.product_id' => $cashier ? ['required', 'integer', 'exists:products,id'] : ['required', 'integer', 'distinct', 'exists:products,id'],
-            'items.*.presentation_id'=>['sometimes','integer','exists:product_presentations,id'], 'items.*.price_tier' => ['sometimes', 'in:unit,package,wholesale_package,distributor'],
+            'items.*.presentation_id' => ['sometimes', 'integer', 'exists:product_presentations,id'], 'items.*.price_tier' => ['sometimes', 'in:unit,package,wholesale_package,distributor'],
             'items.*.quantity' => ['required', 'numeric', 'gt:0', 'decimal:0,3'],
             'items.*.unit_price' => ['required', 'numeric', 'min:0', 'decimal:0,2'],
         ])->validate();
@@ -34,9 +36,15 @@ class SaleService
         return app(InventoryTransaction::class)->run(function () use ($data, $actor, $id, $allowUnrecordedStock) {
             $old = $id ? InventoryData::get('sales', $id, true) : null;
             if ($old) {
-                InventoryData::assert(! DB::table('cashier_receipts')->where('sale_id', $id)->exists(), 'Una venta de caja confirmada conserva su comprobante; solicita una cancelación independiente.');
+                if (DB::table('cashier_receipts')->where('sale_id', $id)->exists()) {
+                    return app(\App\Services\Cashier\CashierCustomerService::class)->update(\App\Models\User::findOrFail($actor), $id, $data);
+                }
                 InventoryData::assert($old->uses_operational_inventory && in_array($old->status, ['draft', 'completed'], true), 'Esta venta no admite edición.');
                 InventoryData::assert($old->status !== 'completed' || $data['status'] === 'completed', 'Una venta finalizada se cancela; no vuelve a borrador.');
+            }
+            if (! empty($data['customer_id'])) {
+                $customer = DB::table('clients')->where('id', $data['customer_id'])->where('active', true)->lockForUpdate()->first();
+                InventoryData::assert($customer && (int) $customer->client_type_id === (int) ($data['client_type_id'] ?? 0), 'El cliente registrado o su tipo cambió. Revisa la selección.');
             }
             $data['warehouse_location_id'] = $data['warehouse_location_id'] ?? null;
             $location = $data['warehouse_location_id'] ? InventoryData::get('inventory_locations', $data['warehouse_location_id']) : null;
@@ -56,8 +64,11 @@ class SaleService
             }
             $subtotal = (int) collect($data['items'])->sum(fn ($item) => $this->lineCents($item));
             $discount = Fixed::parse($this->decimal($data['discount'] ?? 0));
+            if ($discount > 0) {
+                app(\App\Services\Cashier\PosDiscountService::class)->authorize(\App\Models\User::findOrFail($actor));
+            }
             InventoryData::assert($discount <= $subtotal, 'El descuento no puede superar el subtotal.');
-            $values = collect($data)->except('items')->all();
+            $values = collect($data)->except(['items', 'client_permit'])->all();
             $values['client_email'] = $values['client_email'] ?? '';
             $values['client_phone'] = $values['client_phone'] ?? '';
             $tax = Fixed::parse($this->decimal($data['tax'] ?? 0));
@@ -79,7 +90,7 @@ class SaleService
                 }
                 $product = $products[$item['product_id']];
                 InventoryData::assert((bool) $product->active && (bool) $product->is_sellable, 'El artículo '.$product->display_name.' no está disponible para venta.');
-                $offer = $allowUnrecordedStock && $presentationsReady ? app(\App\Services\Products\ProductPresentationCatalog::class)->offer($product,isset($item['presentation_id'])?(int)$item['presentation_id']:null,$item['price_tier']??'unit') : null;
+                $offer = $allowUnrecordedStock && $presentationsReady ? app(\App\Services\Products\ProductPresentationCatalog::class)->offer($product, isset($item['presentation_id']) ? (int) $item['presentation_id'] : null, $item['price_tier'] ?? 'unit') : null;
                 $snapshot = $offer ? ['price_tier' => $offer['key'], 'presentation_label' => $offer['presentation'], 'presentation_units' => $offer['units'], 'inventory_pack_size' => max(1, (int) $product->inventory_pack_size), 'opens_package' => (bool) $product->tracks_inventory && (int) $product->inventory_pack_size > 1 && $offer['units'] % $product->inventory_pack_size !== 0] : [];
                 $saleItemId = InventoryData::insert('operational_sale_items', ['sale_id' => $id, 'product_name' => $product->display_name, 'unit' => $offer ? $offer['label'] : $product->unit, 'subtotal' => Fixed::money($this->lineCents($item)), ...$item, ...$snapshot]);
                 if ($data['status'] === 'completed' && $product->tracks_inventory) {
@@ -173,6 +184,9 @@ class SaleService
 
     public function show(int $id): array
     {
-        return ['sale' => (array) InventoryData::get('sales', $id), 'stock_reconciliation' => DB::table('sale_stock_reconciliations')->whereIn('sale_item_id', DB::table('operational_sale_items')->where('sale_id', $id)->select('id'))->get()->toArray(), 'items' => DB::table('operational_sale_items')->where('sale_id', $id)->orderBy('id')->get()->toArray()];
+        $receipt = DB::table('cashier_receipts')->where('sale_id', $id)->first();
+        $customer = $receipt ? InventoryData::json($receipt->receipt) : [];
+
+        return ['is_cashier' => $receipt !== null, 'receipt_customer_revision' => $customer['customer_revision'] ?? 0, 'sale' => array_merge((array) InventoryData::get('sales', $id), ['client_permit' => $customer['customer']['permit'] ?? '']), 'stock_reconciliation' => DB::table('sale_stock_reconciliations')->whereIn('sale_item_id', DB::table('operational_sale_items')->where('sale_id', $id)->select('id'))->get()->toArray(), 'items' => DB::table('operational_sale_items')->where('sale_id', $id)->orderBy('id')->get()->toArray()];
     }
 }

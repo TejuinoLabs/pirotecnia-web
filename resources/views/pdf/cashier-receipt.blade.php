@@ -52,5 +52,6 @@ body { margin: 0; font-family: 'DejaVu Sans', sans-serif; font-size: 9pt; color:
 @for($i = 0; $i < $blankRows; $i++)<tr><td>&nbsp;</td><td></td><td></td><td></td><td></td></tr>@endfor
 </tbody></table>
 <table class="total"><tr><td>@if($totalWeight !== null)Peso total: {{ $totalWeight }} kg · @endif Total MXN</td><td class="amount">${{ number_format($receipt['amount_cents'] / 100, 2, '.', ',') }}</td></tr></table>
+<p class="note">Efectivo: {{ \App\Services\Commercial\Fixed::money($receipt['cash_received_cents'] ?? 0) }} · Transferencia: {{ \App\Services\Commercial\Fixed::money($receipt['transfer_received_cents'] ?? 0) }} · Cambio: {{ \App\Services\Commercial\Fixed::money($receipt['change_cents'] ?? 0) }}@if(!empty($receipt['customer_revision'])) · Cliente actualizado, revisión {{ $receipt['customer_revision'] }}@endif</p>
 <p class="note">Precio: importe de la partida. Pesos no capturados: campos en blanco.</p>
 </body></html>

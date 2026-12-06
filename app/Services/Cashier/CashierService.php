@@ -46,7 +46,7 @@ class CashierService
     {
         $this->permit($actor, 'sales.record_own');
         $this->permit($actor, 'prices.view');
-        $f = Validator::make($input, ['q' => ['nullable', 'string', 'max:255'], 'category_id' => ['nullable', 'integer', 'exists:categories,id'], 'group' => ['nullable', 'in:all,toy,event,unclassified'], 'page' => ['nullable', 'integer', 'min:1'], 'location_id' => ['nullable', 'integer']])->validate();
+        $f = Validator::make($input, ['client_type_id' => ['nullable', 'integer', 'exists:client_types,id'], 'q' => ['nullable', 'string', 'max:255'], 'category_id' => ['nullable', 'integer', 'exists:categories,id'], 'group' => ['nullable', 'in:all,toy,event,unclassified'], 'page' => ['nullable', 'integer', 'min:1'], 'location_id' => ['nullable', 'integer']])->validate();
         $locations = $this->locations($actor)->orderBy('name')->get(['id', 'name']);
         $location = isset($f['location_id']) ? (int) $f['location_id'] : ($locations->count() === 1 ? $locations->first()->id : null);
         if ($location !== null) {
@@ -58,8 +58,7 @@ class CashierService
         // Browse the catalog before choosing a location; choosing one is required to sell.
         $query = Product::where('active', true)
             ->when($f['category_id'] ?? null, fn ($q, $id) => $q->where('category_id', $id))
-            ->when(($f['group'] ?? 'all') !== 'all', fn ($q) => $q->where('sales_group', $f['group']))
-;
+            ->when(($f['group'] ?? 'all') !== 'all', fn ($q) => $q->where('sales_group', $f['group']));
         $query = app(\App\Services\Products\ProductSearch::class)->apply($query, $f['q'] ?? '');
         $stockByProduct = [];
         if ($location !== null) {
@@ -99,7 +98,7 @@ class CashierService
 
         return ['locations' => $locations, 'selected_location_id' => $location, 'products' => $products,
             'location_notice' => $locations->isEmpty() ? 'Tu usuario no tiene puntos de venta activos autorizados. Un administrador debe asignarlos en Roles y permisos → Usuarios → Puntos de venta.' : ($location === null ? 'Selecciona un punto de venta para comenzar. Los productos ya están visibles y no requieren stock registrado.' : null),
-            'categories' => DB::table('categories')->orderBy('name')->get(['id', 'name']), 'can_configure_products' => app(InventoryAccess::class)->allows($actor, 'products.manage'),
+            'categories' => DB::table('categories')->orderBy('name')->get(['id', 'name']), 'can_configure_products' => app(InventoryAccess::class)->allows($actor, 'products.manage'), 'can_capture_products' => app(InventoryAccess::class)->allows($actor, 'products.manage') || app(InventoryAccess::class)->allows($actor, 'sales.catalog.capture'), 'capture_product_roles' => (app(InventoryAccess::class)->allows($actor, 'products.manage') || app(InventoryAccess::class)->allows($actor, 'sales.catalog.capture')) ? DB::table('product_roles')->orderBy('name')->get(['id', 'name']) : [],
             'empty_reason' => 'No hay productos activos para este filtro. El catálogo no requiere existencias registradas.'];
     }
 
@@ -120,7 +119,22 @@ class CashierService
         }
         $receipts = DB::table('cashier_receipts')->whereIn('sale_id', (clone $query)->where('status', 'completed')->select('id'));
 
-        return ['sales' => $query->orderByDesc('id')->paginate(15), 'received_cents' => (int) $receipts->sum('amount_cents')];
+        $seasonReceived = 0;
+        if (($f['status'] ?? 'completed') === 'completed') {
+            $seasonRows = DB::table('pos_checkouts as p')->join('pos_drafts as d', 'd.id', '=', 'p.draft_id')->where('p.owner_id', $actor->id)->whereNull('p.cash_sale_id')->whereIn('p.location_id', $this->locations($actor)->select('id'));
+            if (! empty($f['from'])) {
+                $seasonRows->where('d.sale_date', '>=', $f['from']);
+            }
+            if (! empty($f['to'])) {
+                $seasonRows->where('d.sale_date', '<=', $f['to']);
+            }
+            foreach ($seasonRows->cursor() as $row) {
+                $snapshot = json_decode(\Illuminate\Support\Facades\Crypt::decryptString($row->receipt), true, flags: JSON_THROW_ON_ERROR);
+                $seasonReceived += (int) $snapshot['amount_cents'];
+            }
+        }
+
+        return ['sales' => $query->orderByDesc('id')->paginate(15), 'received_cents' => (int) $receipts->sum('amount_cents') + $seasonReceived];
     }
 
     public function show(User $actor, int $id): array
@@ -133,27 +147,48 @@ class CashierService
         return $this->present($id);
     }
 
+    public function showForSales(User $actor, int $id): array
+    {
+        $this->permit($actor, 'sales.view');
+
+        return $this->present($id);
+    }
+
     private function present(int $id): array
     {
         $receipt = DB::table('cashier_receipts')->where('sale_id', $id)->first();
         abort_unless($receipt, 404);
 
-        return app(SaleService::class)->show($id) + ['receipt' => Data::json($receipt->receipt),
+        $sale = app(SaleService::class)->show($id);
+        foreach ($sale['items'] as $item) {
+            if ($item->reference_unit_price !== null) {
+                $item->reference_unit_price = Fixed::money(Fixed::parse($this->decimal($item->reference_unit_price)));
+            }
+        }
+
+        $snapshot = Data::json($receipt->receipt);
+        $sale['items'] = $snapshot['items'] ?? $sale['items'];
+
+        return $sale + ['receipt' => $snapshot,
             'cancellation_requests' => DB::table('sale_cancellation_requests')->where('sale_id', $id)->orderByDesc('id')->get()];
     }
 
-    public function create(User $actor, array $input): array
+    public function create(User $actor, array $input, array $discounts = []): array
     {
         $this->permit($actor, 'sales.record_own');
         $this->permit($actor, 'prices.view');
         $data = Validator::make($input, ['request_id' => ['required', 'uuid'], 'date' => ['required', 'date_format:Y-m-d', 'before_or_equal:'.now(config('mobile.event_timezone'))->toDateString()],
-            'client_name' => ['required', 'string', 'max:255'], 'client_address' => ['nullable', 'string', 'max:255'], 'client_phone' => ['nullable', 'string', 'max:100'], 'client_permit' => ['nullable', 'string', 'max:100'], 'warehouse_location_id' => ['required', 'integer'], 'notes' => ['nullable', 'string', 'max:2000'],
-            'method' => ['required', 'in:cash'], 'cash_received_cents' => ['sometimes', 'integer', 'min:1', 'max:999999999999'], 'expected_total_cents' => ['nullable', 'integer', 'min:1'], 'items' => ['required', 'array', 'min:1', 'max:50'],
+            'customer_id' => ['nullable', 'integer', 'exists:clients,id'], 'client_type_id' => ['nullable', 'integer', 'exists:client_types,id'], 'client_name' => ['required', 'string', 'max:255'], 'client_address' => ['nullable', 'string', 'max:255'], 'client_phone' => ['nullable', 'string', 'max:100'], 'client_permit' => ['nullable', 'string', 'max:100'], 'warehouse_location_id' => ['required', 'integer'], 'notes' => ['nullable', 'string', 'max:2000'],
+            'physical_stock_confirmed' => ['sometimes', 'boolean'], 'method' => ['required', 'in:cash,transfer,mixed'], 'transfer_received_cents' => ['sometimes', 'integer', 'min:0', 'max:999999999999'], 'transfer_reference' => ['nullable', 'string', 'max:255'], 'cash_received_cents' => ['sometimes', 'integer', 'min:0', 'max:999999999999'], 'expected_total_cents' => ['nullable', 'integer', 'min:0'], 'items' => ['required', 'array', 'min:1', 'max:50'],
             'items.*' => ['required', 'array:product_id,quantity,price_tier,entered_price,presentation_id,unit_weight_kg,price_override,expected_unit_price'], 'items.*.product_id' => ['required', 'integer'], 'items.*.price_tier' => ['sometimes', 'in:unit,package,wholesale_package,distributor'], 'items.*.presentation_id' => ['sometimes', 'integer', 'exists:product_presentations,id'], 'items.*.entered_price' => ['sometimes', 'string', 'regex:/^\d{1,9}(?:\.\d{1,2})?$/D'], 'items.*.price_override' => ['sometimes', 'boolean'], 'items.*.expected_unit_price' => ['sometimes', 'string', 'regex:/^\d{1,9}(?:\.\d{1,2})?$/D'], 'items.*.unit_weight_kg' => ['nullable', 'string', 'regex:/^\d{1,5}(?:\.\d{1,3})?$/D'], 'items.*.quantity' => ['required', 'string', 'regex:/^\d{1,6}(?:\.\d{1,3})?$/D'],
             'discount' => ['prohibited'], 'tax' => ['prohibited'], 'total' => ['prohibited'], 'created_by' => ['prohibited']])->validate();
         $this->location($actor, $data['warehouse_location_id']);
 
-        return app(IdempotencyService::class)->run($actor->id, $data['request_id'], 'cashier:sale', $data, function () use ($actor, $data) {
+        if (array_sum($discounts) > 0) {
+            app(PosDiscountService::class)->authorize($actor);
+        }
+
+        return app(IdempotencyService::class)->run($actor->id, $data['request_id'], 'cashier:sale', array_sum($discounts) > 0 ? $data + ['authorized_discounts' => $discounts] : $data, function () use ($actor, $data, $discounts) {
             $this->location($actor, $data['warehouse_location_id'], true);
             $products = Product::whereIn('id', array_column($data['items'], 'product_id'))->orderBy('id')->lockForUpdate()->get()->keyBy('id');
             $items = [];
@@ -161,7 +196,8 @@ class CashierService
             $seen = [];
             $weights = [];
             $priceChanges = [];
-            foreach ($data['items'] as $line) {
+            $priceContexts = [];
+            foreach ($data['items'] as $index => $line) {
                 $p = $products[$line['product_id']] ?? null;
                 Data::assert($p && $p->active && $p->is_sellable && ! $p->tracks_individual_assets, 'El artículo necesita otro procedimiento autorizado o no está disponible.');
                 $quantity = Fixed::parse($line['quantity'], 3);
@@ -172,11 +208,11 @@ class CashierService
                 Data::assert(! isset($seen[$pair]), 'Combina las cantidades de la misma presentación en una sola partida.');
                 $seen[$pair] = true;
                 $weights[$pair] = $line['unit_weight_kg'] ?? null;
-                $offer = app(\App\Services\Products\ProductPresentationCatalog::class)->offer($p, isset($line['presentation_id']) ? (int) $line['presentation_id'] : null, $tier);
+                $offer = app(PosPriceService::class)->offer($p, isset($line['presentation_id']) ? (int) $line['presentation_id'] : null, $tier, isset($data['client_type_id']) ? (int) $data['client_type_id'] : null);
                 $price = Fixed::parse($offer['unit_price']);
                 $oldPrice = Fixed::money($price);
                 if ($line['price_override'] ?? false) {
-                    $this->permit($actor, 'products.manage');
+                    abort_unless(app(InventoryAccess::class)->allows($actor, 'products.manage') || app(InventoryAccess::class)->allows($actor, 'sales.price.override'), 403);
                     Data::assert(isset($line['entered_price'], $line['expected_unit_price']) && Fixed::parse($line['expected_unit_price']) === $price, 'El precio del catálogo cambió. Revisa la presentación antes de continuar.', 'PRICE_CHANGED');
                     $price = Fixed::parse($line['entered_price']);
                 } elseif ($price <= 0) {
@@ -190,33 +226,58 @@ class CashierService
                     $priceChanges[] = ['product_id' => $p->id, 'presentation_id' => $offer['presentation_id'] ?? null, 'price_tier' => $tier, 'previous_price' => $oldPrice, 'unit_price' => Fixed::money($price), 'quantity' => $line['quantity'], 'type' => 'sale_only'];
                 }
                 Data::assert($quantity > 0 && $price > 0, 'Se necesita cantidad y precio autorizado mayor a cero.');
-                $total += Fixed::line($quantity, $price);
+                $priceContexts[$p->id.':'.$tier] = ['reference_unit_price' => $oldPrice, 'price_origin' => isset($line['entered_price']) ? 'manual' : 'configured'];
+                $lineGross = Fixed::line($quantity, $price);
+                Data::assert(($discounts[$index] ?? 0) >= 0 && ($discounts[$index] ?? 0) <= $lineGross, 'Descuento fuera de rango.');
+                $priceContexts[$p->id.':'.$tier]['discount_cents'] = $discounts[$index] ?? 0;
+                $total += $lineGross - ($discounts[$index] ?? 0);
                 $items[] = ['product_id' => $p->id, 'quantity' => Fixed::quantity($quantity), 'unit_price' => Fixed::money($price), 'price_tier' => $tier, ...(isset($offer['presentation_id']) ? ['presentation_id' => $offer['presentation_id']] : [])];
             }
             // A visual quote is not authority to set prices; reject a changed quote before charging.
             if (isset($data['expected_total_cents'])) {
                 Data::assert($total === (int) $data['expected_total_cents'], 'El precio cambió. Busca de nuevo, quita y vuelve a agregar los artículos antes de confirmar. No se registró el cobro.', 'PRICE_CHANGED');
             }
-            Data::assert(! isset($data['cash_received_cents']) || $data['cash_received_cents'] >= $total, 'El efectivo recibido no cubre el total. No se registró la venta.', 'CASH_INSUFFICIENT');
-            $saved = app(SaleService::class)->save(['date' => $data['date'], 'client_name' => $data['client_name'], 'client_address' => $data['client_address'] ?? null, 'client_phone' => $data['client_phone'] ?? '', 'warehouse_location_id' => $data['warehouse_location_id'], 'status' => 'completed', 'discount' => '0.00', 'tax' => '0.00', 'notes' => $data['notes'] ?? null, 'items' => $items], $actor->id, allowUnrecordedStock: true);
+            $cash = (int) ($data['cash_received_cents'] ?? ($data['method'] === 'cash' ? $total : 0));
+            $transfer = (int) ($data['transfer_received_cents'] ?? 0);
+            Data::assert($data['method'] !== 'cash' || $transfer === 0, 'El cobro en efectivo no admite transferencia oculta.');
+            Data::assert($data['method'] !== 'transfer' || $cash === 0, 'La transferencia no admite efectivo oculto.');
+            Data::assert($data['method'] !== 'mixed' || ($cash > 0 && $transfer > 0), 'Identifica ambos importes del pago mixto.');
+            Data::assert($transfer <= $total && $cash + $transfer >= $total, 'El dinero recibido no cubre el total o la transferencia lo excede.', 'CASH_INSUFFICIENT');
+            $saved = app(SaleService::class)->save(['customer_id' => $data['customer_id'] ?? null, 'client_type_id' => $data['client_type_id'] ?? null, 'date' => $data['date'], 'client_name' => $data['client_name'], 'client_address' => $data['client_address'] ?? null, 'client_phone' => $data['client_phone'] ?? '', 'warehouse_location_id' => $data['warehouse_location_id'], 'status' => 'completed', 'discount' => Fixed::money(array_sum($discounts)), 'tax' => '0.00', 'notes' => $data['notes'] ?? null, 'items' => $items], $actor->id, allowUnrecordedStock: true);
+            $type = isset($data['client_type_id']) ? DB::table('client_types')->where('id', $data['client_type_id'])->first() : null;
+            foreach ($saved['items'] as $item) {
+                $item = (array) $item;
+                DB::table('operational_sale_items')->where('id', $item['id'])->update(['client_type_id' => $type?->id, 'client_type_name' => $type?->name] + $priceContexts[$item['product_id'].':'.($item['price_tier'] ?? 'unit')]);
+            }
+            $saved = app(SaleService::class)->show($saved['sale']['id']);
+            $hasShortage = collect($saved['stock_reconciliation'])->contains(fn ($row) => $row->status === 'pending');
+            Data::assert(! $hasShortage || ($data['physical_stock_confirmed'] ?? false), 'Confirma que la mercancía entregada existe físicamente antes de registrar el faltante administrativo.', 'PHYSICAL_STOCK_CONFIRMATION_REQUIRED');
+            if ($hasShortage) {
+                app(AuditService::class)->record($actor->id, 'pos_physical_stock_confirmed', 'sale', $saved['sale']['id'], ['location_id' => $data['warehouse_location_id'], 'request_id' => $data['request_id'], 'confirmed' => true]);
+            }
             foreach ($priceChanges as $change) {
                 app(AuditService::class)->record($actor->id, 'pos_price_entered', 'product', $change['product_id'], $change + ['sale_id' => $saved['sale']['id'], 'location_id' => $data['warehouse_location_id'], 'request_id' => $data['request_id']]);
             }
             $receiptItems = array_map(function ($line) use ($weights) {
                 $line = (array) $line;
+                if ($line['reference_unit_price'] !== null) {
+                    $line['reference_unit_price'] = Fixed::money(Fixed::parse($this->decimal($line['reference_unit_price'])));
+                }
                 $weight = $weights[$line['product_id'].':'.($line['price_tier'] ?? 'unit')] ?? null;
+                $line['gross_subtotal'] = $line['subtotal'];
+                $line['subtotal'] = Fixed::money(Fixed::line(Fixed::parse($this->decimal($line['quantity'], 3), 3), Fixed::parse($this->decimal($line['unit_price']))) - (int) $line['discount_cents']);
                 $line['unit_weight_kg'] = $weight === null ? null : Fixed::quantity(Fixed::parse($weight, 3));
                 $line['total_weight_kg'] = $weight === null ? null : Fixed::quantity(intdiv(Fixed::parse((string) $line['quantity'], 3) * Fixed::parse($weight, 3) + 500, 1000));
 
                 return $line;
             }, $saved['items']);
-            $receipt = ['folio' => 'CAJ-'.str_pad((string) $saved['sale']['id'], 8, '0', STR_PAD_LEFT), 'sale_id' => $saved['sale']['id'], 'currency' => 'MXN', 'amount_cents' => $total, 'method' => 'cash', 'received_by' => $actor->id, 'received_at' => now()->toIso8601String(), 'items' => $receiptItems, 'customer' => ['name' => $data['client_name'], 'address' => $data['client_address'] ?? '', 'phone' => $data['client_phone'] ?? '', 'permit' => $data['client_permit'] ?? ''], 'issuer' => config('cashier_receipt.issuer')];
+            $receipt = ['folio' => 'CAJ-'.str_pad((string) $saved['sale']['id'], 8, '0', STR_PAD_LEFT), 'sale_id' => $saved['sale']['id'], 'discount_cents' => array_sum($discounts), 'discount_authorized_by' => array_sum($discounts) > 0 ? $actor->id : null, 'client_type' => $type ? ['id' => $type->id, 'name' => $type->name] : null, 'physical_stock_confirmed' => (bool) ($data['physical_stock_confirmed'] ?? false), 'currency' => 'MXN', 'amount_cents' => $total, 'method' => $data['method'], 'transfer_received_cents' => $transfer, 'transfer_reference' => $data['transfer_reference'] ?? null, 'received_by' => $actor->id, 'received_at' => now()->toIso8601String(), 'items' => $receiptItems, 'customer' => ['id' => $data['customer_id'] ?? null, 'name' => $data['client_name'], 'address' => $data['client_address'] ?? '', 'phone' => $data['client_phone'] ?? '', 'permit' => $data['client_permit'] ?? ''], 'issuer' => config('cashier_receipt.issuer')];
             if (isset($data['cash_received_cents'])) {
                 $receipt['cash_received_cents'] = (int) $data['cash_received_cents'];
-                $receipt['change_cents'] = $data['cash_received_cents'] - $total;
+                $receipt['change_cents'] = $cash + $transfer - $total;
             }
-            Data::insert('cashier_receipts', ['sale_id' => $saved['sale']['id'], 'received_by' => $actor->id, 'amount_cents' => $total, 'method' => 'cash', 'receipt' => $receipt]);
-            app(AuditService::class)->record($actor->id, 'cashier_cash_received', 'sale', $saved['sale']['id'], ['amount_cents' => $total, 'method' => 'cash', 'cash_received_cents' => $data['cash_received_cents'] ?? null, 'change_cents' => isset($data['cash_received_cents']) ? $data['cash_received_cents'] - $total : null, 'request_id' => $data['request_id']]);
+            Data::insert('cashier_receipts', ['sale_id' => $saved['sale']['id'], 'received_by' => $actor->id, 'amount_cents' => $total, 'method' => $data['method'], 'receipt' => $receipt]);
+            app(AuditService::class)->record($actor->id, 'cashier_cash_received', 'sale', $saved['sale']['id'], ['amount_cents' => $total, 'method' => $data['method'], 'transfer_received_cents' => $transfer, 'cash_received_cents' => $data['cash_received_cents'] ?? null, 'change_cents' => isset($data['cash_received_cents']) ? $cash + $transfer - $total : null, 'request_id' => $data['request_id']]);
 
             return $this->present($saved['sale']['id']);
         });
@@ -235,7 +296,7 @@ class CashierService
     {
         $this->permit($actor, 'sales.record_own');
         $this->permit($actor, 'products.manage');
-        $data = Validator::make($input, ['request_id' => ['required', 'uuid'], 'location_id' => ['required', 'integer'], 'product_id' => ['required', 'integer'], 'presentation_id' => ['nullable', 'integer'], 'price_tier' => ['required', 'in:unit,package,wholesale_package,distributor'], 'expected_price' => ['required', 'string', 'regex:/^\d{1,9}(?:\.\d{1,2})?$/D'], 'unit_price' => ['required', 'string', 'regex:/^\d{1,9}(?:\.\d{1,2})?$/D']])->validate();
+        $data = Validator::make($input, ['client_type_id' => ['nullable', 'integer', 'exists:client_types,id'], 'request_id' => ['required', 'uuid'], 'location_id' => ['required', 'integer'], 'product_id' => ['required', 'integer'], 'presentation_id' => ['nullable', 'integer'], 'price_tier' => ['required', 'in:unit,package,wholesale_package,distributor'], 'expected_price' => ['required', 'string', 'regex:/^\d{1,9}(?:\.\d{1,2})?$/D'], 'unit_price' => ['required', 'string', 'regex:/^\d{1,9}(?:\.\d{1,2})?$/D']])->validate();
         $this->location($actor, $data['location_id']);
         Data::assert(Fixed::parse($data['unit_price']) > 0, 'Captura un precio mayor a cero.', 'PRICE_REQUIRED');
         Data::assert($data['price_tier'] === 'unit' || \Illuminate\Support\Facades\Schema::hasTable('pos_open_stock'), 'Activa la migración de presentaciones para guardar esa tarifa.', 'PRESENTATIONS_SETUP_REQUIRED');
@@ -244,6 +305,12 @@ class CashierService
             $this->location($actor, $data['location_id'], true);
             $product = Product::whereKey($data['product_id'])->lockForUpdate()->firstOrFail();
             Data::assert($product->active && $product->is_sellable && ! $product->tracks_individual_assets, 'La presentación requiere otro procedimiento autorizado.');
+            if (isset($data['client_type_id'])) {
+                $saved = app(PosPriceService::class)->saveMissing($product, (int) $data['client_type_id'], $data);
+                app(AuditService::class)->record($actor->id, 'pos_type_price_saved', 'product', $product->id, $saved + ['request_id' => $data['request_id']]);
+
+                return $saved;
+            }
             $offer = app(\App\Services\Products\ProductPresentationCatalog::class)->offer($product, $data['presentation_id'] ?? null, $data['price_tier']);
             Data::assert(Fixed::parse($data['expected_price']) === Fixed::parse($offer['unit_price']), 'El precio cambió. Actualiza el catálogo antes de guardarlo.', 'PRICE_CHANGED');
             $field = $data['price_tier'] === 'unit' ? 'sale_price' : 'price_'.$data['price_tier'];
