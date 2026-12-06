@@ -2,6 +2,7 @@
     $links = match ($area) {
         'settings' => [
             'settings.index' => ['Configuración', null],
+            'settings.products.price-matrix' => ['Precios y pendientes POS', 'products.manage'],
             'settings.products.index' => ['Productos', 'inventory.view'],
             'settings.packages.index' => ['Paquetes', 'events.view'],
             'settings.inventory.categories' => ['Categorías', 'inventory.view'],

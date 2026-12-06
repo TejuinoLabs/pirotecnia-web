@@ -380,6 +380,7 @@ if (root) {
     async function saleForm(id) {
         if (!id && !(config.catalogs.products || []).some(p => p.is_sellable)) { msg('Agrega primero un artículo vendible en Configuración → Productos.', true); return; }
         const data = id ? await api(`sales/${id}`) : null;
+        if(data?.is_cashier){form(`Actualizar cliente de venta #${id}`,saleFields().filter(f=>['client_name','client_phone','client_email','client_address'].includes(f.name)).concat([field('client_permit','Permiso General','text',{optional:true})]),values=>api(`sales/${id}/customer`,'PUT',values),data.sale);return;}
         const fields = saleFields();
         if (data?.sale.status === 'completed') fields.find(field => field.name === 'status').options = [['completed', 'Finalizada']];
         form(id ? `Editar venta #${id}` : 'Nueva venta', fields, (values, items, key) => api(id ? `sales/${id}` : 'sales', id ? 'PUT' : 'POST', { ...values, items }, key), data?.sale || {}, { fields: saleItemFields(), initial: data?.items.map(item => ({ product_id: item.product_id, quantity: item.quantity, unit_price: item.unit_price })) });
@@ -390,12 +391,23 @@ if (root) {
         table([data.sale], [['client_name', 'Cliente'], ['date', 'Fecha'], ['status', 'Estado'], [row => currency(row.total), 'Total']], dialogContent);
         table(data.items, [['product_name', 'Producto o material'], ['quantity', 'Cantidad'], ['unit', 'Unidad'], [row => currency(row.unit_price), 'Precio'], [row => currency(row.subtotal), 'Subtotal']], dialogContent);
         dialogContent.append(el('p', `Subtotal: ${currency(data.sale.subtotal)} · Descuento: ${currency(data.sale.discount)} · Impuesto: ${currency(data.sale.tax)} · Total: ${currency(data.sale.total)}`, 'py-4 font-semibold text-on-primary'));
+        if(data.is_cashier){const link=el('a','Reimprimir / descargar PDF','inline-flex min-h-12 items-center text-secondary underline');link.href=`/inventory/operations/sales/${id}/receipt.pdf`;link.target='_blank';link.rel='noopener';dialogContent.append(link);}
         if (data.sale.notes) dialogContent.append(el('p', data.sale.notes, 'text-sm text-primary-200'));
         dialog.showModal();
+    }
+    async function checkoutHistoryPage(number) {
+        document.getElementById('inventory-dialog-title').textContent='Operaciones generales de temporada';
+        dialogContent.replaceChildren(el('p','Cargando comprobantes…'));if(!dialog.open)dialog.showModal();
+        const page=(await api('sales/checkouts?page='+number)).data;if(!dialog.open)return;
+        dialogContent.replaceChildren();table(page.data,[['folio','Folio'],['customer_name','Cliente'],[r=>currency(r.amount_cents/100),'Cobrado']],dialogContent,(r,cell)=>{const link=el('a','Reimprimir PDF','text-secondary underline');link.href=`/inventory/operations/sales/checkouts/${r.uuid}/receipt.pdf`;link.target='_blank';link.rel='noopener';cell.append(link);});
+        const nav=el('nav',null,'flex flex-wrap gap-4');dialogContent.append(nav);
+        const previous=button('Anterior',()=>checkoutHistoryPage(number-1),nav);previous.disabled=number<=1;
+        const next=button('Siguiente',()=>checkoutHistoryPage(number+1),nav);next.disabled=number>=page.last_page;
     }
     async function sales() {
         title.textContent = 'Listado de ventas';
         createButton('sales.manage', 'Nueva venta', () => saleForm());
+        button('Comprobantes de temporada y reparto por importes',()=>checkoutHistoryPage(1),toolbar);
         const filters = [inputField(field('q', 'Cliente', 'text', { optional: true })), inputField(field('status', 'Estado', 'select', { optional: true, string: true, options: [['draft', 'Borrador'], ['completed', 'Finalizada'], ['cancelled', 'Cancelada'], ['legacy', 'Registro anterior']] }))];
         filters.forEach(filter => toolbar.append(filter.wrapper));
         const show = async () => { content.replaceChildren(); const path = `sales?${new URLSearchParams(readFields(filters))}`;

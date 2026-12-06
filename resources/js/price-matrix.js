@@ -1,0 +1,10 @@
+window.presentationPriceMatrix=()=>({
+ data:null,busy:false,error:'',status:'',q:'',type:'',missing:false,quick:false,page:1,csv:'',preview:null,pending:null,
+ async api(method,body){const query=new URLSearchParams({q:this.q,page:this.page,missing:Number(this.missing),quick:Number(this.quick),...(this.type?{client_type_id:this.type}:{})});const r=await fetch('/inventory/operations/products/price-matrix'+(method==='GET'?'?'+query:method==='PREVIEW'?'/preview':''),{method:method==='PREVIEW'?'POST':method,headers:{Accept:'application/json','Content-Type':'application/json','X-CSRF-TOKEN':this.$root.dataset.csrf},body:body?JSON.stringify(body):undefined});const j=await r.json();if(!r.ok){const e=Error(Object.values(j.errors||{}).flat().join(' ')||j.message||'No se pudo completar.');e.status=r.status;throw e;}return j.data;},
+ async run(fn){if(this.busy)return;this.busy=true;this.error='';try{await fn();}catch(e){this.error=e.message;}finally{this.busy=false;}},
+ async init(){await this.load();},
+ async load(){if(this.pending)return;await this.run(async()=>{this.data=await this.api('GET');});},
+ async file(file){if(!file)return;if(file.size>200000){this.error='El archivo excede 200 KB.';return;}this.csv=await file.text();this.preview=null;},
+ async inspect(){await this.run(async()=>{this.preview=await this.api('PREVIEW',{csv:this.csv});});},
+ async save(imported=false){await this.run(async()=>{const rows=imported?this.preview?.rows:this.data.rows.data.filter(r=>r.price!==r.expected_price).map(r=>({presentation_id:r.presentation_id,client_type_id:r.client_type_id,price:r.price,expected_price:r.expected_price}));if(!this.pending){if(!rows?.length)throw Error('No hay cambios para guardar.');this.pending={request_id:crypto.randomUUID(),rows};}try{const result=await this.api('PUT',this.pending);this.pending=null;this.preview=null;this.status=result.updated+' combinaciones guardadas.';this.data=await this.api('GET');}catch(e){if(e.status===422)this.pending=null;throw e;}});},
+});

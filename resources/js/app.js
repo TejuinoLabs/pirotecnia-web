@@ -15,3 +15,5 @@ import './administrative-workflows.js';
 import './cashier-pos.js';
 
 import './product-csv.js';
+
+import './price-matrix.js';
