@@ -67,6 +67,7 @@ class StatementService
         $applications = (int) DB::table('commercial_applications')->where('account_id', $account)->where('business_date', '<=', $until)->sum('amount_cents');
         $reversed = (int) $posted->where('type', 'payment_reversal')->sum(fn ($o) => Data::json($o->receipt)['reversed_applied_cents'] ?? 0);
         $applied = $applications - $reversed;
+        $seasonPaid = (int) $posted->whereNotNull('season_id')->where('type', 'payment')->sum('amount_cents') - (int) $posted->whereNotNull('season_id')->where('type', 'payment_reversal')->sum('amount_cents');
         $custody = $this->custody($account, $until);
         $pending = DB::table('commercial_operations')->where('account_id', $account)->where('status', 'pending')->get();
         $expected = collect($this->custody($account))->groupBy('product_id')->map(fn ($rows) => (int) $rows->sum('remaining_milli'));
@@ -78,11 +79,12 @@ class StatementService
                 $differences[] = ['product_id' => $id, 'expected_milli' => $expected[$id] ?? 0, 'physical_milli' => $physical[$id] ?? 0, 'difference_milli' => $delta];
             }
         }
-        $expectedBalance = (int) collect($custody)->where('mode', 'credit')->sum(fn ($l) => $l['amount_cents'] - $l['returned_cents']) + (int) collect($custody)->where('mode', 'consignment')->sum('sold_cents') + (int) $posted->where('type', 'adjustment')->sum('amount_cents') - $applied;
+        $posAllocations = (int) DB::table('commercial_ledger')->where('account_id', $account)->where('business_date', '<=', $until)->where(fn ($q) => $q->where('entry_key', 'like', 'pos-allocation-%')->orWhere('entry_key', 'like', 'pos-return-%')->orWhere('entry_key', 'season-close'))->sum('amount_cents');
+        $expectedBalance = $posAllocations + (int) collect($custody)->where('mode', 'credit')->sum(fn ($l) => $l['amount_cents'] - $l['returned_cents']) + (int) collect($custody)->where('mode', 'consignment')->sum('sold_cents') + (int) $posted->where('type', 'adjustment')->sum('amount_cents') - $applied - $seasonPaid;
         $page = max(1, (int) ($filters['page'] ?? 1));
 
         return ['account' => (array) $a, 'currency' => 'MXN', 'from' => $from, 'to' => $until, 'opening_cents' => $opening, 'balance_cents' => $balance,
-            'due_cents' => max(0, $balance), 'credit_cents' => max(0, -$balance), 'paid_cents' => $paid, 'applied_cents' => $applied, 'unapplied_cents' => $paid - $applied,
+            'due_cents' => max(0, $balance), 'credit_cents' => max(0, -$balance), 'paid_cents' => $paid, 'applied_cents' => $applied, 'unapplied_cents' => $paid - $applied - $seasonPaid, 'season_paid_cents' => $seasonPaid,
             'pending_payments_cents' => (int) $pending->where('type', 'payment')->sum('amount_cents'),
             'received_cents' => (int) collect($custody)->sum('amount_cents'), 'sold_cents' => (int) collect($custody)->sum('sold_cents'), 'returned_cents' => (int) collect($custody)->sum('returned_cents'), 'custody_cents' => (int) collect($custody)->sum('remaining_cents'),
             'custody' => $custody, 'pending_returns' => $pending->where('type', 'return')->count(), 'open_incidents' => DB::table('commercial_operations')->where('account_id', $account)->where('requires_resolution', true)->whereNull('resolved_at')->whereNotIn('status', ['cancelled', 'rejected'])->count(),

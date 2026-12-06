@@ -212,3 +212,15 @@ Artisan::command('inventory:revert-import-repair {repair} {--file=} {--actor=} {
     }
     $this->line(json_encode(app(\App\Services\Products\ProductImportRepair::class)->revert($this->argument('repair'), $this->option('file'), \App\Models\User::findOrFail((int) $this->option('actor')), $this->option('expected-hash'), $this->option('reason')), JSON_PRETTY_PRINT));
 })->purpose('Revertir metadatos de una reparación sin borrar productos ni reescribir operaciones');
+
+Artisan::command('commercial:start-seasons', function () {
+    $started = 0;
+    DB::table('commercial_accounts')->where('active', true)->where('authorization', 'approved')->orderBy('id')->chunkById(100, function ($accounts) use (&$started) {
+        foreach ($accounts as $account) {
+            if (app(\App\Services\Commercial\SeasonService::class)->ensureCurrent((int) $account->id)) {
+                $started++;
+            }
+        }
+    });
+    $this->info('Cuentas con temporada anual: '.$started);
+})->purpose('Iniciar automáticamente la temporada actual de cada cuenta habilitada')->dailyAt('00:00')->timezone(config('mobile.event_timezone'))->withoutOverlapping();

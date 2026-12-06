@@ -80,15 +80,25 @@ class InventoryMovementService
         });
     }
 
-    public function count(array $data, int $actor): array
+    public function count(array $data, int $actor, bool $commercial = false): array
     {
-        return app(InventoryTransaction::class)->run(function () use ($data, $actor) {
+        return app(InventoryTransaction::class)->run(function () use ($data, $actor, $commercial) {
             $product = Product::whereKey($data['product_id'])->lockForUpdate()->firstOrFail();
             $location = InventoryData::get('inventory_locations', $data['location_id']);
             InventoryData::assert((bool) $product->tracks_inventory, 'El artículo no controla inventario.');
-            app(InventoryLocationService::class)->assertStorage($location);
+            if ($commercial) {
+                InventoryData::assert($location->active && $location->type === 'commercial', 'Ubicación comercial inválida.');
+                app(InventoryAccess::class)->authorize(\App\Models\User::findOrFail($actor), 'inventory.adjust');
+                $account = DB::table('commercial_accounts')->where('location_id', $location->id)->first();
+                abort_unless($account, 404);
+                app(\App\Services\Commercial\CommercialAccess::class)->authorize(\App\Models\User::findOrFail($actor), $account->id, 'finance');
+            } else {
+                app(InventoryLocationService::class)->assertStorage($location);
+            }
             $balance = DB::table('inventory_balances')->where('product_id', $product->id)->where('location_id', $location->id)->lockForUpdate()->first();
-            app(\App\Services\AuthorizationScopes\WarehouseScope::class)->assert(\App\Models\User::findOrFail($actor), $location->id);
+            if (! $commercial) {
+                app(\App\Services\AuthorizationScopes\WarehouseScope::class)->assert(\App\Models\User::findOrFail($actor), $location->id);
+            }
             $before = (float) ($balance->quantity ?? 0);
             if ($before !== (float) $data['expected_quantity']) {
                 throw new InventoryException('Las existencias cambiaron. Consulta el saldo y vuelve a capturar el conteo.', 'INVENTORY_COUNT_CONFLICT', [], 409);
@@ -116,6 +126,17 @@ class InventoryMovementService
             foreach ($pendingSales as $pendingSale) {
                 InventoryData::update('sale_stock_reconciliations', $pendingSale->id, ['status' => 'reconciled', 'reconciled_by' => $actor, 'reconciled_at' => now()]);
                 app(AuditService::class)->record($actor, 'sale_stock_reconciled_by_count', 'sale_stock_reconciliation', $pendingSale->id, ['quantity' => $pendingSale->quantity, 'physical_quantity' => (float) $data['quantity']]);
+            }
+
+            $pendingCommercial = DB::table('commercial_stock_reconciliations')->where('product_id', $product->id)->where('status', 'pending')->where(fn ($q) => $q->where('source_location_id', $location->id)->orWhere('destination_location_id', $location->id))->lockForUpdate()->get();
+            foreach ($pendingCommercial as $pending) {
+                $column = $pending->source_location_id === $location->id ? 'source_counted_at' : 'destination_counted_at';
+                $values = [$column => now()];
+                if (($column === 'source_counted_at' && $pending->destination_counted_at) || ($column === 'destination_counted_at' && $pending->source_counted_at)) {
+                    $values['status'] = 'reconciled';
+                }
+                InventoryData::update('commercial_stock_reconciliations', $pending->id, $values);
+                app(AuditService::class)->record($actor, 'commercial_stock_counted', 'commercial_stock_reconciliation', $pending->id, ['location_id' => $location->id, 'column' => $column]);
             }
 
             return ['reconciled_sale_lines' => $pendingSales->count(), 'product_id' => $product->id, 'location_id' => $location->id, 'previous_quantity' => $before, 'quantity' => (float) $data['quantity'], 'difference' => $delta, 'movement_id' => $movement, 'affected_events' => array_map(function ($id) use ($actor) {

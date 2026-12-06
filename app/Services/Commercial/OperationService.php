@@ -72,33 +72,70 @@ class OperationService
     public function create(int $account, User $actor, array $input): array
     {
         app(CommercialAccess::class)->capture($actor, $account);
-        $data = Validator::make($input, ['request_id' => ['required', 'uuid'], 'text' => ['nullable', 'string', 'max:12000']])->validate();
+        $data = Validator::make($input, ['request_id' => ['required', 'uuid'], 'text' => ['nullable', 'string', 'max:12000'], 'season_id' => ['nullable', 'integer', 'exists:commercial_seasons,id']])->validate();
+        if (isset($data['season_id'])) {
+            $data['season_id'] = (int) $data['season_id'];
+        }
 
         return app(\App\Services\Inventory\InventoryTransaction::class)->run(function () use ($account, $actor, $data) {
             $a = app(CommercialAccess::class)->account($actor, $account, true);
+            if (! empty($data['season_id'])) {
+                abort_unless(DB::table('commercial_seasons')->where('id', $data['season_id'])->where('account_id', $account)->exists(), 404);
+            }
             DB::table('users')->where('id', $actor->id)->lockForUpdate()->first();
             $existing = DB::table('inventory_capture_drafts')->where('user_id', $actor->id)->where('request_id', $data['request_id'])->lockForUpdate()->first();
             if ($existing) {
-                Data::assert($existing->context === 'commercial' && $existing->commercial_account_id === $account && (Data::json($existing->conversation)[0]['text'] ?? '') === ($data['text'] ?? ''), 'La solicitud ya tiene otro contenido.', 'IDEMPOTENCY_KEY_CONFLICT');
+                Data::assert($existing->context === 'commercial' && $existing->commercial_account_id === $account && DB::table('commercial_operations')->where('capture_id', $existing->id)->value('season_id') === ($data['season_id'] ?? null) && (Data::json($existing->conversation)[0]['text'] ?? '') === ($data['text'] ?? ''), 'La solicitud ya tiene otro contenido.', 'IDEMPOTENCY_KEY_CONFLICT');
 
                 return $this->present(DB::table('commercial_operations')->where('capture_id', $existing->id)->first());
             }
             $capture = Data::insert('inventory_capture_drafts', ['context' => 'commercial', 'commercial_account_id' => $account, 'request_id' => $data['request_id'], 'user_id' => $actor->id, 'conversation' => [['text' => $data['text'] ?? '', 'at' => now()->toIso8601String()]]]);
-            $id = Data::insert('commercial_operations', ['account_id' => $account, 'capture_id' => $capture, 'mode' => $a->mode, 'created_by' => $actor->id]);
+            $id = Data::insert('commercial_operations', ['account_id' => $account, 'capture_id' => $capture, 'mode' => $a->mode, 'season_id' => $data['season_id'] ?? null, 'created_by' => $actor->id]);
 
             return $this->present(Data::get('commercial_operations', $id));
         }, 3);
     }
 
+    /** Only the POS orchestrator supplies the persisted checkout; no transport can change mode. */
+    public function posDelivery(int $account, User $actor, int $checkout, int $season, string $mode, array $proposal): array
+    {
+        Data::assert(in_array($mode, ['credit', 'consignment'], true), 'Modalidad no válida.');
+        app(CommercialAccess::class)->authorize($actor, $account, 'deliver');
+        app(CommercialAccess::class)->authorize($actor, $account, 'prices');
+        $header = Data::get('pos_checkouts', $checkout, true);
+        Data::assert($header->owner_id === $actor->id, 'Operación ajena.');
+        $draft = $this->create($account, $actor, ['request_id' => (string) \Illuminate\Support\Str::uuid(), 'season_id' => $season, 'text' => 'Entrega POS '.$header->uuid]);
+        Data::update('commercial_operations', $draft['id'], ['mode' => $mode, 'pos_checkout_id' => $checkout]);
+        $saved = $this->save($account, $draft['id'], $actor, $draft['version'], $proposal);
+        $pending = $this->submit($account, $draft['id'], $actor, $saved['version']);
+
+        return $this->confirm($account, $draft['id'], $actor, $pending['version']);
+    }
+
+    /** Financial recognition at the season close; this is neither a payment nor a resale. */
+    public function settleSeason(int $account, int $season, User $actor, int $delta, string $date): array
+    {
+        app(CommercialAccess::class)->authorize($actor, $account, 'finance');
+        $draft = $this->create($account, $actor, ['request_id' => (string) \Illuminate\Support\Str::uuid(), 'season_id' => $season, 'text' => 'Conciliación final de temporada #'.$season]);
+        $op = Data::get('commercial_operations', $draft['id']);
+        $receipt = ['folio' => $draft['folio'], 'type' => 'season_settlement', 'currency' => 'MXN', 'amount_cents' => $delta, 'confirmed_by' => $actor->id, 'confirmed_at' => now()->toIso8601String(), 'season_id' => $season];
+        Data::update('commercial_operations', $op->id, ['type' => 'season_settlement', 'status' => 'confirmed', 'business_date' => $date, 'amount_cents' => $delta, 'confirmed_by' => $actor->id, 'confirmed_at' => now(), 'receipt' => $receipt]);
+        Data::update('inventory_capture_drafts', $op->capture_id, ['status' => 'confirmed', 'receipt' => $receipt]);
+        $this->entry(Data::get('commercial_operations', $op->id), 'season-close', $delta, $actor);
+
+        return $this->present(Data::get('commercial_operations', $op->id));
+    }
+
     public function proposal(int $account, User $actor, array $input): array
     {
         $p = Validator::make($input, ['type' => ['required', 'in:delivery,sale,payment,return,adjustment,incident,receipt'], 'date' => ['required', 'date_format:Y-m-d', 'before_or_equal:'.$this->today()],
-            'currency' => ['required', 'in:MXN'], 'amount' => ['nullable'], 'method' => ['nullable', 'in:cash,transfer,deposit,other'],
-            'reference' => ['nullable', 'string', 'max:255'], 'notes' => ['nullable', 'string', 'max:2000'],
+            'currency' => ['required', 'in:MXN'], 'amount' => ['nullable'], 'method' => ['nullable', 'in:cash,transfer,mixed,deposit,other'],
+            'cash_received_cents' => ['nullable', 'integer', 'min:0'], 'transfer_received_cents' => ['nullable', 'integer', 'min:0'], 'reference' => ['nullable', 'string', 'max:255'], 'notes' => ['nullable', 'string', 'max:2000'],
             'location_id' => ['nullable', 'integer', 'exists:inventory_locations,id'], 'related_id' => ['nullable', 'integer', 'exists:commercial_operations,id'],
-            'document_reviewed' => ['required', 'boolean'], 'duplicate_reviewed' => ['sometimes', 'boolean'], 'difference' => ['sometimes', 'boolean'],
+            'physical_stock_confirmed' => ['sometimes', 'boolean'], 'document_reviewed' => ['required', 'boolean'], 'duplicate_reviewed' => ['sometimes', 'boolean'], 'difference' => ['sometimes', 'boolean'],
             'items' => ['present', 'array', 'max:50'], 'items.*.product_id' => ['nullable', 'integer', 'exists:products,id'],
             'items.*.delivery_line_id' => ['nullable', 'integer', 'exists:commercial_lines,id'], 'items.*.quantity' => ['required'], 'items.*.unit_price' => ['nullable'],
+            'items.*.discount_cents' => ['sometimes', 'integer', 'min:0'],
             'items.*.consumer_amount' => ['nullable'], 'items.*.unit' => ['required', 'string', 'max:100'],
             'items.*.inventory_movement_id' => ['nullable', 'integer', 'exists:inventory_movements,id']])->validate();
         app(CommercialAccess::class)->authorize($actor, $account, $p['type'] === 'receipt' ? 'receive' : 'report');
@@ -112,6 +149,9 @@ class OperationService
             $cents = Fixed::parse($p['amount'] ?? null, 2, $p['type'] === 'adjustment');
             Data::assert($p['type'] === 'adjustment' ? $cents !== 0 : $cents > 0, 'El importe debe ser válido y distinto de cero.');
             Data::assert($p['type'] !== 'payment' || ! empty($p['method']), 'Selecciona el método de pago.');
+            if ($p['type'] === 'payment' && ($p['method'] ?? null) === 'mixed') {
+                Data::assert(($p['cash_received_cents'] ?? 0) > 0 && ($p['transfer_received_cents'] ?? 0) > 0 && $cents === $p['cash_received_cents'] + $p['transfer_received_cents'], 'Los medios del abono mixto deben sumar el importe.');
+            }
             $p['amount'] = Fixed::money($cents);
         }
         Data::assert((! in_array($p['type'], ['incident', 'adjustment']) && ! ($p['type'] === 'receipt' && ($p['difference'] ?? false))) || mb_strlen(trim($p['notes'] ?? '')) >= 5, 'Explica el motivo.');
@@ -145,11 +185,16 @@ class OperationService
             $line['unit_price'] = Fixed::money($price);
             $line['unit_price_cents'] = $price;
             $line['amount_cents'] = Fixed::line($milli, $price);
+            if ($p['type'] === 'delivery' && ! empty($line['discount_cents'])) {
+                app(\App\Services\Cashier\PosDiscountService::class)->authorize($actor);
+                Data::assert($line['discount_cents'] <= $line['amount_cents'], 'El descuento excede el importe.');
+                $line['amount_cents'] -= $line['discount_cents'];
+            }
             if ($p['type'] !== 'delivery') {
                 $used = (int) DB::table('commercial_lines as l')->join('commercial_operations as o', 'o.id', '=', 'l.operation_id')->where('l.delivery_line_id', $original->id)->where('o.status', 'confirmed')->whereIn('o.type', ['sale', 'return'])->lockForUpdate()->get(['l.quantity_milli'])->sum('quantity_milli');
                 $before = $used + ($allocated[$original->id] ?? 0);
                 Data::assert($before + $milli <= $original->quantity_milli, 'La cantidad excede lo que permanece bajo custodia.');
-                $line['amount_cents'] = Fixed::line($before + $milli, $price) - Fixed::line($before, $price);
+                $line['amount_cents'] = $original->discount_cents > 0 ? \App\Services\Cashier\PosDiscountService::proportion($original->amount_cents, $before + $milli, $original->quantity_milli) - \App\Services\Cashier\PosDiscountService::proportion($original->amount_cents, $before, $original->quantity_milli) : Fixed::line($before + $milli, $price) - Fixed::line($before, $price);
                 $allocated[$original->id] = ($allocated[$original->id] ?? 0) + $milli;
             }
             $line['name'] = $product->display_name;
@@ -170,6 +215,7 @@ class OperationService
             $op = $this->load($account, $id, $actor, true);
             $capture = $this->draft($op, $actor, $version);
             $p = $this->proposal($account, $actor, $input);
+            $this->seasonProposal($op, $p);
             Data::update('inventory_capture_drafts', $capture->id, ['proposal' => $p, 'version' => $version + 1, 'status' => 'pending_confirmation', 'error' => null]);
             Data::update('commercial_operations', $id, ['type' => $p['type'], 'business_date' => $p['date'], 'amount_cents' => isset($p['amount']) ? Fixed::parse($p['amount'], 2, true) : 0, 'method' => $p['method'] ?? null, 'reference' => $p['reference'] ?? null, 'notes' => $p['notes'] ?? null, 'related_id' => $p['related_id'] ?? null]);
             app(AuditService::class)->record($actor->id, 'commercial_draft_reviewed', 'commercial_operation', $id);
@@ -187,6 +233,7 @@ class OperationService
             }
             $capture = $this->draft($op, $actor, $version);
             $p = $this->proposal($account, $actor, Data::json($capture->proposal));
+            $this->seasonProposal($op, $p);
             Data::assert($capture->status === 'pending_confirmation', 'Revisa y guarda primero el borrador.');
             $this->openDate($account, $p['date']);
             $a = Data::get('commercial_accounts', $account);
@@ -243,7 +290,9 @@ class OperationService
                 $this->confirmGoods($op, $p, $a, $actor);
             }
             if ($op->type === 'payment') {
-                Data::assert($op->method === 'cash' || $op->reference || count($this->present($op)['evidence']) > 0, 'El pago bancario necesita referencia o evidencia.');
+                if ($op->season_id) {
+                    $this->entry($op, 'season-payment', -$op->amount_cents, $actor);
+                }
             }
             if ($op->type === 'adjustment') {
                 $this->entry($op, 'adjustment', $op->amount_cents, $actor);
@@ -255,7 +304,7 @@ class OperationService
                 Data::assert(! $previous, 'Esta entrega ya tiene una confirmación de recepción.');
                 Data::update('commercial_operations', $id, ['receipt_for' => $delivery->id, 'requires_resolution' => $p['difference'] ?? false]);
             }
-            $receipt = ['folio' => 'COM-'.str_pad((string) $id, 8, '0', STR_PAD_LEFT), 'currency' => 'MXN', 'type' => $op->type, 'amount' => Fixed::money($op->amount_cents), 'amount_cents' => $op->amount_cents, 'proposal' => $p, 'registered_by' => $op->created_by, 'confirmed_by' => $actor->id, 'confirmed_at' => now()->toIso8601String()];
+            $receipt = ['folio' => 'COM-'.str_pad((string) $id, 8, '0', STR_PAD_LEFT), 'currency' => 'MXN', 'type' => $op->type, 'amount' => Fixed::money($op->amount_cents), 'amount_cents' => $op->amount_cents, 'proposal' => $p, 'season_id' => $op->season_id, 'registered_by' => $op->created_by, 'confirmed_by' => $actor->id, 'confirmed_at' => now()->toIso8601String()];
             Data::update('commercial_operations', $id, ['status' => 'confirmed', 'confirmed_by' => $actor->id, 'confirmed_at' => now(), 'receipt' => $receipt]);
             Data::update('inventory_capture_drafts', $capture->id, ['status' => 'confirmed', 'version' => $version + 1, 'receipt' => $receipt]);
             $this->auditNotify($actor, $account, $id, 'confirmed');
@@ -264,10 +313,27 @@ class OperationService
         }, 3);
     }
 
+    private function seasonProposal(object $op, array $p): void
+    {
+        app(SeasonService::class)->validate($op->account_id, $op->season_id, $p['date']);
+        Data::assert(! $op->season_id || $p['type'] !== 'adjustment', 'Los ajustes de temporada requieren una corrección identificada, no un cargo general.');
+        foreach ($p['items'] as $line) {
+            if (! empty($line['delivery_line_id'])) {
+                $season = DB::table('commercial_lines as l')->join('commercial_operations as o', 'o.id', '=', 'l.operation_id')->where('l.id', $line['delivery_line_id'])->value('o.season_id');
+                Data::assert($season === $op->season_id, 'La entrega pertenece a otra temporada.', 'SEASON_DELIVERY_MISMATCH');
+            }
+        }
+        if (! empty($p['related_id'])) {
+            $related = DB::table('commercial_operations')->where('account_id', $op->account_id)->where('id', $p['related_id'])->first();
+            Data::assert($related && $related->season_id === $op->season_id, 'La referencia pertenece a otra temporada.', 'SEASON_OPERATION_MISMATCH');
+        }
+    }
+
     private function proposalForConfirmation(object $op, User $actor, array $p): array
     {
         // Reviewers validate the immutable submitted proposal; membership report grants are not required for staff validation.
         $data = $p;
+        $this->seasonProposal($op, $p);
         Data::assert(($p['type'] ?? null) === $op->type && ($p['date'] ?? null) === $op->business_date, 'El reporte cambió.');
         if ($op->related_id) {
             $this->load($op->account_id, $op->related_id, $actor);
@@ -280,7 +346,7 @@ class OperationService
     {
         if ($op->type === 'delivery') {
             Data::assert(User::whereKey($a->principal_id)->where('status', 'active')->lockForUpdate()->first() !== null, 'La cuenta necesita un responsable principal activo.');
-            Data::assert($op->mode === $a->mode, 'La modalidad cambió. Crea un borrador con las condiciones vigentes.');
+            Data::assert($op->pos_checkout_id !== null || $op->mode === $a->mode, 'La modalidad cambió. Crea un borrador con las condiciones vigentes.');
             Data::assert(! empty($p['location_id']), 'Selecciona el almacén de origen.');
             app(InventoryAccess::class)->authorize($actor, 'inventory.dispatch');
             app(InventoryLocationService::class)->assertStorage(Data::get('inventory_locations', $p['location_id']));
@@ -301,20 +367,26 @@ class OperationService
             $milli = $line['quantity_milli'];
             $origin = null;
             if ($op->type !== 'delivery') {
-                $origin = DB::table('commercial_lines as l')->join('commercial_operations as o', 'o.id', '=', 'l.operation_id')->where('l.id', $line['delivery_line_id'])->where('o.account_id', $op->account_id)->where('o.type', 'delivery')->where('o.status', 'confirmed')->select('l.*', 'o.mode as delivery_mode', 'o.business_date as delivery_date')->lockForUpdate()->first();
+                $origin = DB::table('commercial_lines as l')->join('commercial_operations as o', 'o.id', '=', 'l.operation_id')->where('l.id', $line['delivery_line_id'])->where('o.account_id', $op->account_id)->where('o.type', 'delivery')->where('o.status', 'confirmed')->select('l.*', 'o.mode as delivery_mode', 'o.business_date as delivery_date', 'o.pos_checkout_id as original_checkout_id')->lockForUpdate()->first();
                 Data::assert($origin && $origin->product_id === $product->id && $origin->unit_price_cents === $line['unit_price_cents'], 'Entrega original inválida.');
                 Data::assert($op->business_date >= $origin->delivery_date, 'La operación no puede ser anterior a la entrega.');
                 $used = DB::table('commercial_lines as l')->join('commercial_operations as o', 'o.id', '=', 'l.operation_id')->where('l.delivery_line_id', $origin->id)->where('o.status', 'confirmed')->whereIn('o.type', ['sale', 'return'])->lockForUpdate()->get(['l.quantity_milli'])->sum('quantity_milli');
                 $inThisOperation = DB::table('commercial_lines')->where('operation_id', $op->id)->where('delivery_line_id', $origin->id)->lockForUpdate()->get(['quantity_milli'])->sum('quantity_milli');
                 Data::assert($used + $inThisOperation + $milli <= $origin->quantity_milli, 'Cantidad superior a la mercancía pendiente de esta entrega.');
-                $expectedAmount = Fixed::line($used + $inThisOperation + $milli, $origin->unit_price_cents) - Fixed::line($used + $inThisOperation, $origin->unit_price_cents);
+                $expectedAmount = $origin->discount_cents > 0 ? \App\Services\Cashier\PosDiscountService::proportion($origin->amount_cents, $used + $inThisOperation + $milli, $origin->quantity_milli) - \App\Services\Cashier\PosDiscountService::proportion($origin->amount_cents, $used + $inThisOperation, $origin->quantity_milli) : Fixed::line($used + $inThisOperation + $milli, $origin->unit_price_cents) - Fixed::line($used + $inThisOperation, $origin->unit_price_cents);
                 Data::assert($expectedAmount === $line['amount_cents'], 'La conciliación de centavos cambió; solicita revisión del borrador.');
             }
             $from = $op->type === 'delivery' ? $p['location_id'] : $a->location_id;
             $to = $op->type === 'sale' ? null : ($op->type === 'delivery' ? $a->location_id : $p['location_id']);
+            $pendingStock = 0;
+            $moveMilli = $milli;
             if ($op->type === 'delivery' && empty($line['inventory_movement_id'])) {
                 $stock = app(InventoryAvailabilityService::class)->stock($product, $from, demandProjection: []);
-                Data::assert($milli <= $stock['available_stock'] * 1000, 'Existencias disponibles insuficientes; se respetan reservas y protección.', 'INVENTORY_STOCK_INSUFFICIENT');
+                if ($milli > (int) round($stock['available_stock'] * 1000)) {
+                    Data::assert($op->pos_checkout_id && ($p['physical_stock_confirmed'] ?? false), 'Confirma existencia física para registrar el faltante administrativo; se respetan reservas y protección.', 'PHYSICAL_STOCK_CONFIRMATION_REQUIRED');
+                    $moveMilli = max(0, (int) round($stock['available_stock'] * 1000));
+                    $pendingStock = $milli - $moveMilli;
+                }
             }
             if ($line['inventory_movement_id'] ?? null) {
                 $move = Data::get('inventory_movements', $line['inventory_movement_id'], true);
@@ -324,14 +396,30 @@ class OperationService
                 $type = match ($op->type) {
                     'delivery' => 'stand_transfer', 'sale' => 'sale', 'return' => 'stand_return'
                 };
-                $movement = app(InventoryMovementService::class)->record($product->id, $milli / 1000, $from, $to, $type, $actor->id, $op->notes ?: 'Operación comercial #'.$op->id, 'commercial_'.$op->type, $op->id, $op->reference);
+                $movement = $moveMilli > 0 ? app(InventoryMovementService::class)->record($product->id, $moveMilli / 1000, $from, $to, $type, $actor->id, $op->notes ?: 'Operación comercial #'.$op->id, 'commercial_'.$op->type, $op->id, $op->reference) : null;
             }
-            Data::insert('commercial_lines', ['operation_id' => $op->id, 'delivery_line_id' => $origin?->id, 'product_id' => $product->id, 'product_name' => $product->display_name, 'unit' => $product->unit, 'quantity_milli' => $milli, 'unit_price_cents' => $line['unit_price_cents'], 'amount_cents' => $line['amount_cents'], 'consumer_amount_cents' => $line['consumer_amount_cents'], 'inventory_movement_id' => $movement]);
+            $lineId = Data::insert('commercial_lines', ['operation_id' => $op->id, 'delivery_line_id' => $origin?->id, 'product_id' => $product->id, 'product_name' => $product->display_name, 'unit' => $product->unit, 'quantity_milli' => $milli, 'unit_price_cents' => $line['unit_price_cents'], 'amount_cents' => $line['amount_cents'], 'discount_cents' => $op->type === 'delivery' ? ($line['discount_cents'] ?? 0) : 0, 'consumer_amount_cents' => $line['consumer_amount_cents'], 'inventory_movement_id' => $movement]);
+            if ($pendingStock > 0) {
+                $pendingId = Data::insert('commercial_stock_reconciliations', ['line_id' => $lineId, 'product_id' => $product->id, 'source_location_id' => $from, 'destination_location_id' => $to, 'quantity_milli' => $pendingStock]);
+                app(AuditService::class)->record($actor->id, 'pos_commercial_stock_pending', 'commercial_stock_reconciliation', $pendingId, ['operation_id' => $op->id, 'quantity_milli' => $pendingStock, 'physical_stock_confirmed' => true]);
+            }
             if ($op->type === 'delivery' && $op->mode === 'credit') {
-                $this->entry($op, 'delivery-'.$movement, $line['amount_cents'], $actor);
+                $this->entry($op, 'delivery-line-'.$lineId, $line['amount_cents'], $actor);
             }
             if ($op->type === 'sale' && $origin->delivery_mode === 'consignment') {
                 $this->entry($op, 'sale-'.$movement, $line['amount_cents'], $actor);
+            }
+            if ($op->type === 'return' && $origin->original_checkout_id) {
+                $header = Data::get('pos_checkouts', $origin->original_checkout_id);
+                $receipt = json_decode(\Illuminate\Support\Facades\Crypt::decryptString($header->receipt), true, flags: JSON_THROW_ON_ERROR);
+                if (($receipt['sale_mode'] ?? null) === 'mixed' && ($receipt['delivery_value_cents'] ?? 0) > 0) {
+                    $returned = (int) DB::table('commercial_lines as l')->join('commercial_operations as o', 'o.id', '=', 'l.operation_id')->where('o.type', 'return')->where(fn ($q) => $q->where('o.status', 'confirmed')->orWhere('o.id', $op->id))->whereIn('l.delivery_line_id', DB::table('commercial_lines')->where('operation_id', DB::table('commercial_operations')->where('pos_checkout_id', $header->id)->where('type', 'delivery')->value('id'))->select('id'))->sum('l.amount_cents');
+                    $basis = $receipt['totals_by_mode']['cash'] + $receipt['totals_by_mode']['credit'];
+                    $total = $receipt['delivery_value_cents'];
+                    $after = \App\Services\Cashier\PosDiscountService::proportion($basis, $returned, $total);
+                    $before = \App\Services\Cashier\PosDiscountService::proportion($basis, $returned - $line['amount_cents'], $total);
+                    $this->entry($op, 'pos-return-'.$lineId, -($after - $before), $actor);
+                }
             }
             if ($op->type === 'return' && $origin->delivery_mode === 'credit') {
                 app(CommercialAccess::class)->authorize($actor, $op->account_id, 'finance');
@@ -354,6 +442,7 @@ class OperationService
 
         return app(\App\Services\Inventory\InventoryTransaction::class)->run(function () use ($account, $payment, $actor, $data, $amount) {
             $op = $this->load($account, $payment, $actor, true);
+            Data::assert(! $op->season_id, 'El abono ya pertenece a la cuenta de temporada; no se reparte entre ventas.', 'SEASON_PAYMENT_ALREADY_POSTED');
             $this->openDate($account, $this->today());
             $existing = DB::table('commercial_applications')->where('created_by', $actor->id)->where('request_id', $data['request_id'])->lockForUpdate()->first();
             if ($existing) {
@@ -366,6 +455,7 @@ class OperationService
             Data::assert($used + $amount <= $op->amount_cents, 'La aplicación excede el pago disponible.');
             if ($data['charge_id'] ?? null) {
                 $charge = $this->load($account, $data['charge_id'], $actor, true);
+                Data::assert(! $charge->season_id, 'No se puede aplicar dinero del historial a otra cuenta de temporada.', 'SEASON_PAYMENT_MISMATCH');
                 $debit = (int) DB::table('commercial_ledger')->where('operation_id', $charge->id)->where('amount_cents', '>', 0)->lockForUpdate()->get(['amount_cents'])->sum('amount_cents');
                 $allocated = (int) DB::table('commercial_applications as a')->join('commercial_operations as p', 'p.id', '=', 'a.payment_id')->where('a.charge_id', $charge->id)->where('p.status', 'confirmed')->lockForUpdate()->get(['a.amount_cents'])->sum('amount_cents');
                 Data::assert($charge->status === 'confirmed' && $debit > 0 && $allocated + $amount <= $debit, 'El cargo no admite esta aplicación.');
@@ -390,16 +480,19 @@ class OperationService
                 return $this->present($previous);
             }
             Data::assert($op->type === 'payment' && $op->status === 'confirmed', 'No se puede revertir este pago.');
+            if ($op->season_id) {
+                Data::assert(DB::table('commercial_seasons')->where('id', $op->season_id)->whereNull('closed_at')->exists(), 'La temporada está cerrada.', 'SEASON_CLOSED');
+            }
             $this->openDate($account, $this->today());
-            $new = $this->create($account, $actor, ['request_id' => $data['request_id'], 'text' => 'Reversión: '.$data['reason']]);
+            $new = $this->create($account, $actor, ['request_id' => $data['request_id'], 'text' => 'Reversión: '.$data['reason'], 'season_id' => $op->season_id]);
             $reversal = Data::get('commercial_operations', $new['id']);
             Data::assert($reversal->status === 'draft', 'La solicitud ya fue utilizada.');
             $applied = (int) DB::table('commercial_applications')->where('payment_id', $payment)->lockForUpdate()->get(['amount_cents'])->sum('amount_cents');
-            $receipt = ['folio' => $new['folio'], 'type' => 'payment_reversal', 'amount_cents' => $op->amount_cents, 'reversed_applied_cents' => $applied, 'original_id' => $payment, 'reason' => $data['reason'], 'confirmed_by' => $actor->id, 'confirmed_at' => now()->toIso8601String()];
+            $receipt = ['folio' => $new['folio'], 'type' => 'payment_reversal', 'amount_cents' => $op->amount_cents, 'reversed_applied_cents' => $applied, 'season_id' => $op->season_id, 'original_id' => $payment, 'reason' => $data['reason'], 'confirmed_by' => $actor->id, 'confirmed_at' => now()->toIso8601String()];
             Data::update('commercial_operations', $reversal->id, ['type' => 'payment_reversal', 'status' => 'confirmed', 'related_id' => $payment, 'business_date' => $this->today(), 'amount_cents' => $op->amount_cents, 'notes' => $data['reason'], 'confirmed_by' => $actor->id, 'confirmed_at' => now(), 'receipt' => $receipt]);
             $reversal = Data::get('commercial_operations', $reversal->id);
-            if ($applied) {
-                $this->entry($reversal, 'reversal', $applied, $actor);
+            if ($applied || $op->season_id) {
+                $this->entry($reversal, 'reversal', $op->season_id ? $op->amount_cents : $applied, $actor);
             }
             Data::update('commercial_operations', $payment, ['status' => 'reverted']);
             Data::update('inventory_capture_drafts', $reversal->capture_id, ['status' => 'confirmed', 'receipt' => $receipt]);

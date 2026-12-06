@@ -32,6 +32,8 @@ class AccountService
             DB::table('commercial_members')->updateOrInsert(['account_id' => $key, 'user_id' => $data['principal_id']], ['can_report' => true, 'can_receive' => true, 'active' => true, 'created_at' => now(), 'updated_at' => now()]);
             app(AuditService::class)->record($actor->id, 'commercial_account_saved', 'commercial_account', $key, $data, (array) $old);
 
+            app(SeasonService::class)->ensureCurrent((int) $key, $actor);
+
             return (array) Data::get('commercial_accounts', $key);
         });
     }
