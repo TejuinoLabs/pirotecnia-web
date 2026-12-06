@@ -46,13 +46,13 @@ class ProductPresentationCatalog
         return ['product_id' => $root, 'name' => Product::findOrFail($root)->catalog_name ?: Product::findOrFail($root)->name, 'presentations' => DB::table('product_presentations as v')->leftJoin('products as s', 's.id', '=', 'v.inventory_product_id')->where('v.product_id', $root)->select('v.*', 's.unit', 's.tracks_inventory', 's.is_sellable', 's.requires_document_review', 's.inventory_pack_size', 's.open_unit_name', 's.image_url')->orderBy('v.id')->get()->map(fn ($row) => array_merge((array) $row, ['requires_document_review' => (bool) ($row->requires_document_review ?? true), 'is_active' => (bool) $row->is_active, 'tracks_inventory' => (bool) $row->tracks_inventory, 'is_sellable' => (bool) $row->is_sellable]))->all()];
     }
 
-    public function save(User $actor, int $root, array $input, ?int $id = null): array
+    public function save(User $actor, int $root, array $input, ?int $id = null, bool $posCapture = false): array
     {
-        app(InventoryAccess::class)->authorize($actor, 'products.manage');
+        abort_unless(app(InventoryAccess::class)->allows($actor, 'products.manage') || ($posCapture && $id === null && app(InventoryAccess::class)->allows($actor, 'sales.catalog.capture')), 403);
         InventoryData::assert(app(ProductCatalogGrouping::class)->ready(), 'Aplica la migración de consolidación.');
         $data = Validator::make($input, ['name' => ['required', 'string', 'max:255'], 'sku' => ['required', 'string', 'max:255', Rule::unique('product_presentations', 'sku')->ignore($id)], 'barcode' => ['nullable', 'string', 'max:255'], 'qr_code' => ['sometimes', 'nullable', 'string', 'max:255'], 'price' => ['nullable', 'numeric', 'min:0', 'max:999999999.99', 'decimal:0,2'], 'cost' => ['nullable', 'numeric', 'min:0', 'decimal:0,2'], 'unit' => ['required', 'string', 'max:100'], 'is_active' => ['required', 'boolean'], 'tracks_inventory' => ['sometimes', 'boolean'], 'requires_document_review' => ['sometimes', 'boolean'], 'inventory_pack_size' => ['sometimes', 'integer', 'min:1', 'max:1000000'], 'open_unit_name' => ['sometimes', 'string', 'max:100']])->validate();
 
-        return app(InventoryTransaction::class)->run(function () use ($actor, $root, $id, $data) {
+        return app(InventoryTransaction::class)->run(function () use ($actor, $root, $id, $data, $posCapture) {
             $parent = Product::whereKey($root)->lockForUpdate()->firstOrFail();
             InventoryData::assert(! $parent->catalog_parent_id, 'Edita las presentaciones desde el producto principal.');
             $old = $id ? DB::table('product_presentations')->where('product_id', $root)->where('id', $id)->lockForUpdate()->first() : null;
@@ -85,7 +85,8 @@ class ProductPresentationCatalog
             DB::table('product_csv_variants')->updateOrInsert(['product_id' => $stockId], ['presentation_id' => $pid, 'reference' => $data['sku'], 'handle' => $handle, 'base_name' => $parent->catalog_name ?: $parent->name, 'sold_by_weight' => $data['unit'] === 'kg', 'options' => json_encode([['name' => 'Presentación', 'value' => $data['name']]], JSON_THROW_ON_ERROR), 'barcode' => $data['barcode'] ?? null, 'position' => $pid, 'created_at' => now(), 'updated_at' => now()]);
             app(AuditService::class)->record($actor->id, $old ? 'presentation_updated' : 'presentation_created', 'product_presentation', $pid, $values, $old ? (array) $old : []);
 
-            return $this->rows($actor, $root);
+            if (! $posCapture) return $this->rows($actor, $root);
+            return ['product_id' => $root, 'presentations' => DB::table('product_presentations')->where('id', $pid)->get()->map(fn ($row) => (array) $row)->all()];
         });
     }
 
@@ -179,7 +180,7 @@ class ProductPresentationCatalog
         });
         $page->setCollection($rows);
 
-        return ['locations' => $locations, 'selected_location_id' => $location, 'products' => $page, 'categories' => DB::table('categories')->orderBy('name')->get(['id', 'name']), 'can_configure_products' => app(InventoryAccess::class)->allows($actor, 'products.manage'), 'can_request_stock' => app(InventoryAccess::class)->allows($actor, 'inventory.adjustments.request'), 'can_save_prices' => app(InventoryAccess::class)->allows($actor, 'products.manage'), 'can_override_prices' => app(InventoryAccess::class)->allows($actor, 'products.manage'), 'can_regularize_inventory' => (app(InventoryAccess::class)->allows($actor, 'inventory.adjust') && app(InventoryAccess::class)->allows($actor, 'inventory.view')) || app(InventoryAccess::class)->allows($actor, 'inventory.adjustments.request'), 'location_notice' => $locations->isEmpty() ? 'Asigna un punto de venta autorizado a este usuario.' : ($location === null ? 'Selecciona el punto de venta para comenzar.' : null), 'empty_reason' => 'No hay productos o presentaciones que coincidan con la búsqueda.'];
+        return ['locations' => $locations, 'selected_location_id' => $location, 'products' => $page, 'categories' => DB::table('categories')->orderBy('name')->get(['id', 'name']), 'can_configure_products' => app(InventoryAccess::class)->allows($actor, 'products.manage'), 'can_capture_products' => app(InventoryAccess::class)->allows($actor, 'products.manage') || app(InventoryAccess::class)->allows($actor, 'sales.catalog.capture'), 'capture_product_roles' => (app(InventoryAccess::class)->allows($actor, 'products.manage') || app(InventoryAccess::class)->allows($actor, 'sales.catalog.capture')) ? DB::table('product_roles')->orderBy('name')->get(['id', 'name']) : [], 'can_request_stock' => app(InventoryAccess::class)->allows($actor, 'inventory.adjustments.request'), 'can_save_prices' => app(InventoryAccess::class)->allows($actor, 'products.manage'), 'can_override_prices' => app(InventoryAccess::class)->allows($actor, 'products.manage') || app(InventoryAccess::class)->allows($actor, 'sales.price.override'), 'can_regularize_inventory' => (app(InventoryAccess::class)->allows($actor, 'inventory.adjust') && app(InventoryAccess::class)->allows($actor, 'inventory.view')) || app(InventoryAccess::class)->allows($actor, 'inventory.adjustments.request'), 'location_notice' => $locations->isEmpty() ? 'Asigna un punto de venta autorizado a este usuario.' : ($location === null ? 'Selecciona el punto de venta para comenzar.' : null), 'empty_reason' => 'No hay productos o presentaciones que coincidan con la búsqueda.'];
     }
 
     private function blockers(Product $p, ?int $location): array
