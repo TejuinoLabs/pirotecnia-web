@@ -73,6 +73,7 @@ class CommercialController extends Controller
     public function show(Request $r, int $account)
     {
         $f = $r->validate(['from' => ['nullable', 'date_format:Y-m-d'], 'to' => ['nullable', 'date_format:Y-m-d'], 'page' => ['nullable', 'integer', 'min:1'], 'type' => ['nullable', 'in:delivery,sale,payment,return,adjustment,receipt,incident,payment_reversal'], 'status' => ['nullable', 'in:draft,pending,confirmed,rejected,reverted,cancelled'], 'folio' => ['nullable', 'string', 'max:50'], 'season' => ['nullable', 'string', 'max:255']]);
+        app(\App\Services\Commercial\SeasonService::class)->ensureCurrent($account, $r->user());
         $statement = $this->statements->statement($account, $r->user(), $f);
         $q = DB::table('commercial_operations')->where('account_id', $account);
         foreach (['type', 'status'] as $field) {
@@ -86,7 +87,9 @@ class CommercialController extends Controller
             $q->where('id', (int) preg_replace('/\D/', '', $f['folio']));
         }
 
-        return response()->json(['data' => ['statement' => $statement, 'operations' => $q->latest('id')->paginate(15)->through(fn ($o) => $this->ops->present($o)),
+        return response()->json(['data' => ['current_year' => (int) now(config('mobile.event_timezone'))->format('Y'), 'statement' => $statement, 'operations' => $q->latest('id')->paginate(15)->through(fn ($o) => $this->ops->present($o)),
+            'stock_pending' => DB::table('commercial_stock_reconciliations as s')->join('commercial_lines as l', 'l.id', '=', 's.line_id')->join('commercial_operations as o', 'o.id', '=', 'l.operation_id')->where('o.account_id', $account)->where('s.status', 'pending')->select('s.*', 'l.product_name')->get()->map(fn ($p) => array_merge((array) $p, ['source_quantity' => (string) (DB::table('inventory_balances')->where('product_id', $p->product_id)->where('location_id', $p->source_location_id)->value('quantity') ?? 0), 'destination_quantity' => (string) (DB::table('inventory_balances')->where('product_id', $p->product_id)->where('location_id', $p->destination_location_id)->value('quantity') ?? 0)])),
+            'seasons' => DB::table('commercial_seasons')->where('account_id', $account)->latest('id')->get(),
             'members' => DB::table('commercial_members as m')->join('users as u', 'u.id', '=', 'm.user_id')->where('account_id', $account)->get(['m.*', 'u.name']),
             'cuts' => DB::table('commercial_cuts')->where('account_id', $account)->latest('id')->paginate(15),
             'permissions' => collect(['report', 'receive', 'deliver', 'prices', 'review', 'finance', 'manage'])->mapWithKeys(function ($p) use ($r, $account) {
@@ -179,6 +182,36 @@ class CommercialController extends Controller
         abort_unless(Storage::disk('local')->exists($file->path), 410);
 
         return Storage::disk('local')->response($file->path, 'comprobante-'.$file->id, ['Content-Type' => $file->mime, 'Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff']);
+    }
+
+    public function countStock(Request $r, int $account, int $pending)
+    {
+        $this->access->authorize($r->user(), $account, 'finance');
+        app(\App\Services\Inventory\InventoryAccess::class)->authorize($r->user(), 'inventory.adjust');
+        $data = $r->validate(['place' => ['required', 'in:source,destination'], 'quantity' => ['required', 'string', 'regex:/^\d{1,9}(?:\.\d{1,3})?$/D'], 'expected_quantity' => ['required', 'string', 'regex:/^\d{1,9}(?:\.\d{1,3})?$/D'], 'notes' => ['required', 'string', 'min:5', 'max:2000']]);
+
+        return app(\App\Services\Inventory\InventoryTransaction::class)->run(function () use ($r, $account, $pending, $data) {
+            $row = DB::table('commercial_stock_reconciliations as s')->join('commercial_lines as l', 'l.id', '=', 's.line_id')->join('commercial_operations as o', 'o.id', '=', 'l.operation_id')->where('o.account_id', $account)->where('s.id', $pending)->lockForUpdate()->select('s.*')->first();
+            abort_unless($row, 404);
+            $location = $data['place'] === 'source' ? $row->source_location_id : $row->destination_location_id;
+
+            return ['data' => app(\App\Services\Inventory\InventoryMovementService::class)->count(['product_id' => $row->product_id, 'location_id' => $location, 'quantity' => $data['quantity'], 'expected_quantity' => $data['expected_quantity'], 'purpose' => 'correction', 'notes' => $data['notes']], $r->user()->id, $data['place'] === 'destination')];
+        });
+    }
+
+    public function closeSeason(Request $r, int $account, int $season)
+    {
+        return ['data' => app(\App\Services\Commercial\SeasonService::class)->close($account, $season, $r->user())];
+    }
+
+    public function createSeason(Request $r, int $account)
+    {
+        return response()->json(['data' => app(\App\Services\Commercial\SeasonService::class)->create($account, $r->user(), $r->all())], 201);
+    }
+
+    public function seasonStatement(Request $r, int $account, int $season)
+    {
+        return response()->json(['data' => app(\App\Services\Commercial\SeasonService::class)->statement($account, $season, $r->user())]);
     }
 
     public function cut(Request $r, int $account)

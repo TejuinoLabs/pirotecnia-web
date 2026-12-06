@@ -9,9 +9,17 @@ return function (string $auth, string $prefix = '') {
     Route::middleware($auth)->prefix($prefix)->group(function () {
         Route::post('events/{event}/departure-passes', [\App\Http\Controllers\API\DeparturePassController::class, 'issue'])->whereNumber('event');
         Route::post('events/{event}/departure-passes/{pass}/revoke', [\App\Http\Controllers\API\DeparturePassController::class, 'revoke'])->whereNumber(['event', 'pass']);
+        Route::get('sales/checkouts', [\App\Http\Controllers\API\SaleController::class, 'checkouts']);
+        Route::get('sales/checkouts/{uuid}/receipt.pdf', [\App\Http\Controllers\API\SaleController::class, 'checkoutPdf'])->whereUuid('uuid');
+        Route::put('sales/{id}/customer', [\App\Http\Controllers\API\SaleController::class, 'customer'])->whereNumber('id');
+        Route::get('sales/{id}/receipt.pdf', [\App\Http\Controllers\API\SaleController::class, 'pdf'])->whereNumber('id');
         foreach ([['get', 'sales', 'index'], ['post', 'sales', 'store'], ['get', 'sales/{id}', 'show'], ['put', 'sales/{id}', 'update'], ['delete', 'sales/{id}', 'destroy']] as [$method, $uri, $action]) {
             Route::$method($uri, [\App\Http\Controllers\API\SaleController::class, $action]);
         }
+        $matrix = \App\Http\Controllers\API\PresentationPriceMatrixController::class;
+        Route::get('products/price-matrix', [$matrix, 'index']);
+        Route::put('products/price-matrix', [$matrix, 'save']);
+        Route::post('products/price-matrix/preview', [$matrix, 'preview']);
         $search = \App\Http\Controllers\API\ProductSearchController::class;
         Route::get('products/search/options', [$search, 'options']);
         Route::get('products/search/families', [$search, 'families']);
@@ -24,21 +32,21 @@ return function (string $auth, string $prefix = '') {
         Route::post('products/search/import', [$search, 'import'])->middleware('throttle:20,1');
         Route::get('products/{product}/search-terms', [$search, 'terms'])->whereNumber('product');
         Route::put('products/{product}/search-terms', [$search, 'saveTerms'])->whereNumber('product');
-        $presentations=\App\Http\Controllers\API\ProductPresentationController::class;
-        Route::get('products/catalog',[$presentations,'index']);
-        Route::post('products/catalog',[$presentations,'save']);
-        Route::get('products/catalog/{product}',[$presentations,'show'])->whereNumber('product');
-        Route::put('products/catalog/{product}',[$presentations,'save'])->whereNumber('product');
-        Route::get('products/{product}/presentations',[$presentations,'presentations'])->whereNumber('product');
-        Route::post('products/{product}/presentations',[$presentations,'savePresentation'])->whereNumber('product');
-        Route::put('products/{product}/presentations/{presentation}',[$presentations,'savePresentation'])->whereNumber(['product','presentation']);
-        Route::get('products/{product}/presentations/{presentation}/history',[$presentations,'history'])->whereNumber(['product','presentation']);
-        $csv=\App\Http\Controllers\API\ProductCsvController::class;
-        Route::get('products/csv/options',[$csv,'options']);
-        Route::get('products/csv/export',[$csv,'export']);
-        Route::post('products/csv/preview',[$csv,'preview'])->middleware('throttle:20,1');
-        Route::get('products/csv/imports/{import}',[$csv,'show'])->whereUuid('import');
-        Route::post('products/csv/imports/{import}/confirm',[$csv,'confirm'])->whereUuid('import')->middleware('throttle:20,1');
+        $presentations = \App\Http\Controllers\API\ProductPresentationController::class;
+        Route::get('products/catalog', [$presentations, 'index']);
+        Route::post('products/catalog', [$presentations, 'save']);
+        Route::get('products/catalog/{product}', [$presentations, 'show'])->whereNumber('product');
+        Route::put('products/catalog/{product}', [$presentations, 'save'])->whereNumber('product');
+        Route::get('products/{product}/presentations', [$presentations, 'presentations'])->whereNumber('product');
+        Route::post('products/{product}/presentations', [$presentations, 'savePresentation'])->whereNumber('product');
+        Route::put('products/{product}/presentations/{presentation}', [$presentations, 'savePresentation'])->whereNumber(['product', 'presentation']);
+        Route::get('products/{product}/presentations/{presentation}/history', [$presentations, 'history'])->whereNumber(['product', 'presentation']);
+        $csv = \App\Http\Controllers\API\ProductCsvController::class;
+        Route::get('products/csv/options', [$csv, 'options']);
+        Route::get('products/csv/export', [$csv, 'export']);
+        Route::post('products/csv/preview', [$csv, 'preview'])->middleware('throttle:20,1');
+        Route::get('products/csv/imports/{import}', [$csv, 'show'])->whereUuid('import');
+        Route::post('products/csv/imports/{import}/confirm', [$csv, 'confirm'])->whereUuid('import')->middleware('throttle:20,1');
         $ops = \App\Http\Controllers\API\InventoryOperationsController::class;
         foreach ([
             ['get', 'inventory/options', 'options'], ['get', 'inventory/events', 'events'], ['get', 'inventory/overview', 'overview'], ['get', 'inventory/needs', 'needs'], ['get', 'inventory/needs/export', 'exportNeeds'], ['get', 'inventory/movements/export', 'exportLedger'], ['get', 'inventory/health', 'health'],

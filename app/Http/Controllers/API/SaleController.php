@@ -39,9 +39,44 @@ class SaleController extends Controller
     public function update(Request $request, int $id)
     {
         app(InventoryAccess::class)->authorize($request->user(), 'sales.manage');
-        $data = app(SaleService::class)->validate($request->all());
+        $data = app(SaleService::class)->validate($request->all(), DB::table('cashier_receipts')->where('sale_id', $id)->exists());
 
         return app(IdempotencyService::class)->run($request->user()->id, $request->header('Idempotency-Key'), 'sale:'.$id.':update', $data, fn () => app(SaleService::class)->save($data, $request->user()->id, $id));
+    }
+
+    public function checkouts(Request $r)
+    {
+        app(InventoryAccess::class)->authorize($r->user(), 'sales.view');
+        $accounts = app(\App\Services\Commercial\CommercialAccess::class)->accounts($r->user())->select('id');
+        $rows = DB::table('pos_checkouts as p')->join('pos_drafts as d', 'd.id', '=', 'p.draft_id')->whereIn('d.season_id', DB::table('commercial_seasons')->whereIn('account_id', $accounts)->select('id'))->orderByDesc('p.id')->paginate(15, ['p.uuid', 'p.receipt', 'p.created_at'])->through(function ($row) {
+            $receipt = json_decode(\Illuminate\Support\Facades\Crypt::decryptString($row->receipt), true, flags: JSON_THROW_ON_ERROR);
+
+            return ['uuid' => $row->uuid, 'created_at' => $row->created_at, 'folio' => $receipt['folio'], 'customer_name' => $receipt['customer']['name'], 'amount_cents' => $receipt['amount_cents'], 'totals_by_mode' => $receipt['totals_by_mode']];
+        });
+
+        return ['data' => $rows];
+    }
+
+    public function checkoutPdf(Request $r, string $uuid)
+    {
+        $data = app(\App\Services\Cashier\PosCheckoutService::class)->show($r->user(), $uuid, true);
+
+        return \Barryvdh\DomPDF\Facade\Pdf::loadView('pdf.pos-checkout', $data)->setPaper('a4')->setOptions(['isRemoteEnabled' => false, 'isPhpEnabled' => false])->download('Operacion-'.$data['receipt']['folio'].'.pdf')->withHeaders(['Cache-Control' => 'private, no-store']);
+    }
+
+    public function customer(Request $request, int $id)
+    {
+        app(InventoryAccess::class)->authorize($request->user(), 'sales.manage');
+        $data = $request->validate(['client_name' => ['required', 'string', 'max:255'], 'client_address' => ['nullable', 'string', 'max:255'], 'client_phone' => ['nullable', 'string', 'max:100'], 'client_email' => ['nullable', 'email', 'max:255'], 'client_permit' => ['nullable', 'string', 'max:100']]);
+
+        return app(\App\Services\Cashier\CashierCustomerService::class)->update($request->user(), $id, $data);
+    }
+
+    public function pdf(Request $request, int $id)
+    {
+        app(InventoryAccess::class)->authorize($request->user(), 'sales.view');
+
+        return app(\App\Services\Cashier\CashierReceiptPdf::class)->download($request->user(), $id, true);
     }
 
     public function destroy(Request $request, int $id)

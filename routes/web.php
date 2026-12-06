@@ -86,6 +86,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/settings/setup', [\App\Http\Controllers\Panel\SetupWizardController::class, 'store'])->name('settings.setup.store');
     Route::get('/settings/menu', [MenuController::class, 'index'])->name('settings.menu.index');
     Route::get('/settings/packages', [PackageController::class, 'index'])->name('settings.packages.index');
+    Route::get('/settings/product-price-matrix', [\App\Http\Controllers\API\PresentationPriceMatrixController::class, 'page'])->name('settings.products.price-matrix');
     Route::get('/settings/products', [\App\Http\Controllers\Panel\InventorySettingsController::class, 'index'])->defaults('section', 'products')->name('settings.products.index');
     Route::get('/settings/equipments', [equipmentController::class, 'index'])->name('settings.equipments.index');
     Route::get('/settings/client-types', [ClientTypeController::class, 'index'])->name('settings.client-types.index');
@@ -242,6 +243,7 @@ $registerCaptureRoutes = require __DIR__.'/intelligent_inventory.php';
 $registerCaptureRoutes('auth', 'inventory/operations');
 Route::get('/inventory/intelligent', function () {
     app(\App\Services\IntelligentInventory\CaptureService::class)->access(auth()->user());
+
     return view('panel.inventory.intelligent');
 })->middleware('auth')->name('inventory.intelligent');
 
@@ -249,10 +251,21 @@ $registerCommercialRoutes = require __DIR__.'/commercial.php';
 $registerCommercialRoutes('auth', 'inventory/operations');
 Route::get('/commercial', fn () => view('panel.commercial.index'))->middleware('auth')->name('commercial.index');
 
-foreach (['authorization','adjustment_requests','cashier'] as $file) { $register = require __DIR__.'/'. $file.'.php'; $register('auth', 'inventory/operations'); }
-Route::middleware('auth')->group(function(){
- Route::get('/authorization',function(){abort_unless(\Illuminate\Support\Facades\Gate::allows('users.view')||\Illuminate\Support\Facades\Gate::allows('roles.view'),403);return view('panel.authorization.index');});
- Route::get('/workspace',fn()=>view('panel.authorization.workspace'));
- Route::get('/cashier',[\App\Http\Controllers\API\CashierController::class,'page']);
- Route::get('/inventory/adjustment-requests',function(){abort_unless(\Illuminate\Support\Facades\Gate::allows('inventory.adjustments.request')||\Illuminate\Support\Facades\Gate::allows('inventory.adjustments.approve'),403);return view('panel.inventory.adjustment-requests');});
+foreach (['authorization', 'adjustment_requests', 'cashier'] as $file) {
+    $register = require __DIR__.'/'.$file.'.php';
+    $register('auth', 'inventory/operations');
+}
+Route::middleware('auth')->group(function () {
+    Route::get('/authorization', function () {
+        abort_unless(\Illuminate\Support\Facades\Gate::allows('users.view') || \Illuminate\Support\Facades\Gate::allows('roles.view'), 403);
+
+        return view('panel.authorization.index');
+    });
+    Route::get('/workspace', fn () => view('panel.authorization.workspace'));
+    Route::get('/cashier', [\App\Http\Controllers\API\CashierController::class, 'page']);
+    Route::get('/inventory/adjustment-requests', function () {
+        abort_unless(\Illuminate\Support\Facades\Gate::allows('inventory.adjustments.request') || \Illuminate\Support\Facades\Gate::allows('inventory.adjustments.approve'), 403);
+
+        return view('panel.inventory.adjustment-requests');
+    });
 });

@@ -12,6 +12,10 @@ return function (string $auth, string $prefix = '') {
         Route::put('/{account}', [C::class, 'saveAccount'])->whereNumber('account');
         Route::post('/{account}/members', [C::class, 'member'])->whereNumber('account');
         Route::get('/{account}/catalog', [C::class, 'catalog'])->whereNumber('account');
+        Route::post('/{account}/seasons', [C::class, 'createSeason'])->whereNumber('account');
+        Route::post('/{account}/seasons/{season}/close', [C::class, 'closeSeason'])->whereNumber(['account', 'season']);
+        Route::get('/{account}/seasons/{season}', [C::class, 'seasonStatement'])->whereNumber(['account', 'season']);
+        Route::post('/{account}/stock-reconciliation/{pending}/count', [C::class, 'countStock'])->whereNumber(['account', 'pending']);
         Route::post('/{account}/cuts', [C::class, 'cut'])->whereNumber('account');
         Route::get('/{account}/evidence/{evidence}', [C::class, 'evidence'])->whereNumber(['account', 'evidence']);
         Route::post('/{account}/operations', [C::class, 'create'])->whereNumber('account');
