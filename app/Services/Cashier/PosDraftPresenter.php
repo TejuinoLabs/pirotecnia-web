@@ -1,0 +1,135 @@
+<?php
+
+namespace App\Services\Cashier;
+
+use App\Models\Product;
+use App\Models\User;
+use App\Services\Commercial\Fixed;
+use App\Services\Inventory\InventoryAccess;
+use App\Services\Inventory\InventoryAvailabilityService;
+use App\Services\Inventory\InventoryException;
+use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\DB;
+
+/** Draft values are quotes, never authority to change catalog, stock or money. */
+class PosDraftPresenter
+{
+    public function present(User $actor, object $draft): array
+    {
+        app(InventoryAccess::class)->authorize($actor, 'sales.record_own');
+        app(InventoryAccess::class)->authorize($actor, 'prices.view');
+        abort_unless((int) $draft->owner_id === $actor->id, 404);
+        $allowed = $draft->location_id && app(CashierService::class)->locations($actor)->where('id', $draft->location_id)->exists();
+        abort_if($draft->location_id !== null && ! $allowed, 404, 'El punto de venta ya no está autorizado.');
+        $lines = DB::table('pos_draft_items')->where('draft_id', $draft->id)->orderBy('position')->orderBy('id')->get();
+        $products = Product::whereIn('id', $lines->pluck('product_id')->filter())->get()->keyBy('id');
+        $availability = app(InventoryAvailabilityService::class);
+        $context = $allowed ? $availability->context((int) $draft->location_id, null, null, $products->keys(), false) : null;
+        $loose = $allowed ? DB::table('pos_open_stock')->where('location_id', $draft->location_id)->whereIn('product_id', $products->keys())->pluck('quantity', 'product_id') : collect();
+        $blockers = $allowed ? [] : ['Selecciona un punto de venta autorizado.'];
+        if ($draft->client_type_id === null && DB::table('client_types')->exists()) {
+            $blockers[] = 'Selecciona explícitamente el tipo de cliente para esta venta.';
+        }
+        $commercial = $draft->sale_mode !== 'cash';
+        if ($commercial) {
+            if (! $draft->season_id) {
+                $blockers[] = 'Selecciona al responsable de esta operación.';
+            } else {
+                $season = DB::table('commercial_seasons')->where('id', $draft->season_id)->first();
+                if (! $season || $season->closed_at) {
+                    $blockers[] = 'La temporada no está disponible o está cerrada.';
+                } elseif ((int) $season->year !== (int) now(config('mobile.event_timezone'))->format('Y')) {
+                    $blockers[] = 'La venta necesita la temporada actual. Guarda el borrador para actualizarla.';
+                } else {
+                    if ($draft->sale_date && ($draft->sale_date < $season->from_date || $draft->sale_date > $season->to_date)) {
+                        $blockers[] = 'La fecha de la venta debe corresponder a la temporada actual.';
+                    }
+                    app(\App\Services\Commercial\CommercialAccess::class)->account($actor, $season->account_id);
+                }
+            }
+        }
+        if ($draft->customer_id) {
+            $customer = DB::table('clients')->where('id', $draft->customer_id)->where('active', true)->first();
+            if (! $customer || (int) $customer->client_type_id !== (int) $draft->client_type_id) {
+                $blockers[] = 'El cliente o su tipo cambió. Revisa la selección.';
+            }
+        }
+        $items = [];
+        $total = 0;
+        foreach ($lines as $line) {
+            $product = $products[$line->product_id] ?? null;
+            $offer = null;
+            $issues = [];
+            if (! $product || ! $product->active || ! $product->is_sellable || $product->tracks_individual_assets) {
+                $issues[] = 'Resuelve la identidad o disponibilidad del artículo '.$line->captured_name.'.';
+            } else {
+                try {
+                    $offer = app(PosPriceService::class)->offer($product, $line->presentation_id ? (int) $line->presentation_id : null, $line->price_tier, $draft->client_type_id ? (int) $draft->client_type_id : null);
+                } catch (InventoryException $error) {
+                    $issues[] = $error->getMessage();
+                }
+            }
+            $identityIssues = $issues;
+            $price = $line->unit_price === null ? null : Fixed::money(Fixed::parse((string) $line->unit_price));
+            $catalog = $offer ? Fixed::money(Fixed::parse($offer['unit_price'])) : null;
+            $reference = $line->reference_price === null ? null : Fixed::money(Fixed::parse((string) $line->reference_price));
+            if ($price === null || Fixed::parse($price) <= 0 || $line->price_state === 'pending') {
+                $issues[] = 'Asigna un precio positivo a '.$line->captured_name.'.';
+            } elseif ($catalog !== null) {
+                if ($line->price_state === 'registered' && $price !== $catalog) {
+                    $issues[] = 'El precio de '.$line->captured_name.' cambió; revisa la partida.';
+                } elseif ($line->price_state !== 'registered' && $reference !== $catalog) {
+                    $issues[] = 'Cambió el precio de referencia de '.$line->captured_name.'; revisa la partida.';
+                } elseif ($line->price_state !== 'registered' && Fixed::parse($catalog) > 0 && ! app(InventoryAccess::class)->allows($actor, 'products.manage') && ! app(InventoryAccess::class)->allows($actor, 'sales.price.override')) {
+                    $issues[] = 'No tienes permiso para modificar este precio configurado.';
+                }
+            }
+            $stock = $product && $allowed ? $availability->stock($product, (int) $draft->location_id, demandProjection: [], context: $context) : null;
+            $units = $product && $product->tracks_inventory && $allowed ? round(max(0, (float) ($stock['available_stock'] ?? 0)) * max(1, (int) $product->inventory_pack_size) + (float) ($loose[$product->id] ?? 0), 3) : null;
+            $option = $offer ? array_merge($offer, ['product_id' => (int) $product->id, 'price_tier' => $line->price_tier,
+                'key' => $line->presentation_id ? 'presentation:'.$line->presentation_id.':'.$line->price_tier : $line->price_tier,
+                'tracks_inventory' => (bool) $product->tracks_inventory, 'available_units' => $units,
+                'physical_stock' => $stock['physical_stock'] ?? null, 'can_sell' => ! $identityIssues, 'sale_blockers' => $identityIssues]) : null;
+            $item = (array) $line;
+            $item['quantity'] = Fixed::quantity(Fixed::parse((string) $line->quantity, 3));
+            $item['unit_price'] = $price;
+            $item['catalog_price'] = $catalog;
+            $item['reference_price'] = $reference;
+            $item['blockers'] = $issues;
+            $item['product'] = ['id' => $line->product_id, 'product_id' => $line->product_id,
+                'name' => $product?->display_name ?? $line->captured_name, 'unit' => $product?->unit,
+                'price_options' => $option ? [$option] : [], 'can_sell' => ! $identityIssues, 'sale_blockers' => $identityIssues];
+            if ($price !== null) {
+                $total += Fixed::line(Fixed::parse($item['quantity'], 3), Fixed::parse($price));
+            }
+            $items[] = $item;
+            array_push($blockers, ...$issues);
+        }
+        $discounts = \App\Services\Inventory\InventoryData::json($draft->discounts);
+        $discountSummary = app(PosDiscountService::class)->calculate($actor, $items, $discounts);
+        $amounts = \App\Services\Inventory\InventoryData::json($draft->mode_amounts);
+        $allocations = ['cash' => 0, 'credit' => 0, 'consignment' => 0];
+        if ($draft->sale_mode === 'mixed') {
+            foreach ($allocations as $mode => $_) {
+                $allocations[$mode] = Fixed::parse($amounts[$mode] ?? '0.00');
+            }
+            if (array_sum($allocations) !== $discountSummary['total_cents']) {
+                $blockers[] = 'La distribución por importes debe sumar el total neto de la venta.';
+            }
+        } else {
+            $allocations[$draft->sale_mode] = $discountSummary['total_cents'];
+        }
+        if (! $items) {
+            $blockers[] = 'Agrega al menos un artículo.';
+        }
+
+        return ['uuid' => $draft->uuid, 'revision' => (int) $draft->revision, 'status' => $draft->status,
+            'commercial_account_id' => $draft->season_id ? DB::table('commercial_seasons')->where('id', $draft->season_id)->value('account_id') : null,
+            'client_type_id' => $draft->client_type_id, 'customer_id' => $draft->customer_id, 'season_id' => $draft->season_id, 'checkout_uuid' => $draft->status === 'confirmed' && DB::table('pos_checkouts')->where('draft_id', $draft->id)->exists() ? $draft->uuid : null, 'location_id' => $allowed ? (int) $draft->location_id : null, 'sale_date' => $draft->sale_date,
+            'client_name' => $draft->client_name, 'client_address' => $draft->client_address,
+            'client_phone' => $draft->client_phone, 'client_permit' => $draft->client_permit,
+            'sale_mode' => $draft->sale_mode, 'mode_amounts' => $amounts ?: (object) [], 'allocations' => $allocations, 'discounts' => $discounts ?: (object) [], 'discount_summary' => $discountSummary, 'items' => $items, 'totals' => ['known_total_cents' => $discountSummary['total_cents']], 'blockers' => array_values(array_unique($blockers)),
+            'can_confirm' => ! $blockers && in_array($draft->status, PosDraftService::EDITABLE, true),
+            'sale_id' => $draft->sale_id, 'confirmation' => $draft->payment_request ? json_decode(Crypt::decryptString($draft->payment_request), true, flags: JSON_THROW_ON_ERROR) : null];
+    }
+}
