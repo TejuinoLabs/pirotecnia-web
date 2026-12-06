@@ -158,7 +158,7 @@ class AuthorizationTest extends TestCase
         $u = $this->user('cashier');
         $other = $this->user('cashier');
         DB::table('authorization_scopes')->insert(['user_id' => $u->id, 'kind' => 'sale_location', 'resource_id' => $l]);
-        $body = ['request_id' => (string) Str::uuid(), 'date' => now(config('mobile.event_timezone'))->toDateString(), 'client_name' => 'Cliente real', 'warehouse_location_id' => $l, 'method' => 'cash', 'items' => [['product_id' => $p, 'quantity' => '2']]];
+        $body = ['request_id' => (string) Str::uuid(), 'date' => now(config('mobile.event_timezone'))->toDateString(), 'client_name' => 'Cliente real', 'warehouse_location_id' => $l, 'method' => 'cash', 'physical_stock_confirmed' => true, 'items' => [['product_id' => $p, 'quantity' => '2']]];
         $this->actingAs($u, 'api');
         $catalog = $this->getJson('/api/cashier/context')->assertOk()->assertJsonPath('data.products.data.0.id', $p)->assertJsonPath('data.products.data.0.image_url', null)->assertJsonPath('data.products.data.0.unit_price', '25.50')->json('data.products.data.0');
         $this->assertArrayHasKey('variant', $catalog);
@@ -345,7 +345,7 @@ class AuthorizationTest extends TestCase
         $this->getJson('/api/cashier/context')->assertOk()->assertJsonPath('data.products.data.0.id', $toy->id)->assertJsonPath('data.products.data.0.can_sell', true)->assertJsonPath('data.products.data.1.id', $id)->assertJsonPath('data.products.data.1.can_sell', true)->assertJsonPath('data.products.data.1.physical_stock', 100);
         $event = $this->getJson('/api/cashier/context?group=event')->assertOk()->assertJsonCount(1, 'data.products.data')->json('data.products.data.0');
         $this->assertSame([], $event['sale_blockers']);
-        $body = ['request_id' => (string) Str::uuid(), 'date' => now()->toDateString(), 'client_name' => 'Cliente', 'warehouse_location_id' => $location, 'method' => 'cash', 'items' => [['product_id' => $id, 'quantity' => '1']]];
+        $body = ['request_id' => (string) Str::uuid(), 'date' => now()->toDateString(), 'client_name' => 'Cliente', 'warehouse_location_id' => $location, 'method' => 'cash', 'physical_stock_confirmed' => true, 'items' => [['product_id' => $id, 'quantity' => '1']]];
         $this->postJson('/api/cashier/sales', $body)->assertCreated();
         $this->assertDatabaseHas('products', ['id' => $id, 'requires_document_review' => true]);
         Product::whereKey($id)->update(['is_sellable' => false]);
@@ -390,7 +390,7 @@ class AuthorizationTest extends TestCase
         }
         $cashier = $this->user('cashier');
         DB::table('authorization_scopes')->insert(['user_id' => $cashier->id, 'kind' => 'sale_location', 'resource_id' => $location]);
-        $body = ['request_id' => (string) Str::uuid(), 'date' => now()->toDateString(), 'client_name' => 'Cliente', 'warehouse_location_id' => $location, 'method' => 'cash', 'items' => [['product_id' => $product->id, 'quantity' => (string) $quantity]]];
+        $body = ['request_id' => (string) Str::uuid(), 'date' => now()->toDateString(), 'client_name' => 'Cliente', 'warehouse_location_id' => $location, 'method' => 'cash', 'physical_stock_confirmed' => true, 'items' => [['product_id' => $product->id, 'quantity' => (string) $quantity]]];
         $this->actingAs($cashier, 'api');
 
         return [$product, $location, $cashier, $body];

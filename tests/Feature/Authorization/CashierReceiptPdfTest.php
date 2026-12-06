@@ -38,7 +38,7 @@ class CashierReceiptPdfTest extends TestCase
 
     private function sale(array $extra = []): array
     {
-        return $this->postJson('/api/cashier/sales', array_replace(['request_id' => (string) Str::uuid(), 'date' => now()->toDateString(), 'client_name' => 'Cliente de prueba', 'warehouse_location_id' => $this->location, 'method' => 'cash', 'items' => [['product_id' => $this->product, 'quantity' => '2']]], $extra))->assertCreated()->json('data');
+        return $this->postJson('/api/cashier/sales', array_replace(['request_id' => (string) Str::uuid(), 'date' => now()->toDateString(), 'client_name' => 'Cliente de prueba', 'warehouse_location_id' => $this->location, 'method' => 'cash', 'physical_stock_confirmed' => true, 'items' => [['product_id' => $this->product, 'quantity' => '2']]], $extra))->assertCreated()->json('data');
     }
 
     public function test_pdf_matches_template_and_preserves_confirmed_prices_and_customer_snapshot(): void
@@ -112,7 +112,7 @@ class CashierReceiptPdfTest extends TestCase
     public function test_invalid_weights_do_not_create_sales_or_receipts(): void
     {
         foreach (['-1', '1.1234', 'NaN'] as $weight) {
-            $this->postJson('/api/cashier/sales', ['request_id' => (string) Str::uuid(), 'date' => now()->toDateString(), 'client_name' => 'Cliente', 'warehouse_location_id' => $this->location, 'method' => 'cash', 'items' => [['product_id' => $this->product, 'quantity' => '2', 'unit_weight_kg' => $weight]]])->assertUnprocessable();
+            $this->postJson('/api/cashier/sales', ['request_id' => (string) Str::uuid(), 'date' => now()->toDateString(), 'client_name' => 'Cliente', 'warehouse_location_id' => $this->location, 'method' => 'cash', 'physical_stock_confirmed' => true, 'items' => [['product_id' => $this->product, 'quantity' => '2', 'unit_weight_kg' => $weight]]])->assertUnprocessable();
         }
         $this->assertDatabaseCount('sales', 0);
         $this->assertDatabaseCount('cashier_receipts', 0);

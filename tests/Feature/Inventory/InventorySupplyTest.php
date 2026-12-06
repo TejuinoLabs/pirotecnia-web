@@ -445,7 +445,7 @@ class InventorySupplyTest extends TestCase
         $u->roles()->attach(DB::table('roles')->where('name', 'warehouse_manager')->value('id'));
         DB::table('authorization_scopes')->insert(['user_id' => $u->id, 'kind' => 'sale_location', 'resource_id' => $this->warehouse]);
         $this->actingAs($u, 'api')->getJson('/api/cashier/context?location_id='.$this->warehouse)->assertOk()->assertJsonPath('data.products.data.0.available_stock', 2);
-        $body = ['request_id' => (string) Str::uuid(), 'date' => now()->toDateString(), 'client_name' => 'Cliente de contado', 'method' => 'cash', 'warehouse_location_id' => $this->warehouse, 'items' => [['product_id' => $this->product->id, 'quantity' => '2']]];
+        $body = ['request_id' => (string) Str::uuid(), 'date' => now()->toDateString(), 'client_name' => 'Cliente de contado', 'method' => 'cash', 'physical_stock_confirmed' => true, 'warehouse_location_id' => $this->warehouse, 'items' => [['product_id' => $this->product->id, 'quantity' => '2']]];
         $this->postJson('/api/cashier/sales', $body)->assertCreated();
         $this->assertDatabaseHas('inventory_balances', ['product_id' => $this->product->id, 'location_id' => $this->warehouse, 'quantity' => 8]);
         $this->getJson('/api/cashier/context?location_id='.$this->warehouse)->assertOk()->assertJsonPath('data.products.data.0.available_stock', 0)->assertJsonPath('data.products.data.0.can_sell', true);

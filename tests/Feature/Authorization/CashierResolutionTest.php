@@ -49,7 +49,7 @@ class CashierResolutionTest extends TestCase
 
     private function sale(Product $p, array $line = []): array
     {
-        return ['request_id' => (string) Str::uuid(), 'date' => now()->toDateString(), 'client_name' => 'Cliente', 'warehouse_location_id' => $this->location, 'method' => 'cash', 'items' => [array_replace(['product_id' => $p->id, 'quantity' => '5'], $line)]];
+        return ['request_id' => (string) Str::uuid(), 'date' => now()->toDateString(), 'client_name' => 'Cliente', 'warehouse_location_id' => $this->location, 'method' => 'cash', 'physical_stock_confirmed' => true, 'items' => [array_replace(['product_id' => $p->id, 'quantity' => '5'], $line)]];
     }
 
     private function price(Product $p, array $extra = []): array
@@ -218,15 +218,16 @@ class CashierResolutionTest extends TestCase
         $this->assertEquals(10, $this->priced->fresh()->sale_price);
     }
 
-    public function test_cashier_cannot_save_or_override_catalog_prices_or_request_adjustments(): void
+    public function test_cashier_can_override_only_sale_but_cannot_save_catalog_prices_or_request_adjustments(): void
     {
         $cashier = User::factory()->create(['role_id' => Role::where('name', 'cashier')->value('id'), 'phone' => '3120000001']);
         DB::table('authorization_scopes')->insert(['user_id' => $cashier->id, 'kind' => 'sale_location', 'resource_id' => $this->location]);
         $this->actingAs($cashier, 'api');
         $this->postJson('/api/cashier/prices', $this->price($this->missing))->assertForbidden();
-        $this->postJson('/api/cashier/sales', $this->sale($this->priced, ['entered_price' => '5.00', 'price_override' => true, 'expected_unit_price' => '10.00']))->assertForbidden();
+        $this->postJson('/api/cashier/sales', $this->sale($this->priced, ['entered_price' => '5.00', 'price_override' => true, 'expected_unit_price' => '10.00']))->assertCreated();
         $this->postJson('/api/cashier/stock-requests', ['location_id' => $this->location])->assertForbidden();
-        $this->assertDatabaseCount('sales', 0);
+        $this->assertDatabaseCount('sales', 1);
+        $this->assertEquals(10, $this->priced->fresh()->sale_price);
     }
 
     public function test_authorized_temporary_override_has_compare_and_swap_and_never_changes_catalog(): void

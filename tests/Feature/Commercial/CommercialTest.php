@@ -60,10 +60,10 @@ class CommercialTest extends TestCase
         return array_replace(['type' => $type, 'date' => now(config('mobile.event_timezone'))->toDateString(), 'currency' => 'MXN', 'amount' => null, 'method' => null, 'reference' => null, 'notes' => 'Operación revisada', 'location_id' => $this->warehouse, 'related_id' => null, 'document_reviewed' => false, 'duplicate_reviewed' => false, 'items' => []], $extra);
     }
 
-    private function report(array $p, bool $confirm = true, ?User $actor = null): array
+    private function report(array $p, bool $confirm = true, ?User $actor = null, ?int $season = null): array
     {
         $this->actingAs($actor ?? $this->admin, 'api');
-        $op = $this->postJson($this->base().'/operations', ['request_id' => (string) Str::uuid(), 'text' => 'Captura administrativa'])->assertCreated()->json('data');
+        $op = $this->postJson($this->base().'/operations', ['request_id' => (string) Str::uuid(), 'text' => 'Captura administrativa', 'season_id' => $season])->assertCreated()->json('data');
         $op = $this->putJson($this->base().'/operations/'.$op['id'], ['version' => $op['version'], 'proposal' => $p])->assertOk()->json('data');
         $op = $this->postJson($this->base().'/operations/'.$op['id'].'/submit', ['version' => $op['version']])->assertOk()->json('data');
         if ($confirm) {
@@ -97,6 +97,57 @@ class CommercialTest extends TestCase
     private function statement(): array
     {
         return $this->getJson($this->base())->assertOk()->json('data.statement');
+    }
+
+    private function seasonAccount(int $year = 2026): int
+    {
+        return $this->postJson($this->base().'/seasons', ['year' => $year])->assertCreated()->json('data.id');
+    }
+
+    public function test_season_payment_without_evidence_reconciles_goods_returns_and_credit_without_sale_applications(): void
+    {
+        $season = $this->seasonAccount();
+        $delivery = $this->report($this->proposal('delivery', ['items' => [['product_id' => $this->product, 'quantity' => '10', 'unit_price' => '100.00', 'unit' => 'pz']]]), season: $season);
+        $this->report($this->proposal('return', ['items' => [['delivery_line_id' => $delivery['lines'][0]['id'], 'quantity' => '4', 'unit' => 'pz']]]), season: $season);
+        $payment = $this->report($this->proposal('payment', ['amount' => '800.00', 'method' => 'transfer']), season: $season);
+        $url = $this->base().'/seasons/'.$season;
+        $this->getJson($url)->assertOk()->assertJsonPath('data.delivered_cents', 100000)->assertJsonPath('data.returned_cents', 40000)->assertJsonPath('data.paid_cents', 80000)->assertJsonPath('data.credit_cents', 20000)->assertJsonPath('data.remaining_cents', 0)->assertJsonPath('data.is_final', false);
+        $this->postJson($this->base().'/operations/'.$payment['id'].'/confirm', ['version' => $payment['version']])->assertOk();
+        $this->assertDatabaseCount('commercial_applications', 0);
+        $this->assertTrue($this->statement()['reconciliation']['financial_matches']);
+        $this->postJson($this->base().'/operations/'.$payment['id'].'/apply', ['request_id' => (string) Str::uuid(), 'amount' => '800.00'])->assertStatus(422);
+        $this->postJson($this->base().'/operations/'.$payment['id'].'/reverse', ['request_id' => (string) Str::uuid(), 'reason' => 'Importe registrado incorrectamente'])->assertOk()->assertJsonPath('data.season_id', $season);
+        $this->getJson($url)->assertOk()->assertJsonPath('data.paid_cents', 0)->assertJsonPath('data.remaining_cents', 60000);
+        $this->assertTrue($this->statement()['reconciliation']['financial_matches']);
+    }
+
+    public function test_seasons_are_explicit_isolated_and_do_not_inherit_legacy_payments(): void
+    {
+        $first = $this->seasonAccount();
+        $second = $this->seasonAccount(2025);
+        $this->payment('123.00', false);
+        $this->report($this->proposal('payment', ['amount' => '456.00', 'method' => 'deposit']), season: $first);
+        $this->getJson($this->base().'/seasons/'.$second)->assertOk()->assertJsonPath('data.paid_cents', 0);
+        $this->getJson($this->base().'/seasons/'.$first)->assertOk()->assertJsonPath('data.paid_cents', 45600);
+        $other = $this->postJson('/api/commercial/accounts', $this->accountData(['name' => 'Otra cuenta']))->assertCreated()->json('data.id');
+        $this->getJson('/api/commercial/accounts/'.$other.'/seasons/'.$first)->assertNotFound();
+        $this->postJson('/api/commercial/accounts/'.$other.'/operations', ['request_id' => (string) Str::uuid(), 'season_id' => $first])->assertNotFound();
+        $this->actingAs($this->member, 'api')->postJson($this->base().'/seasons', ['name' => 'No autorizado', 'from_date' => '2026-12-01', 'to_date' => '2026-12-31'])->assertForbidden();
+    }
+
+    public function test_season_rejects_wrong_delivery_dates_and_changed_idempotent_request(): void
+    {
+        $first = $this->seasonAccount();
+        $second = $this->seasonAccount(2025);
+        $this->putJson($this->base(), $this->accountData(['mode' => 'credit']))->assertOk();
+        $delivery = $this->report($this->proposal('delivery', ['items' => [['product_id' => $this->product, 'quantity' => '1', 'unit_price' => '9999999.00', 'unit' => 'pz']]]), season: $first);
+        $this->assertSame(999999900, $this->statement()['balance_cents']);
+        $id = (string) Str::uuid();
+        $op = $this->postJson($this->base().'/operations', ['request_id' => $id, 'season_id' => $second])->assertCreated()->json('data');
+        $this->postJson($this->base().'/operations', ['request_id' => $id, 'season_id' => $first])->assertStatus(422);
+        $this->putJson($this->base().'/operations/'.$op['id'], ['version' => $op['version'], 'proposal' => $this->proposal('return', ['items' => [['delivery_line_id' => $delivery['lines'][0]['id'], 'quantity' => '1', 'unit' => 'pz']]])])->assertStatus(422);
+        $this->putJson($this->base().'/operations/'.$op['id'], ['version' => $op['version'], 'proposal' => $this->proposal('payment', ['date' => '2026-11-30', 'amount' => '1.00', 'method' => 'cash'])])->assertStatus(422);
+        $this->assertDatabaseCount('commercial_applications', 0);
     }
 
     public function test_consignation_reconciles_30000_received_18000_sold_12000_paid_2000_returned(): void
@@ -474,5 +525,41 @@ class CommercialTest extends TestCase
         $this->assertStringNotContainsString('Private', $op['error']);
         $this->putJson($this->base().'/operations/'.$op['id'], ['version' => $op['version'], 'proposal' => $this->proposal('payment', ['amount' => '3000.00', 'method' => 'cash'])])->assertOk()->assertJsonPath('data.status', 'draft');
         $this->assertDatabaseCount('commercial_ledger', 0);
+    }
+
+    public function test_season_is_unique_calendar_year_with_current_year_default(): void
+    {
+        $url = $this->base().'/seasons';
+        $first = $this->postJson($url, [])->assertCreated()->assertJsonPath('data.year', 2026)->assertJsonPath('data.name', 'Temporada 2026')->assertJsonPath('data.from_date', '2026-01-01')->assertJsonPath('data.to_date', '2026-12-31')->json('data.id');
+        $this->postJson($url, ['year' => 2026])->assertCreated()->assertJsonPath('data.id', $first);
+        $this->postJson($url, ['year' => 2025])->assertCreated()->assertJsonPath('data.name', 'Temporada 2025');
+        $this->postJson($url, ['year' => 2027])->assertStatus(422);
+        $this->postJson($url, ['year' => 2026, 'name' => 'Nombre libre'])->assertStatus(422);
+        $this->assertDatabaseCount('commercial_seasons', 2);
+    }
+
+    public function test_current_season_starts_without_manual_opening_and_rolls_over_idempotently(): void
+    {
+        $this->assertDatabaseHas('commercial_seasons', ['account_id' => $this->account, 'year' => 2026]);
+        $old = DB::table('commercial_seasons')->where('account_id', $this->account)->value('id');
+        $blocked = $this->postJson('/api/commercial/accounts', $this->accountData(['name' => 'Pendiente', 'authorization' => 'pending']))->assertCreated()->json('data.id');
+        $this->travelTo(now(config('mobile.event_timezone'))->setDate(2027, 1, 1)->startOfDay());
+        $this->artisan('commercial:start-seasons')->assertSuccessful();
+        $this->artisan('commercial:start-seasons')->assertSuccessful();
+        $this->assertSame(2, DB::table('commercial_seasons')->where('account_id', $this->account)->count());
+        $this->assertDatabaseMissing('commercial_seasons', ['account_id' => $blocked]);
+        $this->assertDatabaseHas('commercial_seasons', ['id' => $old, 'year' => 2026, 'closed_at' => null]);
+        $this->getJson('/api/cashier/context?sale_date=2026-12-03')->assertOk()->assertJsonPath('data.season_year', 2027)->assertJsonPath('data.season_name', 'Temporada 2027')->assertJsonCount(1, 'data.commercial_seasons');
+        $this->assertDatabaseCount('commercial_operations', 0);
+    }
+
+    public function test_pos_ensures_current_season_when_scheduler_did_not_run_and_scopes_responsibles(): void
+    {
+        $this->travelTo(now(config('mobile.event_timezone'))->setDate(2027, 1, 2));
+        $this->getJson('/api/cashier/context')->assertOk()->assertJsonPath('data.commercial_seasons.0.year', 2027);
+        $this->assertSame(2, DB::table('commercial_seasons')->where('account_id', $this->account)->count());
+        $this->actingAs($this->member, 'api');
+        $this->getJson('/api/cashier/context')->assertForbidden();
+        $this->assertDatabaseCount('commercial_operations', 0);
     }
 }

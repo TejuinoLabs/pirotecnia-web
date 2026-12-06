@@ -148,7 +148,7 @@ class ProductCatalogRepairTest extends TestCase
     public function test_sales_and_receipts_remain_byte_for_byte_unchanged_after_repair(): void
     {
         DB::table('authorization_scopes')->insert(['user_id' => $this->admin->id, 'kind' => 'sale_location', 'resource_id' => $this->location]);
-        $sale = $this->postJson('/api/cashier/sales', ['request_id' => (string) Str::uuid(), 'date' => now()->toDateString(), 'client_name' => 'Cliente previo', 'warehouse_location_id' => $this->location, 'method' => 'cash', 'items' => [['product_id' => $this->ids[1], 'quantity' => '2']]])->assertCreated()->json('data.sale.id');
+        $sale = $this->postJson('/api/cashier/sales', ['request_id' => (string) Str::uuid(), 'date' => now()->toDateString(), 'client_name' => 'Cliente previo', 'warehouse_location_id' => $this->location, 'method' => 'cash', 'physical_stock_confirmed' => true, 'items' => [['product_id' => $this->ids[1], 'quantity' => '2']]])->assertCreated()->json('data.sale.id');
         $before = DB::table('sales')->where('id', $sale)->first();
         $items = DB::table('operational_sale_items')->get()->toArray();
         $receipt = DB::table('cashier_receipts')->get()->toArray();
@@ -230,7 +230,7 @@ class ProductCatalogRepairTest extends TestCase
         $this->assertEquals('25.00', $p['unit_price']);
         $this->getJson('/api/cashier/context?q=00002&location_id='.$this->location)->assertOk()->assertJsonCount(1, 'data.products.data');
         $this->getJson('/api/cashier/context?q=0000002&location_id='.$this->location)->assertOk()->assertJsonCount(1, 'data.products.data');
-        $this->postJson('/api/cashier/sales', ['request_id' => (string) Str::uuid(), 'date' => now()->toDateString(), 'client_name' => 'Cliente posterior', 'warehouse_location_id' => $this->location, 'method' => 'cash', 'items' => [['product_id' => $p['product_id'], 'presentation_id' => $p['presentation_id'], 'quantity' => '1']]])->assertCreated()->assertJsonPath('data.receipt.amount_cents', 2500)->assertJsonPath('data.items.0.presentation_id', $p['presentation_id']);
+        $this->postJson('/api/cashier/sales', ['request_id' => (string) Str::uuid(), 'date' => now()->toDateString(), 'client_name' => 'Cliente posterior', 'warehouse_location_id' => $this->location, 'method' => 'cash', 'physical_stock_confirmed' => true, 'items' => [['product_id' => $p['product_id'], 'presentation_id' => $p['presentation_id'], 'quantity' => '1']]])->assertCreated()->assertJsonPath('data.receipt.amount_cents', 2500)->assertJsonPath('data.items.0.presentation_id', $p['presentation_id']);
     }
 
     public function test_export_and_reimport_preserve_refs_prices_and_counts(): void
@@ -390,7 +390,7 @@ class ProductCatalogRepairTest extends TestCase
         $r = $this->repair();
         $this->service()->revert($r['repair_id'], $this->file, $this->admin, $r['after_hash'], 'Reversión de metadatos');
         $this->getJson('/api/cashier/context?location_id='.$this->location)->assertOk()->assertJsonCount(4, 'data.products.data');
-        $this->postJson('/api/cashier/sales', ['request_id' => (string) Str::uuid(), 'date' => now()->toDateString(), 'client_name' => 'Venta tras reversión', 'warehouse_location_id' => $this->location, 'method' => 'cash', 'items' => [['product_id' => $this->ids[1], 'quantity' => '1']]])->assertCreated();
+        $this->postJson('/api/cashier/sales', ['request_id' => (string) Str::uuid(), 'date' => now()->toDateString(), 'client_name' => 'Venta tras reversión', 'warehouse_location_id' => $this->location, 'method' => 'cash', 'physical_stock_confirmed' => true, 'items' => [['product_id' => $this->ids[1], 'quantity' => '1']]])->assertCreated();
     }
 
     public function test_a_sale_after_the_reviewed_backup_invalidates_the_repair_plan(): void
@@ -398,7 +398,7 @@ class ProductCatalogRepairTest extends TestCase
         $plan = $this->service()->diagnose($this->file);
         $backup = $this->tmp('.gz');
         app(ProductCatalogBackup::class)->create($this->file, $backup);
-        $this->postJson('/api/cashier/sales', ['request_id' => (string) Str::uuid(), 'date' => now()->toDateString(), 'client_name' => 'Venta concurrente', 'warehouse_location_id' => $this->location, 'method' => 'cash', 'items' => [['product_id' => $this->ids[1], 'quantity' => '1']]])->assertCreated();
+        $this->postJson('/api/cashier/sales', ['request_id' => (string) Str::uuid(), 'date' => now()->toDateString(), 'client_name' => 'Venta concurrente', 'warehouse_location_id' => $this->location, 'method' => 'cash', 'physical_stock_confirmed' => true, 'items' => [['product_id' => $this->ids[1], 'quantity' => '1']]])->assertCreated();
         try {
             $this->service()->apply($this->file, $this->admin, $plan['expected_hash'], $backup.'.manifest.json', 'Plan anterior');
             $this->fail('Expected stale plan');
