@@ -1,0 +1,126 @@
+<?php
+
+namespace App\Services\Products;
+
+use App\Models\User;
+use App\Services\Cashier\PosPriceService;
+use App\Services\Commercial\Fixed;
+use App\Services\Inventory\AuditService;
+use App\Services\Inventory\IdempotencyService;
+use App\Services\Inventory\InventoryAccess;
+use App\Services\Inventory\InventoryData as Data;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
+
+class PresentationPriceMatrix
+{
+    private function permit(User $actor): void
+    {
+        app(InventoryAccess::class)->authorize($actor, 'products.manage');
+        app(InventoryAccess::class)->authorize($actor, 'prices.view');
+    }
+
+    public function index(User $actor, array $input): array
+    {
+        $this->permit($actor);
+        $f = Validator::make($input, ['q' => ['nullable', 'string', 'max:100'], 'client_type_id' => ['nullable', 'integer', 'exists:client_types,id'], 'missing' => ['sometimes', 'boolean'], 'quick' => ['sometimes', 'boolean'], 'page' => ['sometimes', 'integer', 'min:1']])->validate();
+        $q = DB::table('product_presentations as p')->join('products as s', 's.id', '=', 'p.inventory_product_id')->join('products as r', 'r.id', '=', 'p.product_id')->crossJoin('client_types as t')->leftJoin('price_list_items as v', fn ($j) => $j->on('v.product_presentetion_id', '=', 'p.id')->on('v.client_type_id', '=', 't.id'))->where('p.is_active', true)->where('s.active', true)->where('r.active', true);
+        if (! empty($f['q'])) {
+            $q->where(fn ($b) => $b->where('p.sku', 'like', '%'.$f['q'].'%')->orWhere('p.name', 'like', '%'.$f['q'].'%')->orWhere('r.name', 'like', '%'.$f['q'].'%')->orWhere('r.catalog_name', 'like', '%'.$f['q'].'%'));
+        }
+        if (! empty($f['client_type_id'])) {
+            $q->where('t.id', $f['client_type_id']);
+        }
+        if (! empty($f['missing'])) {
+            $q->whereNull('v.id');
+        }
+        if (! empty($f['quick'])) {
+            $q->whereIn('s.id', DB::table('inventory_audits')->where('action', 'pos_catalog_captured')->where('entity_type', 'product')->select('entity_id'));
+        }
+
+        return ['types' => DB::table('client_types')->orderBy('name')->get(['id', 'name']), 'rows' => $q->select('p.id as presentation_id', 'p.sku', 'p.name as presentation_name', 'p.product_id', 's.id as stock_product_id', DB::raw("COALESCE(NULLIF(r.catalog_name, ''), r.name) as product_name"), 't.id as client_type_id', 't.name as client_type_name', 'v.price', 'v.currency')->orderBy('r.id')->orderBy('p.id')->orderBy('t.id')->paginate(50)->through(fn ($r) => array_merge((array) $r, ['price' => $r->price === null ? null : Fixed::money((int) $r->price), 'expected_price' => $r->price === null ? null : Fixed::money((int) $r->price)]))];
+    }
+
+    public function save(User $actor, array $input): array
+    {
+        $this->permit($actor);
+        $data = Validator::make($input, ['request_id' => ['required', 'uuid'], 'rows' => ['required', 'array', 'min:1', 'max:200'], 'rows.*.presentation_id' => ['required', 'integer', 'exists:product_presentations,id'], 'rows.*.client_type_id' => ['required', 'integer', 'exists:client_types,id'], 'rows.*.price' => ['required', 'string', 'regex:/^\d{1,9}(?:\.\d{1,2})?$/D'], 'rows.*.expected_price' => ['present', 'nullable', 'string', 'regex:/^\d{1,9}(?:\.\d{1,2})?$/D']])->validate();
+
+        return app(IdempotencyService::class)->run($actor->id, $data['request_id'], 'catalog:price-matrix', $data, function () use ($actor, $data) {
+            $seen = [];
+            foreach ($data['rows'] as $line) {
+                $pair = $line['presentation_id'].':'.$line['client_type_id'];
+                Data::assert(! isset($seen[$pair]), 'La combinación está repetida.');
+                $seen[$pair] = true;
+                Data::assert(Fixed::parse($line['price']) > 0, 'Un precio vacío o cero no se convierte en una venta gratuita. Captura un precio positivo.');
+                $presentation = DB::table('product_presentations')->where('id', $line['presentation_id'])->where('is_active', true)->lockForUpdate()->first();
+                Data::assert($presentation !== null, 'Presentación inactiva.');
+                $stock = \App\Models\Product::whereKey($presentation->inventory_product_id)->where('active', true)->lockForUpdate()->firstOrFail();
+                Data::assert(\App\Models\Product::whereKey($presentation->product_id)->where('active', true)->exists(), 'Producto principal inactivo.');
+                $old = DB::table('price_list_items')->where('product_presentetion_id', $presentation->id)->where('client_type_id', $line['client_type_id'])->lockForUpdate()->first();
+                Data::assert(($old === null && $line['expected_price'] === null) || ($old !== null && $line['expected_price'] !== null && (int) $old->price === Fixed::parse($line['expected_price'])), 'El precio cambió desde la revisión. Recarga la matriz.', 'PRICE_CHANGED');
+                if ($old) {
+                    Data::assert($old->currency === 'MXN', 'La moneda necesita revisión.');
+                    Data::update('price_list_items', $old->id, ['price' => Fixed::parse($line['price'])]);
+                } else {
+                    app(PosPriceService::class)->saveMissing($stock, (int) $line['client_type_id'], ['presentation_id' => $presentation->id, 'price_tier' => 'unit', 'expected_price' => '0.00', 'unit_price' => $line['price']]);
+                }
+                app(AuditService::class)->record($actor->id, 'presentation_type_price_updated', 'product_presentation', $presentation->id, ['client_type_id' => $line['client_type_id'], 'price' => $line['price'], 'previous_price' => $old ? Fixed::money((int) $old->price) : null]);
+            }
+
+            return ['updated' => count($seen)];
+        });
+    }
+
+    public function preview(User $actor, array $input): array
+    {
+        $this->permit($actor);
+        $data = Validator::make($input, ['csv' => ['required', 'string', 'max:200000']])->validate();
+        $stream = fopen('php://temp', 'r+');
+        fwrite($stream, $data['csv']);
+        rewind($stream);
+        try {
+            $header = fgetcsv($stream, 0, ',', '"', '');
+            Data::assert($header === ['presentation_sku', 'client_type_id', 'price'], 'Encabezado requerido: presentation_sku,client_type_id,price');
+            $rows = [];
+            $errors = [];
+            $seen = [];
+            $number = 1;
+            while (($cells = fgetcsv($stream, 0, ',', '"', '')) !== false) {
+                $number++;
+                if ($cells === [null]) {
+                    continue;
+                }
+                if ($number > 201) {
+                    $errors[] = ['row' => $number, 'message' => 'Máximo 200 combinaciones por importación.'];
+                    break;
+                }
+                if (count($cells) !== 3) {
+                    $errors[] = ['row' => $number, 'message' => 'Se requieren tres columnas.'];
+
+                    continue;
+                }
+                [$sku,$type,$price] = array_map('trim', $cells);
+                $p = DB::table('product_presentations')->where('sku', $sku)->where('is_active', true)->first();
+                $key = $sku.':'.$type;
+                if (! $p || ! ctype_digit($type) || ! DB::table('client_types')->where('id', (int) $type)->exists() || ! preg_match('/^\d{1,9}(?:\.\d{1,2})?$/D', $price) || Fixed::parse($price) <= 0 || isset($seen[$key])) {
+                    $errors[] = ['row' => $number, 'message' => 'SKU/tipo/precio inválido o combinación repetida.'];
+
+                    continue;
+                }
+                if (! \App\Models\Product::whereKey($p->inventory_product_id)->where('active', true)->exists() || ! \App\Models\Product::whereKey($p->product_id)->where('active', true)->exists()) {
+                    $errors[] = ['row' => $number, 'message' => 'Producto o identidad de inventario inactiva.'];
+
+                    continue;
+                }
+                $seen[$key] = true;
+                $old = DB::table('price_list_items')->where('product_presentetion_id', $p->id)->where('client_type_id', (int) $type)->first();
+                $rows[] = ['presentation_id' => $p->id, 'client_type_id' => (int) $type, 'price' => Fixed::money(Fixed::parse($price)), 'expected_price' => $old ? Fixed::money((int) $old->price) : null];
+            }
+
+            return ['rows' => $rows, 'errors' => $errors, 'can_confirm' => count($rows) > 0 && count($errors) === 0];
+        } finally {
+            fclose($stream);
+        }
+    }
+}
