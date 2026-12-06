@@ -1,0 +1,69 @@
+{
+  "audit_date": "2026-12-06",
+  "application_code_changed": false,
+  "checks": [
+    {
+      "command": "php -d memory_limit=512M vendor/bin/phpunit --colors=never",
+      "cwd": "web repository",
+      "exit_code": 0,
+      "tests": 400,
+      "assertions": 3963,
+      "seconds": 52.055,
+      "memory_mb": 159.5,
+      "scope": "SQLite isolated; synthetic fixtures; mocked external providers"
+    },
+    {
+      "command": "flutter test --no-pub --reporter expanded",
+      "cwd": "../pirotecnia_san_rafael_app",
+      "exit_code": 0,
+      "tests": 209,
+      "scope": "unit/widget/golden with test clients; no production API or physical device"
+    },
+    {
+      "command": "node --test tests/Browser/*.test.mjs",
+      "cwd": "web repository",
+      "exit_code": 0,
+      "tests": 18,
+      "scope": "async search, viewport, catalog capture/recovery"
+    },
+    {
+      "command": "php artisan route:list --json",
+      "exit_code": 0,
+      "routes_total": 691,
+      "routes_selected": 522
+    },
+    {
+      "command": "php docs/implementacion/evidencia/auditar-datos.php",
+      "scope": "local MySQL READ ONLY transaction; rollback; expected errors captured without SQL/PII"
+    }
+  ],
+  "limitations": [
+    "No physical iPad, screen-reader, thermal printer, scanner or NFC used",
+    "No live AI provider invocation or cost",
+    "No local MySQL writes, migration or production sale",
+    "Local migrations became applied between captures without execution by this audit; missing draft presenter remains a defect"
+  ],
+  "database_snapshot": {
+    "tables_inventoried": 140,
+    "tables_inspected": 111,
+    "declared_fk_checked": 262,
+    "orphan_rows": 0,
+    "pending_migrations": [],
+    "read_only_probes": {
+      "cashier_context_read": {
+        "result": "ok"
+      },
+      "search_families_read": {
+        "result": "ok"
+      },
+      "search_terms_read": {
+        "result": "ok"
+      },
+      "draft_service_resolution": {
+        "result": "error",
+        "class": "Illuminate\\Contracts\\Container\\BindingResolutionException",
+        "sqlstate": null
+      }
+    }
+  }
+}

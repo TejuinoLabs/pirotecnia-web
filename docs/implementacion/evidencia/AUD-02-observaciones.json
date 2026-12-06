@@ -1,0 +1,47 @@
+{
+  "audit_date": "2026-12-06",
+  "ordering": "initial observation then final observation during the same audit; no exact capture times retained",
+  "initial": {
+    "schema_scope": "initial 92 domain tables",
+    "all_tables": 132,
+    "domain_tables": 92,
+    "declared_fk_checks": 227,
+    "orphan_rows": 0,
+    "pending_migrations": [
+      "2026_12_05_000001_extend_product_search_catalog",
+      "2026_12_12_000001_create_pos_drafts"
+    ],
+    "read_probes": {
+      "cashier_context_read": "ok",
+      "search_families_read": "42S02",
+      "search_terms_read": "42S22",
+      "draft_service_resolution": "BindingResolutionException"
+    },
+    "provenance": "summary of initial collected output; superseded by final snapshot, not a retained full initial snapshot"
+  },
+  "final": {
+    "all_tables": 140,
+    "domain_tables": 111,
+    "declared_fk_checks": 262,
+    "orphan_rows": 0,
+    "pending_migrations": [],
+    "read_probes": {
+      "cashier_context_read": {
+        "result": "ok"
+      },
+      "search_families_read": {
+        "result": "ok"
+      },
+      "search_terms_read": {
+        "result": "ok"
+      },
+      "draft_service_resolution": {
+        "result": "error",
+        "class": "Illuminate\\Contracts\\Container\\BindingResolutionException",
+        "sqlstate": null
+      }
+    },
+    "provenance": "AUD-02-datos-locales.json; collector scope additionally expanded to legacy product/package/equipment pivots"
+  },
+  "attribution": "The audit executed no MySQL migrations or data mutations. Schema became current between captures; the executing actor of that change was not identified."
+}

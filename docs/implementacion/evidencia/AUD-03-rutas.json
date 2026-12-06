@@ -1,0 +1,6075 @@
+{
+  "date": "2026-12-06",
+  "command": "php artisan route:list --json",
+  "scope": "routes matching audited domains; middleware only, service permissions documented separately",
+  "total_routes": 691,
+  "audited_routes": [
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "api/admin/event-types",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\AdminCatalogController@index",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:120,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "api/admin/event-types",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\AdminCatalogController@store",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:120,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "api/admin/event-types/{id}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\AdminCatalogController@show",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:120,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "PUT",
+      "uri": "api/admin/event-types/{id}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\AdminCatalogController@update",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:120,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "DELETE",
+      "uri": "api/admin/event-types/{id}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\AdminCatalogController@destroy",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:120,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "PUT",
+      "uri": "api/admin/events/{id}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\AdminIntegrationController@updateEvent",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:120,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "api/admin/events/{id}/cancel",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\AdminIntegrationController@transition",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:120,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "api/admin/events/{id}/close",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\AdminIntegrationController@transition",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:120,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "api/admin/events/{id}/confirm",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\AdminIntegrationController@transition",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:120,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "PUT",
+      "uri": "api/admin/events/{id}/employees",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\AdminIntegrationController@employees",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:120,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "api/admin/events/{id}/reopen",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\AdminIntegrationController@transition",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:120,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "api/authorization",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\AuthorizationController@index",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:90,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "api/authorization/role-options",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\AuthorizationController@roleOptions",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:90,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "api/authorization/roles",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\AuthorizationController@role",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:90,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "PUT",
+      "uri": "api/authorization/roles/{role}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\AuthorizationController@role",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:90,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "api/authorization/users",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\AuthorizationController@user",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:90,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "PUT",
+      "uri": "api/authorization/users/{user}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\AuthorizationController@user",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:90,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "api/cashier/cancellation-requests",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\CashierController@requests",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:90,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "api/cashier/cancellation-requests/{cancellation}/approve",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\CashierController@decide",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:90,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "api/cashier/cancellation-requests/{cancellation}/reject",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\CashierController@decide",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:90,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "api/cashier/catalog-candidates",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\CashierController@catalogCandidates",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:90,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "api/cashier/catalog-capture",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\CashierController@captureCatalog",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:90,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "api/cashier/context",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\CashierController@context",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:90,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "api/cashier/prices",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\CashierController@savePrice",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:90,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "api/cashier/sales",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\CashierController@index",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:90,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "api/cashier/sales",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\CashierController@store",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:90,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "api/cashier/sales/{sale}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\CashierController@show",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:90,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "api/cashier/sales/{sale}/cancellation-requests",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\CashierController@requestCancellation",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:90,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "api/cashier/sales/{sale}/receipt.pdf",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\CashierController@pdf",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:90,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "api/cashier/stock-requests",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\CashierController@requestStock",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:90,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "api/client-type",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\ClientTypeController@store",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "api/client-type/{id}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\ClientTypeController@show",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "PUT",
+      "uri": "api/client-type/{id}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\ClientTypeController@update",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "DELETE",
+      "uri": "api/client-type/{id}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\ClientTypeController@destroy",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "api/client-types",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\ClientTypeController@index",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "api/commercial/accounts",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\CommercialController@index",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:90,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "api/commercial/accounts",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\CommercialController@saveAccount",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:90,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "api/commercial/accounts/context",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\CommercialController@context",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:90,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "api/commercial/accounts/{account}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\CommercialController@show",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:90,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "PUT",
+      "uri": "api/commercial/accounts/{account}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\CommercialController@saveAccount",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:90,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "api/commercial/accounts/{account}/catalog",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\CommercialController@catalog",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:90,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "api/commercial/accounts/{account}/cuts",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\CommercialController@cut",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:90,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "api/commercial/accounts/{account}/evidence/{evidence}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\CommercialController@evidence",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:90,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "api/commercial/accounts/{account}/members",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\CommercialController@member",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:90,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "api/commercial/accounts/{account}/operations",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\CommercialController@create",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:90,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "api/commercial/accounts/{account}/operations/{operation}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\CommercialController@operation",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:90,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "PUT",
+      "uri": "api/commercial/accounts/{account}/operations/{operation}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\CommercialController@save",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:90,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "api/commercial/accounts/{account}/operations/{operation}/apply",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\CommercialController@apply",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:90,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "api/commercial/accounts/{account}/operations/{operation}/cancel",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\CommercialController@decision",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:90,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "api/commercial/accounts/{account}/operations/{operation}/confirm",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\CommercialController@confirm",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:90,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "api/commercial/accounts/{account}/operations/{operation}/process",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\CommercialController@process",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:90,1",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:10,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "api/commercial/accounts/{account}/operations/{operation}/reject",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\CommercialController@decision",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:90,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "api/commercial/accounts/{account}/operations/{operation}/resolve",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\CommercialController@decision",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:90,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "api/commercial/accounts/{account}/operations/{operation}/reverse",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\CommercialController@reverse",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:90,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "api/commercial/accounts/{account}/operations/{operation}/revise",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\CommercialController@decision",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:90,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "api/commercial/accounts/{account}/operations/{operation}/submit",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\CommercialController@submit",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:90,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "api/commercial/accounts/{account}/operations/{operation}/upload",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\CommercialController@upload",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:90,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "api/employee-events",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\EventController@getEventsByEmployee",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "api/equipment",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\EquipmentController@store",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "api/equipment/{id}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\EquipmentController@show",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "PUT",
+      "uri": "api/equipment/{id}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\EquipmentController@update",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "DELETE",
+      "uri": "api/equipment/{id}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\EquipmentController@destroy",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "api/equipments",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\EquipmentController@index",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "api/event",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\EventController@store",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "api/event-dispatches/{dispatch}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\OperationalInventoryController@dispatch",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "App\\Http\\Middleware\\InventoryPermission:inventory.view"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "api/event-dispatches/{dispatch}/confirm",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\OperationalInventoryController@confirmDispatch",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "App\\Http\\Middleware\\InventoryPermission:inventory.dispatch"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "PUT",
+      "uri": "api/event-dispatches/{dispatch}/identity",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\OperationalInventoryController@identifyDispatch",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "App\\Http\\Middleware\\InventoryPermission:inventory.dispatch"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "api/event-preparations",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\OperationalInventoryController@preparations",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "App\\Http\\Middleware\\InventoryPermission:events.prepare"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "api/event-returns/{return}/confirm",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\OperationalInventoryController@confirmReturn",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "App\\Http\\Middleware\\InventoryPermission:inventory.return"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "api/event/{id}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\EventController@show",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "PUT",
+      "uri": "api/event/{id}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\EventController@update",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "DELETE",
+      "uri": "api/event/{id}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\EventController@destroy",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "api/events",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\EventController@index",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "api/events",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\OperationalInventoryController@createEvent",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "App\\Http\\Middleware\\InventoryPermission:events.manage"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "api/events/{event}/departure-passes",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\DeparturePassController@issue",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "api/events/{event}/departure-passes/{pass}/revoke",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\DeparturePassController@revoke",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "api/events/{event}/dispatches",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\OperationalInventoryController@dispatches",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "App\\Http\\Middleware\\InventoryPermission:inventory.view"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "api/events/{event}/dispatches",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\OperationalInventoryController@createDispatch",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "App\\Http\\Middleware\\InventoryPermission:inventory.dispatch"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "api/events/{event}/inventory-coverage",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\OperationalInventoryController@coverage",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "App\\Http\\Middleware\\InventoryPermission:inventory.view"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "api/events/{event}/inventory-requirements",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryOperationsController@addRequirement",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "PATCH",
+      "uri": "api/events/{event}/inventory-requirements/{requirement}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryOperationsController@changeRequirement",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "api/events/{event}/inventory-supply",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryOperationsController@supply",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "api/events/{event}/inventory-sync",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryOperationsController@sync",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "api/events/{event}/inventory-team",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryOperationsController@team",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "api/events/{event}/pickings",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\OperationalInventoryController@createPicking",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "App\\Http\\Middleware\\InventoryPermission:events.prepare"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "api/events/{event}/pickings/{picking}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\OperationalInventoryController@picking",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "App\\Http\\Middleware\\InventoryPermission:events.prepare"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "api/events/{event}/pickings/{picking}/complete",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\OperationalInventoryController@completePicking",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "App\\Http\\Middleware\\InventoryPermission:events.prepare"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "api/events/{event}/pickings/{picking}/items/{item}/confirm",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\OperationalInventoryController@confirmPickingItem",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "App\\Http\\Middleware\\InventoryPermission:events.prepare"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "api/events/{event}/preparation",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\OperationalInventoryController@preparation",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "App\\Http\\Middleware\\InventoryPermission:events.prepare"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "api/events/{event}/preparation/complete",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\OperationalInventoryController@completePreparation",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "App\\Http\\Middleware\\InventoryPermission:events.prepare"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "api/events/{event}/preparation/start",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\OperationalInventoryController@startPreparation",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "App\\Http\\Middleware\\InventoryPermission:events.prepare"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "api/events/{event}/requirements/snapshot",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\OperationalInventoryController@snapshot",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "App\\Http\\Middleware\\InventoryPermission:events.prepare"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "api/events/{event}/requirements/{requirement}/allocations",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\OperationalInventoryController@allocate",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "App\\Http\\Middleware\\InventoryPermission:events.prepare"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "api/events/{event}/requirements/{requirement}/candidates",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\OperationalInventoryController@candidates",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "App\\Http\\Middleware\\InventoryPermission:events.prepare"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "api/events/{event}/returns",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\OperationalInventoryController@createReturn",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "App\\Http\\Middleware\\InventoryPermission:inventory.return"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "DELETE",
+      "uri": "api/events/{id}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\AdminIntegrationController@destroyEvent",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:120,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "api/events/{id}/pdf",
+      "name": "event.pdf",
+      "action": "App\\Http\\Controllers\\API\\EventController@pdf",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "api/inventory",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\OperationalInventoryController@inventory",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "App\\Http\\Middleware\\InventoryPermission:inventory.view"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "api/inventory",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryController@store",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "api/inventory-captures",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\IntelligentInventoryController@index",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:60,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "api/inventory-captures",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\IntelligentInventoryController@store",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:60,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "api/inventory-captures/aliases",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\IntelligentInventoryController@alias",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:60,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "api/inventory-captures/assets",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\IntelligentInventoryController@asset",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:60,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "api/inventory-captures/context",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\IntelligentInventoryController@context",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:60,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "api/inventory-captures/evidence/{evidence}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\IntelligentInventoryController@evidence",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:60,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "api/inventory-captures/incidents/{incident}/resolve",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\IntelligentInventoryController@resolveIncident",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:60,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "api/inventory-captures/{draft}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\IntelligentInventoryController@show",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:60,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "PUT",
+      "uri": "api/inventory-captures/{draft}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\IntelligentInventoryController@update",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:60,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "api/inventory-captures/{draft}/cancel",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\IntelligentInventoryController@cancel",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:60,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "api/inventory-captures/{draft}/compensate",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\IntelligentInventoryController@compensate",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:60,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "api/inventory-captures/{draft}/confirm",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\IntelligentInventoryController@confirm",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:60,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "api/inventory-captures/{draft}/correction",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\IntelligentInventoryController@correction",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:60,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "api/inventory-captures/{draft}/evidence",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\IntelligentInventoryController@upload",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:60,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "api/inventory-captures/{draft}/incidents",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\IntelligentInventoryController@incident",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:60,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "api/inventory-captures/{draft}/process",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\IntelligentInventoryController@process",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:60,1",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:10,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "api/inventory-protection-rules",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryCatalogController@index",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "App\\Http\\Middleware\\InventoryPermission:inventory.view"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "api/inventory-protection-rules",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryCatalogController@save",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "App\\Http\\Middleware\\InventoryPermission:rules.manage"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "api/inventory-protection-rules/{id}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryCatalogController@show",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "App\\Http\\Middleware\\InventoryPermission:inventory.view"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "PUT",
+      "uri": "api/inventory-protection-rules/{id}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryCatalogController@save",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "App\\Http\\Middleware\\InventoryPermission:rules.manage"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "DELETE",
+      "uri": "api/inventory-protection-rules/{id}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryCatalogController@destroy",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "App\\Http\\Middleware\\InventoryPermission:rules.manage"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "api/inventory/adjustment-requests",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\AdjustmentRequestController@index",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:90,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "api/inventory/adjustment-requests",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\AdjustmentRequestController@store",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:90,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "api/inventory/adjustment-requests/context",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\AdjustmentRequestController@context",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:90,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "api/inventory/adjustment-requests/{adjustment}/approve",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\AdjustmentRequestController@decide",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:90,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "api/inventory/adjustment-requests/{adjustment}/reject",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\AdjustmentRequestController@decide",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:90,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "api/inventory/adjustments",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\OperationalInventoryController@adjustment",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "App\\Http\\Middleware\\InventoryPermission:inventory.adjust"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "api/inventory/audit",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\OperationalInventoryController@audits",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "App\\Http\\Middleware\\InventoryPermission:audit.view"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "api/inventory/balances/{product}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\OperationalInventoryController@balance",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "App\\Http\\Middleware\\InventoryPermission:inventory.view"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "api/inventory/catalogs/attributes",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryCatalogController@index",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "App\\Http\\Middleware\\InventoryPermission:inventory.view"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "api/inventory/catalogs/attributes",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryCatalogController@save",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "App\\Http\\Middleware\\InventoryPermission:rules.manage"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "api/inventory/catalogs/attributes/{id}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryCatalogController@show",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "App\\Http\\Middleware\\InventoryPermission:inventory.view"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "PUT",
+      "uri": "api/inventory/catalogs/attributes/{id}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryCatalogController@save",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "App\\Http\\Middleware\\InventoryPermission:rules.manage"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "DELETE",
+      "uri": "api/inventory/catalogs/attributes/{id}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryCatalogController@destroy",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "App\\Http\\Middleware\\InventoryPermission:rules.manage"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "api/inventory/catalogs/categories",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryCatalogController@index",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "App\\Http\\Middleware\\InventoryPermission:inventory.view"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "api/inventory/catalogs/categories",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryCatalogController@save",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "App\\Http\\Middleware\\InventoryPermission:rules.manage"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "api/inventory/catalogs/categories/{id}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryCatalogController@show",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "App\\Http\\Middleware\\InventoryPermission:inventory.view"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "PUT",
+      "uri": "api/inventory/catalogs/categories/{id}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryCatalogController@save",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "App\\Http\\Middleware\\InventoryPermission:rules.manage"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "DELETE",
+      "uri": "api/inventory/catalogs/categories/{id}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryCatalogController@destroy",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "App\\Http\\Middleware\\InventoryPermission:rules.manage"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "api/inventory/catalogs/colors",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryCatalogController@index",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "App\\Http\\Middleware\\InventoryPermission:inventory.view"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "api/inventory/catalogs/colors",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryCatalogController@save",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "App\\Http\\Middleware\\InventoryPermission:rules.manage"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "api/inventory/catalogs/colors/{id}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryCatalogController@show",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "App\\Http\\Middleware\\InventoryPermission:inventory.view"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "PUT",
+      "uri": "api/inventory/catalogs/colors/{id}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryCatalogController@save",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "App\\Http\\Middleware\\InventoryPermission:rules.manage"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "DELETE",
+      "uri": "api/inventory/catalogs/colors/{id}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryCatalogController@destroy",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "App\\Http\\Middleware\\InventoryPermission:rules.manage"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "api/inventory/catalogs/effects",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryCatalogController@index",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "App\\Http\\Middleware\\InventoryPermission:inventory.view"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "api/inventory/catalogs/effects",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryCatalogController@save",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "App\\Http\\Middleware\\InventoryPermission:rules.manage"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "api/inventory/catalogs/effects/{id}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryCatalogController@show",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "App\\Http\\Middleware\\InventoryPermission:inventory.view"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "PUT",
+      "uri": "api/inventory/catalogs/effects/{id}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryCatalogController@save",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "App\\Http\\Middleware\\InventoryPermission:rules.manage"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "DELETE",
+      "uri": "api/inventory/catalogs/effects/{id}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryCatalogController@destroy",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "App\\Http\\Middleware\\InventoryPermission:rules.manage"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "api/inventory/catalogs/locations",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryCatalogController@index",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "App\\Http\\Middleware\\InventoryPermission:inventory.view"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "api/inventory/catalogs/locations",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryCatalogController@save",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "App\\Http\\Middleware\\InventoryPermission:rules.manage"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "api/inventory/catalogs/locations/{id}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryCatalogController@show",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "App\\Http\\Middleware\\InventoryPermission:inventory.view"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "PUT",
+      "uri": "api/inventory/catalogs/locations/{id}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryCatalogController@save",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "App\\Http\\Middleware\\InventoryPermission:rules.manage"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "DELETE",
+      "uri": "api/inventory/catalogs/locations/{id}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryCatalogController@destroy",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "App\\Http\\Middleware\\InventoryPermission:rules.manage"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "api/inventory/catalogs/profiles",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryCatalogController@index",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "App\\Http\\Middleware\\InventoryPermission:inventory.view"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "api/inventory/catalogs/profiles",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryCatalogController@save",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "App\\Http\\Middleware\\InventoryPermission:rules.manage"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "api/inventory/catalogs/profiles/{id}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryCatalogController@show",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "App\\Http\\Middleware\\InventoryPermission:inventory.view"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "PUT",
+      "uri": "api/inventory/catalogs/profiles/{id}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryCatalogController@save",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "App\\Http\\Middleware\\InventoryPermission:rules.manage"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "DELETE",
+      "uri": "api/inventory/catalogs/profiles/{id}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryCatalogController@destroy",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "App\\Http\\Middleware\\InventoryPermission:rules.manage"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "api/inventory/counts",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\OperationalInventoryController@count",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "App\\Http\\Middleware\\InventoryPermission:inventory.adjust"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "api/inventory/dashboard",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\OperationalInventoryController@dashboard",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "App\\Http\\Middleware\\InventoryPermission:inventory.view"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "api/inventory/events",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryOperationsController@events",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "api/inventory/health",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryOperationsController@health",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "api/inventory/locations/{location}/adopt",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\OperationalInventoryController@adopt",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "App\\Http\\Middleware\\InventoryPermission:inventory.adjust"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "PUT",
+      "uri": "api/inventory/minimums",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryOperationsController@minimum",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "api/inventory/movements",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\OperationalInventoryController@movements",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "App\\Http\\Middleware\\InventoryPermission:inventory.view"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "api/inventory/movements/export",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryOperationsController@exportLedger",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "api/inventory/movements/{movement}/reverse",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\OperationalInventoryController@correction",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "App\\Http\\Middleware\\InventoryPermission:inventory.adjust"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "api/inventory/needs",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryOperationsController@needs",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "api/inventory/needs/export",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryOperationsController@exportNeeds",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "api/inventory/options",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryOperationsController@options",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "api/inventory/overview",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryOperationsController@overview",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "api/inventory/quick-movements",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryOperationsController@movement",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "api/inventory/supply-policy",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryOperationsController@policy",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "PUT",
+      "uri": "api/inventory/supply-policy",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryOperationsController@savePolicy",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "api/inventory/transfer-destinations",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryOperationsController@destinations",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "api/inventory/transfers",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryOperationsController@transfers",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "api/inventory/transfers",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryOperationsController@createTransfer",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "api/inventory/transfers/{transfer}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryOperationsController@transfer",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "api/inventory/transfers/{transfer}/{action}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryOperationsController@transitionTransfer",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "api/inventory/{id}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryController@show",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "PUT",
+      "uri": "api/inventory/{id}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryController@update",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "DELETE",
+      "uri": "api/inventory/{id}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryController@destroy",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "api/me/authorization",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\AuthorizationController@me",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "api/products",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\OperationalInventoryController@products",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "App\\Http\\Middleware\\InventoryPermission:products.view"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "api/products",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\OperationalInventoryController@saveProduct",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "App\\Http\\Middleware\\InventoryPermission:products.manage"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "api/products/catalog",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\ProductPresentationController@index",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "api/products/catalog",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\ProductPresentationController@save",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "api/products/catalog/{product}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\ProductPresentationController@show",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "PUT",
+      "uri": "api/products/catalog/{product}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\ProductPresentationController@save",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "api/products/csv/export",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\ProductCsvController@export",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "api/products/csv/imports/{import}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\ProductCsvController@show",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "api/products/csv/imports/{import}/confirm",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\ProductCsvController@confirm",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:20,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "api/products/csv/options",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\ProductCsvController@options",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "api/products/csv/preview",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\ProductCsvController@preview",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:20,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "api/products/search/assign",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\ProductSearchController@assign",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "api/products/search/export",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\ProductSearchController@export",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "api/products/search/families",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\ProductSearchController@families",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "api/products/search/families",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\ProductSearchController@saveFamily",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "PUT",
+      "uri": "api/products/search/families/{family}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\ProductSearchController@saveFamily",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "api/products/search/import",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\ProductSearchController@import",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:20,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "api/products/search/misses",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\ProductSearchController@misses",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "api/products/search/misses/{miss}/resolve",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\ProductSearchController@resolve",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "api/products/search/options",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\ProductSearchController@options",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "api/products/{product}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\OperationalInventoryController@product",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "App\\Http\\Middleware\\InventoryPermission:products.view"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "PUT",
+      "uri": "api/products/{product}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\OperationalInventoryController@saveProduct",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "App\\Http\\Middleware\\InventoryPermission:products.manage"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "api/products/{product}/presentations",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\ProductPresentationController@presentations",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "api/products/{product}/presentations",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\ProductPresentationController@savePresentation",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "PUT",
+      "uri": "api/products/{product}/presentations/{presentation}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\ProductPresentationController@savePresentation",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "api/products/{product}/presentations/{presentation}/history",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\ProductPresentationController@history",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "api/products/{product}/search-terms",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\ProductSearchController@terms",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "PUT",
+      "uri": "api/products/{product}/search-terms",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\ProductSearchController@saveTerms",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "api/purchases/documents/products",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\OperationalInventoryController@createPurchaseDocumentProduct",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "App\\Http\\Middleware\\InventoryPermission:purchases.create"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "api/sales",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\SaleController@index",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "api/sales",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\SaleController@store",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "api/sales/{id}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\SaleController@show",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "PUT",
+      "uri": "api/sales/{id}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\SaleController@update",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "DELETE",
+      "uri": "api/sales/{id}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\SaleController@destroy",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "api/technician/attachments/{attachment}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\TechnicianMobileController@downloadAttachment",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:120,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "api/technician/dispatches/{dispatch}/receive",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\OperationalInventoryController@receiveTechnician",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:120,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "api/technician/events",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\TechnicianMobileController@events",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:120,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "api/technician/events/{event}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\TechnicianMobileController@event",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:120,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "api/technician/events/{event}/attachments",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\TechnicianMobileController@attachment",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:120,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "api/technician/events/{event}/close",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\TechnicianMobileController@close",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:120,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "api/technician/events/{event}/departure-pass",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\TechnicianMobileController@departurePass",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:120,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "api/technician/events/{event}/dispatch",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\OperationalInventoryController@technicianDispatch",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:120,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "api/technician/events/{event}/incidents",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\TechnicianMobileController@incidents",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:120,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "api/technician/events/{event}/incidents",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\TechnicianMobileController@createIncident",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:120,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "api/technician/events/{event}/protocol",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\TechnicianMobileController@protocol",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:120,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "api/technician/events/{event}/return-declarations",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\TechnicianMobileController@returns",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:120,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "api/technician/events/{event}/return-declarations",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\TechnicianMobileController@declareReturn",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:120,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "api/technician/events/{event}/steps/{step}/override",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\TechnicianMobileController@override",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:120,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "api/technician/events/{event}/steps/{step}/records",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\TechnicianMobileController@record",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:120,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "api/technician/events/{event}/timeline",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\TechnicianMobileController@timeline",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:120,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "PATCH",
+      "uri": "api/technician/step-records/{record}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\TechnicianMobileController@correct",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:120,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "api/technician/sync/bootstrap",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\TechnicianMobileController@bootstrap",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:120,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "api/v2/event",
+      "name": null,
+      "action": "App\\Presentation\\Http\\Controllers\\API\\EventController@createEvent",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "api/v2/event/{id}",
+      "name": null,
+      "action": "App\\Presentation\\Http\\Controllers\\API\\EventController@eventDetails",
+      "middleware": [
+        "api",
+        "Illuminate\\Auth\\Middleware\\Authenticate:api"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "authorization",
+      "name": null,
+      "action": "Closure",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "cashier",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\CashierController@page",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "commercial",
+      "name": "commercial.index",
+      "action": "Closure",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "documentos/eventos/{token}.pdf",
+      "name": "events.pdf.mobile",
+      "action": "App\\Http\\Controllers\\MobileEventPdfController",
+      "middleware": [
+        "web",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:60,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "eventDetails/{id}",
+      "name": "showByWhatsapp",
+      "action": "App\\Http\\Controllers\\Panel\\EventController@showByWhatsapp",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "eventDetailsContract/{id}",
+      "name": "showContract",
+      "action": "App\\Http\\Controllers\\PublicEventContractController@legacy",
+      "middleware": [
+        "web",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:30,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "eventDetailsContract/{token}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\PublicEventContractController",
+      "middleware": [
+        "web",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:60,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "events/{event}/preparation",
+      "name": "events.preparation",
+      "action": "App\\Http\\Controllers\\Panel\\OperationalInventoryPanelController@index",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "inventory",
+      "name": "inventory.operations",
+      "action": "Closure",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "inventory/adjustment-requests",
+      "name": null,
+      "action": "Closure",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "inventory/audit",
+      "name": "inventory.audit",
+      "action": "App\\Http\\Controllers\\Panel\\OperationalInventoryPanelController@index",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "inventory/catalogs",
+      "name": "inventory.catalogs",
+      "action": "Closure",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "inventory/intelligent",
+      "name": "inventory.intelligent",
+      "action": "Closure",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "inventory/kardex",
+      "name": "inventory.kardex",
+      "action": "App\\Http\\Controllers\\Panel\\OperationalInventoryPanelController@index",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "inventory/needs",
+      "name": "inventory.needs",
+      "action": "App\\Http\\Controllers\\Panel\\OperationalInventoryPanelController@index",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "inventory/operations/allocation-rules",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryCatalogController@index",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "App\\Http\\Middleware\\InventoryPermission:inventory.view"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "inventory/operations/allocation-rules",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryCatalogController@save",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "App\\Http\\Middleware\\InventoryPermission:rules.manage"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "inventory/operations/allocation-rules/{id}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryCatalogController@show",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "App\\Http\\Middleware\\InventoryPermission:inventory.view"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "PUT",
+      "uri": "inventory/operations/allocation-rules/{id}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryCatalogController@save",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "App\\Http\\Middleware\\InventoryPermission:rules.manage"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "DELETE",
+      "uri": "inventory/operations/allocation-rules/{id}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryCatalogController@destroy",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "App\\Http\\Middleware\\InventoryPermission:rules.manage"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "inventory/operations/authorization",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\AuthorizationController@index",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:90,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "inventory/operations/authorization/role-options",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\AuthorizationController@roleOptions",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:90,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "inventory/operations/authorization/roles",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\AuthorizationController@role",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:90,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "PUT",
+      "uri": "inventory/operations/authorization/roles/{role}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\AuthorizationController@role",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:90,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "inventory/operations/authorization/users",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\AuthorizationController@user",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:90,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "PUT",
+      "uri": "inventory/operations/authorization/users/{user}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\AuthorizationController@user",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:90,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "inventory/operations/cashier/cancellation-requests",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\CashierController@requests",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:90,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "inventory/operations/cashier/cancellation-requests/{cancellation}/approve",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\CashierController@decide",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:90,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "inventory/operations/cashier/cancellation-requests/{cancellation}/reject",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\CashierController@decide",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:90,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "inventory/operations/cashier/catalog-candidates",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\CashierController@catalogCandidates",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:90,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "inventory/operations/cashier/catalog-capture",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\CashierController@captureCatalog",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:90,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "inventory/operations/cashier/context",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\CashierController@context",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:90,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "inventory/operations/cashier/prices",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\CashierController@savePrice",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:90,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "inventory/operations/cashier/sales",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\CashierController@index",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:90,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "inventory/operations/cashier/sales",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\CashierController@store",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:90,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "inventory/operations/cashier/sales/{sale}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\CashierController@show",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:90,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "inventory/operations/cashier/sales/{sale}/cancellation-requests",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\CashierController@requestCancellation",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:90,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "inventory/operations/cashier/sales/{sale}/receipt.pdf",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\CashierController@pdf",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:90,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "inventory/operations/cashier/stock-requests",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\CashierController@requestStock",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:90,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "inventory/operations/commercial/accounts",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\CommercialController@index",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:90,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "inventory/operations/commercial/accounts",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\CommercialController@saveAccount",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:90,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "inventory/operations/commercial/accounts/context",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\CommercialController@context",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:90,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "inventory/operations/commercial/accounts/{account}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\CommercialController@show",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:90,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "PUT",
+      "uri": "inventory/operations/commercial/accounts/{account}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\CommercialController@saveAccount",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:90,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "inventory/operations/commercial/accounts/{account}/catalog",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\CommercialController@catalog",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:90,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "inventory/operations/commercial/accounts/{account}/cuts",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\CommercialController@cut",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:90,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "inventory/operations/commercial/accounts/{account}/evidence/{evidence}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\CommercialController@evidence",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:90,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "inventory/operations/commercial/accounts/{account}/members",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\CommercialController@member",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:90,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "inventory/operations/commercial/accounts/{account}/operations",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\CommercialController@create",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:90,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "inventory/operations/commercial/accounts/{account}/operations/{operation}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\CommercialController@operation",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:90,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "PUT",
+      "uri": "inventory/operations/commercial/accounts/{account}/operations/{operation}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\CommercialController@save",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:90,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "inventory/operations/commercial/accounts/{account}/operations/{operation}/apply",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\CommercialController@apply",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:90,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "inventory/operations/commercial/accounts/{account}/operations/{operation}/cancel",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\CommercialController@decision",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:90,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "inventory/operations/commercial/accounts/{account}/operations/{operation}/confirm",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\CommercialController@confirm",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:90,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "inventory/operations/commercial/accounts/{account}/operations/{operation}/process",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\CommercialController@process",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:90,1",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:10,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "inventory/operations/commercial/accounts/{account}/operations/{operation}/reject",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\CommercialController@decision",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:90,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "inventory/operations/commercial/accounts/{account}/operations/{operation}/resolve",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\CommercialController@decision",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:90,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "inventory/operations/commercial/accounts/{account}/operations/{operation}/reverse",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\CommercialController@reverse",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:90,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "inventory/operations/commercial/accounts/{account}/operations/{operation}/revise",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\CommercialController@decision",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:90,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "inventory/operations/commercial/accounts/{account}/operations/{operation}/submit",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\CommercialController@submit",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:90,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "inventory/operations/commercial/accounts/{account}/operations/{operation}/upload",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\CommercialController@upload",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:90,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "inventory/operations/event-dispatches/{dispatch}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\OperationalInventoryController@dispatch",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "App\\Http\\Middleware\\InventoryPermission:inventory.view"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "inventory/operations/event-dispatches/{dispatch}/confirm",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\OperationalInventoryController@confirmDispatch",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "App\\Http\\Middleware\\InventoryPermission:inventory.dispatch"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "PUT",
+      "uri": "inventory/operations/event-dispatches/{dispatch}/identity",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\OperationalInventoryController@identifyDispatch",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "App\\Http\\Middleware\\InventoryPermission:inventory.dispatch"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "inventory/operations/event-preparations",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\OperationalInventoryController@preparations",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "App\\Http\\Middleware\\InventoryPermission:events.prepare"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "inventory/operations/event-returns/{return}/confirm",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\OperationalInventoryController@confirmReturn",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "App\\Http\\Middleware\\InventoryPermission:inventory.return"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "inventory/operations/events",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\OperationalInventoryController@createEvent",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "App\\Http\\Middleware\\InventoryPermission:events.manage"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "inventory/operations/events/{event}/departure-passes",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\DeparturePassController@issue",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "inventory/operations/events/{event}/departure-passes/{pass}/revoke",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\DeparturePassController@revoke",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "inventory/operations/events/{event}/dispatches",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\OperationalInventoryController@dispatches",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "App\\Http\\Middleware\\InventoryPermission:inventory.view"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "inventory/operations/events/{event}/dispatches",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\OperationalInventoryController@createDispatch",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "App\\Http\\Middleware\\InventoryPermission:inventory.dispatch"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "inventory/operations/events/{event}/inventory-coverage",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\OperationalInventoryController@coverage",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "App\\Http\\Middleware\\InventoryPermission:inventory.view"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "inventory/operations/events/{event}/inventory-requirements",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryOperationsController@addRequirement",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "PATCH",
+      "uri": "inventory/operations/events/{event}/inventory-requirements/{requirement}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryOperationsController@changeRequirement",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "inventory/operations/events/{event}/inventory-supply",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryOperationsController@supply",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "inventory/operations/events/{event}/inventory-sync",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryOperationsController@sync",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "inventory/operations/events/{event}/inventory-team",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryOperationsController@team",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "inventory/operations/events/{event}/pickings",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\OperationalInventoryController@createPicking",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "App\\Http\\Middleware\\InventoryPermission:events.prepare"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "inventory/operations/events/{event}/pickings/{picking}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\OperationalInventoryController@picking",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "App\\Http\\Middleware\\InventoryPermission:events.prepare"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "inventory/operations/events/{event}/pickings/{picking}/complete",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\OperationalInventoryController@completePicking",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "App\\Http\\Middleware\\InventoryPermission:events.prepare"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "inventory/operations/events/{event}/pickings/{picking}/items/{item}/confirm",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\OperationalInventoryController@confirmPickingItem",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "App\\Http\\Middleware\\InventoryPermission:events.prepare"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "inventory/operations/events/{event}/preparation",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\OperationalInventoryController@preparation",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "App\\Http\\Middleware\\InventoryPermission:events.prepare"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "inventory/operations/events/{event}/preparation/complete",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\OperationalInventoryController@completePreparation",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "App\\Http\\Middleware\\InventoryPermission:events.prepare"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "inventory/operations/events/{event}/preparation/start",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\OperationalInventoryController@startPreparation",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "App\\Http\\Middleware\\InventoryPermission:events.prepare"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "inventory/operations/events/{event}/requirements/snapshot",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\OperationalInventoryController@snapshot",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "App\\Http\\Middleware\\InventoryPermission:events.prepare"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "inventory/operations/events/{event}/requirements/{requirement}/allocations",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\OperationalInventoryController@allocate",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "App\\Http\\Middleware\\InventoryPermission:events.prepare"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "inventory/operations/events/{event}/requirements/{requirement}/candidates",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\OperationalInventoryController@candidates",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "App\\Http\\Middleware\\InventoryPermission:events.prepare"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "inventory/operations/events/{event}/returns",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\OperationalInventoryController@createReturn",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "App\\Http\\Middleware\\InventoryPermission:inventory.return"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "inventory/operations/inventory",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\OperationalInventoryController@inventory",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "App\\Http\\Middleware\\InventoryPermission:inventory.view"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "inventory/operations/inventory-captures",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\IntelligentInventoryController@index",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:60,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "inventory/operations/inventory-captures",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\IntelligentInventoryController@store",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:60,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "inventory/operations/inventory-captures/aliases",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\IntelligentInventoryController@alias",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:60,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "inventory/operations/inventory-captures/assets",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\IntelligentInventoryController@asset",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:60,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "inventory/operations/inventory-captures/context",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\IntelligentInventoryController@context",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:60,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "inventory/operations/inventory-captures/evidence/{evidence}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\IntelligentInventoryController@evidence",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:60,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "inventory/operations/inventory-captures/incidents/{incident}/resolve",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\IntelligentInventoryController@resolveIncident",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:60,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "inventory/operations/inventory-captures/{draft}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\IntelligentInventoryController@show",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:60,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "PUT",
+      "uri": "inventory/operations/inventory-captures/{draft}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\IntelligentInventoryController@update",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:60,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "inventory/operations/inventory-captures/{draft}/cancel",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\IntelligentInventoryController@cancel",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:60,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "inventory/operations/inventory-captures/{draft}/compensate",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\IntelligentInventoryController@compensate",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:60,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "inventory/operations/inventory-captures/{draft}/confirm",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\IntelligentInventoryController@confirm",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:60,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "inventory/operations/inventory-captures/{draft}/correction",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\IntelligentInventoryController@correction",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:60,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "inventory/operations/inventory-captures/{draft}/evidence",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\IntelligentInventoryController@upload",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:60,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "inventory/operations/inventory-captures/{draft}/incidents",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\IntelligentInventoryController@incident",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:60,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "inventory/operations/inventory-captures/{draft}/process",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\IntelligentInventoryController@process",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:60,1",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:10,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "inventory/operations/inventory-protection-rules",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryCatalogController@index",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "App\\Http\\Middleware\\InventoryPermission:inventory.view"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "inventory/operations/inventory-protection-rules",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryCatalogController@save",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "App\\Http\\Middleware\\InventoryPermission:rules.manage"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "inventory/operations/inventory-protection-rules/{id}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryCatalogController@show",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "App\\Http\\Middleware\\InventoryPermission:inventory.view"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "PUT",
+      "uri": "inventory/operations/inventory-protection-rules/{id}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryCatalogController@save",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "App\\Http\\Middleware\\InventoryPermission:rules.manage"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "DELETE",
+      "uri": "inventory/operations/inventory-protection-rules/{id}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryCatalogController@destroy",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "App\\Http\\Middleware\\InventoryPermission:rules.manage"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "inventory/operations/inventory/adjustment-requests",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\AdjustmentRequestController@index",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:90,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "inventory/operations/inventory/adjustment-requests",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\AdjustmentRequestController@store",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:90,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "inventory/operations/inventory/adjustment-requests/context",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\AdjustmentRequestController@context",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:90,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "inventory/operations/inventory/adjustment-requests/{adjustment}/approve",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\AdjustmentRequestController@decide",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:90,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "inventory/operations/inventory/adjustment-requests/{adjustment}/reject",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\AdjustmentRequestController@decide",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:90,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "inventory/operations/inventory/adjustments",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\OperationalInventoryController@adjustment",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "App\\Http\\Middleware\\InventoryPermission:inventory.adjust"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "inventory/operations/inventory/audit",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\OperationalInventoryController@audits",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "App\\Http\\Middleware\\InventoryPermission:audit.view"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "inventory/operations/inventory/balances/{product}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\OperationalInventoryController@balance",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "App\\Http\\Middleware\\InventoryPermission:inventory.view"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "inventory/operations/inventory/catalogs/attributes",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryCatalogController@index",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "App\\Http\\Middleware\\InventoryPermission:inventory.view"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "inventory/operations/inventory/catalogs/attributes",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryCatalogController@save",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "App\\Http\\Middleware\\InventoryPermission:rules.manage"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "inventory/operations/inventory/catalogs/attributes/{id}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryCatalogController@show",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "App\\Http\\Middleware\\InventoryPermission:inventory.view"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "PUT",
+      "uri": "inventory/operations/inventory/catalogs/attributes/{id}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryCatalogController@save",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "App\\Http\\Middleware\\InventoryPermission:rules.manage"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "DELETE",
+      "uri": "inventory/operations/inventory/catalogs/attributes/{id}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryCatalogController@destroy",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "App\\Http\\Middleware\\InventoryPermission:rules.manage"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "inventory/operations/inventory/catalogs/categories",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryCatalogController@index",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "App\\Http\\Middleware\\InventoryPermission:inventory.view"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "inventory/operations/inventory/catalogs/categories",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryCatalogController@save",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "App\\Http\\Middleware\\InventoryPermission:rules.manage"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "inventory/operations/inventory/catalogs/categories/{id}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryCatalogController@show",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "App\\Http\\Middleware\\InventoryPermission:inventory.view"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "PUT",
+      "uri": "inventory/operations/inventory/catalogs/categories/{id}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryCatalogController@save",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "App\\Http\\Middleware\\InventoryPermission:rules.manage"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "DELETE",
+      "uri": "inventory/operations/inventory/catalogs/categories/{id}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryCatalogController@destroy",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "App\\Http\\Middleware\\InventoryPermission:rules.manage"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "inventory/operations/inventory/catalogs/colors",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryCatalogController@index",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "App\\Http\\Middleware\\InventoryPermission:inventory.view"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "inventory/operations/inventory/catalogs/colors",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryCatalogController@save",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "App\\Http\\Middleware\\InventoryPermission:rules.manage"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "inventory/operations/inventory/catalogs/colors/{id}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryCatalogController@show",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "App\\Http\\Middleware\\InventoryPermission:inventory.view"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "PUT",
+      "uri": "inventory/operations/inventory/catalogs/colors/{id}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryCatalogController@save",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "App\\Http\\Middleware\\InventoryPermission:rules.manage"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "DELETE",
+      "uri": "inventory/operations/inventory/catalogs/colors/{id}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryCatalogController@destroy",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "App\\Http\\Middleware\\InventoryPermission:rules.manage"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "inventory/operations/inventory/catalogs/effects",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryCatalogController@index",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "App\\Http\\Middleware\\InventoryPermission:inventory.view"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "inventory/operations/inventory/catalogs/effects",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryCatalogController@save",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "App\\Http\\Middleware\\InventoryPermission:rules.manage"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "inventory/operations/inventory/catalogs/effects/{id}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryCatalogController@show",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "App\\Http\\Middleware\\InventoryPermission:inventory.view"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "PUT",
+      "uri": "inventory/operations/inventory/catalogs/effects/{id}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryCatalogController@save",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "App\\Http\\Middleware\\InventoryPermission:rules.manage"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "DELETE",
+      "uri": "inventory/operations/inventory/catalogs/effects/{id}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryCatalogController@destroy",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "App\\Http\\Middleware\\InventoryPermission:rules.manage"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "inventory/operations/inventory/catalogs/locations",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryCatalogController@index",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "App\\Http\\Middleware\\InventoryPermission:inventory.view"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "inventory/operations/inventory/catalogs/locations",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryCatalogController@save",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "App\\Http\\Middleware\\InventoryPermission:rules.manage"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "inventory/operations/inventory/catalogs/locations/{id}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryCatalogController@show",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "App\\Http\\Middleware\\InventoryPermission:inventory.view"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "PUT",
+      "uri": "inventory/operations/inventory/catalogs/locations/{id}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryCatalogController@save",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "App\\Http\\Middleware\\InventoryPermission:rules.manage"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "DELETE",
+      "uri": "inventory/operations/inventory/catalogs/locations/{id}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryCatalogController@destroy",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "App\\Http\\Middleware\\InventoryPermission:rules.manage"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "inventory/operations/inventory/catalogs/profiles",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryCatalogController@index",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "App\\Http\\Middleware\\InventoryPermission:inventory.view"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "inventory/operations/inventory/catalogs/profiles",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryCatalogController@save",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "App\\Http\\Middleware\\InventoryPermission:rules.manage"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "inventory/operations/inventory/catalogs/profiles/{id}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryCatalogController@show",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "App\\Http\\Middleware\\InventoryPermission:inventory.view"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "PUT",
+      "uri": "inventory/operations/inventory/catalogs/profiles/{id}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryCatalogController@save",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "App\\Http\\Middleware\\InventoryPermission:rules.manage"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "DELETE",
+      "uri": "inventory/operations/inventory/catalogs/profiles/{id}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryCatalogController@destroy",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "App\\Http\\Middleware\\InventoryPermission:rules.manage"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "inventory/operations/inventory/counts",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\OperationalInventoryController@count",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "App\\Http\\Middleware\\InventoryPermission:inventory.adjust"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "inventory/operations/inventory/dashboard",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\OperationalInventoryController@dashboard",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "App\\Http\\Middleware\\InventoryPermission:inventory.view"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "inventory/operations/inventory/events",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryOperationsController@events",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "inventory/operations/inventory/health",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryOperationsController@health",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "inventory/operations/inventory/locations/{location}/adopt",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\OperationalInventoryController@adopt",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "App\\Http\\Middleware\\InventoryPermission:inventory.adjust"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "PUT",
+      "uri": "inventory/operations/inventory/minimums",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryOperationsController@minimum",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "inventory/operations/inventory/movements",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\OperationalInventoryController@movements",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "App\\Http\\Middleware\\InventoryPermission:inventory.view"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "inventory/operations/inventory/movements/export",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryOperationsController@exportLedger",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "inventory/operations/inventory/movements/{movement}/reverse",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\OperationalInventoryController@correction",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "App\\Http\\Middleware\\InventoryPermission:inventory.adjust"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "inventory/operations/inventory/needs",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryOperationsController@needs",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "inventory/operations/inventory/needs/export",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryOperationsController@exportNeeds",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "inventory/operations/inventory/options",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryOperationsController@options",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "inventory/operations/inventory/overview",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryOperationsController@overview",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "inventory/operations/inventory/quick-movements",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryOperationsController@movement",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "inventory/operations/inventory/supply-policy",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryOperationsController@policy",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "PUT",
+      "uri": "inventory/operations/inventory/supply-policy",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryOperationsController@savePolicy",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "inventory/operations/inventory/transfer-destinations",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryOperationsController@destinations",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "inventory/operations/inventory/transfers",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryOperationsController@transfers",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "inventory/operations/inventory/transfers",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryOperationsController@createTransfer",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "inventory/operations/inventory/transfers/{transfer}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryOperationsController@transfer",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "inventory/operations/inventory/transfers/{transfer}/{action}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\InventoryOperationsController@transitionTransfer",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "inventory/operations/packages",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\OperationalInventoryController@packages",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "App\\Http\\Middleware\\InventoryPermission:events.view"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "inventory/operations/packages",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\OperationalInventoryController@savePackage",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "App\\Http\\Middleware\\InventoryPermission:packages.manage"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "inventory/operations/packages/{package}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\OperationalInventoryController@package",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "App\\Http\\Middleware\\InventoryPermission:events.view"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "PUT",
+      "uri": "inventory/operations/packages/{package}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\OperationalInventoryController@savePackage",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "App\\Http\\Middleware\\InventoryPermission:packages.manage"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "DELETE",
+      "uri": "inventory/operations/packages/{package}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\OperationalInventoryController@deletePackage",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "App\\Http\\Middleware\\InventoryPermission:packages.manage"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "inventory/operations/packages/{package}/requirements",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\OperationalInventoryController@requirement",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "App\\Http\\Middleware\\InventoryPermission:packages.manage"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "inventory/operations/products",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\OperationalInventoryController@products",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "App\\Http\\Middleware\\InventoryPermission:products.view"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "inventory/operations/products",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\OperationalInventoryController@saveProduct",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "App\\Http\\Middleware\\InventoryPermission:products.manage"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "inventory/operations/products/catalog",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\ProductPresentationController@index",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "inventory/operations/products/catalog",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\ProductPresentationController@save",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "inventory/operations/products/catalog/{product}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\ProductPresentationController@show",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "PUT",
+      "uri": "inventory/operations/products/catalog/{product}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\ProductPresentationController@save",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "inventory/operations/products/csv/export",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\ProductCsvController@export",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "inventory/operations/products/csv/imports/{import}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\ProductCsvController@show",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "inventory/operations/products/csv/imports/{import}/confirm",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\ProductCsvController@confirm",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:20,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "inventory/operations/products/csv/options",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\ProductCsvController@options",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "inventory/operations/products/csv/preview",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\ProductCsvController@preview",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:20,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "inventory/operations/products/search/assign",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\ProductSearchController@assign",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "inventory/operations/products/search/export",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\ProductSearchController@export",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "inventory/operations/products/search/families",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\ProductSearchController@families",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "inventory/operations/products/search/families",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\ProductSearchController@saveFamily",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "PUT",
+      "uri": "inventory/operations/products/search/families/{family}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\ProductSearchController@saveFamily",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "inventory/operations/products/search/import",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\ProductSearchController@import",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:20,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "inventory/operations/products/search/misses",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\ProductSearchController@misses",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "inventory/operations/products/search/misses/{miss}/resolve",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\ProductSearchController@resolve",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "inventory/operations/products/search/options",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\ProductSearchController@options",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "inventory/operations/products/{product}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\OperationalInventoryController@product",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "App\\Http\\Middleware\\InventoryPermission:products.view"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "PUT",
+      "uri": "inventory/operations/products/{product}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\OperationalInventoryController@saveProduct",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "App\\Http\\Middleware\\InventoryPermission:products.manage"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "inventory/operations/products/{product}/presentations",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\ProductPresentationController@presentations",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "inventory/operations/products/{product}/presentations",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\ProductPresentationController@savePresentation",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "PUT",
+      "uri": "inventory/operations/products/{product}/presentations/{presentation}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\ProductPresentationController@savePresentation",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "inventory/operations/products/{product}/presentations/{presentation}/history",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\ProductPresentationController@history",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "inventory/operations/products/{product}/search-terms",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\ProductSearchController@terms",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "PUT",
+      "uri": "inventory/operations/products/{product}/search-terms",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\ProductSearchController@saveTerms",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "inventory/operations/purchases",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\OperationalInventoryController@purchases",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "App\\Http\\Middleware\\InventoryPermission:purchases.view"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "inventory/operations/purchases",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\OperationalInventoryController@createPurchase",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "App\\Http\\Middleware\\InventoryPermission:purchases.create"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "inventory/operations/purchases/documents/import",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\OperationalInventoryController@importPurchaseDocument",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "App\\Http\\Middleware\\InventoryPermission:purchases.create"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "inventory/operations/purchases/documents/preview",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\OperationalInventoryController@previewPurchaseDocument",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "App\\Http\\Middleware\\InventoryPermission:purchases.create"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "inventory/operations/purchases/documents/products",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\OperationalInventoryController@createPurchaseDocumentProduct",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "App\\Http\\Middleware\\InventoryPermission:purchases.create"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "inventory/operations/purchases/{purchase}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\OperationalInventoryController@purchase",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "App\\Http\\Middleware\\InventoryPermission:purchases.view"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "PUT",
+      "uri": "inventory/operations/purchases/{purchase}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\OperationalInventoryController@updatePurchase",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "App\\Http\\Middleware\\InventoryPermission:purchases.create"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "DELETE",
+      "uri": "inventory/operations/purchases/{purchase}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\OperationalInventoryController@cancelPurchase",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "App\\Http\\Middleware\\InventoryPermission:purchases.create"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "inventory/operations/purchases/{purchase}/cancel",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\OperationalInventoryController@cancelPurchase",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "App\\Http\\Middleware\\InventoryPermission:purchases.create"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "inventory/operations/purchases/{purchase}/receive",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\OperationalInventoryController@receivePurchase",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "App\\Http\\Middleware\\InventoryPermission:purchases.receive"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "inventory/operations/requirement-allocations/{allocation}/replace",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\OperationalInventoryController@replace",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "App\\Http\\Middleware\\InventoryPermission:events.prepare"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "inventory/operations/sales",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\SaleController@index",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "inventory/operations/sales",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\SaleController@store",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "inventory/operations/sales/{id}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\SaleController@show",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "PUT",
+      "uri": "inventory/operations/sales/{id}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\SaleController@update",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "DELETE",
+      "uri": "inventory/operations/sales/{id}",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\SaleController@destroy",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "inventory/operations/technician/dispatches/{dispatch}/receive",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\OperationalInventoryController@receiveTechnician",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:120,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "inventory/operations/technician/events/{event}/dispatch",
+      "name": null,
+      "action": "App\\Http\\Controllers\\API\\OperationalInventoryController@technicianDispatch",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate",
+        "Illuminate\\Routing\\Middleware\\ThrottleRequests:120,1"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "inventory/preparations",
+      "name": null,
+      "action": "Closure",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "inventory/purchases",
+      "name": "inventory.purchases",
+      "action": "Closure",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "inventory/requirements",
+      "name": "inventory.requirements",
+      "action": "Closure",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "inventory/transfers",
+      "name": "inventory.transfers",
+      "action": "App\\Http\\Controllers\\Panel\\OperationalInventoryPanelController@index",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "panel/events",
+      "name": "events.index",
+      "action": "App\\Http\\Controllers\\Panel\\EventController@index",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "panel/events/create",
+      "name": "events.create",
+      "action": "App\\Http\\Controllers\\Panel\\EventController@create",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "panel/events/preparations",
+      "name": "inventory.preparations",
+      "action": "App\\Http\\Controllers\\Panel\\OperationalInventoryPanelController@index",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "DELETE",
+      "uri": "panel/events/{id}",
+      "name": "events.destroy",
+      "action": "App\\Http\\Controllers\\Panel\\EventController@destroy",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "panel/events/{id}",
+      "name": "events.show",
+      "action": "App\\Http\\Controllers\\Panel\\EventController@show",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "panel/events/{id}/cancel",
+      "name": "events.cancel",
+      "action": "App\\Http\\Controllers\\Panel\\EventController@cancel",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "panel/events/{id}/edit",
+      "name": "events.edit",
+      "action": "App\\Http\\Controllers\\Panel\\EventController@edit",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "panel/events/{id}/reminder",
+      "name": "events.send-reminder",
+      "action": "App\\Http\\Controllers\\Panel\\EventController@reminder",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "panel/inventory",
+      "name": "inventory.store",
+      "action": "App\\Http\\Controllers\\Panel\\InventoryController@store",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "panel/inventory/create",
+      "name": "inventory.create",
+      "action": "App\\Http\\Controllers\\Panel\\InventoryController@create",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "PUT",
+      "uri": "panel/inventory/{id}",
+      "name": "inventory.update",
+      "action": "App\\Http\\Controllers\\Panel\\InventoryController@update",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "DELETE",
+      "uri": "panel/inventory/{id}",
+      "name": "inventory.destroy",
+      "action": "App\\Http\\Controllers\\Panel\\InventoryController@destroy",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "panel/inventory/{id}",
+      "name": "inventory.show",
+      "action": "App\\Http\\Controllers\\Panel\\InventoryController@show",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "panel/inventory/{id}/edit",
+      "name": "inventory.edit",
+      "action": "App\\Http\\Controllers\\Panel\\InventoryController@edit",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "panel/sales",
+      "name": "sales.index",
+      "action": "App\\Http\\Controllers\\Panel\\SaleController@index",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "panel/sales",
+      "name": "sales.store",
+      "action": "App\\Http\\Controllers\\Panel\\SaleController@store",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "panel/sales/create",
+      "name": "sales.create",
+      "action": "App\\Http\\Controllers\\Panel\\SaleController@create",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "PUT",
+      "uri": "panel/sales/{id}",
+      "name": "sales.update",
+      "action": "App\\Http\\Controllers\\Panel\\SaleController@update",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "DELETE",
+      "uri": "panel/sales/{id}",
+      "name": "sales.destroy",
+      "action": "App\\Http\\Controllers\\Panel\\SaleController@destroy",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "panel/sales/{id}",
+      "name": "sales.show",
+      "action": "App\\Http\\Controllers\\Panel\\SaleController@show",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "panel/sales/{id}/edit",
+      "name": "sales.edit",
+      "action": "App\\Http\\Controllers\\Panel\\SaleController@edit",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "settings/client-types",
+      "name": "settings.client-types.index",
+      "action": "App\\Http\\Controllers\\Panel\\ClientTypeController@index",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "settings/client-types",
+      "name": "client-types.store",
+      "action": "App\\Http\\Controllers\\Panel\\ClientTypeController@store",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "settings/client-types/create",
+      "name": "client-types.create",
+      "action": "App\\Http\\Controllers\\Panel\\ClientTypeController@create",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "PUT",
+      "uri": "settings/client-types/{id}",
+      "name": "client-types.update",
+      "action": "App\\Http\\Controllers\\Panel\\ClientTypeController@update",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "DELETE",
+      "uri": "settings/client-types/{id}",
+      "name": "client-types.destroy",
+      "action": "App\\Http\\Controllers\\Panel\\ClientTypeController@destroy",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "settings/client-types/{id}",
+      "name": "client-types.show",
+      "action": "App\\Http\\Controllers\\Panel\\ClientTypeController@show",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "settings/client-types/{id}/edit",
+      "name": "client-types.edit",
+      "action": "App\\Http\\Controllers\\Panel\\ClientTypeController@edit",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "settings/equipments",
+      "name": "settings.equipments.index",
+      "action": "App\\Http\\Controllers\\Panel\\EquipmentController@index",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "settings/equipments",
+      "name": "equipments.store",
+      "action": "App\\Http\\Controllers\\Panel\\EquipmentController@store",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "settings/equipments/create",
+      "name": "equipments.create",
+      "action": "App\\Http\\Controllers\\Panel\\EquipmentController@create",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "PUT",
+      "uri": "settings/equipments/{id}",
+      "name": "equipments.update",
+      "action": "App\\Http\\Controllers\\Panel\\EquipmentController@update",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "DELETE",
+      "uri": "settings/equipments/{id}",
+      "name": "equipments.destroy",
+      "action": "App\\Http\\Controllers\\Panel\\EquipmentController@destroy",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "settings/equipments/{id}",
+      "name": "equipments.show",
+      "action": "App\\Http\\Controllers\\Panel\\EquipmentController@show",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "settings/equipments/{id}/edit",
+      "name": "equipments.edit",
+      "action": "App\\Http\\Controllers\\Panel\\EquipmentController@edit",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "settings/event-types",
+      "name": "settings.event_types.index",
+      "action": "App\\Http\\Controllers\\Panel\\EventTypeController@index",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "settings/event_types",
+      "name": "event_types.store",
+      "action": "App\\Http\\Controllers\\Panel\\EventTypeController@store",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "settings/event_types/create",
+      "name": "event_types.create",
+      "action": "App\\Http\\Controllers\\Panel\\EventTypeController@create",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "PUT",
+      "uri": "settings/event_types/{id}",
+      "name": "event_types.update",
+      "action": "App\\Http\\Controllers\\Panel\\EventTypeController@update",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "DELETE",
+      "uri": "settings/event_types/{id}",
+      "name": "event_types.destroy",
+      "action": "App\\Http\\Controllers\\Panel\\EventTypeController@destroy",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "settings/event_types/{id}",
+      "name": "event_types.show",
+      "action": "App\\Http\\Controllers\\Panel\\EventTypeController@show",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "settings/event_types/{id}/edit",
+      "name": "event_types.edit",
+      "action": "App\\Http\\Controllers\\Panel\\EventTypeController@edit",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "settings/events/{event}/protocol-upgrade",
+      "name": "settings.protocol-upgrade",
+      "action": "App\\Http\\Controllers\\Panel\\MobileProtocolUpgradeController@show",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "settings/events/{event}/protocol-upgrade",
+      "name": "settings.protocol-upgrade.store",
+      "action": "App\\Http\\Controllers\\Panel\\MobileProtocolUpgradeController@store",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "settings/inventory-rules",
+      "name": "inventory.rules",
+      "action": "App\\Http\\Controllers\\Panel\\InventorySettingsController@index",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "settings/inventory/attributes",
+      "name": "settings.inventory.attributes",
+      "action": "App\\Http\\Controllers\\Panel\\InventorySettingsController@index",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "settings/inventory/categories",
+      "name": "settings.inventory.categories",
+      "action": "App\\Http\\Controllers\\Panel\\InventorySettingsController@index",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "settings/inventory/colors",
+      "name": "settings.inventory.colors",
+      "action": "App\\Http\\Controllers\\Panel\\InventorySettingsController@index",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "settings/inventory/effects",
+      "name": "settings.inventory.effects",
+      "action": "App\\Http\\Controllers\\Panel\\InventorySettingsController@index",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "settings/inventory/locations",
+      "name": "settings.inventory.locations",
+      "action": "App\\Http\\Controllers\\Panel\\InventorySettingsController@index",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "settings/inventory/profiles",
+      "name": "settings.inventory.profiles",
+      "action": "App\\Http\\Controllers\\Panel\\InventorySettingsController@index",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "settings/products",
+      "name": "settings.products.index",
+      "action": "App\\Http\\Controllers\\Panel\\InventorySettingsController@index",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "settings/products",
+      "name": "products.store",
+      "action": "App\\Http\\Controllers\\Panel\\ProductController@store",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "settings/products/create",
+      "name": "products.create",
+      "action": "App\\Http\\Controllers\\Panel\\ProductController@create",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "settings/products/import",
+      "name": "products.import",
+      "action": "App\\Http\\Controllers\\API\\ProductCsvController@page",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "POST",
+      "uri": "settings/products/import",
+      "name": "products.import.submit",
+      "action": "App\\Http\\Controllers\\API\\ProductCsvController@preview",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "PUT",
+      "uri": "settings/products/{id}",
+      "name": "products.update",
+      "action": "App\\Http\\Controllers\\Panel\\ProductController@update",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "DELETE",
+      "uri": "settings/products/{id}",
+      "name": "products.destroy",
+      "action": "App\\Http\\Controllers\\Panel\\ProductController@destroy",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "settings/products/{id}",
+      "name": "products.show",
+      "action": "App\\Http\\Controllers\\Panel\\ProductController@show",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    },
+    {
+      "domain": null,
+      "method": "GET|HEAD",
+      "uri": "settings/products/{id}/edit",
+      "name": "products.edit",
+      "action": "App\\Http\\Controllers\\Panel\\ProductController@edit",
+      "middleware": [
+        "web",
+        "Illuminate\\Auth\\Middleware\\Authenticate"
+      ]
+    }
+  ]
+}
