@@ -1,0 +1,117 @@
+{
+  "date": "2026-12-06",
+  "scope": "M01 general por importes y temporada anual; M02 matriz administrativa",
+  "status": "EN_VALIDACION; módulos PARCIAL",
+  "rules": {
+    "season": "Año calendario, Temporada YYYY; año actual inicial; única por cuenta/año",
+    "sale": "Modalidad, reparto por importes y descuentos generales",
+    "discounts": "Solo administrador; acumulables hasta 100%; reparto proporcional exacto",
+    "payments": "Efectivo + transferencia; comprobante opcional",
+    "season_payments": "Cuenta de temporada del responsable, sin aplicación por venta"
+  },
+  "validation": {
+    "laravel": {
+      "tests": 430,
+      "assertions": 4349,
+      "passed": true,
+      "database": "SQLite testing"
+    },
+    "flutter": {
+      "tests": 219,
+      "passed": true,
+      "scoped_analyze": "No issues found",
+      "global_analyze": "34 avisos existentes fuera del alcance"
+    },
+    "node": {
+      "tests": 25,
+      "passed": true
+    },
+    "vite_build": true,
+    "chrome_mobile_mock": {
+      "pos_assertions": 146,
+      "matrix_assertions": 6,
+      "passed": true
+    }
+  },
+  "local_migrations": [
+    {
+      "environment": "local",
+      "migration": "2026_12_15_000001_complete_pos_commercial_links.php",
+      "exit_code": 0,
+      "backup_path": "/private/tmp/psr-before-m01-m02-b82953d0-46e9-4653-8c09-cf3c6a4b1833.json.enc.gz",
+      "backup_sha256": "dca2727ac61420a854571f5125359d3cfcac4d59cc4313a9b8f93aa030c80420",
+      "backup_verified": true,
+      "original_rows_preserved": true,
+      "row_counts_before": {
+        "clients": 0,
+        "sales": 0,
+        "pos_drafts": 1,
+        "pos_draft_items": 0,
+        "commercial_operations": 0,
+        "commercial_seasons": 0,
+        "commercial_lines": 0,
+        "operational_sale_items": 0,
+        "cashier_receipts": 0
+      },
+      "row_counts_after": {
+        "clients": 0,
+        "sales": 0,
+        "pos_drafts": 1,
+        "pos_draft_items": 0,
+        "commercial_operations": 0,
+        "commercial_seasons": 0,
+        "commercial_lines": 0,
+        "operational_sale_items": 0,
+        "cashier_receipts": 0
+      },
+      "note": "Resultado histórico de esta aplicación; no certifica que el esquema posterior siga idéntico."
+    },
+    {
+      "environment": "local",
+      "migration": "2026_12_16_000001_add_pos_sale_allocations.php",
+      "exit_code": 0,
+      "backup_path": "/private/tmp/psr-before-general-allocations-de8df9a3-8c56-490e-a2a5-d021d2186720.json.enc.gz",
+      "backup_sha256": "d8878b081d72658d9121c0fc7901037b70cb2519d6efa7933f86c9b23a30b0c0",
+      "backup_verified": true,
+      "original_rows_preserved": true,
+      "row_counts_before": {
+        "pos_drafts": 1
+      },
+      "row_counts_after": {
+        "pos_drafts": 1
+      },
+      "note": "Resultado histórico de esta aplicación; no certifica que el esquema posterior siga idéntico."
+    },
+    {
+      "environment": "local",
+      "migration": "2026_12_17_000001_identify_commercial_season_year.php",
+      "exit_code": 0,
+      "backup_path": "/private/tmp/psr-before-annual-seasons-fbe90a84-5026-47ae-b39e-e5fbf5764ea5.json.enc.gz",
+      "backup_sha256": "7d94f60909871c84ff8b019d070334896e42520d7d135c6b24365c4a4f46ec00",
+      "backup_verified": true,
+      "original_rows_preserved": true,
+      "row_counts_before": {
+        "commercial_seasons": 0
+      },
+      "row_counts_after": {
+        "commercial_seasons": 0
+      },
+      "note": "Resultado histórico de esta aplicación; no certifica que el esquema posterior siga idéntico."
+    }
+  ],
+  "read_only_local_smoke": {
+    "passed": false,
+    "error": "Falta price_list_items.client_type_id en el esquema local actual; migrate:status muestra pendientes varias migraciones que constaban aplicadas en respaldos previos. No se infiere reparación ni se altera historial de migraciones.",
+    "annual_migration_applied": true
+  },
+  "limitations": [
+    "Sin despliegue a producción",
+    "Sin validación de impresora, iPad físico, Safari o dispositivos nativos",
+    "Empaques abiertos/equivalencias físicas pendientes de DP-26",
+    "Mercancía regulada conserva documentos y revisión humana comercial",
+    "SQLite y fixtures no certifican concurrencia MySQL ni hardware",
+    "Sin nuevas operaciones de negocio en base local",
+    "Verificación integrada MySQL local pendiente de reconciliar esquema/migraciones"
+  ],
+  "superseded_local_schema_check": "Ver M01-temporada-automatica.json: columna reparada y comprobación local de tipos aprobada."
+}

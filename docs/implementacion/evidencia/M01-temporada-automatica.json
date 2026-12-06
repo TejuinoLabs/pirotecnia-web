@@ -1,0 +1,88 @@
+{
+  "date": "2026-12-06",
+  "rules": [
+    "Inicio automático anual por cuenta habilitada y responsable activo",
+    "POS muestra el año actual sin selector de temporada",
+    "Selección de responsable solo con varias cuentas, sin atribución arbitraria",
+    "Cobros pendientes y documentos históricos mantienen la temporada original",
+    "No reabrir temporadas cerradas ni crear deuda por iniciar un año"
+  ],
+  "implementation": {
+    "scheduled_command": "commercial:start-seasons",
+    "schedule": "00:00 diario, config mobile.event_timezone; usa scheduler existente",
+    "fallback": "Comprobación al abrir POS/comercial y al habilitar cuenta; crea solo si falta",
+    "price_repair": "Migración aditiva 2026_12_18_000001_repair_missing_pos_price_type, preserva precios legados con tipo NULL"
+  },
+  "tests": {
+    "php_full": {
+      "tests": 434,
+      "assertions": 4386,
+      "passed": true,
+      "note": "Anterior a la última validación de fecha; suite focal final indicada debajo"
+    },
+    "php_final_focused": {
+      "tests": 58,
+      "assertions": 753,
+      "passed": true
+    },
+    "flutter_pos_commercial": {
+      "tests": 102,
+      "passed": true
+    },
+    "flutter_final_pos": {
+      "tests": 66,
+      "passed": true
+    },
+    "flutter_scoped_analyze": "No issues found",
+    "node": {
+      "tests": 27,
+      "passed": true
+    },
+    "build": true,
+    "chrome_mobile_mock_assertions": 149
+  },
+  "local_controller_check": {
+    "environment": "local",
+    "types_checked": 5,
+    "context_success": true,
+    "season_year": 2026,
+    "seasons_before": 1,
+    "seasons_after": 1,
+    "price_type_column": true,
+    "price_repair_migration_registered": true
+  },
+  "local_read_check": {
+    "environment": "local",
+    "read_only": true,
+    "customer_types_loaded": 5,
+    "type_selection_matches": true,
+    "catalog_context_ok": true,
+    "draft_service_ok": true,
+    "current_draft_absent": false,
+    "unique_type_presentation_index": true,
+    "draft_recovery_columns": true,
+    "sale_snapshot_columns": true,
+    "season_schema": true,
+    "annual_season_identity": true,
+    "global_sale_allocation_columns": true,
+    "seasons_created": 1,
+    "commercial_statement_ok": true,
+    "matrix_context_ok": true,
+    "new_schema_tables": {
+      "pos_checkouts": true,
+      "pos_season_payment_requests": true,
+      "cashier_customer_revisions": true,
+      "commercial_stock_reconciliations": true
+    },
+    "customer_link_columns": true,
+    "business_counts": {
+      "sales": 5,
+      "commercial_operations": 0,
+      "pos_checkouts": 0,
+      "pos_season_payment_requests": 0,
+      "cashier_customer_revisions": 0
+    }
+  },
+  "migration_apply_attempt": "Se omitió reaplicar la reparación porque ya figuraba registrada. Se verificaron columna, índice y controlador; no se alteró el historial de migraciones.",
+  "deployment": "No desplegado por el agente; hardware y canales nativos pendientes"
+}

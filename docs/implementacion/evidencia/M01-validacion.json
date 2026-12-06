@@ -1,0 +1,149 @@
+{
+  "date": "2026-12-06",
+  "timezone": "America/Mexico_City",
+  "module_status": "PARCIAL",
+  "production_deployment": false,
+  "business_operations_created": false,
+  "phpunit": {
+    "command": "php -d memory_limit=512M vendor/bin/phpunit --colors=never",
+    "tests": 414,
+    "assertions": 4153,
+    "result": "PASS",
+    "seconds": 50.092
+  },
+  "flutter": {
+    "command": "flutter test --no-pub",
+    "tests": 216,
+    "result": "PASS",
+    "subsequent_commercial_regression": {
+      "tests": 13,
+      "result": "PASS"
+    },
+    "analyze": "No issues found (POS, Commercial, network interceptor and changed tests)"
+  },
+  "node": {
+    "command": "node --test tests/Browser/*.test.mjs",
+    "tests": 21,
+    "result": "PASS"
+  },
+  "build": {
+    "command": "npm run build",
+    "result": "PASS",
+    "dependency_changes": false
+  },
+  "browser": {
+    "mode": "Headless Chrome; actual Blade/Alpine form, simulated API; not Safari or physical hardware",
+    "checks": [
+      {
+        "fixture": "cashier-accessibility.html?capture",
+        "viewport": "1194x834",
+        "assertions": 147,
+        "result": "PASS"
+      },
+      {
+        "fixture": "cashier-accessibility.html?capture",
+        "viewport": "390x844",
+        "assertions": 146,
+        "result": "PASS"
+      },
+      {
+        "fixture": "cashier-accessibility.html?types",
+        "viewport": "1194x834",
+        "assertions": 146,
+        "result": "PASS"
+      },
+      {
+        "fixture": "commercial.html",
+        "viewport": "390x844",
+        "assertions": 10,
+        "result": "PASS"
+      },
+      {
+        "fixture": "commercial.html",
+        "viewport": "1194x834",
+        "assertions": 10,
+        "result": "PASS"
+      }
+    ]
+  },
+  "local_migrations": [
+    {
+      "scope": "pos_schema",
+      "environment": "local",
+      "backup_path": "/private/tmp/psr-m01-before-schema-f5b4c0c3-1ad8-4de0-9730-0f33c8174f81.json.enc.gz",
+      "backup_sha256": "701c94763f536c192b56c612c2b952558986b070c721356f6a0279b3aab98033",
+      "verified": true,
+      "row_counts_before": {
+        "pos_drafts": 0,
+        "pos_draft_items": 0,
+        "price_list_items": 0,
+        "operational_sale_items": 0
+      },
+      "row_counts_after": {
+        "pos_drafts": 0,
+        "pos_draft_items": 0,
+        "price_list_items": 0,
+        "operational_sale_items": 0
+      },
+      "migration_exit_code": 0
+    },
+    {
+      "scope": "commercial_seasons",
+      "environment": "local",
+      "backup_path": "/private/tmp/psr-m01-before-seasons-ce427042-1473-4f5b-88f9-7bc55f0b4a48.json.enc.gz",
+      "backup_sha256": "42e51d3b25e195d4154b45a4c95ec497ef1b12e22f83d7ead86c05102e6a9bb8",
+      "verified": true,
+      "row_counts_before": {
+        "commercial_accounts": 1,
+        "commercial_operations": 0,
+        "commercial_ledger": 0,
+        "commercial_applications": 0,
+        "commercial_cuts": 0
+      },
+      "row_counts_after": {
+        "commercial_accounts": 1,
+        "commercial_operations": 0,
+        "commercial_ledger": 0,
+        "commercial_applications": 0,
+        "commercial_cuts": 0
+      },
+      "migration_exit_code": 0
+    }
+  ],
+  "mysql_read_only_smoke": {
+    "environment": "local",
+    "read_only": true,
+    "customer_types_loaded": 5,
+    "type_selection_matches": true,
+    "catalog_context_ok": true,
+    "draft_service_ok": true,
+    "current_draft_absent": false,
+    "unique_type_presentation_index": true,
+    "draft_recovery_columns": true,
+    "sale_snapshot_columns": true,
+    "season_schema": true,
+    "seasons_created": 0,
+    "commercial_statement_ok": true
+  },
+  "implemented": [
+    "Persistent POS draft and immutable payment recovery in web and Flutter",
+    "Real database client types and unique type/presentation prices",
+    "Quick product and presentation capture with temporary or permissioned permanent price",
+    "Physical stock confirmation and atomic cash payment",
+    "Responsible seasonal commercial account with explicit movements, payments without evidence, reversal and projected credit"
+  ],
+  "remaining": [
+    "Mixed credit/consignment checkout by POS line",
+    "Season payment registration from POS cart",
+    "Definitive season settlement snapshot and document",
+    "Registered client identity/type integration",
+    "Discount policies and ordinary POS transfer/mixed tender",
+    "Physical printer, iPad/Safari and device end-to-end validation"
+  ],
+  "limitations": [
+    "SQLite regression tests do not certify MySQL race safety",
+    "No business sale/payment was created in the local smoke checks",
+    "Season settlement is a projection (is_final=false), not a final liquidation",
+    "Private encrypted backups require the existing application key and are not production deployment backups"
+  ]
+}
