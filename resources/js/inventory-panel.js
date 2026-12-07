@@ -425,82 +425,7 @@ if (root) {
         };
         button('Filtrar', show); await show();
     }
-    const purchaseFields = () => [field('purchase_date', 'Fecha', 'date', { value: root.dataset.today }), field('supplier_name', 'Proveedor', 'text', { optional: true }), field('expected_date', 'Fecha esperada', 'date', { optional: true }), field('status', 'Estado', 'select', { string: true, value: (config.catalogs.inventory_locations || []).some(l => ['warehouse', 'stand'].includes(l.type)) ? 'received' : 'ordered', options: [['received', 'Recibir ahora'], ['ordered', 'Pendiente de recibir'], ['draft', 'Borrador']] }), field('warehouse_location_id', 'Destino de la compra (polvorín, puesto o materia prima)', 'select', { options: (config.catalogs.inventory_locations || []).filter(location => ['warehouse', 'stand'].includes(location.type)).map(location => [location.id, locationLabel(location)]), optional: true }), field('tax', 'Impuesto ($)', 'number', { value: 0, step: '0.01' }), notes()];
-    const purchaseItemFields = () => [select('product_id', 'Producto o material', 'products'), field('quantity', 'Cantidad', 'number', { min: 0.001, value: 1 }), field('unit_cost', 'Costo unitario ($)', 'number', { step: '0.01' })];
-    async function purchaseForm(id) {
-        if (!id && !(config.catalogs.products || []).length) { msg('Agrega primero un producto o material en Configuración → Productos.', true); return; }
-        const data = id ? await api(`purchases/${id}`) : null;
-        const received = data?.receipts.length > 0;
-        let fields = purchaseFields();
-        if (id) {
-            fields = fields.filter(field => !received || !['warehouse_location_id', 'status'].includes(field.name));
-            const status = fields.find(field => field.name === 'status'); if (status) status.options = [['ordered', 'Pendiente de recibir'], ['draft', 'Borrador']];
-        }
-        form(id ? `Editar compra #${id}` : 'Nueva compra', fields, (values, items, key) => api(id ? `purchases/${id}` : 'purchases', id ? 'PUT' : 'POST', { ...values, ...(items ? { items } : {}) }, key), data ? { ...data.purchase, purchase_date: data.purchase.date, notes: data.purchase.observations, warehouse_location_id: data.purchase.destination_location_id } : {}, received ? undefined : { fields: purchaseItemFields(), initial: data?.items.map(item => ({ product_id: item.product_id, quantity: item.quantity, unit_cost: item.unit_cost })) });
-        if (received) dialogContent.prepend(el('p', 'Esta compra ya tiene recepciones. Los conceptos y cantidades se conservan; puedes editar sus datos generales.', 'mb-5 text-sm text-primary-200'));
-    }
-    async function purchaseDetail(id) {
-        const data = await api(`purchases/${id}`);
-        document.getElementById('inventory-dialog-title').textContent = `Compra #${id}`; dialogContent.replaceChildren();
-        table([data.purchase], [['supplier_name', 'Proveedor'], ['date', 'Fecha'], ['status', 'Estado'], [row => currency(row.total), 'Total']], dialogContent);
-        table(data.items, [[row => row.product_name || productName(row.product_id), 'Producto o material'], ['quantity', 'Cantidad comprada'], ['received_quantity', 'Recibido'], [row => currency(row.unit_cost), 'Costo'], [row => currency(Number(row.quantity) * Number(row.unit_cost)), 'Subtotal']], dialogContent);
-        dialogContent.append(el('p', `Subtotal: ${currency(data.purchase.subtotal)} · Impuesto: ${currency(data.purchase.tax)} · Total: ${currency(data.purchase.total)}`, 'py-4 font-semibold text-on-primary'));
-        if (data.purchase.observations) dialogContent.append(el('p', data.purchase.observations, 'text-sm text-primary-200'));
-        dialog.showModal();
-    }
-    async function purchaseReceive(id) {
-        const data = await api(`purchases/${id}`);
-        form(`Recepción de compra #${id}`, [storage(), notes()], (values, items, key) => api(`purchases/${id}/receive`, 'POST', { ...values, items: items.filter(item => item.quantity > 0).map(item => ({ purchase_item_id: item.purchase_item_id, quantity: item.quantity })) }, key), {}, { fixed: true, initial: data.items.filter(item => Number(item.quantity) > Number(item.received_quantity)).map(item => ({ purchase_item_id: item.id, product_name: item.product_name || productName(item.product_id), quantity: Number(item.quantity) - Number(item.received_quantity) })), fields: [field('purchase_item_id', 'Línea', 'number', { readonly: true }), field('product_name', 'Producto o material', 'text', { readonly: true }), field('quantity', 'Cantidad recibida', 'number')] });
-    }
-    function purchaseDocumentUpload() {
-        document.getElementById('inventory-dialog-title').textContent = 'Importar compra desde PDF';
-        dialogContent.replaceChildren(el('p', 'Sube un presupuesto de venta con texto seleccionable (máximo 5 MB). Se extraerán fecha, cantidades y costos; completa el proveedor y relaciona cada concepto con tu catálogo.', 'mb-5 text-sm text-primary-200'));
-        const upload = el('form', null, 'space-y-5');
-        const label = el('label', 'Documento PDF', 'block space-y-2');
-        const file = el('input'); file.type = 'file'; file.accept = 'application/pdf,.pdf'; file.required = true; label.append(file); upload.append(label);
-        const error = el('p', '', 'text-warning'); error.setAttribute('role', 'alert'); upload.append(error);
-        const submit = el('button', 'Leer documento', 'rounded-xl bg-secondary px-5 py-3 font-bold text-primary-900 disabled:opacity-50'); submit.type = 'submit'; upload.append(submit);
-        upload.addEventListener('submit', async event => {
-            event.preventDefault(); submit.disabled = true;
-            try {
-                if (file.files[0].size > 5 * 1024 * 1024) throw new Error('El PDF debe pesar como máximo 5 MB.');
-                const payload = new FormData(); payload.append('document', file.files[0]);
-                const data = await api('purchases/documents/preview', 'POST', payload);
-                if (data.purchase_id) { dialog.close(); window.location.assign(`/panel/purchases/${data.purchase_id}`); return; }
-                dialog.close();
-                const fields = purchaseFields().filter(spec => !['purchase_date', 'tax', 'expected_date'].includes(spec.name)).map(spec => spec.name === 'supplier_name' ? { ...spec, optional: false } : spec);
-                const status = fields.find(spec => spec.name === 'status'); status.value = 'ordered'; status.options = status.options.filter(([value]) => value !== 'received' || permissions.has('purchases.receive'));
-                form('Registrar compra del documento', fields, (values, items) => api('purchases/documents/import', 'POST', { ...values, token: data.token, items: items.map(item => ({ product_id: item.product_id })) }), {}, {
-                    fixed: true,
-                    initial: data.items.map((item, line_index) => ({ ...item, line_index, product_id: item.product_id ?? '' })),
-                    fields: [field('description', 'Concepto en el documento', 'text', { readonly: true }), field('product_id', 'Producto o material del catálogo', 'catalog-autocomplete', {
-                        createProduct: (details, row) => api('purchases/documents/products', 'POST', { ...details, token: data.token, line_index: row.line_index }),
-                    }), field('quantity', 'Cantidad', 'number', { readonly: true }), field('unit_cost', 'Costo unitario ($)', 'number', { readonly: true, step: '0.01' })],
-                });
-                dialogContent.prepend(el('p', `${data.document_type} · Fecha: ${data.purchase_date} · ${data.items.length} conceptos · Total: ${currency(data.total)}. ${data.warnings.join(' ')} Busca y selecciona cada producto; si no hay coincidencias, créalo aquí mismo.`, 'mb-5 text-sm text-primary-200'));
-            } catch (e) { error.textContent = e.message; } finally { submit.disabled = false; }
-        });
-        dialogContent.append(upload); dialog.showModal();
-    }
-    async function purchases() {
-        title.textContent = 'Listado de compras';
-        createButton('purchases.create', 'Nueva compra', () => purchaseForm());
-        canButton('purchases.create', 'Importar PDF', purchaseDocumentUpload, headerActions);
-        const filters = [inputField(field('q', 'Proveedor', 'text', { optional: true })), inputField(field('status', 'Estado', 'select', { optional: true, string: true, options: [['draft', 'Borrador'], ['ordered', 'Pendiente'], ['partial', 'Recepción parcial'], ['received', 'Recibida'], ['cancelled', 'Cancelada']] }))];
-        filters.forEach(filter => toolbar.append(filter.wrapper));
-        const show = async () => { content.replaceChildren(); const path = `purchases?${new URLSearchParams(readFields(filters))}`;
-            paged(await api(path), [['id', 'Folio'], ['supplier_name', 'Proveedor'], ['date', 'Fecha'], ['status', 'Estado'], [row => currency(row.total), 'Total']], content, (row, actions) => {
-                button('Detalle', () => purchaseDetail(row.id), actions);
-                if (!row.uses_operational_inventory) { actions.append(el('span', 'Compra anterior', 'text-xs text-primary-200')); return; }
-                if (['draft', 'ordered', 'partial', 'received'].includes(row.status)) {
-                    canButton('purchases.create', 'Editar', () => purchaseForm(row.id), actions);
-                    canButton('purchases.create', 'Cancelar', () => { form(`Cancelar compra #${row.id}`, [], () => api(`purchases/${row.id}`, 'DELETE')); dialogContent.prepend(el('p', 'Las cantidades recibidas se conservan en inventario. La cancelación anula únicamente el saldo pendiente.', 'mb-5 text-sm text-primary-200')); }, actions);
-                }
-                if (['ordered', 'partial'].includes(row.status)) canButton('purchases.receive', 'Recibir', () => purchaseReceive(row.id), actions);
-            }, path);
-        };
-        button('Filtrar', show); await show();
-    }
+    async function purchases() { window.location.assign('/panel/purchases'); }
     const definitions = {
         categories: ['Categorías', [field('name', 'Nombre'), field('code', 'Código')]],
         attributes: ['Atributos', [field('name', 'Nombre'), field('code', 'Código'), field('data_type', 'Tipo de dato', 'select', { string: true, options: [['number', 'Número'], ['string', 'Texto'], ['boolean', 'Sí/No'], ['json', 'Lista u objeto']] }), field('unit', 'Unidad', 'text', { optional: true })]],
@@ -596,12 +521,12 @@ if (root) {
         try { await ({ inventory, summary:async()=>{title.textContent='Resumen de inventario';}, needs, transfers, products, kardex, purchases, sales, catalogs, requirements, events, preparation, rules: () => catalogs(true), audit }[section] || inventory)(); }
         catch (e) { title.textContent = 'No fue posible cargar el módulo'; msg(e.message, true); }
         finally { content.setAttribute('aria-busy', 'false');const menu=root.querySelector('[data-inventory-operations]');if(menu)menu.hidden=!headerActions?.childElementCount; }
-        if (['sales', 'purchases'].includes(section) && root.dataset.action) {
+        if (section === 'sales' && root.dataset.action) {
             const action = root.dataset.action; root.dataset.action = '';
             const id = Number(root.dataset.record);
             try {
-                if (action === 'show') await (section === 'sales' ? saleDetail(id) : purchaseDetail(id));
-                else if (permissions.has(section === 'sales' ? 'sales.manage' : 'purchases.create')) await (section === 'sales' ? saleForm(action === 'edit' ? id : undefined) : purchaseForm(action === 'edit' ? id : undefined));
+                if (action === 'show') await saleDetail(id);
+                else if (permissions.has('sales.manage')) await saleForm(action === 'edit' ? id : undefined);
                 else msg('No tienes permiso para esta operación.', true);
             } catch (error) { msg(error.message, true); }
         }

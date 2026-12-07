@@ -1,3 +1,4 @@
+import './purchases-workspace.js';
 import './panel-navigation.js';
 import './product-authoring.js';
 import "./bootstrap";

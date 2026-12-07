@@ -39,7 +39,7 @@ class InventoryPanelView
         $catalogs['technicians'] = DB::table('users')->whereIn('id', DB::table('employees')->whereNotNull('user_id')->select('user_id'))->get(['id', 'name'])->toArray();
 
         $commerceStats = [];
-        if (in_array($section, ['sales', 'purchases'], true)) {
+        if ($section === 'sales') {
             $table = $section;
             $commerceStats = [
                 ['label' => 'Total de registros', 'value' => DB::table($table)->count(), 'icon' => $section === 'sales' ? 'point_of_sale' : 'shopping_cart', 'hint' => 'Registros del módulo'],
@@ -54,6 +54,10 @@ class InventoryPanelView
             $request->routeIs('sales.show', 'purchases.show') => 'show',
             default => '',
         };
+
+        if ($section === 'purchases') {
+            $view = $recordAction ? 'panel.purchases.document' : 'panel.purchases.index';
+        }
 
         $inventoryRestricted = $area === 'inventory' && app(\App\Services\AuthorizationScopes\WarehouseScope::class)->restricted($request->user());
         $inventorySummaryAllowed = $area === 'inventory' && in_array('inventory.view', $permissions, true) && ! $inventoryRestricted;

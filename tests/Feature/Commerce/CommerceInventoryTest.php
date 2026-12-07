@@ -177,7 +177,7 @@ class CommerceInventoryTest extends TestCase
         $this->getJson('/api/sales?status=draft&q=mostrador')->assertOk()->assertJsonPath('total', 1);
         $this->actingAs($this->admin)->withoutVite();
         foreach (['/panel/sales', '/panel/sales/create', '/panel/sales/'.$id, '/panel/sales/'.$id.'/edit', '/panel/purchases', '/panel/purchases/create'] as $path) {
-            $this->get($path)->assertOk()->assertViewIs('panel.commerce.index');
+            $this->get($path)->assertOk()->assertViewIs(str_contains($path, '/purchases') ? (str_ends_with($path, '/create') ? 'panel.purchases.document' : 'panel.purchases.index') : 'panel.commerce.index');
         }
         DB::table('roles')->insert(['id' => 2, 'name' => 'technician', 'description' => 'Técnico']);
         $user = User::factory()->create(['role_id' => 2, 'phone' => '3129999999']);
