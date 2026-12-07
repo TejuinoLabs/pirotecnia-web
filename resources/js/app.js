@@ -1,3 +1,4 @@
+import './panel-navigation.js';
 import './product-authoring.js';
 import "./bootstrap";
 import "./inventory-panel";
