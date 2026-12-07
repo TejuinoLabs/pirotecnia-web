@@ -38,6 +38,7 @@ return function (string $auth, string $prefix = '') {
         Route::get('products/price-matrix', [$matrix, 'index']);
         Route::put('products/price-matrix', [$matrix, 'save']);
         Route::post('products/price-matrix/preview', [$matrix, 'preview']);
+        Route::post('products/price-matrix/legacy-preview', [$matrix, 'legacyPreview']);
         $search = \App\Http\Controllers\API\ProductSearchController::class;
         Route::get('products/search/options', [$search, 'options']);
         Route::get('products/search/families', [$search, 'families']);

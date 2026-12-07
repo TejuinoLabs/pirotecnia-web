@@ -23,6 +23,11 @@ class PresentationPriceMatrixController extends Controller
         return ['data' => $s->preview($r->user(), $r->all())];
     }
 
+    public function legacyPreview(Request $r, PresentationPriceMatrix $s)
+    {
+        return ['data' => $s->legacyPreview($r->user(), $r->all())];
+    }
+
     public function page(Request $r)
     {
         app(\App\Services\Inventory\InventoryAccess::class)->authorize($r->user(), 'products.manage');

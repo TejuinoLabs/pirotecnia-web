@@ -60,10 +60,28 @@ class PresentationPriceMatrix
         return ['types' => $types, 'rows' => $q->select($columns)->orderBy('r.id')->orderBy('p.id')->orderBy('t.id')->paginate(50)->through($present)];
     }
 
+    /** Read-only review of legacy presentation prices, before an explicit copy to a real type. */
+    public function legacyPreview(User $actor, array $input): array
+    {
+        $this->permit($actor);
+        $data = Validator::make($input, ['client_type_id' => ['required', 'integer', 'exists:client_types,id'], 'q' => ['nullable', 'string', 'max:100']])->validate();
+        $query = DB::table('product_presentations as p')->join('products as r', 'r.id', '=', 'p.product_id')->join('products as s', 's.id', '=', 'p.inventory_product_id')
+            ->where('p.is_active', true)->where('r.active', true)->where('s.active', true)->where('p.price', '>', 0)
+            ->whereNotExists(fn ($q) => $q->selectRaw('1')->from('price_list_items as v')->whereColumn('v.product_presentetion_id', 'p.id')->where('v.client_type_id', $data['client_type_id']))
+            ->when(! empty($data['q']), fn ($q) => $q->where(fn ($b) => $b->where('p.sku', 'like', '%'.$data['q'].'%')->orWhere('r.name', 'like', '%'.$data['q'].'%')->orWhere('r.catalog_name', 'like', '%'.$data['q'].'%')));
+        $total = (clone $query)->count();
+        $rows = $query->orderBy('p.id')->limit(200)->get(['p.id', 'p.name', 'p.sku', 'p.price', 'r.name as product_name'])->map(fn ($p) => [
+            'presentation_id' => (int) $p->id, 'client_type_id' => (int) $data['client_type_id'], 'price' => Fixed::money(Fixed::parse((string) $p->price)), 'expected_price' => null,
+            'legacy_price' => Fixed::money(Fixed::parse((string) $p->price)), 'product_name' => $p->product_name, 'presentation_name' => $p->name, 'sku' => $p->sku,
+        ])->all();
+
+        return ['rows' => $rows, 'total' => $total, 'can_confirm' => count($rows) > 0, 'source' => 'legacy', 'client_type_name' => DB::table('client_types')->where('id', $data['client_type_id'])->value('name')];
+    }
+
     public function save(User $actor, array $input): array
     {
         $this->permit($actor);
-        $data = Validator::make($input, ['request_id' => ['required', 'uuid'], 'rows' => ['required', 'array', 'min:1', 'max:200'], 'rows.*.presentation_id' => ['required', 'integer', 'exists:product_presentations,id'], 'rows.*.client_type_id' => ['required', 'integer', 'exists:client_types,id'], 'rows.*.price' => ['required', 'string', 'regex:/^\d{1,9}(?:\.\d{1,2})?$/D'], 'rows.*.expected_price' => ['present', 'nullable', 'string', 'regex:/^\d{1,9}(?:\.\d{1,2})?$/D']])->validate();
+        $data = Validator::make($input, ['request_id' => ['required', 'uuid'], 'rows' => ['required', 'array', 'min:1', 'max:200'], 'rows.*.presentation_id' => ['required', 'integer', 'exists:product_presentations,id'], 'rows.*.client_type_id' => ['required', 'integer', 'exists:client_types,id'], 'rows.*.price' => ['required', 'string', 'regex:/^\d{1,9}(?:\.\d{1,2})?$/D'], 'rows.*.legacy_price' => ['sometimes', 'required', 'string', 'regex:/^\d{1,9}(?:\.\d{1,2})?$/D'], 'rows.*.expected_price' => ['present', 'nullable', 'string', 'regex:/^\d{1,9}(?:\.\d{1,2})?$/D']])->validate();
 
         return app(IdempotencyService::class)->run($actor->id, $data['request_id'], 'catalog:price-matrix', $data, function () use ($actor, $data) {
             $seen = [];
@@ -78,13 +96,18 @@ class PresentationPriceMatrix
                 Data::assert(\App\Models\Product::whereKey($presentation->product_id)->exists(), 'Producto principal inactivo.');
                 $old = DB::table('price_list_items')->where('product_presentetion_id', $presentation->id)->where('client_type_id', $line['client_type_id'])->lockForUpdate()->first();
                 Data::assert(($old === null && $line['expected_price'] === null) || ($old !== null && $line['expected_price'] !== null && (int) $old->price === Fixed::parse($line['expected_price'])), 'El precio cambió desde la revisión. Recarga la matriz.', 'PRICE_CHANGED');
+                if (isset($line['legacy_price'])) {
+                    Data::assert($old === null && $line['expected_price'] === null, 'La vinculación no reemplaza precios configurados. Repite la revisión.', 'PRICE_CHANGED');
+                    Data::assert($presentation->is_active && $stock->active && DB::table('products')->where('id', $presentation->product_id)->where('active', true)->exists(), 'La presentación dejó de estar activa. Repite la revisión.');
+                    Data::assert($presentation->price !== null && Fixed::parse((string) $presentation->price) === Fixed::parse($line['legacy_price']) && Fixed::parse($line['price']) === Fixed::parse($line['legacy_price']), 'El precio original cambió desde la revisión. Repite la previsualización.', 'PRICE_CHANGED');
+                }
                 if ($old) {
                     Data::assert($old->currency === 'MXN', 'La moneda necesita revisión.');
                     Data::update('price_list_items', $old->id, ['price' => Fixed::parse($line['price'])]);
                 } else {
                     app(PosPriceService::class)->saveMissing($stock, (int) $line['client_type_id'], ['presentation_id' => $presentation->id, 'price_tier' => 'unit', 'expected_price' => '0.00', 'unit_price' => $line['price']], true);
                 }
-                app(AuditService::class)->record($actor->id, 'presentation_type_price_updated', 'product_presentation', $presentation->id, ['client_type_id' => $line['client_type_id'], 'price' => $line['price'], 'previous_price' => $old ? Fixed::money((int) $old->price) : null]);
+                app(AuditService::class)->record($actor->id, 'presentation_type_price_updated', 'product_presentation', $presentation->id, ['client_type_id' => $line['client_type_id'], 'price' => $line['price'], 'previous_price' => $old ? Fixed::money((int) $old->price) : null, 'source' => isset($line['legacy_price']) ? 'legacy_presentation_price' : 'matrix']);
             }
 
             return ['updated' => count($seen)];

@@ -57,6 +57,66 @@ class PresentationPriceMatrixTest extends TestCase
         $this->postJson('/api/products/price-matrix/preview', ['csv' => "presentation_sku,client_type_id,price\nUNKNOWN,17,12.34\nP-REAL,17,0.00\n"])->assertOk()->assertJsonPath('data.can_confirm', false)->assertJsonCount(2, 'data.errors');
     }
 
+    public function test_legacy_preview_and_copy_preserve_originals_and_never_replace_existing_type_prices(): void
+    {
+        DB::table('product_presentations')->where('id', $this->presentation)->update(['price' => '123.45']);
+        $original = DB::table('product_presentations')->where('id', $this->presentation)->first();
+        $rows = $this->postJson('/api/products/price-matrix/legacy-preview', ['client_type_id' => 17])->assertOk()->assertJsonPath('data.total', 1)->assertJsonPath('data.rows.0.price', '123.45')->json('data.rows');
+        $this->assertDatabaseCount('price_list_items', 0);
+        $this->assertDatabaseCount('price_lists', 0);
+        $body = ['request_id' => (string) Str::uuid(), 'rows' => $rows];
+        $this->putJson('/api/products/price-matrix', $body)->assertOk()->assertJsonPath('data.updated', 1);
+        $this->putJson('/api/products/price-matrix', $body)->assertOk();
+        $this->assertDatabaseHas('price_list_items', ['product_presentetion_id' => $this->presentation, 'client_type_id' => 17, 'price' => 12345]);
+        $this->assertEquals($original, DB::table('product_presentations')->where('id', $this->presentation)->first());
+        $this->postJson('/api/products/price-matrix/legacy-preview', ['client_type_id' => 17])->assertOk()->assertJsonPath('data.total', 0);
+        $this->postJson('/api/products/price-matrix/legacy-preview', ['client_type_id' => 43])->assertOk()->assertJsonPath('data.total', 1);
+        $this->putJson('/api/products/price-matrix', ['request_id' => (string) Str::uuid(), 'rows' => $rows])->assertUnprocessable();
+        $this->assertDatabaseCount('price_list_items', 1);
+    }
+
+    public function test_legacy_copy_rechecks_the_original_and_rolls_back_the_whole_batch(): void
+    {
+        DB::table('product_presentations')->where('id', $this->presentation)->update(['price' => '11.25']);
+        $p = Product::first()->replicate();
+        $p->sku = 'OTHER';
+        $p->save();
+        $second = Data::insert('product_presentations', ['product_id' => $p->id, 'inventory_product_id' => $p->id, 'name' => 'Otra', 'price' => '18.75', 'multiplier_to_base' => 1, 'sku' => 'OTHER', 'barcode' => '', 'is_active' => true]);
+        $rows = $this->postJson('/api/products/price-matrix/legacy-preview', ['client_type_id' => 17])->assertOk()->json('data.rows');
+        DB::table('product_presentations')->where('id', $second)->update(['price' => '19.00']);
+        $this->putJson('/api/products/price-matrix', ['request_id' => (string) Str::uuid(), 'rows' => $rows])->assertUnprocessable()->assertJsonPath('code', 'PRICE_CHANGED');
+        $this->assertDatabaseCount('price_list_items', 0);
+        $this->assertDatabaseCount('price_lists', 0);
+        $this->assertDatabaseHas('client_types', ['id' => 17, 'price_list_id' => null]);
+    }
+
+    public function test_legacy_copy_can_continue_in_batches_above_two_hundred_presentations(): void
+    {
+        $product = Product::first();
+        $rows = [];
+        for ($i = 0; $i < 201; $i++) {
+            $stock = $product->replicate();
+            $stock->forceFill(['sku' => 'BATCH-'.$i, 'catalog_parent_id' => $product->id])->save();
+            $rows[] = ['product_id' => $product->id, 'inventory_product_id' => $stock->id, 'name' => 'Presentación '.$i, 'sku' => 'BATCH-'.$i, 'price' => '1.25', 'barcode' => '', 'multiplier_to_base' => 1, 'is_active' => true];
+        }
+        DB::table('product_presentations')->insert($rows);
+        $rows = $this->postJson('/api/products/price-matrix/legacy-preview', ['client_type_id' => 17])->assertOk()->assertJsonPath('data.total', 201)->assertJsonCount(200, 'data.rows')->json('data.rows');
+        $this->putJson('/api/products/price-matrix', ['request_id' => (string) Str::uuid(), 'rows' => $rows])->assertOk()->assertJsonPath('data.updated', 200);
+        $this->postJson('/api/products/price-matrix/legacy-preview', ['client_type_id' => 17])->assertOk()->assertJsonPath('data.total', 1)->assertJsonCount(1, 'data.rows');
+    }
+
+    public function test_legacy_preview_is_bounded_filtered_and_authorized(): void
+    {
+        DB::table('product_presentations')->where('id', $this->presentation)->update(['price' => '0.00']);
+        $this->postJson('/api/products/price-matrix/legacy-preview', ['client_type_id' => 17])->assertOk()->assertJsonPath('data.total', 0);
+        DB::table('product_presentations')->where('id', $this->presentation)->update(['price' => '25.00']);
+        $this->postJson('/api/products/price-matrix/legacy-preview', ['client_type_id' => 17, 'q' => 'NOT-A-MATCH'])->assertOk()->assertJsonPath('data.total', 0);
+        $this->postJson('/api/products/price-matrix/legacy-preview', ['client_type_id' => 999])->assertUnprocessable();
+        DB::table('user_permission_denials')->insert(['user_id' => $this->admin->id, 'permission' => 'products.manage']);
+        $this->postJson('/api/products/price-matrix/legacy-preview', ['client_type_id' => 17])->assertForbidden();
+        $this->assertDatabaseCount('price_list_items', 0);
+    }
+
     public function test_registered_customer_has_one_real_type_and_can_be_created_without_invented_email(): void
     {
         $customer = $this->postJson('/api/cashier/customers', ['request_id' => (string) Str::uuid(), 'name' => 'Cliente registrado', 'phone' => '3121234567', 'client_type_id' => 43, 'active' => true])->assertOk()->json('data');
