@@ -6,7 +6,7 @@
         <p class="font-bold text-secondary">Catálogo de productos</p>
         <h1 class="mt-3 text-3xl font-bold">Importar y exportar productos CSV</h1>
         <p class="mt-3 text-lg text-primary-200">Formato de 21 columnas: Handle, REF, variantes, precios y datos de inventario de Pirotecnia San Rafael.</p>
-        <a href="{{ route('settings.products.index') }}" class="mt-4 inline-flex min-h-16 items-center text-lg text-secondary underline">Volver a productos</a>
+        <a href="{{ route('settings.products.index', ['catalog_section' => 'transfer']) }}" class="mt-4 inline-flex min-h-16 items-center text-lg text-secondary underline">Volver a importar y exportar</a>
     </header>
     <input id="product-csv-csrf" type="hidden" value="{{ csrf_token() }}">
     <div class="rounded-2xl bg-primary-800 p-6">

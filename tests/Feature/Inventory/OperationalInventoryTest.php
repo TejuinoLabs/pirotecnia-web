@@ -396,8 +396,13 @@ class OperationalInventoryTest extends TestCase
     {
         $this->actingAs($this->admin)->withoutVite();
         foreach (['/settings/products', '/settings/inventory/categories', '/settings/inventory/attributes', '/settings/inventory/effects', '/settings/inventory/colors', '/settings/inventory/locations', '/settings/inventory/profiles', '/settings/inventory-rules', '/settings/package-requirements'] as $uri) {
-            $this->get($uri)->assertOk()->assertViewIs('panel.settings.inventory-catalog')
-                ->assertSee('data-settings-header', false)->assertSee('data-settings-stats', false)->assertSee('id="inventory-actions"', false);
+            $response = $this->get($uri)->assertOk()->assertViewIs('panel.settings.inventory-catalog')
+                ->assertSee('data-settings-header', false)->assertSee('id="inventory-actions"', false);
+            if ($uri === '/settings/products') {
+                $response->assertSee('settings-header-compact', false)->assertSee('catalog-page', false)->assertDontSee('data-settings-stats', false)->assertDontSee('Listado de productos');
+            } else {
+                $response->assertSee('data-settings-stats', false);
+            }
         }
         foreach (['/settings/client-types', '/settings/experience-levels', '/settings/event-types'] as $uri) {
             $this->get($uri)->assertOk()->assertSee('data-settings-header', false)->assertSee('data-settings-stats', false)->assertDontSee('class="content-header"', false);

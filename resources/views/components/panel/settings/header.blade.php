@@ -1,5 +1,5 @@
-@props(['title', 'description', 'actionUrl' => null, 'actionLabel' => null, 'actionsId' => null])
-<header class="flex flex-col justify-between gap-6 md:flex-row md:items-end" data-settings-header>
+@props(['title', 'description', 'actionUrl' => null, 'actionLabel' => null, 'actionsId' => null, 'compact' => false])
+<header class="settings-header {{ $compact ? 'settings-header-compact' : 'flex flex-col justify-between gap-6 md:flex-row md:items-end' }}" data-settings-header>
     <div class="space-y-2">
         <nav aria-label="Ruta de navegación" class="mb-3 flex flex-wrap items-center gap-2 text-xs font-semibold uppercase tracking-widest text-primary-200">
             <a href="{{ route('dashboard') }}" class="hover:text-secondary">Inicio</a>

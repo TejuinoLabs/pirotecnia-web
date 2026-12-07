@@ -1,6 +1,7 @@
+import { catalogAdministration } from './catalog-administration.js';
 import { productCatalogTable } from './product-catalog-table.js';
 import { inventoryStockValue } from './inventory-stock.js';
-import { productSearchEditor, productSearchManager } from './product-search-admin.js';
+import { productSearchEditor } from './product-search-admin.js';
 import { formatInventoryQuantity } from './inventory-quantity.js';
 import { catalogAutocomplete } from './catalog-autocomplete.js';
 import { constraintEditor, filtersToConstraints, constraintsToFilters, describeConstraints } from './inventory-constraints.js';
@@ -18,6 +19,7 @@ if (root) {
     const dialogContent = document.getElementById('inventory-dialog-content');
     const section = root.dataset.section;
     let productsSearch = null;
+    let catalogWorkspace = null;
     const isSettings = ['settings', 'commerce'].includes(root.dataset.area);
     const headerActions = document.getElementById('inventory-actions');
     const eventId = Number(root.dataset.event);
@@ -335,12 +337,13 @@ if (root) {
         table(data.presentations,[['name','Presentación'],['sku','REF'],['price','Precio base'],[p=>p.is_active?'Sí':'No','Activa']],dialogContent,(p,td)=>{button('Editar',()=>edit(p),td);button('Historial',async()=>{const ledger=await api(`products/${id}/presentations/${p.id}/history`);dialogContent.replaceChildren();paged(ledger,[['occurred_at','Fecha'],['movement_type','Movimiento'],['quantity','Cantidad'],['reference','Referencia']],dialogContent);},td);});dialog.showModal();
     }
     async function products() {
-        title.textContent = isSettings ? 'Listado de productos' : 'Productos';
-        if(permissions.has('products.manage'))link('Importar / exportar CSV','/settings/products/import');
-        if(permissions.has('products.manage'))link('Nuevo artículo','/settings/products/create');
-        if(permissions.has('products.manage'))button('Familias, búsqueda y asignación masiva',async()=>{document.getElementById('inventory-dialog-title').textContent='Administrar familias y búsqueda'; dialogContent.replaceChildren(); await productSearchManager({api,host:dialogContent,selectedIds:[...(productsSearch?.selected?.keys() || [])],products:config.catalogs.products,exportUrl:base+'/products/search/export'});dialog.showModal();});
+        title.textContent = 'Catálogo de productos';
+        catalogWorkspace?.dispose();
         productsSearch?.dispose();
-        productsSearch = await productCatalogTable({api,host:content,toolbar,permissions,userId:config.user_id,base,csrf:document.getElementById('inventory-csrf').value,onDetail:productDetail,onError:e=>msg(e.message,true)});
+        catalogWorkspace=await catalogAdministration({api,host:content,toolbar,permissions,base,mountProducts:async(host,bar)=>{
+            if(permissions.has('products.manage')){const create=link('Nuevo producto','/settings/products/create',headerActions||bar);create.className='pc-button pc-primary pc-create';create.dataset.productListOnly='';}
+            productsSearch=await productCatalogTable({api,host,toolbar:bar,permissions,userId:config.user_id,base,csrf:document.getElementById('inventory-csrf').value,onDetail:productDetail,onError:e=>msg(e.message,true)});return productsSearch;
+        }});
         const productId = new URLSearchParams(location.search).get('product_id');
         if (productId && /^\d+$/.test(productId)) await productDetail(Number(productId));
     }
