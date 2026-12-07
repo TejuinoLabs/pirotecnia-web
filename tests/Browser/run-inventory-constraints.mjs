@@ -47,6 +47,28 @@ try {
         await new Promise(resolve => setTimeout(resolve, 100));
     }
     if (!result.startsWith('PASS')) throw new Error(result || 'La prueba de navegador no terminó.');
+    if (process.argv[5] === 'inventory-workspace') {
+        const evaluate=async expression=>(await command('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true},sessionId)).result.value;
+        const key=async(name,code,number)=>{for(const type of ['keyDown','keyUp'])await command('Input.dispatchKeyEvent',{type,key:name,code,windowsVirtualKeyCode:number,...(name==='Enter'&&type==='keyDown'?{text:'\r'}:{})},sessionId);};
+        await evaluate(`document.querySelector('.iw-stock-toolbar input[type=search]').focus()`);
+        await key('Tab','Tab',9);
+        if(!await evaluate(`document.activeElement.getAttribute('aria-label') === 'Área de inventario' || document.activeElement.closest('label')?.textContent.includes('Área de inventario')`))throw Error('Tab did not reach inventory area');
+        await evaluate(`document.querySelector('.iw-stock-table .iw-row-menu summary').focus()`);
+        await key('Enter','Enter',13);await evaluate(`new Promise(r=>setTimeout(r,100))`);
+        if(!await evaluate(`document.querySelector('.iw-row-menu').open`))throw Error('Enter did not open row actions');
+        await key('Escape','Escape',27);
+        if(!await evaluate(`!document.querySelector('.iw-row-menu').open && document.activeElement.matches('.iw-row-menu summary')`))throw Error('Escape did not restore context focus');
+        await evaluate(`document.querySelector('.iw-stock-table button').focus()`);await key('Enter','Enter',13);await evaluate(`new Promise(r=>setTimeout(r,100))`);
+        if(!await evaluate(`document.querySelector('#inventory-dialog').open`))throw Error('Keyboard could not open stock detail');
+        await key('Escape','Escape',27);await evaluate(`new Promise(r=>setTimeout(r,100))`);
+        if(!await evaluate(`!document.querySelector('#inventory-dialog').open && document.activeElement.matches('.iw-stock-table button')`))throw Error('Native dialog Escape lost row focus');
+        const snapshot=await evaluate(`JSON.stringify({q:document.querySelector('.iw-stock-toolbar input').value,rows:[...document.querySelectorAll('.iw-stock-table tbody tr')].map(r=>r.dataset.productId)})`);
+        await command('Emulation.setDeviceMetricsOverride',{width:Number(viewport[2]),height:Number(viewport[1]),deviceScaleFactor:1,mobile:false},sessionId);await evaluate(`new Promise(r=>setTimeout(r,200))`);
+        if(snapshot!==await evaluate(`JSON.stringify({q:document.querySelector('.iw-stock-toolbar input').value,rows:[...document.querySelectorAll('.iw-stock-table tbody tr')].map(r=>r.dataset.productId)})`))throw Error('Resize lost stock/filter state');
+        if(!await evaluate(`document.documentElement.scrollWidth<=innerWidth+1`))throw Error('Inventory orientation overflow');
+        await command('Emulation.setDeviceMetricsOverride',{width:Number(viewport[1]),height:Number(viewport[2]),deviceScaleFactor:1,mobile:false},sessionId);await evaluate(`new Promise(r=>setTimeout(r,200))`);
+        result+='; native Tab/Enter/Escape/focus and orientation PASS';
+    }
     if (process.argv[5] === 'panel-navigation') {
         const evaluate = async expression => (await command('Runtime.evaluate', {expression, returnByValue: true, awaitPromise: true}, sessionId)).result.value;
         const key = async (key, code, number, modifiers = 0) => { for (const type of ['keyDown', 'keyUp']) await command('Input.dispatchKeyEvent', {type, key, code, windowsVirtualKeyCode: number, modifiers}, sessionId); };
@@ -146,6 +168,7 @@ try {
         if(!await evaluate(`!document.querySelector('.pc-filters').open&&document.activeElement===document.querySelector('.pc-filters>summary')`))throw new Error('Escape did not close filters and restore focus.');
         result+='; native Tab/Enter/Escape PASS';
     }
+    await command('Runtime.evaluate',{expression:'window.scrollTo(0,0); new Promise(r=>setTimeout(r,350))',awaitPromise:true},sessionId);
     if (process.argv[4]) {
         const screenshot = await command('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true }, sessionId);
         await writeFile(process.argv[4], Buffer.from(screenshot.data, 'base64'));

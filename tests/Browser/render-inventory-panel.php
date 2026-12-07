@@ -1,16 +1,50 @@
 <?php
-foreach(['APP_ENV'=>'testing','DB_CONNECTION'=>'sqlite','DB_DATABASE'=>':memory:','SESSION_DRIVER'=>'array','CACHE_STORE'=>'array','QUEUE_CONNECTION'=>'sync','MAIL_MAILER'=>'array'] as $key=>$value){$_ENV[$key]=$value;$_SERVER[$key]=$value;putenv($key.'='.$value);}
-require getcwd().'/vendor/autoload.php';$app=require getcwd().'/bootstrap/app.php';$app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
-config(['database.default'=>'sqlite','database.connections.sqlite.database'=>':memory:','session.driver'=>'array','queue.default'=>'sync','mail.default'=>'array']);Illuminate\Support\Facades\DB::purge();Illuminate\Support\Facades\Artisan::call('migrate',['--force'=>true]);
-$role=App\Models\Role::create(['name'=>'admin']);$user=App\Models\User::factory()->create(['role_id'=>$role->id,'name'=>'Revisión automatizada','email'=>'revision@example.test','phone'=>'3120000000']);Illuminate\Support\Facades\Artisan::call('db:seed',['--class'=>Database\Seeders\AuthorizationSeeder::class,'--force'=>true]);Illuminate\Support\Facades\Auth::login($user);
-Illuminate\Support\Facades\DB::table('product_roles')->insert(['id'=>1,'name'=>'Producto']);$product=app(App\Services\Inventory\ProductCatalogService::class)->save(['name'=>'Artículo de validación aislada','product_role_id'=>1,'unit'=>'pz','minimum_stock'=>10,'requires_document_review'=>false],$user->id);
-$location=App\Services\Inventory\InventoryData::insert('inventory_locations',['name'=>'Almacén de validación','code'=>'QA-RENDER','type'=>'warehouse']);app(App\Services\Inventory\InventoryMovementService::class)->record($product['id'],150,null,$location,'adjustment_in',$user->id,'Entrada de prueba en memoria');$event=App\Models\Event::create(['date'=>now()->toDateString(),'client_name'=>'Evento de validación aislada','phone'=>'3120000000','event_address'=>'Lugar de validación','event_date'=>now()->addDays(5)]);$event->products()->attach($product['id'],['quantity'=>160,'price'=>0]);app(App\Services\Inventory\InventorySupplyService::class)->synchronize($event,$user->id,$location);
-app(Illuminate\Foundation\Vite::class)->useHotFile('/tmp/pirotecnia-review-no-hot-file');view()->share('errors',new Illuminate\Support\ViewErrorBag);$request=Illuminate\Http\Request::create('/panel/inventories');$request->setUserResolver(fn()=>$user);$html=app(App\Services\Panel\InventoryPanelView::class)->render($request,'inventory','inventory')->render();
-$html=preg_replace_callback('~(?:https?://[^/"\s]+)?/build/([^"\s]+)~',fn($m)=>'file://'.getcwd().'/public/build/'.$m[1],$html);
-$script=<<<'JS'
-<script>
-const original=window.fetch.bind(window);window.fetch=async(url,options={})=>{if(String(url).includes('/inventory/operations/inventory?'))return {ok:true,json:async()=>({data:[{id:1,name:'Artículo de validación aislada',physical_stock:150,reserved_stock:150,available_stock:0,shortage_stock:10,minimum_stock:10,in_transit_stock:0,consigned_stock:0,incoming_stock:0}],current_page:1,last_page:1,total:1,prev_page_url:null,next_page_url:null})};return original(url,options);};
-window.addEventListener('load',()=>{const result=document.createElement('pre');result.id='result';result.style.cssText='position:fixed;top:0;left:0;z-index:100;pointer-events:none;font-size:12px;color:white;background:#0d1736;white-space:pre-wrap;overflow-wrap:anywhere';document.body.prepend(result);const end=Date.now()+5000;async function check(){const content=document.getElementById('inventory-content');if(!content.querySelector('table')&&Date.now()<end){requestAnimationFrame(check);return;}try{const assert=(v,m)=>{if(!v)throw Error(m);};assert(document.getElementById('app-sidebar'),'Original sidebar');assert(document.querySelector('header'),'Original header');assert(getComputedStyle(document.body).backgroundColor==='rgb(13, 23, 54)','Original navy');assert(content.textContent.includes('Faltante'),'Real stock columns');assert(content.textContent.includes('Artículo de validación aislada'),'Connected catalog');assert(![...document.querySelectorAll('link[rel=stylesheet]')].some(l=>l.href.includes('cashier-pos')),'POS styles remain isolated');assert(document.documentElement.scrollWidth<=innerWidth+1,'No horizontal page overflow');assert([...document.querySelectorAll('#inventory-panel table')].every(t=>t.classList.contains('responsive-stack-table-dark')&&!t.classList.contains('responsive-stack-table-light')),'Inventory keeps original dark responsive cards');const panels=['stock','movements','risks','critical']; const tick=()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))); for(const tab of panels){document.getElementById('inventory-tab-'+tab).click();await tick();assert(document.getElementById('inventory-tab-'+tab).getAttribute('aria-selected')==='true','Selected tab '+tab);assert(getComputedStyle(document.getElementById('inventory-view-'+tab)).display!=='none','Visible panel '+tab);for(const other of panels.filter(v=>v!==tab))assert(getComputedStyle(document.getElementById('inventory-view-'+other)).display==='none','Hidden panel '+other);}document.getElementById('inventory-tab-stock').click();await tick();result.textContent='PASS 28 assertions: actual Blade inventory, original shell and connected stock fixture (isolated memory DB)';}catch(e){result.textContent='FAIL '+e.stack;}}check();});
-</script>
-JS;
-$html=str_replace('</head>',$script.'</head>',$html);file_put_contents('/tmp/inventory-rendered-panel.html',$html);echo 'Rendered isolated inventory panel'.PHP_EOL;
+
+foreach (['APP_ENV' => 'testing', 'DB_CONNECTION' => 'sqlite', 'DB_DATABASE' => ':memory:', 'SESSION_DRIVER' => 'array', 'CACHE_STORE' => 'array', 'QUEUE_CONNECTION' => 'sync', 'MAIL_MAILER' => 'array'] as $key => $value) {
+    $_ENV[$key] = $value;
+    $_SERVER[$key] = $value;
+    putenv($key.'='.$value);
+}
+require getcwd().'/vendor/autoload.php';
+$app = require getcwd().'/bootstrap/app.php';
+$app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+config(['database.default' => 'sqlite', 'database.connections.sqlite.database' => ':memory:', 'session.driver' => 'array', 'queue.default' => 'sync', 'mail.default' => 'array']);
+Illuminate\Support\Facades\DB::purge();
+Illuminate\Support\Facades\Artisan::call('migrate', ['--force' => true]);
+$role = App\Models\Role::create(['name' => 'admin']);
+$user = App\Models\User::factory()->create(['role_id' => $role->id, 'name' => 'Revisión automatizada', 'email' => 'revision@example.test', 'phone' => '3120000000']);
+Illuminate\Support\Facades\Artisan::call('db:seed', ['--class' => Database\Seeders\AuthorizationSeeder::class, '--force' => true]);
+Illuminate\Support\Facades\Auth::login($user);
+Illuminate\Support\Facades\DB::table('product_roles')->insert(['id' => 1, 'name' => 'Producto']);
+$product = app(App\Services\Inventory\ProductCatalogService::class)->save(['name' => 'Artículo de validación aislada', 'product_role_id' => 1, 'unit' => 'pz', 'minimum_stock' => 10, 'requires_document_review' => false], $user->id);
+$location = App\Services\Inventory\InventoryData::insert('inventory_locations', ['name' => 'Almacén de validación', 'code' => 'QA-RENDER', 'type' => 'warehouse']);
+app(App\Services\Inventory\InventoryMovementService::class)->record($product['id'], 150, null, $location, 'adjustment_in', $user->id, 'Entrada de prueba en memoria');
+$event = App\Models\Event::create(['date' => now()->toDateString(), 'client_name' => 'Evento de validación aislada', 'phone' => '3120000000', 'event_address' => 'Lugar de validación', 'event_date' => now()->addDays(5)]);
+$event->products()->attach($product['id'], ['quantity' => 160, 'price' => 0]);
+app(App\Services\Inventory\InventorySupplyService::class)->synchronize($event, $user->id, $location);
+if (($argv[2] ?? '') === 'reader') {
+    $readerRole = Illuminate\Support\Facades\DB::table('roles')->insertGetId(['name' => 'inventory_reader', 'active' => true, 'permissions_configured' => true]);
+    Illuminate\Support\Facades\DB::table('role_permissions')->insert(['role_id' => $readerRole, 'permission' => 'inventory.view']);
+    $user->forceFill(['role_id' => $readerRole])->save();
+    $user = $user->fresh();
+    Illuminate\Support\Facades\Auth::login($user);
+}
+if (($argv[2] ?? '') === 'scoped') {
+    $user->forceFill(['role_id' => App\Models\Role::where('name', 'warehouse_manager')->value('id')])->save();
+    Illuminate\Support\Facades\DB::table('authorization_scopes')->insert(['user_id' => $user->id, 'kind' => 'warehouse', 'resource_id' => $location]);
+    $user = $user->fresh();
+    Illuminate\Support\Facades\Auth::login($user);
+}
+app(Illuminate\Foundation\Vite::class)->useHotFile('/tmp/pirotecnia-review-no-hot-file');
+view()->share('errors', new Illuminate\Support\ViewErrorBag);
+$path = $argv[1] ?? '/panel/inventories';
+$section = str_contains($path, 'kardex') ? 'kardex' : (str_contains($path, '/needs') ? 'needs' : (str_contains($path, '/transfers') ? 'transfers' : (str_contains($path, '/audit') ? 'audit' : 'inventory')));
+$request = Illuminate\Http\Request::create($path);
+$request->setUserResolver(fn () => $user);
+$app->instance('request', $request);
+$html = app(App\Services\Panel\InventoryPanelView::class)->render($request, $section, 'inventory')->render();
+$html = preg_replace_callback('~(?:https?://[^/"\s]+)?/build/([^"\s]+)~', fn ($m) => 'file://'.getcwd().'/public/build/'.$m[1], $html);
+$script = '<script>'.file_get_contents(__DIR__.'/inventory-workspace-browser.js').'</script>';
+$html = str_replace('</head>', $script.'</head>', $html);
+file_put_contents('/tmp/inventory-rendered-panel.html', $html);
+echo 'Rendered isolated inventory panel'.PHP_EOL;
