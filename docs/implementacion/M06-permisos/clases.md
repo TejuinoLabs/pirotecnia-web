@@ -14,3 +14,5 @@ classDiagram
     InventoryAccess --> AuthorizationService
     AuthorizationService --> PermissionCatalog
 ```
+
+Diagrama transversal nuevo: [navegación administrativa](navegacion/clases.md).

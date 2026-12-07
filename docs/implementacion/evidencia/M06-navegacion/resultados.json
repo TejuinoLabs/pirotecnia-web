@@ -1,0 +1,54 @@
+{
+  "fecha": "2026-12-07",
+  "estado": "EN_VALIDACION",
+  "datos": "SQLite en memoria; sin escrituras en la base del negocio",
+  "php": {
+    "pruebas": 478,
+    "aserciones": 4929,
+    "resultado": "PASS"
+  },
+  "node": {
+    "pruebas": 51,
+    "resultado": "PASS"
+  },
+  "chrome": {
+    "1280x800": {
+      "aserciones": 19,
+      "teclado_recarga_resize": "PASS"
+    },
+    "768x1024": {
+      "aserciones": 16,
+      "tab_shift_tab_escape": "PASS"
+    },
+    "1024x768": {
+      "aserciones": 19,
+      "teclado_recarga_resize": "PASS"
+    },
+    "390x844": {
+      "aserciones": 16,
+      "tab_shift_tab_escape": "PASS"
+    }
+  },
+  "regresiones": {
+    "productos": {
+      "aserciones": 25,
+      "tabla_y": 276,
+      "porcentaje_area_util": 28.8,
+      "filas_completas": 7,
+      "desbordamiento_horizontal": false,
+      "teclado": "PASS"
+    },
+    "inventario_movil": {
+      "aserciones": 28,
+      "resultado": "PASS"
+    }
+  },
+  "build": "PASS; aviso de bundle ~503 kB",
+  "pint": "PASS",
+  "diff_check": "PASS",
+  "pendientes": [
+    "Aceptación humana",
+    "Safari y dispositivos físicos",
+    "Lector de pantalla"
+  ]
+}

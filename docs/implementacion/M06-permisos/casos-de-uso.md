@@ -10,3 +10,5 @@ flowchart LR
     V --> D([Crear producto identificado o presentacion])
     Admin[Administrador de productos] --> E([Completar combinacion faltante permanente])
 ```
+
+Diagrama transversal nuevo: [navegación administrativa](navegacion/casos-de-uso.md).

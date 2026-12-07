@@ -16,3 +16,5 @@ flowchart TD
     H --> I
     I --> J[Instantanea historica en partida y recibo]
 ```
+
+Diagrama transversal nuevo: [navegación administrativa](navegacion/flujo.md).
