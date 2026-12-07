@@ -475,14 +475,33 @@ Mermaid no tiene un tipo nativo de diagrama UML de casos de uso en su sintaxis u
 
 **Objetivo:** un producto canónico por identidad comercial, con presentaciones, precios contextuales, familias múltiples y alias reutilizables en todos los módulos.
 
-- [ ] CAT-01 | PARCIAL: verificar y completar productos, alta/baja lógica, edición, unidades y presentaciones; conservar referencias históricas.
+- [ ] CAT-01 | EN_VALIDACION: verificar y completar productos, alta/baja lógica, edición, unidades y presentaciones; conservar referencias históricas.
 - [ ] CAT-02 | EN_VALIDACION: matriz administrativa por presentación y tipo de cliente existente, común a todos los puestos. Edición individual y masiva, visualización de precios faltantes, validación y guardado autorizado. No confundir vacío con cero; el vendedor no modifica precios existentes del catálogo desde el POS.
-- [ ] CAT-03 | PARCIAL: relaciones muchos-a-muchos con familias; gestión de alias múltiples de producto y, cuando se justifique, de familia.
+- [ ] CAT-03 | EN_VALIDACION: relaciones muchos-a-muchos con familias; gestión de alias múltiples de producto y, cuando se justifique, de familia.
 - [ ] CAT-04 | PARCIAL: servicio de búsqueda reutilizado por el POS, el catálogo y los flujos que lo requieran, con criterios de 2.5.
 - [ ] CAT-05 | PARCIAL: importación CSV idempotente. Identificar la clave real del producto y de la presentación; actualizar combinaciones de precio, no insertar otro producto por cada precio o presentación. Previsualizar altas, actualizaciones, conflictos y errores por fila.
 - [ ] CAT-06 | PARCIAL: remediación de productos duplicados por la importación anterior. Generar reporte/dry-run con grupos candidatos, producto canónico, presentaciones, precios, referencias, movimientos e impacto; resolver conflictos manualmente cuando sea ambiguo. Preservar ventas, eventos, inventario, consignación, códigos y trazabilidad; no sumar inventario ni escoger precios arbitrariamente. Ejecutar corrección sobre una copia de prueba y exigir autorización antes de datos productivos.
 - [ ] CAT-07 | EN_VALIDACION: bandeja de productos creados rápidamente y precios pendientes; completar datos sin modificar la instantánea de ventas anteriores.
 - [ ] CAT-08 | PARCIAL: equivalencias explícitas de cantidad entre presentaciones, sin conversión de precios por volumen; validar tratamiento de inventario con DP-26.
+
+- [ ] CAT-09 | EN_VALIDACION: creación por wizard de cuatro pasos con progreso, validación por sección y retroceso conservando captura.
+- [ ] CAT-10 | EN_VALIDACION: edición dedicada de ocho secciones, lateral de escritorio y pestañas adaptativas; acceso directo sin wizard.
+- [ ] CAT-11 | EN_VALIDACION: componentes compartidos de presentaciones, precios, familias autocompletadas, chips, atributos, switches y opciones colapsables.
+- [ ] CAT-12 | EN_VALIDACION: borradores privados incompletos, recuperación, reintento idempotente y prevención de pérdida/conflictos entre ediciones.
+- [ ] CAT-13 | EN_VALIDACION: aplicabilidad explícita de atributos por tipo real, conservación de campos heredados y autorización de reglas.
+- [ ] CAT-14 | EN_VALIDACION: fotografía protegida en borradores, estado publicado, cambios pendientes, acciones persistentes e historial por campo.
+- [ ] CAT-15 | EN_VALIDACION: alta rápida POS independiente que reutiliza servicios de dominio y conserva controles; regresiones sin formularios administrativos en caja.
+
+- [ ] CAT-16 | EN_VALIDACION: tabla administrativa compacta con selección inicial, identidad unificada, nombre visual de dos líneas y acciones horizontales/contextuales.
+- [ ] CAT-17 | EN_VALIDACION: columnas visibles y tres densidades con preferencias por usuario en el navegador; diseño responsive y controles accesibles.
+- [ ] CAT-18 | EN_VALIDACION: lotes autorizados de familias, categorías y activación/desactivación con versiones, transacción, auditoría e idempotencia.
+- [ ] CAT-19 | EN_VALIDACION: exportar reporte de selección y generar etiquetas de barras de códigos existentes sin alterar referencias ni datos importados.
+- [ ] CAT-20 | EN_VALIDACION: filtros, orden y paginación en servidor; carga, errores recuperables, vacío y estados cero/desconocido/no aplicable.
+- [ ] CAT-21 | EN_VALIDACION: proyección por lote sin N+1, pruebas de regresión, documentación y diagramas de la tabla.
+
+**Tabla administrativa M02 (2026-12-06):** implementación web sin migraciones ni reescritura histórica. [Funcionalidad, arquitectura, diagramas y aceptación](implementacion/M02-catalogo/tareas/CAT-16-tabla-administrativa.md); [evidencia](implementacion/evidencia/M02-tabla-administrativa.json). Se conservan CSV completo, gestión de búsqueda/familias, ficha de edición, permisos y servicios canónicos. Verificación MySQL local de solo lectura; validación humana e impresión/escáner físicos pendientes. Sin despliegue.
+
+**Rediseño de autoría M02 (2026-12-06):** implementado wizard, página de edición y componentes compartidos sin nuevas fuentes operativas de precios/stock/clasificación. [Auditoría, contratos, diagramas y aceptación](implementacion/M02-catalogo/tareas/CAT-09-autoria-productos.md); [evidencia](implementacion/evidencia/M02-autoria-productos.json). Borradores sin requisitos administrativos opcionales; creación/activación y operación mantienen validaciones y permisos. Migraciones aditivas locales respaldadas, sin reescribir catálogo/historial; despliegue a producción pendiente.
 
 **Aceptación:** varias presentaciones y tipos de cliente de un producto se registran sin duplicar su identidad; el mismo CSV procesado nuevamente no genera duplicados; un alias compartido no fusiona productos diferentes; los cambios de precio no alteran el historial. La administración puede localizar cada combinación sin precio y completarla.
 
@@ -492,16 +511,18 @@ Mermaid no tiene un tipo nativo de diagrama UML de casos de uso en su sintaxis u
 
 **Objetivo:** registrar existencias, movimientos, reservas y discrepancias sin convertir el inventario administrativo incompleto en una barrera innecesaria para el POS.
 
-- [ ] INV-01 | PARCIAL: altas/bajas lógicas de artículos de inventario y consulta por ubicación/presentación, utilizando el modelo de catálogo existente.
-- [ ] INV-02 | PARCIAL: entradas, salidas, transferencias y ajustes manuales autorizados con motivo, referencia, operador, fecha y auditoría. No editar el saldo sin un movimiento trazable.
-- [ ] INV-03 | PARCIAL: diferenciar stock físico registrado, reservado, disponible, desconocido y discrepancias. Verificar la unidad base y las conversiones de presentación.
-- [ ] INV-04 | PARCIAL: flujo de salida/conciliación para ventas con registros incompletos según 2.8, sin movimientos duplicados.
-- [ ] INV-05 | PARCIAL: alertas de stock bajo, faltantes y pendientes de conciliación. Umbrales configurables; no equiparar falta de registro con ausencia física.
-- [ ] INV-06 | PARCIAL: reserva de inventario al crear o confirmar eventos según su ciclo de vida real; actualizar al editar o cancelar, liberar al corresponder y mostrar faltantes por producto y evento. Separar reserva de salida efectiva.
-- [ ] INV-07 | PARCIAL: historial y filtros por producto, ubicación, tipo de movimiento y origen (venta, evento, transferencia, ajuste, devolución). Conciliar existencias con movimientos.
+- [ ] INV-01 | EN_VALIDACION: altas/bajas lógicas de artículos de inventario y consulta por ubicación/presentación, utilizando el modelo de catálogo existente.
+- [ ] INV-02 | EN_VALIDACION: entradas, salidas, transferencias y ajustes manuales autorizados con motivo, referencia, operador, fecha y auditoría. No editar el saldo sin un movimiento trazable.
+- [ ] INV-03 | PARCIAL: estados registrado, desconocido, parcial, reservado, disponible y pendientes implementados; un conteo cero conserva evidencia sin movimiento ficticio. Equivalencias físicas abiertas DP-26 pendientes.
+- [ ] INV-04 | EN_VALIDACION: flujo de salida/conciliación para ventas con registros incompletos según 2.8, sin movimientos duplicados.
+- [ ] INV-05 | EN_VALIDACION: alertas de stock bajo, faltantes y pendientes de conciliación. Umbrales configurables; no equiparar falta de registro con ausencia física.
+- [ ] INV-06 | EN_VALIDACION: reserva de inventario al crear o confirmar eventos según su ciclo de vida real; actualizar al editar o cancelar, liberar al corresponder y mostrar faltantes por producto y evento. Separar reserva de salida efectiva.
+- [ ] INV-07 | EN_VALIDACION: historial y CSV por producto, ubicación, movimiento, origen y documento de venta/traslado/operación comercial; conserva saldo histórico completo y alcance de almacén.
 - [ ] INV-08 | PARCIAL: captura rápida manual y contratos para captura asistida por texto, voz y fotografía (M10). El registro manual siempre queda disponible.
 
 **Aceptación:** con un producto disponible en físico pero no contabilizado, una venta autorizada queda registrada y aparece una discrepancia; al regularizar no se descuenta dos veces. Una reserva de evento actualizada no produce salidas duplicadas y el sistema informa faltantes. Los ajustes requieren autorización y evidencia.
+
+**Avance M03 (2026-12-06):** núcleo existente de movimientos, conteos, traslados con recepción, reservas y captura revisada auditado y reutilizado. Se implementan registro desconocido/parcial frente a cero verificado, contadores separados, pendientes de ventas/entregas y alertas por transición; Kardex documental y exportación con los mismos filtros en web/Flutter. [Estado y alcance](implementacion/M03-inventario/README.md), [evidencia](implementacion/evidencia/M03-validacion.json): 438 PHP/4441 aserciones, 127 Flutter del alcance, 29 Node y Chrome móvil 22 aserciones aprobadas; análisis y build aprobados. Sin migraciones ni operaciones de negocio en MySQL por este incremento. M03 global permanece PARCIAL: no certifica conteos físicos, concurrencia real MySQL, empaques abiertos ni dispositivos nativos.
 
 ## 5. M04 - Accesibilidad (P0)
 
@@ -845,6 +866,12 @@ Agregar filas sin borrar el historial. La fila inicial no representa una impleme
 | 2026-12-06 | POS-08/09/15/18/19/20; CAT-02/07 | EN_VALIDACION / módulos PARCIAL | Cierre general por importes, descuentos administrativos, contacto/reimpresión, cuenta anual y matriz de precios; documentos y evidencia M01-M02. | 430 PHP / 4349 aserciones; 219 Flutter; 25 Node; Chrome móvil POS 146 y matriz 6 aserciones. | Hardware, empaques abiertos y procedimientos regulados pendientes; sin despliegue. |
 
 | 2026-12-06 | Temporada automática y selección de tipo | EN_VALIDACION | Inicio anual automático, POS sin selector de temporada, responsable separado; reparación aditiva de columna de precios. Evidencia M01-temporada-automatica.json. | Suite PHP 434/4386, regresión final 58/753; Flutter POS/comercial 102, regresión final POS 66; Node 27; MySQL cinco tipos reales aprobado. | Sin despliegue ni operaciones de venta/abono de prueba en base local; hardware pendiente. |
+
+| 2026-12-06 | M03 / INV-01–08 | EN_VALIDACION / módulo PARCIAL | Estados de registro y pendientes, alertas y trazabilidad documental web/app; README M03 y evidencia M03-validacion.json. | 438 PHP/4441 aserciones; 127 Flutter del alcance; 29 Node; Chrome móvil 22 aserciones; build y análisis aprobados. | Sin escrituras de negocio MySQL; equivalencias, revisión especial, hardware y concurrencia MySQL pendientes. |
+
+| 2026-12-06 | M02 / CAT-09–15, CAT-01/02/03/07 | EN_VALIDACION | Wizard y edición dedicada, componentes, borradores privados, concurrencia por sección, fotografías e historial; documento CAT-09 y evidencia M02-autoria-productos.json. | Laravel, Node y Chrome móvil/escritorio aprobados según evidencia; POS e inventario existentes cubiertos por suite completa. | Sin despliegue; validación humana/dispositivos y pendientes globales de M02 permanecen. |
+
+| 2026-12-06 | M02 / CAT-16–21 | EN_VALIDACION | Tabla compacta, preferencias por usuario, accesos a ficha, lotes autorizados y salidas de selección; documento CAT-16 y evidencia M02-tabla-administrativa.json. | PHP, Node, Chrome y lectura MySQL local según evidencia. | Sin migraciones ni despliegue; aceptación humana y prueba física de etiquetas pendientes. |
 
 ## 17. Instrucción inicial para Codex
 

@@ -1,0 +1,117 @@
+{
+  "module": "M02",
+  "tasks": [
+    "CAT-16",
+    "CAT-17",
+    "CAT-18",
+    "CAT-19",
+    "CAT-20",
+    "CAT-21"
+  ],
+  "status": "EN_VALIDACION",
+  "date": "2026-12-06",
+  "timezone": "America/Mexico_City",
+  "scope": "Administrative web catalog; canonical data and compact POS preserved",
+  "checks": {
+    "full_php": {
+      "command": "php -d memory_limit=512M vendor/bin/phpunit",
+      "passed": true,
+      "tests": 461,
+      "assertions": 4614,
+      "log": "/private/tmp/psr-catalog-table-full-php.log"
+    },
+    "final_sort_media_and_authorization_regressions": {
+      "command": "php -d memory_limit=512M vendor/bin/phpunit tests/Feature/Products/ProductAdminCatalogTest.php tests/Feature/Products/ProductCatalogSearchTest.php tests/Feature/Admin",
+      "passed": true,
+      "tests": 29,
+      "assertions": 366,
+      "log": "/private/tmp/psr-catalog-table-regressions-final.log"
+    },
+    "javascript": {
+      "command": "node --test tests/Browser/*.test.mjs",
+      "passed": true,
+      "tests": 36,
+      "log": "/private/tmp/psr-catalog-table-node.log"
+    },
+    "assets": {
+      "command": "npm run build",
+      "passed": true
+    },
+    "formatter": {
+      "command": "vendor/bin/pint --test (six changed PHP files)",
+      "passed": true
+    },
+    "chrome": {
+      "fixture": "tests/Browser/product-catalog-table.html; actual module and compiled stylesheet, simulated APIs",
+      "mobile_390x844": {
+        "passed": true,
+        "assertions": 28,
+        "log": "/private/tmp/psr-catalog-table-browser-mobile.log"
+      },
+      "desktop_1440x1000": {
+        "passed": true,
+        "assertions": 28,
+        "log": "/private/tmp/psr-catalog-table-browser-desktop.log"
+      },
+      "existing_live_search_read_only": {
+        "passed": true,
+        "assertions": 13,
+        "log": "/private/tmp/psr-catalog-table-search-regression.log"
+      },
+      "existing_csv_workflow": {
+        "passed": true,
+        "assertions": 26,
+        "log": "/private/tmp/psr-catalog-table-csv-regression.log"
+      },
+      "existing_product_editor": {
+        "passed": true,
+        "assertions": 11,
+        "log": "/private/tmp/psr-catalog-table-authoring-regression.log"
+      },
+      "text_200_percent": true,
+      "visual_review": "Inspected mobile and desktop screenshots; selection first, name clamped, horizontal actions, scroll contained.",
+      "screenshots": [
+        "/private/tmp/psr-catalog-table-mobile.png",
+        "/private/tmp/psr-catalog-table-desktop.png"
+      ]
+    },
+    "mysql_read_only": {
+      "environment": "local",
+      "read_only": true,
+      "page_size": 15,
+      "total_canonical_products": 219,
+      "columns_ok": true,
+      "price_filter_ok": true,
+      "categories": 0,
+      "families": 0
+    }
+  },
+  "domain_evidence": [
+    "Empty/missing, zero and non-applicable inventory states differ.",
+    "Actual presentation/client-type price states distinguish zero prices from missing combinations.",
+    "Explicit root-only selection; child references cannot be mutated/exported as extra commercial products.",
+    "Stale selection rejected before writes; custody restrictions roll back entire bulk operation.",
+    "Exact repeated UUID does not duplicate changes or audits.",
+    "Family/category/state changes delegate to canonical domain services; no price or inventory writes.",
+    "Revoked permissions block bulk actions and outputs; stock denied server-side and price sorting/filtering forbidden.",
+    "Query-count test uses thirteen distinct existing private media records and verifies bounded query count.",
+    "CSV export neutralizes formulas without creating canonical references.",
+    "Code39 labels use exact existing barcode/SKU; unsupported codes are not normalized or printed.",
+    "Explicit alphabetical sorting takes precedence over search relevance when requested."
+  ],
+  "delivery": {
+    "new_schema": false,
+    "historical_normalization": false,
+    "production_deployment": false,
+    "commits_created_this_request": false,
+    "native_flutter_redesign": false
+  },
+  "limitations": [
+    "Preferences persist per user in the same browser, not across devices.",
+    "Labels implement Code39, not QR; 1-30 supported characters; incompatible codes are reported and excluded from print.",
+    "Printer, physical scanner and human screen reader not certified by automated Chrome tests.",
+    "The semantic search service still loads candidates before server-side result pagination; no new search index introduced.",
+    "Full suite requires PHP memory_limit=512M; initial 128M run exhausted memory in an existing font/PDF dependency.",
+    "M02 globally remains PARCIAL and CAT-16–21 await human acceptance."
+  ]
+}

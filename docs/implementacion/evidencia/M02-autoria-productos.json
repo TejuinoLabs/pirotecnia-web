@@ -1,0 +1,146 @@
+{
+  "module": "M02",
+  "tasks": [
+    "CAT-09",
+    "CAT-10",
+    "CAT-11",
+    "CAT-12",
+    "CAT-13",
+    "CAT-14",
+    "CAT-15"
+  ],
+  "date": "2026-12-06",
+  "timezone": "America/Mexico_City",
+  "status": "EN_VALIDACION",
+  "scope": "Laravel web product authoring; native Flutter redesign excluded",
+  "checks": {
+    "php_full": {
+      "command": "vendor/bin/phpunit",
+      "passed": true,
+      "tests": 450,
+      "assertions": 4529,
+      "log": "/private/tmp/psr-authoring-php-final.log"
+    },
+    "php_authoring_after_final_blade_changes": {
+      "command": "vendor/bin/phpunit tests/Feature/Products/ProductAuthoringTest.php",
+      "passed": true,
+      "tests": 12,
+      "assertions": 88
+    },
+    "javascript": {
+      "command": "node --test tests/Browser/*.test.mjs",
+      "passed": true,
+      "tests": 34
+    },
+    "assets": {
+      "command": "npm run build",
+      "passed": true
+    },
+    "format": {
+      "command": "vendor/bin/pint --test (scoped changed PHP files)",
+      "passed": true,
+      "log": "/private/tmp/psr-authoring-pint-final.log"
+    },
+    "chrome": {
+      "fixture": "tests/Browser/product-authoring.html; actual compiled Blade, in-memory SQLite, mocked APIs",
+      "runner": "node tests/Browser/run-inventory-constraints.mjs",
+      "creation_mobile": {
+        "passed": true,
+        "assertions": 15,
+        "viewport": "390x844"
+      },
+      "editing_mobile": {
+        "passed": true,
+        "assertions": 11,
+        "viewport": "390x844"
+      },
+      "editing_desktop": {
+        "passed": true,
+        "assertions": 11,
+        "viewport": "1366x1024"
+      },
+      "text_200_percent": true,
+      "exclusive_section_visibility": true,
+      "readable_heading_width": true,
+      "pos_regression": {
+        "fixture": "cashier-accessibility.html?mixed",
+        "passed": true,
+        "assertions": 149
+      },
+      "visual_review": "Inspected mobile wizard/editor and desktop editor screenshots; corrected compressed header and stale wizard panel visibility.",
+      "screenshots": [
+        "/private/tmp/psr-authoring-wizard-verified.png",
+        "/private/tmp/psr-authoring-editor-mobile-verified.png",
+        "/private/tmp/psr-authoring-editor-desktop-verified.png"
+      ]
+    }
+  },
+  "local_migrations": [
+    {
+      "environment": "local",
+      "migration": "2026_12_19_000001_create_product_authoring_drafts.php",
+      "exit_code": 0,
+      "backup_path": "/private/tmp/psr-before-product-authoring-75debc70-bfda-46c2-a6a5-4981b56d3111.json.enc.gz",
+      "backup_sha256": "f5667a88c7cd67e69e668a77f1f46d2bf8fe1d36353bf233253e5d635eec2aee",
+      "backup_verified": true,
+      "original_rows_preserved": true,
+      "row_counts_before": {
+        "products": 323,
+        "product_roles": 3,
+        "attribute_definitions": 0
+      },
+      "row_counts_after": {
+        "products": 323,
+        "product_roles": 3,
+        "attribute_definitions": 0
+      }
+    },
+    {
+      "environment": "local",
+      "migration": "2026_12_20_000001_preserve_product_draft_media.php",
+      "exit_code": 0,
+      "backup_path": "/private/tmp/psr-before-product-authoring-7668c7f5-7a0b-4178-9481-b63334e4648f.json.enc.gz",
+      "backup_sha256": "53349239d4af4388abdd45d5ef21eea3931218c0fdd16bc88b963e3720f59876",
+      "backup_verified": true,
+      "original_rows_preserved": true,
+      "row_counts_before": {
+        "products": 323,
+        "product_authoring_drafts": 0,
+        "admin_media": 0
+      },
+      "row_counts_after": {
+        "products": 323,
+        "product_authoring_drafts": 0,
+        "admin_media": 0
+      }
+    }
+  ],
+  "local_read_only_smoke": {
+    "environment": "local",
+    "read_only": true,
+    "context_ok": true,
+    "actual_product_roles": 3,
+    "actual_client_types": 5,
+    "product_projection_ok": true,
+    "section_versions_ok": true,
+    "draft_schema": true,
+    "media_protection_schema": true,
+    "attribute_roles_schema": true,
+    "drafts_count": 0
+  },
+  "acceptance": [
+    "Empty owner-private encrypted drafts do not create operational products or stock.",
+    "Publishing is atomic and idempotent; invalid typed prices roll back all canonical writes.",
+    "Editing keeps other unsaved sections and their original versions; stale edits are rejected.",
+    "Presentation ownership, permissions, documentary controls, draft photo retention and legacy availability flags are covered by PHP tests.",
+    "Actual database types, canonical prices, physical presentations, classifications and inventory services remain authoritative.",
+    "POS capture remains compact and separate."
+  ],
+  "limitations": [
+    "No production deployment.",
+    "Browser uses mocked APIs; local MySQL post-migration smoke is read-only.",
+    "No physical device, human screen-reader or real sale/printer certification.",
+    "M02 overall remains PARCIAL for previously documented equivalence and ambiguous remediation work.",
+    "Temporary logs/screenshots/backups live outside repository; backup encryption uses existing application key."
+  ]
+}
