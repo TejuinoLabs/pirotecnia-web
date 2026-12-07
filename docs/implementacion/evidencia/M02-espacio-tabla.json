@@ -1,0 +1,130 @@
+{
+  "date": "2026-12-06",
+  "module": "M02",
+  "tasks": [
+    "CAT-32",
+    "CAT-33",
+    "CAT-34",
+    "CAT-35",
+    "CAT-36",
+    "CAT-37"
+  ],
+  "status": "EN_VALIDACION",
+  "implementation": "compact header, canonical indicators, persistent navigation, unified toolbar, context panels and filter chips, proportional table and single footer",
+  "verification": {
+    "php": {
+      "command": "php -d memory_limit=512M vendor/bin/phpunit",
+      "tests": 470,
+      "assertions": 4704,
+      "result": "PASS"
+    },
+    "node": {
+      "command": "node --test tests/Browser/*.test.mjs",
+      "tests": 48,
+      "result": "PASS"
+    },
+    "pint": {
+      "result": "PASS",
+      "files": 4
+    },
+    "build": {
+      "command": "npm run build",
+      "result": "PASS"
+    },
+    "browser": {
+      "engine": "local headless Chrome",
+      "source": "actual Blade/application assets, isolated SQLite render, representative 24-product simulated API",
+      "viewport_criteria": "1280x800, zoom 100%, compact density, root font 16px, global header 64px",
+      "metrics": {
+        "before": {
+          "width": 1280,
+          "height": 800,
+          "table_top": 1051,
+          "useful_top_percent": 134.1,
+          "complete_rows": 0,
+          "page_overflow": false,
+          "table_overflow": true
+        },
+        "desktop": {
+          "width": 1280,
+          "height": 800,
+          "table_top": 276,
+          "useful_top_percent": 28.8,
+          "complete_rows": 7,
+          "page_overflow": false,
+          "table_overflow": false
+        },
+        "tablet": {
+          "width": 820,
+          "height": 1180,
+          "table_top": 300,
+          "useful_top_percent": 21.2,
+          "complete_rows": 14,
+          "page_overflow": false,
+          "table_overflow": true
+        },
+        "phone": {
+          "width": 390,
+          "height": 844,
+          "table_top": 382,
+          "useful_top_percent": 40.7,
+          "complete_rows": 6,
+          "page_overflow": false,
+          "table_overflow": true
+        }
+      },
+      "results": {
+        "before": "PASS visual baseline {\"width\":1280,\"height\":800,\"table_top\":1051,\"useful_top_percent\":134.1,\"complete_rows\":0,\"page_overflow\":false,\"table_overflow\":true}",
+        "desktop": "PASS 25 assertions {\"width\":1280,\"height\":800,\"table_top\":276,\"useful_top_percent\":28.8,\"complete_rows\":7,\"page_overflow\":false,\"table_overflow\":false}; native Tab/Enter/Escape PASS",
+        "tablet": "PASS 20 assertions {\"width\":820,\"height\":1180,\"table_top\":300,\"useful_top_percent\":21.2,\"complete_rows\":14,\"page_overflow\":false,\"table_overflow\":true}",
+        "phone": "PASS 20 assertions {\"width\":390,\"height\":844,\"table_top\":382,\"useful_top_percent\":40.7,\"complete_rows\":6,\"page_overflow\":false,\"table_overflow\":true}"
+      },
+      "regressions": {
+        "table": "PASS 30 assertions: catalog selection, preferences, server queries, immutable retry, outputs and responsive table",
+        "administration": "PASS 34 assertions: sections preserve product state, compact family chips, reviewed tray, manual associations and CSV preview",
+        "actual_shell": "PASS 11 assertions: actual Blade shell, inventory-panel integration and retained product selection"
+      },
+      "checks": [
+        "all eight authorized columns plus selection remain visible",
+        "table starts before 280 absolute pixels and first 35% useful height",
+        "at least six complete rows",
+        "largest search width and aligned toolbar controls",
+        "canonical indicators and state filter chips",
+        "footer page-size selector and single results reference",
+        "context panels overlay without shifting table",
+        "mandatory columns retained, overflow hint matches actual geometry",
+        "44px compact and 48px accessible interaction targets",
+        "sticky headers, native Tab/Enter/Escape and retained focus",
+        "text enlarged to 200% without document overflow",
+        "mounted controls and internal scroll retained between sections",
+        "product action and indicators hidden outside product section"
+      ]
+    },
+    "mysql_read_only": {
+      "read_only": true,
+      "summary": {
+        "total": 219,
+        "active": 219,
+        "inactive": 0
+      },
+      "matches_canonical_table_and_state_filters": true,
+      "writes": 0
+    },
+    "diff_check": "PASS"
+  },
+  "preservation": {
+    "new_migrations": 0,
+    "business_data_writes": 0,
+    "historical_name_price_stock_presentation_changes": 0,
+    "authorization_grants_changed": 0,
+    "server_changes": "read-only canonical aggregate in existing options and existing authorized capability exposed to UI",
+    "operational_services_reused": true,
+    "production_deployed": false
+  },
+  "limitations": [
+    "Physical tablet/phone, Safari, screen-reader and human operational acceptance remain pending.",
+    "Global counts intentionally describe the whole canonical catalog; the footer describes the current filtered query.",
+    "Phone/tablet retain horizontal table scrolling when the selected columns need it.",
+    "Visual row counts depend on text length, user column/density settings and viewport; the 1280x800 acceptance fixture includes long names and all authorized columns."
+  ]
+}
