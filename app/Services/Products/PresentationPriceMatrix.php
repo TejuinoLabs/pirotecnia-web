@@ -23,11 +23,12 @@ class PresentationPriceMatrix
     public function index(User $actor, array $input): array
     {
         $this->permit($actor);
-        $f = Validator::make($input, ['product_id' => ['nullable', 'integer', 'exists:products,id'], 'include_inactive' => ['sometimes', 'boolean'], 'q' => ['nullable', 'string', 'max:100'], 'client_type_id' => ['nullable', 'integer', 'exists:client_types,id'], 'missing' => ['sometimes', 'boolean'], 'quick' => ['sometimes', 'boolean'], 'page' => ['sometimes', 'integer', 'min:1']])->validate();
+        $f = Validator::make($input, ['matrix' => ['sometimes', 'boolean'], 'product_id' => ['nullable', 'integer', 'exists:products,id'], 'include_inactive' => ['sometimes', 'boolean'], 'q' => ['nullable', 'string', 'max:100'], 'client_type_id' => ['nullable', 'integer', 'exists:client_types,id'], 'missing' => ['sometimes', 'boolean'], 'quick' => ['sometimes', 'boolean'], 'page' => ['sometimes', 'integer', 'min:1']])->validate();
         $q = DB::table('product_presentations as p')->join('products as s', 's.id', '=', 'p.inventory_product_id')->join('products as r', 'r.id', '=', 'p.product_id')->crossJoin('client_types as t')->leftJoin('price_list_items as v', fn ($j) => $j->on('v.product_presentetion_id', '=', 'p.id')->on('v.client_type_id', '=', 't.id'));
         if (empty($f['include_inactive'])) {
             $q->where('p.is_active', true)->where('s.active', true)->where('r.active', true);
         }
+        $eligible = clone $q;
         if (! empty($f['product_id'])) {
             $q->where('p.product_id', $f['product_id']);
         }
@@ -44,7 +45,19 @@ class PresentationPriceMatrix
             $q->whereIn('s.id', DB::table('inventory_audits')->where('action', 'pos_catalog_captured')->where('entity_type', 'product')->select('entity_id'));
         }
 
-        return ['types' => DB::table('client_types')->orderBy('name')->get(['id', 'name']), 'rows' => $q->select('p.id as presentation_id', 'p.sku', 'p.name as presentation_name', 'p.product_id', 's.id as stock_product_id', DB::raw("COALESCE(NULLIF(r.catalog_name, ''), r.name) as product_name"), 't.id as client_type_id', 't.name as client_type_name', 'v.price', 'v.currency')->orderBy('r.id')->orderBy('p.id')->orderBy('t.id')->paginate(50)->through(fn ($r) => array_merge((array) $r, ['price' => $r->price === null ? null : Fixed::money((int) $r->price), 'expected_price' => $r->price === null ? null : Fixed::money((int) $r->price)]))];
+        $columns = ['p.id as presentation_id', 'p.sku', 'p.name as presentation_name', 'p.product_id', 's.id as stock_product_id', DB::raw("COALESCE(NULLIF(r.catalog_name, ''), r.name) as product_name"), 't.id as client_type_id', 't.name as client_type_name', 'v.price', 'v.currency', 'p.multiplier_to_base', 'p.equivalence_verified', 'p.inventory_mode', 's.inventory_pack_size', 's.open_unit_name', 's.unit', 'r.unit as base_unit'];
+        $present = fn ($r) => array_merge((array) $r, ['price' => $r->price === null ? null : Fixed::money((int) $r->price), 'expected_price' => $r->price === null ? null : Fixed::money((int) $r->price)]);
+        $types = DB::table('client_types')->orderBy('name')->get(['id', 'name']);
+        if (! empty($f['matrix'])) {
+            // Page products, then load their entire eligible cross-product. A matrix
+            // must never manufacture pending cells from a page cut in the middle.
+            $products = (clone $q)->select('r.id')->groupBy('r.id')->orderBy('r.id')->paginate(5)->withQueryString();
+            $rows = $eligible->whereIn('r.id', $products->pluck('id'))->when(! empty($f['client_type_id']), fn ($b) => $b->where('t.id', $f['client_type_id']))->select($columns)->orderBy('r.id')->orderBy('p.id')->orderBy('t.id')->get()->map($present);
+
+            return ['types' => $types, 'products' => $products, 'rows' => ['data' => $rows]];
+        }
+
+        return ['types' => $types, 'rows' => $q->select($columns)->orderBy('r.id')->orderBy('p.id')->orderBy('t.id')->paginate(50)->through($present)];
     }
 
     public function save(User $actor, array $input): array

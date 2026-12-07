@@ -74,4 +74,32 @@ class PresentationPriceMatrixTest extends TestCase
         $this->assertDatabaseCount('clients', 1);
         $this->getJson('/api/cashier/customers/'.$id)->assertOk()->assertJsonPath('data.client_type_id', 17);
     }
+
+    public function test_matrix_view_pages_products_without_cutting_combinations_and_keeps_legacy_pagination(): void
+    {
+        $root = DB::table('product_presentations')->where('id', $this->presentation)->value('product_id');
+        for ($i = 0; $i < 29; $i++) {
+            $stock = Product::findOrFail($root)->replicate();
+            $stock->forceFill(['sku' => 'P-MATRIX-'.$i, 'catalog_parent_id' => $root])->save();
+            Data::insert('product_presentations', ['product_id' => $root, 'inventory_product_id' => $stock->id, 'name' => 'Presentación '.$i, 'multiplier_to_base' => 1, 'barcode' => '', 'sku' => 'P-MATRIX-'.$i, 'is_active' => true]);
+        }
+        $this->getJson('/api/products/price-matrix')->assertOk()->assertJsonPath('data.rows.total', 60)->assertJsonCount(50, 'data.rows.data');
+        $this->getJson('/api/products/price-matrix?matrix=1')->assertOk()->assertJsonPath('data.products.total', 1)->assertJsonCount(60, 'data.rows.data')->assertJsonPath('data.rows.data.0.equivalence_verified', 0);
+        $this->putJson('/api/products/price-matrix', ['request_id' => (string) Str::uuid(), 'rows' => [$this->row(17, '12.34')]])->assertOk();
+        $this->getJson('/api/products/price-matrix?matrix=1&missing=1')->assertOk()->assertJsonCount(60, 'data.rows.data');
+        $this->getJson('/api/products/price-matrix?matrix=1&client_type_id=17')->assertOk()->assertJsonCount(30, 'data.rows.data');
+    }
+
+    public function test_matrix_keeps_zero_distinct_and_rechecks_permissions_without_changing_customer_types(): void
+    {
+        $before = DB::table('client_types')->orderBy('id')->get(['id', 'name'])->toJson();
+        $this->putJson('/api/products/price-matrix', ['request_id' => (string) Str::uuid(), 'rows' => [$this->row(17, '12.34')]])->assertOk();
+        DB::table('price_list_items')->where('client_type_id', 17)->update(['price' => 0]);
+        $this->getJson('/api/products/price-matrix?matrix=1')->assertOk()->assertJsonPath('data.rows.data.0.price', '0.00')->assertJsonPath('data.rows.data.1.price', null);
+        $this->putJson('/api/products/price-matrix', ['request_id' => (string) Str::uuid(), 'rows' => [$this->row(17, '0.00', '0.00')]])->assertUnprocessable();
+        $this->assertSame($before, DB::table('client_types')->orderBy('id')->get(['id', 'name'])->toJson());
+        DB::table('user_permission_denials')->insert(['user_id' => $this->admin->id, 'permission' => 'prices.view']);
+        $this->getJson('/api/products/price-matrix?matrix=1')->assertForbidden();
+        $this->putJson('/api/products/price-matrix', ['request_id' => (string) Str::uuid(), 'rows' => [$this->row(17, '15.00', '0.00')]])->assertForbidden();
+    }
 }
