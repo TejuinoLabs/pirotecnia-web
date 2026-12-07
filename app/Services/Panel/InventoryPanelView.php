@@ -55,9 +55,12 @@ class InventoryPanelView
             default => '',
         };
 
-        $summary = $section === 'inventory' && ! app(\App\Services\AuthorizationScopes\WarehouseScope::class)->restricted($request->user()) ? app(InventoryDashboardService::class)->summary() : null;
+        $inventoryRestricted = $area === 'inventory' && app(\App\Services\AuthorizationScopes\WarehouseScope::class)->restricted($request->user());
+        $inventorySummaryAllowed = $area === 'inventory' && in_array('inventory.view', $permissions, true) && ! $inventoryRestricted;
+        $inventoryOverview = $inventorySummaryAllowed && $section === 'inventory' && ($request->query('view') === 'summary' || $request->has('critical_page'));
+        $summary = $inventoryOverview && $inventorySummaryAllowed ? app(InventoryDashboardService::class)->summary() : null;
         $criticalProducts = $summary ? \App\Support\PanelPagination::collection(collect($summary['critical_products'])->sortBy('id')->values(), 'critical_page') : null;
 
-        return view($view, ['criticalProducts' => $criticalProducts, 'commerceStats' => $commerceStats, 'recordAction' => $recordAction, 'recordId' => $request->route('id'), 'presentation' => $area === 'settings' ? app(InventorySettingsPresentation::class)->forSection($section, $request->route('catalog')) : null] + ['area' => $area, 'selectedCatalog' => $request->route('catalog'), 'selectedPackage' => $request->route('package'), 'section' => $section, 'eventId' => $event, 'catalogs' => $catalogs, 'permissions' => $permissions, 'summary' => $summary]);
+        return view($view, ['inventoryRestricted' => $inventoryRestricted, 'inventorySummaryAllowed' => $inventorySummaryAllowed, 'inventoryOverview' => $inventoryOverview, 'criticalProducts' => $criticalProducts, 'commerceStats' => $commerceStats, 'recordAction' => $recordAction, 'recordId' => $request->route('id'), 'presentation' => $area === 'settings' ? app(InventorySettingsPresentation::class)->forSection($section, $request->route('catalog')) : null] + ['area' => $area, 'selectedCatalog' => $request->route('catalog'), 'selectedPackage' => $request->route('package'), 'section' => $section, 'eventId' => $event, 'catalogs' => $catalogs, 'permissions' => $permissions, 'summary' => $summary]);
     }
 }

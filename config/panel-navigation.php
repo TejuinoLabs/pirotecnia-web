@@ -21,10 +21,10 @@ return [
         ]],
         'inventory' => ['label' => 'Inventario', 'icon' => 'inventory_2', 'items' => [
             ['id' => 'inventory', 'module' => 'inventory', 'label' => 'Existencias', 'route' => 'inventories.index', 'aliases' => ['/inventory']],
-            ['id' => 'movements', 'label' => 'Movimientos', 'icon' => 'swap_vert', 'route' => 'inventory.kardex', 'all' => ['inventory.view']],
+            ['id' => 'movements', 'label' => 'Movimientos y Kardex', 'icon' => 'swap_vert', 'route' => 'inventory.kardex', 'all' => ['inventory.view']],
             ['id' => 'purchases', 'module' => 'purchases'],
             ['id' => 'needs', 'label' => 'Necesidades de inventario', 'icon' => 'pending_actions', 'route' => 'inventory.needs', 'all' => ['inventory.view']],
-            ['id' => 'transfers', 'label' => 'Traslados', 'icon' => 'compare_arrows', 'route' => 'inventory.transfers', 'all' => ['inventory.view']],
+            ['id' => 'transfers', 'label' => 'Transferencias', 'icon' => 'compare_arrows', 'route' => 'inventory.transfers', 'all' => ['inventory.view']],
             ['id' => 'adjustments', 'module' => 'adjustments'],
             ['id' => 'capture', 'module' => 'capture', 'description' => 'Capturas, identificación y activos físicos existentes.'],
             ['id' => 'equipment', 'module' => 'equipment', 'label' => 'Equipos de catálogo', 'description' => 'Catálogo técnico de eventos; conserva su identidad y relaciones.'],

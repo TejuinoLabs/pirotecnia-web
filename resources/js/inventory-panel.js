@@ -1,3 +1,4 @@
+import {inventoryWorkspace, stockCell} from './inventory-workspace.js';
 import { catalogAdministration } from './catalog-administration.js';
 import { productCatalogTable } from './product-catalog-table.js';
 import { inventoryStockValue } from './inventory-stock.js';
@@ -20,6 +21,9 @@ if (root) {
     const section = root.dataset.section;
     let productsSearch = null;
     let catalogWorkspace = null;
+    let stockWorkspace = null;
+    let dialogTrigger = null;
+    const compactInventory = root.classList.contains('inventory-workspace');
     const isSettings = ['settings', 'commerce'].includes(root.dataset.area);
     const headerActions = document.getElementById('inventory-actions');
     const eventId = Number(root.dataset.event);
@@ -35,15 +39,22 @@ if (root) {
         const b = el('button', label, isPrimary
             ? 'inline-flex items-center justify-center gap-2 rounded-xl bg-secondary px-6 py-3 font-bold text-on-secondary shadow-lg shadow-secondary/20 transition-colors hover:bg-secondary-600 disabled:opacity-50'
             : 'inline-flex items-center justify-center gap-2 rounded-lg border border-primary-600/50 px-4 py-2 text-sm font-semibold text-primary-200 transition-colors hover:bg-primary-700/70 hover:text-secondary disabled:opacity-50');
+        if(compactInventory)b.className='pc-button';
         b.type = 'button';
-        if (!isSettings) { b.style.minHeight = '64px'; b.style.fontSize = '1.125rem'; }
+        if (!isSettings && !compactInventory) { b.style.minHeight = '64px'; b.style.fontSize = '1.125rem'; }
         if (isSettings) {
             const icon = isPrimary ? 'add_circle' : ({ Detalle: 'visibility', Editar: 'edit', Desactivar: 'block', 'Importar saldo inicial': 'move_to_inbox', Anterior: 'chevron_left', Siguiente: 'chevron_right' }[label]);
             if (icon) { const symbol = el('span', icon, 'material-symbols-outlined text-[20px]'); symbol.setAttribute('aria-hidden', 'true'); b.prepend(symbol); }
         }
-        b.addEventListener('click', async () => { b.disabled = true; try { await action(); } catch (e) { msg(e.message, true); } finally { b.disabled = false; } }); parent.append(b); return b;
+        b.addEventListener('click', async () => { dialogTrigger=b.closest('details')?.querySelector('summary')||b;const menu=b.closest('details');if(menu)menu.open=false;b.disabled = true; try { await action(); } catch (e) { msg(e.message, true); } finally { b.disabled = false; } }); parent.append(b); return b;
     };
     const canButton = (permission, ...args) => permissions.has(permission) && button(...args);
+    function rowOperations(parent, choices) {
+        const allowed=choices.filter(([, ,permission])=>permissions.has(permission));if(!allowed.length)return;
+        const menu=el('details',null,'pc-menu iw-row-menu');menu.append(el('summary','Más'));const list=el('div',null,'pc-popover iw-row-popover');menu.append(list);parent.append(menu);
+        for(const [label,action]of allowed)button(label,action,list);
+        menu.addEventListener('toggle',()=>{if(!menu.open)return;const r=menu.querySelector('summary').getBoundingClientRect();const width=list.getBoundingClientRect().width;list.style.left=Math.max(8,Math.min(innerWidth-width-8,r.right-width))+'px';list.style.top=Math.max(8,Math.min(innerHeight-list.offsetHeight-8,r.bottom+4))+'px';});
+    }
     const createButton = (permission, label, action, parent = toolbar) => canButton(permission, isSettings ? root.dataset.createLabel || label : label, action, isSettings ? headerActions : parent);
     async function api(path, method = 'GET', payload, key) {
         const multipart = payload instanceof FormData;
@@ -101,7 +112,7 @@ if (root) {
                 },
             }) };
         }
-        const wrapper = el('label', null, 'block space-y-2'); wrapper.append(el('span', spec.label, isSettings?'text-sm text-primary-200':'text-lg text-primary-200'));
+        const wrapper = el('label', null, 'block space-y-2'); wrapper.append(el('span', spec.label, isSettings||compactInventory?'text-sm text-primary-200':'text-lg text-primary-200'));
         if (spec.type === 'attributes') {
             const children = (config.catalogs.attribute_definitions || []).map(def => {
                 const type = def.data_type === 'number' ? 'number' : def.data_type === 'json' ? 'json' : def.data_type === 'boolean' ? 'select' : 'text';
@@ -122,7 +133,7 @@ if (root) {
         else if (spec.type === 'checkbox') input.checked = Boolean(current);
         else if (current != null) input.value = spec.type === 'json' ? (typeof current === 'string' ? current : JSON.stringify(current, null, 2)) : spec.type === 'number' ? formatInventoryQuantity(current) : current;
         input.className = spec.type === 'checkbox' ? 'ml-3 h-5 w-5 rounded border-primary-600 text-secondary focus:ring-secondary' : 'w-full rounded-xl border border-primary-600/50 bg-primary-700/70 px-4 py-3 text-sm text-on-primary outline-none transition focus:border-secondary focus:ring-1 focus:ring-secondary/30';
-        if(!isSettings && spec.type!=='checkbox'){input.style.minHeight='64px';input.style.fontSize='1.125rem';}
+        if(!isSettings && !compactInventory && spec.type!=='checkbox'){input.style.minHeight='64px';input.style.fontSize='1.125rem';}
         wrapper.append(input); return { wrapper, input, spec };
     }
     function readFields(items) {
@@ -174,7 +185,7 @@ if (root) {
             collectRows = () => rowFields.map(x => readFields(x.fs));
         }
         const errors = el('p', '', 'text-warning'); errors.setAttribute('role', 'alert'); f.append(errors);
-        const save = el('button', 'Guardar', 'rounded-xl bg-secondary px-5 py-3 font-bold text-primary-900 disabled:opacity-50'); save.type = 'submit'; if(!isSettings){save.style.minHeight='64px';save.style.fontSize='1.25rem';} f.append(save);
+        const save = el('button', 'Guardar', 'rounded-xl bg-secondary px-5 py-3 font-bold text-primary-900 disabled:opacity-50'); save.type = 'submit'; if(!isSettings&&!compactInventory){save.style.minHeight='64px';save.style.fontSize='1.25rem';} f.append(save);
         let key = crypto.randomUUID(), pending = null;
         const warn = e => { if (pending) { e.preventDefault(); e.returnValue = ''; } }; window.addEventListener('beforeunload', warn);
         dialog.addEventListener('cancel', e => { if (pending) e.preventDefault(); });
@@ -185,6 +196,7 @@ if (root) {
         }
         dialogContent.append(f); dialog.showModal(); return f;
     }
+    dialog.addEventListener('close',()=>{if(dialogTrigger?.isConnected)dialogTrigger.focus();dialogTrigger=null;});
     document.getElementById('inventory-dialog-close').addEventListener('click', () => { if (dialog.dataset.pending) { msg('Recupera la operación pendiente con Guardar antes de cerrar.',true); return; } dialog.close(); });
     function table(rows, columns, parent = content, actions, paginate = true) {
         if (paginate) {
@@ -199,11 +211,12 @@ if (root) {
             };
             show(1); return;
         }
-        const wrap = el('div', null, 'overflow-x-auto');
+        const wrap = el('div', null, compactInventory?'iw-table-scroll':'overflow-x-auto');if(compactInventory){wrap.tabIndex=0;wrap.setAttribute('role','region');wrap.setAttribute('aria-label',title.textContent);}
         const t = el('table', null, isSettings ? 'responsive-stack-table responsive-stack-table-dark w-full border-collapse text-left text-sm' : 'responsive-stack-table responsive-stack-table-dark w-full text-left text-lg');
+        if(compactInventory){t.className='iw-data-table responsive-stack-table-dark';t.dataset.mobileCards='off';}
         const head = el('tr', null, isSettings ? 'bg-primary-700/70' : '');
         const headerClass = isSettings ? 'px-6 py-4 text-xs font-extrabold uppercase tracking-widest text-primary-200' : 'whitespace-nowrap border-b border-primary-600 p-3 text-primary-200';
-        columns.forEach(([, label]) => head.append(el('th', label, headerClass)));
+        columns.forEach(([, label]) => {const th=el('th',label,headerClass);th.scope='col';head.append(th);});
         if (actions) head.append(el('th', 'Acciones', headerClass));
         const thead = el('thead'); thead.append(head); t.append(thead);
         const body = el('tbody', null, isSettings ? 'divide-y divide-primary-700/50' : '');
@@ -225,7 +238,7 @@ if (root) {
             }
             if (actions) {
                 const td = el('td', null, isSettings ? 'px-6 py-4' : 'border-b border-primary-700 p-3'); td.dataset.label = 'Acciones';
-                const group = el('div', null, 'flex flex-wrap items-center gap-2'); actions(row, group); td.append(group); tr.append(td);
+                const group = el('div', null, compactInventory?'iw-row-controls':'flex flex-wrap items-center gap-2'); actions(row, group); td.append(group); tr.append(td);
             }
             body.append(tr);
         }
@@ -262,8 +275,8 @@ if (root) {
     const notes = () => field('notes', 'Notas', 'textarea', { optional: true });
     const productFields = () => [field('name', 'Nombre'), field('sku', 'SKU', 'text', { optional: true }), field('caliber', 'Calibre (pulgadas)', 'text', { optional: true }), select('product_role_id', 'Tipo de artículo', 'product_roles'), field('sales_group', 'Grupo de venta', 'select', {string:true,value:'unclassified',options:[['unclassified','Sin clasificar'],['toy','Juguetería pirotécnica'],['event','Eventos']]}), select('category_id', 'Categoría', 'categories', { optional: true }), field('unit', 'Unidad', 'text', { value: 'pz' }), field('reference_value', 'Valor de referencia', 'number', { optional: true }), field('purchase_cost', 'Costo', 'number', { optional: true }), field('sale_price', 'Precio Unidad', 'number', { optional: true }), ...[['package','Paquete'],['wholesale_package','Paquete mayoreo'],['distributor','Distribuidor']].flatMap(([key,label])=>[field('price_'+key,'Precio '+label,'number',{optional:true,min:0}),field('units_'+key,'Unidades sueltas por '+label,'number',{optional:true,min:1})]),field('inventory_pack_size','Unidades sueltas por paquete de inventario','number',{min:1,value:1}),field('open_unit_name','Nombre de la unidad suelta','text',{value:'unidad'}), field('minimum_stock', 'Mínimo', 'number', { value: 0 }), select('legacy_equipment_id', 'Equipo del catálogo anterior', 'equipments', { optional: true }), field('description', 'Descripción', 'textarea', { optional: true }), field('attributes', 'Atributos', 'attributes'), field('effects', 'Efectos', 'multiple', { options: options('effects'), optional: true }), field('colors', 'Colores', 'multiple', { options: options('colors'), optional: true }), ...(permissions.has('inventory.capture.regulated') ? [field('requires_document_review','Control documental para operaciones especiales (no bloquea el POS)','checkbox',{value:true})] : []), ...['active', 'tracks_inventory', 'is_consumable', 'is_returnable', 'is_sellable', 'is_event_usable'].map((name, i) => field(name, ['Activo', 'Controla inventario', 'Consumible', 'Retornable', 'Vendible', 'Usable en eventos'][i], 'checkbox', { value: name !== 'is_returnable' }))];
     async function inventoryCount(productId, locationId) {
-        if (!(config.catalogs.products || []).some(p => p.tracks_inventory)) { msg('Agrega primero un producto o material que controle inventario en Configuración → Productos.', true); return; }
-        if (!(config.catalogs.inventory_locations || []).some(l => ['warehouse', 'stand'].includes(l.type))) { msg('Crea primero la ubicación de polvorín, puesto o materia prima en Configuración → Ubicaciones.', true); return; }
+        if (!(config.catalogs.products || []).some(p => p.tracks_inventory)) { msg('Agrega primero un producto o material que controle inventario en Catálogo → Productos.', true); return; }
+        if (!(config.catalogs.inventory_locations || []).some(l => ['warehouse', 'stand'].includes(l.type))) { msg('Crea primero la ubicación de polvorín, puesto o materia prima en Configuración → Inventario → Ubicaciones.', true); return; }
         const f = form('Actualizar inventario físico', [field('product_id', 'Producto o material', 'select', { options: (config.catalogs.products || []).filter(p => p.tracks_inventory).map(p => [p.id, p.name]) }), field('location_id', 'Área y ubicación', 'select', { options: (config.catalogs.inventory_locations || []).filter(l => ['warehouse', 'stand'].includes(l.type)).map(l => [l.id, locationLabel(l)]) }), field('purpose', 'Motivo del conteo', 'select', { string: true, options: [['correction', 'Corrección por conteo físico'], ['initial', 'Carga inicial (sin movimientos anteriores)']] }), field('expected_quantity', 'Existencia actual en el sistema', 'number', { readonly: true }), field('quantity', 'Existencia real contada (paquetes cerrados si se fracciona)', 'number', { min: 0 }),field('loose_quantity','Sueltos contados (solo productos fraccionados)','number',{min:0,optional:true}), field('notes', 'Motivo u observaciones', 'textarea')], (data, _, key) => api('inventory/counts', 'POST', data, key), { product_id: productId, location_id: locationId });
         dialogContent.prepend(el('p','Cuenta la existencia real que tienes ahora, después de las ventas realizadas. Este conteo concilia las ventas pendientes sin restarlas otra vez.','mb-4 text-primary-200'));
         dialogContent.prepend(el('p', 'Captura la cantidad total que existe físicamente, incluida cero. Se registra únicamente la diferencia como ajuste en el Kardex, sin crear una compra.', 'mb-5 text-sm text-primary-200'));
@@ -279,45 +292,45 @@ if (root) {
         f.addEventListener('inventory:validation',()=>refresh(true));
         f.elements.product_id.addEventListener('change', refresh); f.elements.location_id.addEventListener('change', refresh); await refresh();
     }
-    const link = (label, href, parent = toolbar) => { const a = el('a', label, 'inline-flex min-h-16 items-center rounded-xl border border-primary-600 px-4 py-3 text-lg font-semibold text-secondary'); a.href = href; parent.append(a); return a; };
+    const link = (label, href, parent = toolbar) => { const a = el('a', label, 'inline-flex min-h-16 items-center rounded-xl border border-primary-600 px-4 py-3 text-lg font-semibold text-secondary'); if(compactInventory)a.className='pc-button';a.href = href; parent.append(a); return a; };
     function quickMovement(direction) {
         form(direction === 'in' ? 'Agregar mercancía' : 'Retirar mercancía', [select('product_id','Producto','products'), {...storage(), name:'location_id'}, field('quantity','Cantidad','number',{min:0.001}), field('reason','Motivo','select',{string:true,options:direction==='in'?[['restock','Reabastecimiento'],['authorized_entry','Otra entrada autorizada']]:[['authorized_exit','Salida autorizada'],...(permissions.has('inventory.adjust')?[['damage','Daño'],['loss','Extravío'],['waste','Merma']]:[])]}), field('reference','Referencia','text',{optional:true}), field('notes','Observaciones / motivo','textarea')], (d,_,key)=>api('inventory/quick-movements','POST',{...d,direction},key));
     }
     async function needs() {
         title.textContent='Necesidades de inventario';
-        canButton('rules.manage','Prioridad y alertas',async()=>{const policy=(await api('inventory/supply-policy')).data;form('Política de abastecimiento',[field('priority','Prioridad','select',{string:true,options:[['date_created','Fecha del evento; después antigüedad'],['created_date','Antigüedad del registro; después fecha']]}),field('alert_days','Días de anticipación para alertas','number',{min:0,max:90})],(d,_,key)=>api('inventory/supply-policy','PUT',d,key),policy);});
+        canButton('rules.manage','Prioridad y alertas',async()=>{const policy=(await api('inventory/supply-policy')).data;form('Política de abastecimiento',[field('priority','Prioridad','select',{string:true,options:[['date_created','Fecha del evento; después antigüedad'],['created_date','Antigüedad del registro; después fecha']]}),field('alert_days','Días de anticipación para alertas','number',{min:0,max:90})],(d,_,key)=>api('inventory/supply-policy','PUT',d,key),policy);},compactInventory?headerActions:toolbar);
         const fs=[inputField(field('days','Próximos días','select',{value:30,options:[7,15,30,60,90].map(n=>[n,n+' días'])})),inputField(field('from','Desde (opcional)','date',{optional:true})),inputField(field('to','Hasta (opcional)','date',{optional:true})),inputField({...storage(),name:'location_id',optional:true})];fs.forEach(f=>toolbar.append(f.wrapper));
         const download=link('Exportar CSV','#');
-        const query=async()=>{const params=new URLSearchParams(readFields(fs));download.href=`${base}/inventory/needs/export?${params}`;const report=(await api(`inventory/needs?${params}`)).data;content.replaceChildren(el('p',`${report.from} — ${report.to}. Las compras y los traslados pendientes no cuentan como disponibles.`,'text-lg'));table(report.products,[['name','Producto'],[r=>inventoryStockValue(r,'physical_stock'),'Físico'],[r=>inventoryStockValue(r,'available_stock'),'Disponible'],['reserved_stock','Reservado'],['pending_demand','Demanda pendiente'],['missing','Faltante'],['minimum_stock','Mínimo'],['suggested_restock','Reabastecer'],['next_event_date','Próximo evento']],content,(r,td)=>{for(const e of r.events)if(permissions.has('events.prepare'))link(`#${e.event_id} · ${e.missing} faltantes`,`/events/${e.event_id}/preparation`,td);});if(report.unresolved_requirements.length){content.append(el('h3','Requerimientos por especificación pendientes de seleccionar','text-xl font-bold'));table(report.unresolved_requirements,[['event_id','Evento'],['name','Requerimiento'],['missing','Faltante']]);}};
+        const query=async()=>{const params=new URLSearchParams(readFields(fs));download.href=`${base}/inventory/needs/export?${params}`;const report=(await api(`inventory/needs?${params}`)).data;content.replaceChildren(el('p',`${report.from} — ${report.to}. Las compras y los traslados pendientes no cuentan como disponibles.`,'text-lg'));table(report.products,[['name','Producto'],[r=>inventoryStockValue(r,'physical_stock'),'Físico'],[r=>inventoryStockValue(r,'available_stock'),'Disponible'],['pending_demand','Demanda'],['missing','Faltante'],['suggested_restock','Reabastecer']],content,(r,td)=>{button('Detalle',()=>{recordDetails('Necesidades · '+(r.display_name||r.name),r,[['name','Producto'],['reserved_stock','Reservado'],['minimum_stock','Mínimo'],['next_event_date','Próximo evento'],['pending_demand','Demanda pendiente'],['suggested_restock','Reabastecer']]);for(const e of r.events||[])if(permissions.has('events.prepare'))link(`#${e.event_id} · ${e.missing} faltantes`,`/events/${e.event_id}/preparation`,dialogContent);},td);});if(report.unresolved_requirements.length){content.append(el('h3','Requerimientos por especificación pendientes de seleccionar','text-xl font-bold'));table(report.unresolved_requirements,[['event_id','Evento'],['name','Requerimiento'],['missing','Faltante']]);}};
         button('Consultar necesidades',query);await query();
     }
     async function transfers() {
         title.textContent='Transferencias entre ubicaciones';
-        canButton('inventory.dispatch','Crear traslado',async()=>{const destinations=(await api('inventory/transfer-destinations')).data;form('Crear traslado (sin salida hasta enviar)',[{...storage(),name:'from_location_id'},field('to_location_id','Destino','select',{options:destinations.map(l=>[l.id,l.name])}),field('notes','Motivo del traslado','textarea')],(d,items,key)=>api('inventory/transfers','POST',{...d,items,request_id:key},key),{},{fields:[select('product_id','Producto','products'),field('quantity','Cantidad','number',{min:0.001})]});});
+        canButton('inventory.dispatch','Crear traslado',async()=>{const destinations=(await api('inventory/transfer-destinations')).data;form('Crear traslado (sin salida hasta enviar)',[{...storage(),name:'from_location_id'},field('to_location_id','Destino','select',{options:destinations.map(l=>[l.id,l.name])}),field('notes','Motivo del traslado','textarea')],(d,items,key)=>api('inventory/transfers','POST',{...d,items,request_id:key},key),{},{fields:[select('product_id','Producto','products'),field('quantity','Cantidad','number',{min:0.001})]});},compactInventory?headerActions:toolbar);
         const data=(await api('inventory/transfers')).data;
         // Keep server pagination and unwrap the shared data envelope on following pages.
-        const show=async page=>{content.replaceChildren();table(page.data,[['id','Traslado'],[r=>options('inventory_locations').find(l=>l[0]===r.from_location_id)?.[1]||`#${r.from_location_id}`,'Origen'],[r=>options('inventory_locations').find(l=>l[0]===r.to_location_id)?.[1]||`#${r.to_location_id}`,'Destino'],['status','Estado'],['notes','Motivo']],content,(r,td)=>{button('Detalle',async()=>{const detail=(await api(`inventory/transfers/${r.id}`)).data;document.getElementById('inventory-dialog-title').textContent=`Traslado #${r.id}`;dialogContent.replaceChildren();table(detail.items,[['name','Producto'],['quantity','Cantidad'],['unit','Unidad']],dialogContent);dialog.showModal();},td);for(const [action,label,permission] of (r.status==='draft'?[['send','Confirmar envío','inventory.dispatch'],['cancel','Cancelar borrador','inventory.dispatch']]:r.status==='in_transit'?[['receive','Confirmar recepción física','inventory.return']]:[]))canButton(permission,label,async()=>{if(!confirm(`${label} del traslado #${r.id}?`))return;await api(`inventory/transfers/${r.id}/${action}`,'POST',{});await load();},td);});const nav=el('nav',null,'flex flex-wrap gap-3');content.append(nav);const go=async n=>show((await api(`inventory/transfers?page=${n}`)).data);button('Anterior',()=>go(page.current_page-1),nav).disabled=!page.prev_page_url;nav.append(el('span',`Página ${page.current_page} de ${page.last_page}`));button('Siguiente',()=>go(page.current_page+1),nav).disabled=!page.next_page_url;};await show(data);
+        const show=async page=>{content.replaceChildren();table(page.data,[['id','Traslado'],[r=>options('inventory_locations').find(l=>l[0]===r.from_location_id)?.[1]||`#${r.from_location_id}`,'Origen'],[r=>options('inventory_locations').find(l=>l[0]===r.to_location_id)?.[1]||`#${r.to_location_id}`,'Destino'],['status','Estado'],['notes','Motivo']],content,(r,td)=>{button('Detalle',async()=>{const detail=(await api(`inventory/transfers/${r.id}`)).data;document.getElementById('inventory-dialog-title').textContent=`Traslado #${r.id}`;dialogContent.replaceChildren();table(detail.items,[['name','Producto'],['quantity','Cantidad'],['unit','Unidad']],dialogContent);dialog.showModal();},td);rowOperations(td,(r.status==='draft'?[['send','Confirmar envío','inventory.dispatch'],['cancel','Cancelar borrador','inventory.dispatch']]:r.status==='in_transit'?[['receive','Confirmar recepción física','inventory.return']]:[]).map(([action,label,permission])=>[label,async()=>{if(!confirm(`${label} del traslado #${r.id}?`))return;await api(`inventory/transfers/${r.id}/${action}`,'POST',{});await load();},permission]))});const nav=el('nav',null,'flex flex-wrap gap-3');content.append(nav);const go=async n=>show((await api(`inventory/transfers?page=${n}`)).data);button('Anterior',()=>go(page.current_page-1),nav).disabled=!page.prev_page_url;nav.append(el('span',`Página ${page.current_page} de ${page.last_page}`));button('Siguiente',()=>go(page.current_page+1),nav).disabled=!page.next_page_url;};await show(data);
+    }
+    function inspectStock(row, scope, trigger) {
+        const labels={polvorin:'Polvorín',stand:'Puestos',raw_material:'Materia prima'};
+        document.getElementById('inventory-dialog-title').textContent='Existencias · '+(row.display_name||row.name);
+        const place=(config.catalogs.inventory_locations||[]).find(l=>String(l.id)===String(scope.location_id));
+        dialogContent.replaceChildren(el('p',[labels[scope.inventory_area],place?.name||'Todas las ubicaciones del área',row.sku?'SKU: '+row.sku:'Sin SKU',row.unit||'Unidad sin configurar'].filter(Boolean).join(' · '),'text-sm text-primary-200'));
+        const dl=el('dl',null,'iw-record-details');
+        for(const [key,label]of [['physical_stock','Existencia física'],['reserved_stock','Reservado'],['available_stock','Disponible'],['shortage_stock','Faltante'],['minimum_stock','Mínimo'],['protected_stock','Protegido'],['pending_sale_stock','Ventas por conciliar'],['pending_commercial_stock','Entregas por conciliar'],['open_stock','Sueltos de paquetes abiertos'],['in_transit_stock','En tránsito'],['consigned_stock','En consignación'],['incoming_stock','Compra pendiente']]){
+            const value=stockCell(row,key),box=el('div');box.append(el('dt',label),el('dd',value+(key==='open_stock'&&typeof row.open_stock==='number'?' '+(row.open_unit_name||'unidades'):'')));dl.append(box);
+        }dialogContent.append(dl);dialogTrigger=trigger||document.activeElement;dialog.showModal();
     }
     async function inventory() {
-        title.textContent = 'Inventario operativo';
-        canButton('inventory.adjust', 'Actualizar inventario físico', () => inventoryCount());
-        if (permissions.has('inventory.capture.receive') || permissions.has('inventory.adjust')) button('Agregar mercancía', () => quickMovement('in'));
-        canButton('inventory.dispatch', 'Retirar mercancía', () => quickMovement('out'));
-        link('Transferir mercancía','/inventory/transfers'); link('Próximos requerimientos','/inventory/needs'); link('Consultar movimientos','/inventory/kardex');
-        const area = inputField(field('inventory_area', 'Área de inventario', 'select', { string: true, options: [['polvorin', 'Polvorín'], ['stand', 'Puestos'], ['raw_material', 'Materia prima']] }));
-        const filter = inputField(field('location_id', 'Ubicación en el área', 'select', { optional: true, options: [] }));
-        const query = async () => { content.replaceChildren(); title.textContent = `Inventario · ${areaLabels[area.input.value]}`; const params = new URLSearchParams(readFields([area, filter, search, state])); await showStock(`inventory?${params}`); };
-        const locations = () => { filter.input.replaceChildren(); const all = el('option', 'Todas las ubicaciones del área'); all.value = ''; filter.input.append(all); for (const l of config.catalogs.inventory_locations || []) { if (l.inventory_area === area.input.value && ['warehouse', 'stand'].includes(l.type)) { const option = el('option', l.name); option.value = l.id; filter.input.append(option); } } };
-        const search = inputField(field('q','Buscar producto / SKU','text',{optional:true}));
-        const state = inputField(field('stock_state','Existencias','select',{optional:true,string:true,value:new URLSearchParams(location.search).get('stock_state')||'',options:[['available','Disponibles'],['low','Bajo mínimo'],['exhausted','Agotados'],['reserved','Apartados'],['shortage','Con faltantes'],['unknown','Sin registro'],['partial','Registro parcial'],['reconciliation','Por conciliar']]}));
-        toolbar.append(search.wrapper,state.wrapper,area.wrapper, filter.wrapper); area.input.addEventListener('change', () => { locations(); query().catch(e => msg(e.message, true)); }); button('Consultar', query); locations(); await query();
-    }
-    async function showStock(path) {
-        paged(await api(path), [['name', 'Producto'], ['sku', 'SKU'], [r => options('categories').find(x => x[0] === r.category_id)?.[1], 'Categoría'], [r=>inventoryStockValue(r,'physical_stock'), 'Existencia física'], ['pending_sale_stock', 'Ventas por conciliar'], ['pending_commercial_stock', 'Entregas por conciliar'], [r=>(r.open_stock||0)+' '+(r.open_unit_name||'unidades'),'Sueltos de paquetes abiertos'], ['reserved_stock', 'Reservado'], ['protected_stock', 'Protegido'], [r=>inventoryStockValue(r,'available_stock'), 'Disponible'], ['shortage_stock', 'Faltante'], ['minimum_stock', 'Mínimo'], ['in_transit_stock', 'En tránsito'], ['consigned_stock', 'Consignación'], ['incoming_stock', 'Compra pendiente']], content, (row, td) => {
-            canButton('products.manage','Configurar mínimo',()=>form('Mínimo por ubicación',[{...storage(),name:'location_id'},field('minimum_stock','Stock mínimo','number',{min:0})],(d,_,key)=>api('inventory/minimums','PUT',{...d,product_id:row.id},key),{}),td);
-            canButton('products.view','Detalle', () => productDetail(row.id), td);
-            canButton('inventory.adjust', 'Actualizar existencia', () => inventoryCount(row.id, new URLSearchParams(path.split('?')[1] || '').get('location_id') || undefined), td);
-        }, path);
+        title.textContent = 'Existencias';
+        stockWorkspace?.dispose();
+        canButton('inventory.adjust', 'Actualizar inventario físico', () => inventoryCount(),headerActions);
+        if (permissions.has('inventory.capture.receive') || permissions.has('inventory.adjust')) button('Agregar mercancía', () => quickMovement('in'),headerActions);
+        canButton('inventory.dispatch', 'Retirar mercancía', () => quickMovement('out'),headerActions);
+        stockWorkspace=await inventoryWorkspace({api,host:content,toolbar,catalogs:config.catalogs,userId:config.user_id,locationRequired:config.location_required===true,permissions,onInspect:inspectStock,
+            onCount:(id,location)=>{dialogTrigger=document.activeElement;return inventoryCount(id,location||undefined);},
+            onMinimum:(id,location)=>{dialogTrigger=document.activeElement;return form('Mínimo por ubicación',[{...storage(),name:'location_id'},field('minimum_stock','Stock mínimo','number',{min:0})],(d,_,key)=>api('inventory/minimums','PUT',{...d,product_id:id},key),{location_id:location});},
+            onProduct:id=>{dialogTrigger=document.activeElement;return productDetail(id);}});
     }
     async function productDetail(id) {
         const product = await api(section==='products'?`products/catalog/${id}`:`products/${id}`);
@@ -347,12 +360,22 @@ if (root) {
         const productId = new URLSearchParams(location.search).get('product_id');
         if (productId && /^\d+$/.test(productId)) await productDetail(Number(productId));
     }
+    function recordDetails(label, row, columns) {
+        document.getElementById('inventory-dialog-title').textContent=label;
+        dialogContent.replaceChildren();const dl=el('dl',null,'iw-record-details');
+        for(const [key,title]of columns){const box=el('div');box.append(el('dt',title),el('dd',pretty(typeof key==='function'?key(row):row[key],typeof key==='string'?key:'')));dl.append(box);}
+        dialogContent.append(dl);if(!dialogTrigger?.isConnected)dialogTrigger=document.activeElement;dialog.showModal();
+    }
     async function kardex() {
         title.textContent = 'Kardex';
         const specs = [select('product_id', 'Producto', 'products', { optional: true }), select('category_id', 'Categoría', 'categories', { optional: true }), select('location_id', 'Ubicación', 'inventory_locations', { optional: true }), field('date_from', 'Desde', 'date', { optional: true }), field('date_to', 'Hasta', 'date', { optional: true }), field('movement_type', 'Movimiento', 'select', { optional: true, string: true, options: ['purchase_receipt', 'event_dispatch', 'event_return', 'adjustment_in', 'adjustment_out', 'correction', 'damage', 'loss', 'consumption', 'transfer', 'sale', 'stand_transfer', 'stand_return'].map(x => [x, x]) }), field('event_id', 'Evento', 'number', { optional: true }), field('purchase_id', 'Compra', 'number', { optional: true }), field('created_by', 'ID de usuario', 'number', { optional: true }), field('origin','Origen documental','select',{optional:true,string:true,options:[['sale','Venta'],['event','Evento'],['purchase','Compra'],['transfer','Traslado'],['count','Conteo físico'],['adjustment','Ajuste'],['commercial','Operación comercial'],['capture','Captura revisada'],['legacy','Apertura histórica']]}), field('sale_id','Venta #','number',{optional:true}),field('transfer_id','Traslado #','number',{optional:true}),field('commercial_operation_id','Operación comercial #','number',{optional:true})];
-        const fs = specs.map(s => inputField(s)); fs.forEach(f => toolbar.append(f.wrapper));
-        const query = async () => { content.replaceChildren(); const params = new URLSearchParams(readFields(fs)); const path = `inventory/movements?${params}`; paged(await api(path), [['occurred_at', 'Fecha'], ['product_name', 'Producto'], ['movement_type', 'Movimiento'], ['origin', 'Origen'], ['destination', 'Destino'], ['quantity', 'Cantidad'], [r=>(r.balance_changes||[]).map(b=>`${b.location}: ${b.before} → ${b.after}`).join(' · '),'Antes → después'], ['balance', 'Saldo'], ['reference', 'Referencia'], ['source_document','Documento de origen'], ['actor', 'Usuario']], content, (r, td) => canButton('inventory.adjust', 'Corregir', () => form('Movimiento inverso', [field('reason', 'Motivo', 'textarea')], d => api(`inventory/movements/${r.id}/reverse`, 'POST', d)), td), path); };
-        button('Filtrar', query); button('Exportar Kardex CSV',()=>{window.location.assign(`${base}/inventory/movements/export?${new URLSearchParams(readFields(fs))}`);}); await query();
+        const fs = specs.map(s => inputField(s));
+        fs.filter(f=>['product_id','location_id'].includes(f.spec.name)).forEach(f=>toolbar.append(f.wrapper));
+        const more=el('details',null,'pc-menu iw-secondary-filters');more.append(el('summary','Más filtros'));const fields=el('div',null,'pc-popover pc-filter-fields');fs.filter(f=>!['product_id','location_id'].includes(f.spec.name)).forEach(f=>fields.append(f.wrapper));more.append(fields);toolbar.append(more);
+        const columns=[['occurred_at','Fecha'],['product_name','Producto'],['movement_type','Movimiento'],['origin','Origen'],['destination','Destino'],['quantity','Cantidad'],[r=>(r.balance_changes||[]).map(b=>`${b.location}: ${b.before} → ${b.after}`).join(' · '),'Antes → después'],['balance','Saldo'],['reference','Referencia'],['source_document','Documento de origen'],['actor','Usuario']];
+        let generation=0;
+        const query = async () => {const current=++generation;const params=new URLSearchParams(readFields(fs));const path=`inventory/movements?${params}`;content.setAttribute('aria-busy','true');try{const result=await api(path);if(current!==generation)return;content.replaceChildren();paged(result,columns.filter((_,i)=>[0,1,2,5,9].includes(i)),content,(r,td)=>{button('Detalle',()=>recordDetails('Movimiento #'+r.id,r,columns),td);canButton('inventory.adjust','Corregir',()=>form('Movimiento inverso',[field('reason','Motivo','textarea')],d=>api(`inventory/movements/${r.id}/reverse`,'POST',d)),td);},path,()=>current===generation);}finally{if(current===generation)content.setAttribute('aria-busy','false');}};
+        button('Filtrar',async()=>{more.open=false;await query();});button('Exportar Kardex CSV',()=>{window.location.assign(`${base}/inventory/movements/export?${new URLSearchParams(readFields(fs))}`);},compactInventory?headerActions:toolbar);await query();
     }
     const currency = value => `$${Number(value || 0).toFixed(2)}`;
     const productName = id => options('products').find(([value]) => value === Number(id))?.[1] || `Producto #${id}`;
@@ -567,12 +590,12 @@ if (root) {
             });
         }; button('Consultar almacén', show, dialogContent); dialog.showModal(); if (location) await show();
     }
-    async function audit() { title.textContent = 'Auditoría'; paged(await api('inventory/audit'), [['created_at', 'Fecha'], ['actor_id', 'Actor'], ['action', 'Acción'], ['entity_type', 'Entidad'], ['entity_id', 'ID'], ['old_values', 'Antes'], ['new_values', 'Después']], content, null, 'inventory/audit'); }
+    async function audit() { title.textContent = 'Auditoría'; paged(await api('inventory/audit'), [['created_at','Fecha'],['actor_id','Actor'],['action','Acción'],['entity_type','Entidad'],['entity_id','ID']], content, (r,td)=>button('Detalle',()=>recordDetails('Auditoría #'+r.id,r,[['created_at','Fecha'],['actor_id','Actor'],['action','Acción'],['entity_type','Entidad'],['entity_id','ID'],['old_values','Antes'],['new_values','Después']]),td), 'inventory/audit'); }
     async function load() {
-        content.replaceChildren(); toolbar.replaceChildren(); content.setAttribute('aria-busy', 'true');
-        try { await ({ inventory, needs, transfers, products, kardex, purchases, sales, catalogs, requirements, events, preparation, rules: () => catalogs(true), audit }[section] || inventory)(); }
+        stockWorkspace?.dispose();stockWorkspace=null;content.replaceChildren();toolbar.replaceChildren();if(compactInventory)headerActions?.replaceChildren(); content.setAttribute('aria-busy', 'true');
+        try { await ({ inventory, summary:async()=>{title.textContent='Resumen de inventario';}, needs, transfers, products, kardex, purchases, sales, catalogs, requirements, events, preparation, rules: () => catalogs(true), audit }[section] || inventory)(); }
         catch (e) { title.textContent = 'No fue posible cargar el módulo'; msg(e.message, true); }
-        finally { content.setAttribute('aria-busy', 'false'); }
+        finally { content.setAttribute('aria-busy', 'false');const menu=root.querySelector('[data-inventory-operations]');if(menu)menu.hidden=!headerActions?.childElementCount; }
         if (['sales', 'purchases'].includes(section) && root.dataset.action) {
             const action = root.dataset.action; root.dataset.action = '';
             const id = Number(root.dataset.record);
@@ -582,6 +605,10 @@ if (root) {
                 else msg('No tienes permiso para esta operación.', true);
             } catch (error) { msg(error.message, true); }
         }
+    }
+    if(compactInventory){
+        root.addEventListener('keydown',event=>{if(event.defaultPrevented||event.key!=='Escape')return;const menu=root.querySelector('details.pc-menu[open]');if(menu){event.preventDefault();menu.open=false;menu.querySelector('summary').focus();}});
+        document.addEventListener('click',event=>{for(const menu of root.querySelectorAll('details.pc-menu[open]'))if(!menu.contains(event.target))menu.open=false;});
     }
     load();
 }

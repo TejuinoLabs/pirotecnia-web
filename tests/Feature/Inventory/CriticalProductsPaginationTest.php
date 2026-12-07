@@ -27,7 +27,7 @@ class CriticalProductsPaginationTest extends TestCase
             $inventory->products()->attach($product['id'], ['quantity' => 0, 'price' => 10]);
         }
         $this->actingAs($admin)->withoutVite();
-        $this->get('/panel/inventories')->assertOk()->assertViewHas('criticalProducts', fn ($page) => $page->total() === 16 && $page->count() === 15 && $page->hasMorePages())->assertSee('critical_page=2', false);
+        $this->get('/panel/inventories?view=summary')->assertOk()->assertViewHas('criticalProducts', fn ($page) => $page->total() === 16 && $page->count() === 15 && $page->hasMorePages())->assertSee('critical_page=2', false);
         $this->get('/panel/inventories?critical_page=2')->assertOk()->assertViewHas('criticalProducts', fn ($page) => $page->currentPage() === 2 && $page->count() === 1 && $page->first()['id'] === $ids[15])->assertSee('Producto 16');
         $this->get('/home?low_stock_page=2')->assertOk()->assertViewHas('lowStockCount', '16')->assertViewHas('criticalLowStockCount', 16)->assertViewHas('lowStockItems', fn ($page) => $page->total() === 16 && $page->count() === 1 && $page->currentPage() === 2);
     }

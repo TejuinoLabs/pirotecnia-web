@@ -449,7 +449,7 @@ class OperationalInventoryTest extends TestCase
         $product = $this->product();
         DB::table('products')->where('id', $product->id)->update(['minimum_stock' => 3]);
         $this->stock($product, 1.25);
-        $this->actingAs($this->admin)->withoutVite()->get('/panel/inventories')->assertOk()
+        $this->actingAs($this->admin)->withoutVite()->get('/panel/inventories?view=summary')->assertOk()
             ->assertDontSee('0.000')->assertSee('1.25')->assertDontSee('1.250');
     }
 
