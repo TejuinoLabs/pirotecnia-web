@@ -334,6 +334,7 @@ Anulaciones, devoluciones y correcciones posteriores se representan con movimien
 | POS-22 | POS de reventa propio de distribuidores. | No aplica | FUERA_DE_ALCANCE |
 | POS-23 | Redistribución web centrada en catálogo: encabezado/contexto compactos, filtros a demanda, carrito por orientación y tarjetas comerciales. | P0 | EN_VALIDACION |
 | POS-24 | Medir espacio y tarjetas visibles; capturas antes/después y regresiones de densidad, teclado, rotación y conservación de venta con M04. | P0 | EN_VALIDACION |
+| POS-25 | Tipo público existente predeterminado en nuevas ventas web/Flutter; conservar clientes y borradores recuperados. [Contrato y pruebas](implementacion/M02-catalogo/tareas/CAT-39-vincular-precios-publico.md). | P0 | EN_VALIDACION |
 
 
 **Avance de implementación M01 (2026-12-06):** implementados en web/Flutter el cierre general por importes, descuentos administrativos acumulables, efectivo/transferencia, cliente registrado opcional en contado, corrección de contacto sin alterar comprobante financiero, reimpresión PDF, abonos recuperables y cierre anual de temporada. M02 incorpora matriz administrativa, faltantes, altas rápidas e importación de precios revisada. [Evidencia actual](implementacion/evidencia/M01-M02-validacion.json): 430 pruebas Laravel, 219 Flutter y 25 Node aprobadas. El análisis de las áreas Flutter modificadas pasa; el global conserva 34 avisos previos ajenos a este incremento. M01 y M02 siguen PARCIAL por validación física y alcances pendientes documentados. Aplicaciones históricas de esquema y migración anual local con respaldos verificados. La discrepancia de price_list_items.client_type_id quedó reparada; la verificación local del controlador POS con los cinco tipos reales pasa. Evidencia actual de automatización en implementacion/evidencia/M01-temporada-automatica.json. Sin nuevas operaciones de negocio ni despliegue.
@@ -523,6 +524,7 @@ Mermaid no tiene un tipo nativo de diagrama UML de casos de uso en su sintaxis u
 - [ ] CAT-37 | EN_VALIDACION: medición visual 1280×800, comparación antes/después, pruebas de regresión y documentación de la segunda iteración.
 
 - [ ] CAT-38 | EN_VALIDACION: asignación masiva de grupo de venta con selección, cantidad previa, permisos, versiones e idempotencia; Grupo de venta sustituye a Categoría en tabla/filtros y Familias es la clasificación vigente de la ficha.
+- [ ] CAT-39 | EN_VALIDACION: revisión y vinculación de precios originales por presentación a un tipo real, lotes de 200, selección, guardado canónico idempotente, protección frente a sobrescritura y precio original cambiado. [Funcionalidad, auditoría, diagramas y pruebas](implementacion/M02-catalogo/tareas/CAT-39-vincular-precios-publico.md). Sin asignaciones en MySQL real ni migraciones; aceptación administrativa pendiente.
 
 **Decisión del propietario (2026-12-07):** categoría deja de ser funcional en la interfaz del catálogo y se sustituye por familias. Se conservan campos y contratos legados para evitar pérdida histórica o ruptura de dependencias; no se convierten datos automáticamente. [Grupo de venta masivo y clasificación por familias](implementacion/M02-catalogo/tareas/CAT-38-grupo-venta-masivo.md); [pruebas](implementacion/evidencia/M02-grupo-venta-masivo.json).
 
@@ -607,6 +609,14 @@ Roles de referencia a contrastar con el sistema actual:
 - [ ] ACL-03 | PARCIAL: aplicar autorización del lado servidor; la interfaz oculta o explica acciones no permitidas, pero no sustituye la validación real. Evitar IDOR y fugas entre puestos o responsables.
 - [ ] ACL-04 | PARCIAL: asignación y administración de roles sin elevar permisos existentes de forma masiva. Dar a los vendedores autorizados las capacidades ordinarias necesarias para que el POS sea utilizable, con límites claros.
 - [ ] ACL-05 | PARCIAL: pruebas positivas y negativas por rol, auditoría de acciones sensibles y documentación de permisos en todos los canales.
+
+### Navegación web por responsabilidades (2026-12-07)
+
+- [x] NAV-01 | COMPLETADO: auditoría de rutas, módulos integrados, permisos efectivos y separación de equipos de catálogo/activos físicos; correspondencia anterior/nueva y matriz por perfiles. [Auditoría y arquitectura](implementacion/M06-permisos/navegacion/README.md).
+- [ ] NAV-02 | EN_VALIDACION: menú agrupado por permisos, POS prioritario, grupos vacíos ocultos, ruta/sección activa y expansión automática; modos expandido/compacto/oculto, preferencias por usuario, tooltips, desplazamiento independiente y cuenta fija. Implementado con pruebas HTTP/Chrome; pendiente aceptación humana y lector de pantalla.
+- [ ] NAV-03 | EN_VALIDACION: Configuración compacta en General, Comercial, Catálogo, Inventario, Eventos y Personal; elimina duplicación de Productos/Paquetes/Equipos y reutiliza el directorio de Mis módulos. Rutas y reglas intactas; opciones heredadas no funcionales auditadas sin promover enlaces nuevos.
+- [ ] NAV-04 | EN_VALIDACION: panel móvil con foco inicial, confinamiento Tab/Shift+Tab, Escape, fondo inerte, restitución de foco, controles 44/52 px y prueba de texto ampliado. Escritorio/iPad emulados/teléfono verificados; dispositivos físicos y lector pendientes.
+- [x] NAV-05 | COMPLETADO: documentación funcional/técnica, cuatro diagramas Mermaid, matriz de permisos, pruebas y capturas comparativas; [evidencia](implementacion/evidencia/M06-navegacion/README.md). Suite 478 PHP/4929 aserciones, 51 Node, build y pruebas Chrome aprobadas. M06 global permanece PARCIAL.
 
 **Aceptación:** los permisos legítimos permiten completar la venta sin depender del administrador para datos ordinarios, y un usuario no autorizado no puede modificar precios permanentes, crear deuda, aprobar excepciones, acceder a datos ajenos ni alterar movimientos por llamar directamente a la API. Los nombres reales de los roles y permisos se conservan o se migran explícitamente.
 
@@ -912,6 +922,9 @@ Agregar filas sin borrar el historial. La fila inicial no representa una impleme
 | 2026-12-07 | M02 / CAT-38 | EN_VALIDACION | Grupo de venta masivo con permisos y concurrencia; familias sustituyen categoría en los controles del catálogo. | PHP, Node y Chrome según evidencia M02-grupo-venta-masivo.json. | Sin migraciones ni remediaciones de datos; aceptación humana pendiente. |
 
 | 2026-12-06 | M01 / POS-23–24; M04 / ACC-07 | EN_VALIDACION web / módulos PARCIAL | Encabezado compacto, contexto operativo, filtros a demanda, carrito por orientación, cuatro densidades y tarjetas sin huecos de foto; documento POS-23 y evidencia M01-M04-distribucion-pos.json. | PHP, Node y Chrome; comparación de espacio y filas, teclado y rotación según evidencia. | Sin cambios de dominio, datos productivos ni Flutter; aceptación humana y hardware pendientes; sin despliegue. |
+| 2026-12-07 | NAV-01–05 / M06-M04 | EN_VALIDACION | Menú por permisos efectivos con POS prioritario, tres modos, preferencias y foco móvil; Configuración en seis grupos y directorio compartido. [Arquitectura, rutas, permisos y diagramas](implementacion/M06-permisos/navegacion/README.md); [capturas](implementacion/evidencia/M06-navegacion/README.md). | 478 PHP / 4929 aserciones; 51 Node; build y Pint; Chrome escritorio, iPad vertical/horizontal y teléfono; regresiones de Productos/Inventario. | Sin migraciones ni cambios de permisos/reglas/datos; no se generan módulos ficticios. Pendientes aceptación humana, lector de pantalla y Safari/dispositivos físicos. Restricciones heredadas de Empleados y de controladores de catálogo documentadas. |
+| 2026-12-07 | CAT-39 / POS-25 | EN_VALIDACION | Vinculación revisada de precios existentes al tipo elegido; Público predeterminado resuelto desde la base en POS web/Flutter. [Documentación y diagramas](implementacion/M02-catalogo/tareas/CAT-39-vincular-precios-publico.md). | 484 PHP / 4981 aserciones; 53 Node; 90 Flutter POS y análisis; Chrome 34 aserciones matriz y 30 POS; build/Pint aprobados. | Sin migraciones ni copia masiva en la base real: el administrador selecciona y confirma en la herramienta. Aceptación humana y dispositivos físicos pendientes. |
+
 
 ## 17. Instrucción inicial para Codex
 
