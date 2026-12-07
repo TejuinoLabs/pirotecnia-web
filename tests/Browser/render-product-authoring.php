@@ -11,4 +11,6 @@ foreach ([null,1] as $id) {
     $sections=view('panel.products.authoring',['productId'=>$id])->renderSections();
     file_put_contents('/private/tmp/psr-product-authoring-'.($id?'edit':'create').'.html',$sections['content']);
 }
-echo "Rendered create/edit Blade fragments in isolated SQLite.\n";
+$matrix=view('panel.products.price-matrix')->renderSections();
+file_put_contents('/private/tmp/psr-price-matrix.html',$matrix['content']);
+echo "Rendered authoring and price-matrix Blade fragments in isolated SQLite.\n";

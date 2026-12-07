@@ -1,20 +1,24 @@
+import './editable-price-grid.js';
 export const productSections = [
     ['general','Información general'],['presentations','Presentaciones'],['prices','Precios'],['classification','Clasificación'],['search','Alias y búsqueda'],['inventory','Inventario'],['advanced','Configuración avanzada'],['history','Historial de cambios'],
 ];
 export function emptyProduct() {
     return {general:{name:'',sku:'',description:'',product_role_id:null,unit:'',caliber:'',image_url:null},presentations:[],prices:[],classification:{category_id:null,sales_group:'unclassified',family_ids:[],effects:[],colors:[]},search:{aliases:[],keywords:[]},inventory:{tracks_inventory:true,minimum_stock:0,inventory_pack_size:1,open_unit_name:'pieza',is_consumable:true,is_returnable:false},advanced:{active:false,is_sellable:true,is_event_usable:true,tracks_individual_assets:false,requires_document_review:true,attributes:{}}};
 }
+const familySearch = value => String(value||'').normalize('NFD').replace(/\p{M}/gu,'').toLocaleLowerCase('es').trim().replace(/\s+/g,' ');
 const json = value => JSON.stringify(value);
 const copy = value => JSON.parse(json(value));
 window.productAuthoring = (id = null) => ({
     id,context:null,sections:emptyProduct(),base:emptyProduct(),versions:{},step:1,section:'general',tabs:productSections,
     ready:false,busy:false,pending:null,error:'',errors:{},status:'',uuid:crypto.randomUUID(),revision:0,savedJson:'',drafts:[],history:{data:[]},preview:null,photoFailed:false,
-    familyQuery:'',aliasInput:'',keywordInput:'',attributeDraft:{},
+    familyQuery:'',familyFeedback:'',aliasInput:'',keywordInput:'',attributeDraft:{},
+    get draftPricePresentations(){return this.sections.presentations.map(p=>({...p,id:p.key||p.id}));},
+    get draftPriceRows(){return this.sections.presentations.flatMap(p=>(this.context?.types||[]).map(type=>({presentation_id:p.key||p.id,client_type_id:type.id,expected_price:null,get price(){return p.prices?.[type.id]??null;},set price(value){p.prices??={};p.prices[type.id]=value;}})));},
     get locked(){return this.busy||!!this.pending||!this.ready;},
     get dirty(){return this.aliasInput.trim()!==''||this.keywordInput.trim()!==''||Object.keys(this.attributeDraft).length>0||json(this.sections)!==json(this.base);},
     get unsafe(){return this.ready&&(this.aliasInput.trim()!==''||this.keywordInput.trim()!==''||Object.keys(this.attributeDraft).length>0||json(this.sections)!==this.savedJson||!!this.pending);},
     get changedSections(){return this.tabs.filter(([key])=>key!=='history'&&((key==='search'&&(this.aliasInput.trim()!==''||this.keywordInput.trim()!==''))||json(this.sections[key])!==json(this.base[key]))).map(([key])=>key);},
-    get filteredFamilies(){const q=this.familyQuery.trim().toLocaleLowerCase();return (this.context?.families||[]).filter(f=>(f.active||this.sections.classification.family_ids.includes(f.id))&&f.name.toLocaleLowerCase().includes(q));},
+    get filteredFamilies(){const q=familySearch(this.familyQuery);return (this.context?.families||[]).filter(f=>(f.active||this.sections.classification.family_ids.includes(f.id))&&familySearch(f.name).includes(q));},
     get attributes(){const role=Number(this.sections.general.product_role_id),definitions=this.context?.attributes||[],core=[{code:'shape',name:'Forma',data_type:'string'},{code:'duration',name:'Duración',data_type:'number'},{code:'shots',name:'Disparos',data_type:'number'}];return [...definitions.filter(d=>!d.role_ids.length||d.role_ids.includes(role)),...core.filter(d=>!definitions.some(existing=>existing.code===d.code))];},
     visible(key){return this.id?this.section===key:({general:1,presentations:2,prices:2,classification:3,search:3,inventory:4,advanced:4}[key]===this.step);},
     friendlyError(key,message){if(!message.startsWith('validation.'))return message;const leaf=key.split('.').at(-1),labels={name:'nombre',sku:'referencia',product_role_id:'tipo de artículo',unit:'unidad',family_ids:'familias',price:'precio',client_type_id:'tipo de cliente',image_url:'fotografía'};const label=labels[leaf]||leaf.replaceAll('_',' ');return ({'validation.required':'Completa el campo '+label+'.','validation.unique':'La referencia ya está en uso. Revisa '+label+'.','validation.exists':'Selecciona un registro válido para '+label+'.','validation.integer':'Indica un número entero en '+label+'.','validation.numeric':'Indica un número válido en '+label+'.','validation.min.numeric':'El valor de '+label+' es menor al permitido.','validation.decimal':'Revisa los decimales de '+label+'.'})[message]||'Revisa el valor de '+label+'.';},
@@ -40,6 +44,16 @@ window.productAuthoring = (id = null) => ({
     async recover(){if(this.locked)return;if(this.dirty&&!window.confirm('Se recuperará la versión publicada. Guarda un borrador primero si quieres conservar tus cambios. ¿Continuar?'))return;await this.run(async()=>{this.accept(await this.api('authoring/'+this.id));this.status='Versión publicada recuperada.';});},
     addPresentation(){if(!this.locked)this.sections.presentations.push({key:crypto.randomUUID(),name:'',sku:this.sections.presentations.length?'':(this.sections.general.sku||''),unit:this.sections.general.unit||'',barcode:'',qr_code:'',price:null,cost:null,is_active:true,is_sellable:true,tracks_inventory:true,requires_document_review:true,inventory_pack_size:1,open_unit_name:'pieza',prices:{}});},
     removePresentation(index){if(!this.locked&&!this.sections.presentations[index].id)this.sections.presentations.splice(index,1);},
+    addFamilyFromSearch(){
+        if(this.locked)return;
+        const query=familySearch(this.familyQuery);
+        if(!query){this.familyFeedback='Escribe el nombre de una familia o selecciónala en la lista.';return;}
+        const matches=this.filteredFamilies,exact=matches.filter(f=>familySearch(f.name)===query);
+        const family=exact.length===1?exact[0]:matches.length===1?matches[0]:null;
+        if(!family){this.familyFeedback=matches.length?'Hay varias coincidencias. Selecciona la familia en la lista.':'No existe una familia con ese nombre. Puedes crearla en el catálogo: Familias → Crear familia.';return;}
+        if(this.sections.classification.family_ids.includes(family.id)){this.familyFeedback='La familia '+family.name+' ya está agregada.';return;}
+        this.toggleFamily(family.id);this.familyQuery='';this.familyFeedback='Familia '+family.name+' agregada. Guarda la sección para aplicar el cambio.';
+    },
     toggleFamily(id){if(this.locked)return;const selected=this.sections.classification.family_ids;this.sections.classification.family_ids=selected.includes(id)?selected.filter(x=>x!==id):[...selected,id];},
     addTerm(kind){if(this.locked)return;const key=kind==='aliases'?'aliasInput':'keywordInput',term=this[key].trim();if(term&&!this.sections.search[kind].includes(term))this.sections.search[kind].push(term);this[key]='';},
     removeTerm(kind,index){if(!this.locked)this.sections.search[kind].splice(index,1);},
