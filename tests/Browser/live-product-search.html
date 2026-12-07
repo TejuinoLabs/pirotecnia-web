@@ -10,10 +10,11 @@ let n=0,releaseOld,releasePage;
 const wait=async f=>{const end=Date.now()+5000;while(Date.now()<end){if(f())return;await new Promise(r=>setTimeout(r,10));}throw Error('Timeout');};
 const assert=(v,m)=>{if(!v)throw Error(m);n++;};
 window.fetch=async path=>{
+ if(String(path).endsWith('/options'))return new Response(JSON.stringify({data:{categories:[],families:[]}}),{headers:{'Content-Type':'application/json'}});
  const url=new URL(path,location.href),q=url.searchParams.get('q')||'',page=Number(url.searchParams.get('page')||1);requests.push({q,page});
  if(q==='viejo')await new Promise(r=>releaseOld=r);
  if(q==='nuevo'&&page===2)await new Promise(r=>releasePage=r);
- const data=q==='nada'?[]:[{id:1,name:q?`Producto ${q} página ${page}`:'Catálogo completo',sku:'REF-1',unit:'pz',active:true,sales_group:'toy'}];
+ const data=q==='nada'?[]:[{id:1,name:q?`Producto ${q} página ${page}`:'Catálogo completo',sku:'REF-1',unit:'pz',active:true,sales_group:'toy',category_name:null,families:[],presentations:[],presentation_count:0,price_applicable:true,price_state:'restricted',inventory:null,version:'a'.repeat(64)}];
  return new Response(JSON.stringify({data,total:data.length?30:0,current_page:page,last_page:2,prev_page_url:page>1?'previous':null,next_page_url:page<2?'next':null}),{headers:{'Content-Type':'application/json'}});
 };
 try{
@@ -27,10 +28,10 @@ try{
  const next=[...content.querySelectorAll('button')].find(b=>b.textContent.endsWith('Siguiente'));next.click();await wait(()=>releasePage);
  type('limpio');await wait(()=>content.textContent.includes('Producto limpio'));releasePage();await new Promise(r=>setTimeout(r,50));assert(content.textContent.includes('Producto limpio'),'Old pagination cannot overwrite a new search');
  assert(requests.some(r=>r.q==='nuevo'&&r.page===2),'Pagination preserves the query');
- type('nada');await wait(()=>document.querySelector('#inventory-toolbar [role=status]').textContent.includes('No hay productos'));assert(!content.textContent.includes('Producto limpio'),'Empty result clears previous products');
+ type('nada');await wait(()=>content.textContent.includes('No hay productos'));assert(!content.textContent.includes('Producto limpio'),'Empty result clears previous products');
  type('');await wait(()=>content.textContent.includes('Catálogo completo'));assert(requests.at(-1).page===1,'Clearing resets to first page');
  const before=requests.length;type('ENTER');input.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));await wait(()=>content.textContent.includes('Producto ENTER'));await new Promise(r=>setTimeout(r,300));assert(requests.length===before+1,'Enter runs immediately without a duplicate debounce request');
- assert(!document.querySelector('#inventory-actions button'),'Read-only user receives no editing controls');assert(errors.length===0,errors.join(';'));
+ assert(content.querySelector('tbody input').disabled,'Read-only selection is disabled');assert(!content.querySelector('a[href*="/edit"]'),'Read-only table has no editing links');assert(!document.querySelector('#inventory-actions button'),'Read-only user receives no editing controls');assert(errors.length===0,errors.join(';'));
  document.getElementById('result').textContent=`PASS ${n} assertions: live product search, debounce, races, pagination, clearing, keyboard and read-only permissions`;
 }catch(e){document.getElementById('result').textContent='FAIL '+e.stack;}
 </script></body></html>

@@ -3,7 +3,7 @@
 @section('main-content')
 <div class="mx-auto mt-16 max-w-[1680px] space-y-6 px-4 py-8 sm:px-8" id="inventory-panel"
     x-data="{inventoryTab: new URLSearchParams(location.search).has('critical_page') ? 'critical' : 'stock'}" data-catalog="{{ $selectedCatalog }}" data-package="{{ $selectedPackage }}" data-section="{{ $section }}" data-event="{{ $eventId }}" data-base="{{ url('/inventory/operations') }}">
-    <script type="application/json" id="inventory-config">{!! json_encode(['catalogs' => $catalogs, 'permissions' => $permissions], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!}</script>
+    <script type="application/json" id="inventory-config">{!! json_encode(['catalogs' => $catalogs, 'permissions' => $permissions, 'user_id' => auth()->id()], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!}</script>
     <input type="hidden" id="inventory-csrf" value="{{ csrf_token() }}">
     @php
         $formatQuantity = fn ($value) => rtrim(rtrim(number_format((float) $value, 3, '.', ','), '0'), '.');

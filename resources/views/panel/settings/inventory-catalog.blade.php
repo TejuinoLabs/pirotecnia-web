@@ -3,7 +3,7 @@
 @section('main-content')
 <div class="mx-auto mt-16 w-full max-w-[1680px] space-y-8 px-4 py-6 sm:p-8" id="inventory-panel"
     data-area="settings" data-catalog="{{ $selectedCatalog }}" data-package="{{ $selectedPackage }}" data-section="{{ $section }}" data-event="{{ $eventId }}" data-base="{{ url('/inventory/operations') }}" data-create-label="{{ $presentation['createLabel'] }}">
-    <script type="application/json" id="inventory-config">{!! json_encode(['catalogs' => $catalogs, 'permissions' => $permissions], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!}</script>
+    <script type="application/json" id="inventory-config">{!! json_encode(['catalogs' => $catalogs, 'permissions' => $permissions, 'user_id' => auth()->id()], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!}</script>
     <input type="hidden" id="inventory-csrf" value="{{ csrf_token() }}">
 
     <x-panel.settings.header :title="$presentation['title']" :description="$presentation['description']" actions-id="inventory-actions" />

@@ -1,6 +1,6 @@
+import { productCatalogTable } from './product-catalog-table.js';
 import { inventoryStockValue } from './inventory-stock.js';
 import { productSearchEditor, productSearchManager } from './product-search-admin.js';
-import { createLiveSearch } from './live-search.js';
 import { formatInventoryQuantity } from './inventory-quantity.js';
 import { catalogAutocomplete } from './catalog-autocomplete.js';
 import { constraintEditor, filtersToConstraints, constraintsToFilters, describeConstraints } from './inventory-constraints.js';
@@ -17,8 +17,7 @@ if (root) {
     const dialog = document.getElementById('inventory-dialog');
     const dialogContent = document.getElementById('inventory-dialog-content');
     const section = root.dataset.section;
-    const selectedSearchProducts = new Set();
-    let productsSearch = null, productQuery = new URLSearchParams(location.search).get('q') || '';
+    let productsSearch = null;
     const isSettings = ['settings', 'commerce'].includes(root.dataset.area);
     const headerActions = document.getElementById('inventory-actions');
     const eventId = Number(root.dataset.event);
@@ -322,7 +321,7 @@ if (root) {
         const product = await api(section==='products'?`products/catalog/${id}`:`products/${id}`);
         document.getElementById('inventory-dialog-title').textContent = product.display_name || product.name; dialogContent.replaceChildren();
         table([product], [['sku', 'SKU'], ['reference_value', 'Valor'], ['purchase_cost', 'Costo'], ['attributes', 'Atributos'], [r => r.effects.map(id => options('effects').find(x => x[0] === id)?.[1] || id).join(', '), 'Efectos'], [r => r.colors.map(id => options('colors').find(x => x[0] === id)?.[1] || id).join(', '), 'Colores']], dialogContent);
-        if (section === 'products') canButton('products.manage', 'Editar artículo', () => { dialog.close(); form('Editar artículo', productFields(), d => api(`products/catalog/${id}`, 'PUT', d), product); }, dialogContent);
+        if (section === 'products') if(permissions.has('products.manage'))link('Editar artículo',`/settings/products/${id}/edit`,dialogContent);
         if(section==='products'&&permissions.has('products.manage'))button('Administrar presentaciones',()=>{dialog.close();presentations(id);},dialogContent);
         button('Kardex', async () => { const ledger = await api(`inventory/movements?product_id=${id}`); paged(ledger, [['occurred_at', 'Fecha'], ['movement_type', 'Tipo'], ['origin', 'Origen'], ['destination', 'Destino'], ['quantity', 'Cantidad'], ['balance', 'Saldo total']], dialogContent, null, `inventory/movements?product_id=${id}`); }, dialogContent);
         dialog.showModal();
@@ -338,32 +337,10 @@ if (root) {
     async function products() {
         title.textContent = isSettings ? 'Listado de productos' : 'Productos';
         if(permissions.has('products.manage'))link('Importar / exportar CSV','/settings/products/import');
-        createButton('products.manage', 'Nuevo artículo', () => form('Artículo', productFields(), d => api('products/catalog', 'POST', d)));
-        if(permissions.has('products.manage'))button('Familias, búsqueda y asignación masiva',async()=>{document.getElementById('inventory-dialog-title').textContent='Administrar familias y búsqueda'; dialogContent.replaceChildren(); await productSearchManager({api,host:dialogContent,selectedIds:[...selectedSearchProducts],products:config.catalogs.products,exportUrl:base+'/products/search/export'});dialog.showModal();});
+        if(permissions.has('products.manage'))link('Nuevo artículo','/settings/products/create');
+        if(permissions.has('products.manage'))button('Familias, búsqueda y asignación masiva',async()=>{document.getElementById('inventory-dialog-title').textContent='Administrar familias y búsqueda'; dialogContent.replaceChildren(); await productSearchManager({api,host:dialogContent,selectedIds:[...(productsSearch?.selected?.keys() || [])],products:config.catalogs.products,exportUrl:base+'/products/search/export'});dialog.showModal();});
         productsSearch?.dispose();
-        const search = inputField(field('q', 'Buscar por nombre, alias, familia, REF o código', 'search', { optional: true }), {q: productQuery});
-        search.input.maxLength = 255; search.input.autocomplete = 'off';
-        const searchStatus = el('p', '', 'text-sm text-primary-200'); searchStatus.setAttribute('role', 'status');
-        toolbar.append(search.wrapper, searchStatus);
-        const controller = createLiveSearch({
-            request: term => api('products/catalog?'+new URLSearchParams({q: term})),
-            apply: (data, term, current) => {
-                content.replaceChildren(); feedback.classList.add('hidden');
-                paged(data, [['name', 'Producto'], ['sku', 'SKU'], [r => options('categories').find(x => x[0] === r.category_id)?.[1], 'Categoría'], [r=>({toy:'Juguetería pirotécnica',event:'Eventos',unclassified:'Sin clasificar'}[r.sales_group]||'Sin clasificar'),'Grupo de venta'], ['unit', 'Unidad'], ['active', 'Estado']], content, (r, td) => {
-                    if(permissions.has('products.manage')) { const label=el('label','Seleccionar'); const check=el('input');check.type='checkbox';check.checked=selectedSearchProducts.has(r.id);check.setAttribute('aria-label','Seleccionar '+r.name+' para familia');check.addEventListener('change',()=>check.checked?selectedSearchProducts.add(r.id):selectedSearchProducts.delete(r.id));label.prepend(check);td.append(label); }
-                    button('Detalle', () => productDetail(r.id), td);
-                    canButton('products.manage', 'Editar', async () => form('Editar artículo', productFields(), d => api(`products/catalog/${r.id}`, 'PUT', d), await api(`products/catalog/${r.id}`)), td);
-                }, 'products/catalog?'+new URLSearchParams({q: term}), current);
-                searchStatus.textContent = data.total ? `${data.total} productos encontrados` : 'No hay productos que coincidan con la búsqueda.';
-            },
-            error: e => { searchStatus.textContent = 'No se pudo actualizar la búsqueda.'; msg(e.message, true); },
-            busy: value => { content.setAttribute('aria-busy', String(value)); if(value) searchStatus.textContent = 'Buscando productos…'; },
-        });
-        productsSearch = controller;
-        search.input.addEventListener('input', () => { productQuery = search.input.value.trim(); controller.schedule(productQuery); });
-        search.input.addEventListener('keydown', e => { if(e.key === 'Enter') { e.preventDefault(); productQuery = search.input.value.trim(); controller.run(productQuery); } });
-        button('Buscar', () => controller.run(productQuery));
-        await controller.run(productQuery);
+        productsSearch = await productCatalogTable({api,host:content,toolbar,permissions,userId:config.user_id,base,csrf:document.getElementById('inventory-csrf').value,onDetail:productDetail,onError:e=>msg(e.message,true)});
         const productId = new URLSearchParams(location.search).get('product_id');
         if (productId && /^\d+$/.test(productId)) await productDetail(Number(productId));
     }
