@@ -494,7 +494,7 @@ Mermaid no tiene un tipo nativo de diagrama UML de casos de uso en su sintaxis u
 - [ ] CAT-11 | EN_VALIDACION: componentes compartidos de presentaciones, precios, familias autocompletadas, chips, atributos, switches y opciones colapsables. Familias existentes agregables con Enter o botón explícito; coincidencias ambiguas e inexistentes muestran orientación y no crean registros automáticamente.
 - [ ] CAT-12 | EN_VALIDACION: borradores privados incompletos, recuperación, reintento idempotente y prevención de pérdida/conflictos entre ediciones.
 - [ ] CAT-13 | EN_VALIDACION: aplicabilidad explícita de atributos por tipo real, conservación de campos heredados y autorización de reglas.
-- [ ] CAT-14 | EN_VALIDACION: fotografía protegida en borradores, estado publicado, cambios pendientes, acciones persistentes e historial por campo.
+- [ ] CAT-14 | EN_VALIDACION: fotografía protegida en borradores, estado publicado, cambios pendientes, acciones persistentes e historial por campo. Corregida lectura de la respuesta de subida en la ficha de edición; selección, asociación y consulta posterior verificadas sin cambiar el contrato de medios.
 - [ ] CAT-15 | EN_VALIDACION: alta rápida POS independiente que reutiliza servicios de dominio y conserva controles; regresiones sin formularios administrativos en caja.
 
 - [ ] CAT-16 | EN_VALIDACION: tabla administrativa compacta con selección inicial, identidad unificada, nombre visual de dos líneas y acciones horizontales/contextuales.
