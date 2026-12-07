@@ -1,9 +1,9 @@
 @extends('templates.adminlte')
+@php($panelNav = app(\App\Services\Panel\PanelNavigation::class)->build(auth()->user(), request()))
 @section('content')
-<div class="mx-auto mt-16 max-w-5xl space-y-6 p-6"><h1 class="text-3xl font-bold">Mis módulos</h1><p>Accesos disponibles para {{ auth()->user()->name }} según sus permisos vigentes.</p><div class="grid gap-4 sm:grid-cols-2">
-@forelse(app(\App\Services\Authorization\AuthorizationService::class)->modules(auth()->user()) as $module)
-@continue($module['web_path']==='/workspace')
-<a class="rounded-xl bg-primary-800 p-5" href="{{ $module['web_path'] }}"><span class="material-symbols-outlined">{{ $module['icon'] }}</span><strong class="ml-2">{{ $module['title'] }}</strong></a>
-@empty<p>No tienes módulos asignados. Contacta a un administrador.</p>@endforelse
-</div><p>Los eventos asignados y checklists del técnico se consultan desde la aplicación móvil existente.</p></div>
+<div class="mx-auto mt-16 max-w-6xl space-y-4 p-5">
+    <header><h1 class="text-2xl font-bold">Mis módulos</h1><p class="mt-1 text-sm text-primary-200">Accesos disponibles según tus permisos vigentes.</p></header>
+    <x-panel.navigation-directory :groups="collect($panelNav['groups'])->map(function ($group) { $group['items'] = array_values(array_filter($group['items'], fn ($item) => $item['id'] !== 'workspace')); return $group; })->filter(fn ($group) => count($group['items']))->all()" />
+    <p class="text-sm text-primary-200">Los eventos asignados y checklists del técnico se consultan desde la aplicación móvil existente.</p>
+</div>
 @endsection
