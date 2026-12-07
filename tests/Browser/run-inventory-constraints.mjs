@@ -69,6 +69,37 @@ try {
         await command('Emulation.setDeviceMetricsOverride',{width:Number(viewport[1]),height:Number(viewport[2]),deviceScaleFactor:1,mobile:false},sessionId);await evaluate(`new Promise(r=>setTimeout(r,200))`);
         result+='; native Tab/Enter/Escape/focus and orientation PASS';
     }
+    if (process.argv[5] === 'purchases-workspace') {
+        const evaluate=async expression=>(await command('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true},sessionId)).result.value;
+        const key=async(name,code,number)=>{for(const type of ['keyDown','keyUp'])await command('Input.dispatchKeyEvent',{type,key:name,code,windowsVirtualKeyCode:number,...(name==='Enter'&&type==='keyDown'?{text:'\r'}:{})},sessionId);};
+        if(await evaluate(`Alpine.$data(document.querySelector('[data-purchase-workspace]')).mode==='list'`)) {
+            await evaluate(`document.querySelector('.admin-toolbar input[type=search]').focus()`);await key('Tab','Tab',9);
+            if(!await evaluate(`document.activeElement.tagName==='SELECT'`))throw Error('Tab no llegó al filtro de estado');
+            await evaluate(`document.querySelector('[data-row-menu] summary').focus()`);await key('Enter','Enter',13);await evaluate(`new Promise(r=>setTimeout(r,80))`);
+            if(!await evaluate(`document.querySelector('[data-row-menu]').open`))throw Error('Enter no abrió acciones');
+            await key('Escape','Escape',27);
+            if(!await evaluate(`!document.querySelector('[data-row-menu]').open&&document.activeElement.matches('[data-row-menu] summary')`))throw Error('Escape perdió foco');
+        } else if(await evaluate(`window.purchaseReceiptReady===true`)) {
+            await evaluate(`Array.from(document.querySelectorAll('.admin-header-actions button')).find(b=>b.textContent.includes('recepción')).focus()`);await key('Enter','Enter',13);await evaluate(`new Promise(r=>setTimeout(r,120))`);
+            if(!await evaluate(`document.querySelector('dialog').open&&document.querySelector('dialog').contains(document.activeElement)`))throw Error('Recepción no abrió con foco modal');
+            await evaluate(`Alpine.$data(document.querySelector('[data-purchase-workspace]')).receipt.items[0].quantity='1'`);
+            await command('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:false},sessionId);await evaluate(`new Promise(r=>setTimeout(r,120))`);
+            if(!await evaluate(`Alpine.$data(document.querySelector('[data-purchase-workspace]')).receipt.items[0].quantity==='1'`))throw Error('Orientación perdió cantidades');
+            await key('Escape','Escape',27);await evaluate(`new Promise(r=>setTimeout(r,100))`);
+            if(!await evaluate(`!document.querySelector('dialog').open&&document.activeElement.textContent.includes('recepción')`))throw Error('Escape no devolvió foco de recepción');
+        }
+        const snapshot=await evaluate(`JSON.stringify(Alpine.$data(document.querySelector('[data-purchase-workspace]')).form)`);
+        await command('Emulation.setDeviceMetricsOverride',{width:Number(viewport[2]),height:Number(viewport[1]),deviceScaleFactor:1,mobile:false},sessionId);await evaluate(`new Promise(r=>setTimeout(r,120))`);
+        if(snapshot!==await evaluate(`JSON.stringify(Alpine.$data(document.querySelector('[data-purchase-workspace]')).form)`))throw Error('Rotación perdió datos');
+        if(!await evaluate(`document.documentElement.scrollWidth<=innerWidth+1`))throw Error('Rotación con desbordamiento');
+        await command('Emulation.setDeviceMetricsOverride',{width:Number(viewport[1]),height:Number(viewport[2]),deviceScaleFactor:1,mobile:false},sessionId);
+        if(process.argv[6]==='accessible')await evaluate(`Alpine.$data(document.body).accessible=true;document.documentElement.style.fontSize='200%';new Promise(r=>setTimeout(r,200))`);
+        if(!await evaluate(`document.documentElement.scrollWidth<=innerWidth+1`)) {
+            const shot=await command('Page.captureScreenshot',{format:'png',captureBeyondViewport:true},sessionId);await writeFile('/private/tmp/psr-purchases-overflow.png',Buffer.from(shot.data,'base64'));
+            throw Error('Modo accesible con desbordamiento: '+await evaluate(`JSON.stringify({width:innerWidth,scroll:document.documentElement.scrollWidth,elements:[...document.querySelectorAll('body *')].filter(e=>e.getBoundingClientRect().right>innerWidth+2||e.scrollWidth>e.clientWidth+2).slice(0,18).map(e=>[e.tagName,e.className,getComputedStyle(e).position,e.clientWidth,e.scrollWidth,e.getBoundingClientRect().right])})`));
+        }
+        result+='; teclado nativo, foco y rotación PASS'+(process.argv[6]==='accessible'?'; accesibilidad y texto 200% PASS':'');
+    }
     if (process.argv[5] === 'panel-navigation') {
         const evaluate = async expression => (await command('Runtime.evaluate', {expression, returnByValue: true, awaitPromise: true}, sessionId)).result.value;
         const key = async (key, code, number, modifiers = 0) => { for (const type of ['keyDown', 'keyUp']) await command('Input.dispatchKeyEvent', {type, key, code, windowsVirtualKeyCode: number, modifiers}, sessionId); };
@@ -167,6 +198,10 @@ try {
         for(const type of ['keyDown','keyUp'])await command('Input.dispatchKeyEvent',{type,key:'Escape',code:'Escape',windowsVirtualKeyCode:27},sessionId);
         if(!await evaluate(`!document.querySelector('.pc-filters').open&&document.activeElement===document.querySelector('.pc-filters>summary')`))throw new Error('Escape did not close filters and restore focus.');
         result+='; native Tab/Enter/Escape PASS';
+    }
+    if(process.argv[5]==='purchases-workspace'&&process.argv[6]==='review') {
+        const response=await command('Runtime.evaluate',{expression:`(async()=>{const vm=Alpine.$data(document.querySelector('[data-purchase-workspace]'));vm.mode='import';vm.purchase=null;vm.status='';vm.chooseFile(new File(['%PDF-fixture'],'ejemplo.pdf',{type:'application/pdf'}));await vm.upload();vm.form.supplier_name='Proveedor revisado';await vm.nextStep();return vm.step===2;})()`,awaitPromise:true,returnByValue:true},sessionId);
+        if(!response.result.value)throw Error('No se mostró revisión PDF');
     }
     await command('Runtime.evaluate',{expression:'window.scrollTo(0,0); new Promise(r=>setTimeout(r,350))',awaitPromise:true},sessionId);
     if (process.argv[4]) {
