@@ -1,0 +1,76 @@
+<?php
+
+// Presentation only. AuthorizationService and existing route boundaries remain authoritative.
+return [
+    'groups' => [
+        'general' => ['label' => 'General', 'icon' => 'home', 'items' => [
+            ['id' => 'dashboard', 'module' => 'dashboard'],
+            ['id' => 'workspace', 'label' => 'Mis módulos', 'icon' => 'apps', 'path' => '/workspace'],
+        ]],
+        'direct' => ['label' => 'Acceso directo', 'icon' => 'point_of_sale', 'direct' => true, 'items' => [
+            ['id' => 'cashier', 'module' => 'cashier'],
+        ]],
+        'commercial' => ['label' => 'Comercial', 'icon' => 'storefront', 'items' => [
+            ['id' => 'sales', 'module' => 'sales'],
+            ['id' => 'commercial', 'module' => 'commercial', 'label' => 'Distribuidores y puestos', 'description' => 'Cuentas, consignaciones, abonos y estados de cuenta dentro del módulo existente.'],
+        ]],
+        'events' => ['label' => 'Eventos', 'icon' => 'event', 'items' => [
+            ['id' => 'events', 'module' => 'events', 'label' => 'Listado de eventos'],
+            ['id' => 'packages', 'module' => 'packages', 'label' => 'Paquetes de eventos', 'all' => ['packages.view']],
+            ['id' => 'preparations', 'label' => 'Entregas y recepciones', 'icon' => 'local_shipping', 'route' => 'inventory.preparations', 'all' => ['events.prepare']],
+        ]],
+        'inventory' => ['label' => 'Inventario', 'icon' => 'inventory_2', 'items' => [
+            ['id' => 'inventory', 'module' => 'inventory', 'label' => 'Existencias', 'route' => 'inventories.index', 'aliases' => ['/inventory']],
+            ['id' => 'movements', 'label' => 'Movimientos', 'icon' => 'swap_vert', 'route' => 'inventory.kardex', 'all' => ['inventory.view']],
+            ['id' => 'purchases', 'module' => 'purchases'],
+            ['id' => 'needs', 'label' => 'Necesidades de inventario', 'icon' => 'pending_actions', 'route' => 'inventory.needs', 'all' => ['inventory.view']],
+            ['id' => 'transfers', 'label' => 'Traslados', 'icon' => 'compare_arrows', 'route' => 'inventory.transfers', 'all' => ['inventory.view']],
+            ['id' => 'adjustments', 'module' => 'adjustments'],
+            ['id' => 'capture', 'module' => 'capture', 'description' => 'Capturas, identificación y activos físicos existentes.'],
+            ['id' => 'equipment', 'module' => 'equipment', 'label' => 'Equipos de catálogo', 'description' => 'Catálogo técnico de eventos; conserva su identidad y relaciones.'],
+        ]],
+        'catalogue' => ['label' => 'Catálogo', 'icon' => 'category', 'items' => [
+            ['id' => 'products', 'module' => 'products', 'all' => ['products.view']],
+            // The current outer route boundary also requires platform.admin on this controller.
+            ['id' => 'prices', 'label' => 'Presentaciones y precios', 'icon' => 'price_change', 'route' => 'settings.products.price-matrix', 'all' => ['products.manage', 'prices.view', 'platform.admin']],
+            ['id' => 'families', 'label' => 'Familias', 'icon' => 'account_tree', 'route' => 'settings.products.index', 'query' => ['catalog_section' => 'families'], 'all' => ['products.view', 'products.manage', 'platform.admin']],
+            ['id' => 'terms', 'label' => 'Términos de búsqueda', 'icon' => 'manage_search', 'route' => 'settings.products.index', 'query' => ['catalog_section' => 'terms'], 'all' => ['products.view', 'products.manage', 'platform.admin']],
+            ['id' => 'transfer', 'label' => 'Importar y exportar', 'icon' => 'import_export', 'route' => 'settings.products.index', 'query' => ['catalog_section' => 'transfer'], 'aliases' => ['/settings/products/import'], 'all' => ['products.view', 'products.manage']],
+        ]],
+        'staff' => ['label' => 'Personal', 'icon' => 'groups', 'items' => [
+            // Existing outer boundary classifies indexEmployees as management.
+            ['id' => 'employees', 'label' => 'Empleados', 'icon' => 'badge', 'route' => 'employees.index', 'all' => ['employees.manage']],
+        ]],
+        'administration' => ['label' => 'Administración', 'icon' => 'admin_panel_settings', 'items' => [
+            ['id' => 'users', 'module' => 'users', 'label' => 'Usuarios y permisos', 'aliases' => ['/panel/users']],
+            ['id' => 'audit', 'module' => 'audit'],
+            ['id' => 'settings', 'module' => 'settings'],
+        ]],
+    ],
+    'settings' => [
+        'general' => ['label' => 'General', 'icon' => 'settings', 'items' => [
+            ['id' => 'setup', 'label' => 'Asistente de configuración inicial', 'description' => 'Asistente existente para preparar el sistema.', 'icon' => 'tune', 'route' => 'settings.setup', 'all' => ['settings.manage', 'system.setup']],
+        ]],
+        'commercial' => ['label' => 'Comercial', 'icon' => 'storefront', 'items' => [
+            ['id' => 'client_types', 'label' => 'Tipos de cliente', 'icon' => 'groups', 'route' => 'settings.client-types.index', 'all' => ['settings.manage']],
+        ]],
+        'catalogue' => ['label' => 'Catálogo', 'icon' => 'category', 'items' => [
+            ['id' => 'attributes', 'label' => 'Atributos', 'icon' => 'tune', 'route' => 'settings.inventory.attributes', 'all' => ['products.view', 'inventory.view']],
+            ['id' => 'effects', 'label' => 'Efectos', 'icon' => 'auto_awesome', 'route' => 'settings.inventory.effects', 'all' => ['products.view', 'inventory.view']],
+            ['id' => 'colors', 'label' => 'Colores', 'icon' => 'palette', 'route' => 'settings.inventory.colors', 'all' => ['products.view', 'inventory.view']],
+            ['id' => 'profiles', 'label' => 'Perfiles de producto', 'icon' => 'checklist', 'route' => 'settings.inventory.profiles', 'all' => ['products.view', 'inventory.view']],
+            ['id' => 'legacy_categories', 'label' => 'Categorías heredadas', 'description' => 'Compatibilidad histórica; Familias es la clasificación vigente del catálogo.', 'icon' => 'history', 'route' => 'settings.inventory.categories', 'all' => ['products.view', 'inventory.view'], 'advanced' => true],
+        ]],
+        'inventory' => ['label' => 'Inventario', 'icon' => 'inventory_2', 'items' => [
+            ['id' => 'locations', 'label' => 'Ubicaciones', 'icon' => 'location_on', 'route' => 'settings.inventory.locations', 'all' => ['products.view', 'inventory.view']],
+            ['id' => 'rules', 'label' => 'Reglas de inventario', 'icon' => 'shield', 'route' => 'inventory.rules', 'all' => ['products.view', 'inventory.view']],
+        ]],
+        'events' => ['label' => 'Eventos', 'icon' => 'event', 'items' => [
+            ['id' => 'event_types', 'label' => 'Tipos de evento', 'icon' => 'festival', 'route' => 'settings.event_types.index', 'all' => ['settings.manage']],
+            ['id' => 'requirements', 'label' => 'Requerimientos de paquetes', 'icon' => 'checklist', 'route' => 'settings.package-requirements', 'all' => ['products.view', 'events.view']],
+        ]],
+        'staff' => ['label' => 'Personal', 'icon' => 'groups', 'items' => [
+            ['id' => 'experience', 'label' => 'Niveles de experiencia', 'icon' => 'badge', 'route' => 'settings.experience-levels.index', 'all' => ['settings.manage']],
+        ]],
+    ],
+];
