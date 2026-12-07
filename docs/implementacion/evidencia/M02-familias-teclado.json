@@ -1,0 +1,32 @@
+{
+  "date": "2026-12-06",
+  "task": "M02 / CAT-11",
+  "status": "EN_VALIDACION",
+  "change": "Enter and explicit button add existing matching family, preserve selection and report ambiguous/missing/duplicate input",
+  "verification": {
+    "node": {
+      "command": "node --test tests/Browser/*.test.mjs",
+      "result": "PASS",
+      "tests": 48
+    },
+    "build": {
+      "command": "npm run build",
+      "result": "PASS"
+    },
+    "browser": {
+      "source": "actual authoring Blade, compiled CSS, actual JavaScript and simulated API",
+      "desktop": "PASS 17 assertions: section editor, draft recovery, canonical components and responsive layout",
+      "phone": "PASS 17 assertions: section editor, draft recovery, canonical components and responsive layout",
+      "viewports": [
+        "1440x1000",
+        "390x844"
+      ]
+    }
+  },
+  "business_data_writes": 0,
+  "schema_changes": 0,
+  "permission_changes": 0,
+  "limitations": [
+    "Browser API simulated; no physical device or screen-reader verification."
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "environment": "local",
+  "migration": "2026_12_21_000001_preserve_product_search_reviews",
+  "backup": "/private/tmp/psr-search-misses-before-2026-12-06.json",
+  "existing_rows": 4,
+  "historical_columns_unchanged": true,
+  "duplicate_normalized_groups": 0,
+  "prefix_candidate_rows": 2,
+  "prefixes_not_automatically_classified": true,
+  "search_semantics": "live queries do not record; explicit Enter in POS and administrative product table opts in",
+  "smoke": {
+    "families_total": 3,
+    "terms_total": 4,
+    "query_read_only": true
+  },
+  "durable_backup": "storage/app/private/backups/product-search-misses-before-review-2026-12-06.json",
+  "backup_permissions": "0600",
+  "backup_excluded_from_version_control": true
+}

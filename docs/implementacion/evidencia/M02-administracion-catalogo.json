@@ -1,0 +1,112 @@
+{
+  "date": "2026-12-06",
+  "module": "M02",
+  "tasks": [
+    "CAT-26",
+    "CAT-27",
+    "CAT-28",
+    "CAT-29",
+    "CAT-30",
+    "CAT-31"
+  ],
+  "status": "EN_VALIDACION",
+  "verification": {
+    "php_full": {
+      "command": "php -d memory_limit=512M vendor/bin/phpunit",
+      "result": "PASS",
+      "tests": 469,
+      "assertions": 4687,
+      "database": "isolated SQLite"
+    },
+    "node": {
+      "command": "node --test tests/Browser/*.test.mjs",
+      "result": "PASS",
+      "tests": 48
+    },
+    "build": {
+      "command": "npm run build",
+      "result": "PASS"
+    },
+    "pint": {
+      "result": "PASS",
+      "files": 10
+    },
+    "browser": {
+      "engine": "headless Chrome",
+      "backend": "simulated API; actual modules and compiled CSS; full Blade shell rendered in isolated SQLite",
+      "results": {
+        "desktop": "PASS 34 assertions: sections preserve product state, compact family chips, reviewed tray, manual associations and CSV preview",
+        "phone": "PASS 34 assertions: sections preserve product state, compact family chips, reviewed tray, manual associations and CSV preview",
+        "terms": "PASS 34 assertions: sections preserve product state, compact family chips, reviewed tray, manual associations and CSV preview",
+        "family_dialog_keyboard": "PASS 34 assertions: sections preserve product state, compact family chips, reviewed tray, manual associations and CSV preview; native Tab/Escape/focus PASS",
+        "review": "PASS 34 assertions: sections preserve product state, compact family chips, reviewed tray, manual associations and CSV preview",
+        "transfer": "PASS 34 assertions: sections preserve product state, compact family chips, reviewed tray, manual associations and CSV preview",
+        "actual_blade_desktop": "PASS 10 assertions: actual Blade shell, inventory-panel integration and retained product selection",
+        "actual_blade_phone": "PASS 10 assertions: actual Blade shell, inventory-panel integration and retained product selection",
+        "products_regression": "PASS 28 assertions: catalog selection, preferences, server queries, immutable retry, outputs and responsive table",
+        "product_csv_regression": "PASS 26 assertions: multipart preview, validation, exact retry, affected events, export and responsive layout",
+        "pos_regression": "PASS 29 assertions: {\"width\":1180,\"height\":820,\"mode\":\"standard\",\"top_percent\":23.7,\"catalog_percent\":77.1,\"complete_cards\":6,\"complete_rows\":2,\"columns\":3}",
+        "price_matrix_regression": "PASS 25 assertions: responsive price grid, keyboard, canonical cells, zero/null, retries and CSV"
+      },
+      "checks": [
+        "mounted product state survives section changes",
+        "one family/review dialog, chips and unsaved-change guard",
+        "server pagination/filter contracts",
+        "manual review or discard only",
+        "template distinct from export",
+        "preview without commit, explicit confirm, retained file and failed validation",
+        "200 percent text containment",
+        "native Tab, Escape and focus restoration",
+        "compact tables opt out of global light mobile cards",
+        "existing statistics progressively disclosed"
+      ],
+      "visual_before": "original manager module frozen before change, styled original general modal with four pending review blocks",
+      "visual_after": "family table, terms, compact dialogs, transfer and actual Blade shell",
+      "screenshots": "M02-administracion-catalogo/README.md"
+    },
+    "mysql_local": {
+      "environment": "local",
+      "migration": "2026_12_21_000001_preserve_product_search_reviews",
+      "backup": "/private/tmp/psr-search-misses-before-2026-12-06.json",
+      "existing_rows": 4,
+      "historical_columns_unchanged": true,
+      "duplicate_normalized_groups": 0,
+      "prefix_candidate_rows": 2,
+      "prefixes_not_automatically_classified": true,
+      "search_semantics": "live queries do not record; explicit Enter in POS and administrative product table opts in",
+      "smoke": {
+        "families_total": 3,
+        "terms_total": 4,
+        "query_read_only": true
+      },
+      "durable_backup": "storage/app/private/backups/product-search-misses-before-review-2026-12-06.json",
+      "backup_permissions": "0600",
+      "backup_excluded_from_version_control": true
+    },
+    "diff_check": "PASS"
+  },
+  "preservation": {
+    "existing_services_reused": true,
+    "historical_sales_prices_stock_and_presentations_unchanged": true,
+    "automatic_term_associations": false,
+    "automatic_term_deletion_or_merging": false,
+    "additional_price_or_classification_source": false,
+    "family_removal_preserves_other_links": true,
+    "legacy_family_list_contract_preserved": true
+  },
+  "migration": {
+    "name": "2026_12_21_000001_preserve_product_search_reviews",
+    "additive": true,
+    "applied_local": true,
+    "existing_terms_fields_verified_equal": true,
+    "existing_rows": 4,
+    "business_imports_assignments_or_reviews_executed_on_local_data": 0,
+    "production_deployed": false
+  },
+  "limitations": [
+    "Physical devices, Safari, screen reader and operator acceptance remain pending.",
+    "Previous review records already deleted by the old implementation cannot be reconstructed.",
+    "Prefix candidates are indications only and were not classified automatically.",
+    "Existing non-idempotent family/search-term import endpoints require checking actual state after an uncertain response; product bulk and specialized CSV retain their existing recovery contracts."
+  ]
+}
