@@ -20,3 +20,11 @@ Se reutilizan catálogo, movimientos inmutables, conteos, traslados con recepci�
 - [Plan maestro](../../PLAN_MAESTRO_PIROTECNIA_SAN_RAFAEL.md)
 
 Validación: 438 pruebas Laravel/4441 aserciones, 127 Flutter de inventario/POS/comercial y 29 Node aprobadas. Análisis del alcance Flutter y build aprobados; Chrome móvil simulado 22 aserciones, incluidos texto al 200% y recuperación de conteo. SQLite no certifica bloqueos/concurrencia MySQL. Pendientes: prueba operativa con conteo físico real, empaques abiertos, autorizaciones especiales y canales nativos aplicables.
+
+## Consulta web compacta (2026-12-07)
+
+INV-09–11: navegación de siete superficies existentes, encabezado compacto, menú Operaciones y consulta principal de siete columnas con desglose. Los indicadores y críticos se conservan en Resumen explícito; los ámbitos y operaciones continúan autorizados por el servidor. [Funcionalidad, rutas, arquitectura, diagramas y aceptación](tareas/INV-09-interfaz-compacta.md); [capturas y resultados](../evidencia/M03-interfaz-compacta/README.md). Implementado y EN_VALIDACION hasta aceptación humana/dispositivos/lector; no cambia el estado global PARCIAL de M03.
+
+## Compras y recepciones (2026-12-07)
+
+INV-12–15 implementadas y EN_VALIDACION: listado compacto, ficha administrativa dedicada y asistente documental PDF en cuatro pasos, con recepción física independiente. Se conserva el circuito anterior y se muestran sin recalcular los conceptos e importes históricos. [Funcionalidad, auditoría, arquitectura, diagramas y criterios](tareas/INV-12-compras-recepciones.md); [evidencia](../evidencia/M03-compras-recepciones/README.md). Sin migraciones ni escrituras de negocio locales; M03 permanece PARCIAL.
