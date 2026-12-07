@@ -1,0 +1,51 @@
+{
+  "date": "2026-12-07",
+  "module": "M02",
+  "task": "CAT-38",
+  "status": "EN_VALIDACION",
+  "owner_decision": "Families replace category in catalog UI; selected products must support sales group assignment",
+  "implementation": [
+    "authorized sales_group bulk action with existing toy/event/unclassified values",
+    "quantity preview, versions, transaction, canonical service audit and idempotency",
+    "sales group column, filter, sort and chips replace category",
+    "category control removed from classification form; original values retained",
+    "legacy category column preferences mapped only in UI to sales_group"
+  ],
+  "verification": {
+    "php": {
+      "result": "PASS",
+      "tests": 472,
+      "assertions": 4727,
+      "command": "php -d memory_limit=512M vendor/bin/phpunit",
+      "database": "isolated SQLite"
+    },
+    "focused_php": {
+      "result": "PASS",
+      "tests": 27,
+      "assertions": 219
+    },
+    "node": {
+      "result": "PASS",
+      "tests": 49
+    },
+    "build": {
+      "result": "PASS"
+    },
+    "browser": {
+      "desktop": "PASS 34 assertions: catalog selection, preferences, server queries, immutable retry, outputs and responsive table",
+      "phone": "PASS 34 assertions: catalog selection, preferences, server queries, immutable retry, outputs and responsive table",
+      "authoring": "PASS 17 assertions: section editor, draft recovery, canonical components and responsive layout",
+      "layout": "PASS 25 assertions {\"width\":1280,\"height\":800,\"table_top\":276,\"useful_top_percent\":28.8,\"complete_rows\":7,\"page_overflow\":false,\"table_overflow\":false}"
+    },
+    "diff_check": "PASS"
+  },
+  "preservation": {
+    "new_migrations": 0,
+    "local_business_data_writes": 0,
+    "family_relationships_replaced": false,
+    "historical_categories_removed_or_converted": false,
+    "prices_stock_or_sales_modified": false,
+    "legacy_category_contracts_preserved_for_dependencies": true,
+    "production_deployed": false
+  }
+}
