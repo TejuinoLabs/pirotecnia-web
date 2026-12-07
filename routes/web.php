@@ -168,9 +168,9 @@ Route::middleware('auth')->group(function () {
     Route::get('settings/products/import', [\App\Http\Controllers\API\ProductCsvController::class, 'page'])->name('products.import');
     Route::post('settings/products/import', [\App\Http\Controllers\API\ProductCsvController::class, 'preview'])->name('products.import.submit');
     // Products
-    Route::get('settings/products/create', [ProductController::class, 'create'])->name('products.create');
+    Route::get('settings/products/create', [\App\Http\Controllers\API\ProductAuthoringController::class, 'page'])->name('products.create');
     Route::post('settings/products', [ProductController::class, 'store'])->name('products.store');
-    Route::get('settings/products/{id}/edit', [ProductController::class, 'edit'])->name('products.edit');
+    Route::get('settings/products/{id}/edit', [\App\Http\Controllers\API\ProductAuthoringController::class, 'page'])->name('products.edit');
     Route::put('settings/products/{id}', [ProductController::class, 'update'])->name('products.update');
     Route::delete('settings/products/{id}', [ProductController::class, 'destroy'])->name('products.destroy');
     Route::get('settings/products/{id}', [ProductController::class, 'show'])->name('products.show');

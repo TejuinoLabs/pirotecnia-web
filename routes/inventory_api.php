@@ -16,6 +16,18 @@ return function (string $auth, string $prefix = '') {
         foreach ([['get', 'sales', 'index'], ['post', 'sales', 'store'], ['get', 'sales/{id}', 'show'], ['put', 'sales/{id}', 'update'], ['delete', 'sales/{id}', 'destroy']] as [$method, $uri, $action]) {
             Route::$method($uri, [\App\Http\Controllers\API\SaleController::class, $action]);
         }
+        $author = \App\Http\Controllers\API\ProductAuthoringController::class;
+        Route::get('products/authoring/context', [$author, 'context']);
+        Route::post('products/authoring/media', [$author, 'media']);
+        Route::get('products/authoring/drafts', [$author, 'drafts']);
+        Route::get('products/authoring/drafts/{uuid}', [$author, 'draft'])->whereUuid('uuid');
+        Route::put('products/authoring/drafts/{uuid}', [$author, 'saveDraft'])->whereUuid('uuid');
+        Route::post('products/authoring/drafts/{uuid}/publish', [$author, 'publish'])->whereUuid('uuid');
+        Route::post('products/authoring/validate/{section}', [$author, 'validateSection']);
+        Route::get('products/authoring/{id}', [$author, 'show'])->whereNumber('id');
+        Route::get('products/authoring/{id}/history', [$author, 'history'])->whereNumber('id');
+        Route::put('products/authoring/{id}/{section}', [$author, 'save'])->whereNumber('id');
+        Route::put('products/attribute-applicability/{definition}', [$author, 'attributeRoles'])->whereNumber('definition');
         $matrix = \App\Http\Controllers\API\PresentationPriceMatrixController::class;
         Route::get('products/price-matrix', [$matrix, 'index']);
         Route::put('products/price-matrix', [$matrix, 'save']);

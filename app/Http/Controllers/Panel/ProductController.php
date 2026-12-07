@@ -81,15 +81,15 @@ class ProductController extends Controller
 
                 $detail = collect([
                     $product->description,
-                    $product->caliber ? 'Calibre ' . $product->caliber : null,
-                    $product->shots ? $product->shots . ' disparos' : null,
-                    $product->duration ? $product->duration . ' s' : null,
+                    $product->caliber ? 'Calibre '.$product->caliber : null,
+                    $product->shots ? $product->shots.' disparos' : null,
+                    $product->duration ? $product->duration.' s' : null,
                     $product->shape ?: null,
                 ])->filter()->implode(' · ');
 
                 return [
                     'id' => $product->id,
-                    'sku' => 'PROD-' . str_pad((string) $product->id, 4, '0', STR_PAD_LEFT),
+                    'sku' => 'PROD-'.str_pad((string) $product->id, 4, '0', STR_PAD_LEFT),
                     'name' => $product->name,
                     'detail' => $detail !== '' ? Str::limit($detail, 110) : 'Sin detalle operativo adicional.',
                     'category_key' => $category['key'],
@@ -172,26 +172,16 @@ class ProductController extends Controller
 
     public function store(Request $request)
     {
-        $request->validate([
-            'name' => 'required',
-            'description' => 'required',
-        ]);
-
-        $product = new Product;
-        $product->product_role_id = 1;
-        $product->name = $request->name;
-        $product->description = $request->description;
-        $product->unit = $request->unit;
-        $product->duration = $request->duration;
-        $product->shots = $request->shots;
-        $product->caliber = $request->caliber;
-        $product->save();
-        $isMultiple = $request->multiple;
-        if ($isMultiple == 'on') {
-            return redirect()->route('products.show', ['id' => $product->id]);
-        } else {
-            return redirect()->route('settings.products.index');
+        app(\App\Services\Inventory\InventoryAccess::class)->authorize($request->user(), 'products.manage');
+        $input = $request->only(['name', 'description', 'unit', 'caliber', 'product_role_id']);
+        $input['attributes'] = array_merge($input['attributes'] ?? [], $request->only(['duration', 'shots', 'shape']));
+        // Existing HTML clients used role 1. Preserve that contract without creating a role.
+        if (! isset($input['product_role_id']) && DB::table('product_roles')->where('id', 1)->exists()) {
+            $input['product_role_id'] = 1;
         }
+        $product = app(\App\Services\Inventory\ProductCatalogService::class)->save($input, $request->user()->id);
+
+        return redirect()->route('products.edit', ['id' => $product['id']]);
     }
 
     public function edit($id)
@@ -203,21 +193,12 @@ class ProductController extends Controller
 
     public function update(Request $request, $id)
     {
-        $request->validate([
-            'name' => 'required',
-            'description' => 'required',
-        ]);
+        app(\App\Services\Inventory\InventoryAccess::class)->authorize($request->user(), 'products.manage');
+        $input = $request->only(['name', 'description', 'unit', 'caliber']);
+        $input['attributes'] = array_merge($input['attributes'] ?? [], $request->only(['duration', 'shots', 'shape']));
+        app(\App\Services\Inventory\ProductCatalogService::class)->save($input, $request->user()->id, (int) $id);
 
-        $product = Product::find($id);
-        $product->name = $request->name;
-        $product->description = $request->description;
-        $product->unit = $request->unit;
-        $product->duration = $request->duration;
-        $product->shots = $request->shots;
-        $product->caliber = $request->caliber;
-        $product->save();
-
-        return redirect()->route('products.show', ['id' => $product->id]);
+        return redirect()->route('products.edit', ['id' => $id]);
     }
 
     public function show($id)
@@ -229,8 +210,8 @@ class ProductController extends Controller
 
     public function destroy($id)
     {
-        $product = Product::find($id);
-        $product->delete();
+        app(\App\Services\Inventory\InventoryAccess::class)->authorize(auth()->user(), 'products.manage');
+        app(\App\Services\Inventory\ProductCatalogService::class)->save(['active' => false], auth()->id(), (int) $id);
 
         return redirect()->route('settings.products.index');
     }
