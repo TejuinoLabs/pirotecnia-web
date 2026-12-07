@@ -1,0 +1,40 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><body class="bg-primary-900 text-on-primary"><pre id="result" style="white-space:pre-wrap">RUNNING</pre><div id="fixture"></div><script>window.livewireScriptConfig={csrf:"fixture",uri:"/livewire/update",progressBar:"data-no-progress-bar"};</script><script type="module">
+import { Livewire, Alpine } from '../../vendor/livewire/livewire/dist/livewire.esm.js';
+import {emptyProduct} from '../../resources/js/product-authoring.js';
+const native=fetch.bind(window),errors=[],calls=[];let count=0,lose=false;
+const edit=new URL(location.href).searchParams.has('edit');
+const assert=(v,m)=>{if(!v)throw Error(m);count++;};
+const wait=async(fn)=>{const end=Date.now()+6000;while(Date.now()<end){if(fn())return;await new Promise(r=>setTimeout(r,20));}throw Error('Timeout '+errors.join(';'));};
+window.addEventListener('error',e=>errors.push(e.message));window.addEventListener('unhandledrejection',e=>errors.push(String(e.reason)));
+let sections=emptyProduct();sections.general={...sections.general,name:'Producto ficticio de nombre largo para verificar edición accesible',product_role_id:7,unit:'pz',sku:'REF-1'};
+sections.presentations=[{id:10,name:'Pieza',sku:'REF-1',unit:'pz',price:'15.00',cost:null,is_active:true,tracks_inventory:true,requires_document_review:true,inventory_pack_size:1,open_unit_name:'pieza'}];sections.prices=[{presentation_id:10,presentation_name:'Pieza',client_type_id:43,client_type_name:'Tipo real de prueba',price:'15.00',expected_price:'15.00'}];
+const versions=Object.fromEntries(Object.keys(sections).map(k=>[k,'a'.repeat(64)]));
+const project=()=>({product_id:1,sections:structuredClone(sections),versions:{...versions},preview_url:null});
+let draft=null;
+try{
+ const fragment=await(await native('file:///private/tmp/psr-product-authoring-'+(edit?'edit':'create')+'.html')).text();
+ const manifest=await(await native('../../public/build/manifest.json')).json();const css=document.createElement('link');css.rel='stylesheet';css.href='../../public/build/'+manifest['resources/css/app.css'].file;document.head.append(css);await new Promise(r=>css.onload=r);
+ window.fetch=async(url,o={})=>{let body=o.body?JSON.parse(o.body):null;let data;
+ if(url.endsWith('/context'))data={roles:[{id:7,name:'Tipo de artículo'}],types:[{id:43,name:'Tipo real de prueba'}],families:[{id:2,name:'Familia de prueba',active:true}],categories:[],effects:[],colors:[],attributes:[],can_prices:true,can_inventory:true,can_regulated:true,can_rules:true};
+ else if(url.includes('/history?'))data={data:[{id:1,action:'product_updated',actor_id:1,created_at:'2026-12-06',old_values:'{}',new_values:'{}'}],current_page:1,last_page:1};
+ else if(url.includes('/validate/'))data={valid:true};
+ else if(o.method==='PUT'&&url.includes('/drafts/')){calls.push(structuredClone(body));if(lose){lose=false;throw Error('Respuesta perdida');}draft={uuid:url.split('/').at(-1),status:'open',step:body.step,revision:body.revision+1,payload:body.payload};data=draft;}
+ else if(o.method==='PUT'){const key=url.split('/').at(-1);sections[key]=body.data;versions[key]='b'.repeat(64);data=project();}
+ else if(url.includes('/drafts'))data=[];
+ else data=project();
+ return {ok:true,status:200,json:async()=>({data})};};
+ document.querySelector('#fixture').innerHTML=fragment;window.Alpine=Alpine;Livewire.start();const root=document.querySelector('[x-data]'),m=Alpine.$data(root);await wait(()=>m.ready&&!m.busy);await Alpine.nextTick();
+ assert(errors.length===0,errors.join(';'));assert(!!root.querySelector('.pa-actions'),'Persistent actions exist');
+ if(!edit){
+  await m.saveDraft();assert(calls[0].payload.general.name==='','An empty draft does not require administrative data');
+  m.sections.general.name='Artículo ficticio';m.sections.general.product_role_id=7;m.sections.general.unit='pz';await m.advance();assert(m.step===2,'General validation advances one step');m.addPresentation();m.sections.presentations[0].name='Pieza';m.sections.presentations[0].sku='NEW-1';m.sections.presentations[0].prices[43]='12.34';await m.advance();assert(m.step===3,'Presentation validation advances');m.toggleFamily(2);m.aliasInput='Nombre alternativo';m.addTerm('aliases');assert(m.sections.search.aliases[0]==='Nombre alternativo','Alias chip is captured');await m.back();assert(m.sections.presentations[0].prices[43]==='12.34','Back navigation keeps typed prices');
+  lose=true;await m.saveDraft();assert(!!m.pending&&m.locked,'Lost response freezes capture');await m.retry();assert(JSON.stringify(calls.at(-1))===JSON.stringify(calls.at(-2)),'Retry reuses exact UUID and payload');await m.advance();await m.advance();assert(m.step===4,'Four-step wizard reaches inventory and advanced');
+ }else{
+  assert(root.querySelectorAll('[role=tab]').length===8,'Eight sections without wizard');m.sections.general.name='Nombre pendiente';await m.navigate('classification');m.sections.classification.sales_group='toy';await m.saveSection();assert(m.sections.general.name==='Nombre pendiente','Saving a section preserves another unsaved section');assert(m.unsafe,'Unsaved section remains protected');await m.navigate('history');assert(root.querySelector('#product-panel-history').textContent.includes('Producto actualizado'),'History loads');await m.navigate('general');
+ }
+ await Alpine.nextTick();assert(root.querySelector('.pa-heading').getBoundingClientRect().width>=200,'Product heading keeps a readable width');assert(errors.length===0,errors.join(';'));assert(document.documentElement.scrollWidth<=innerWidth+1,'Page has no horizontal overflow');
+ document.documentElement.style.fontSize='32px';await new Promise(r=>requestAnimationFrame(r));assert(document.documentElement.scrollWidth<=innerWidth+1,'Page remains contained at 200 percent text');document.documentElement.style.fontSize='16px';await new Promise(r=>setTimeout(r,150));
+ assert([...root.querySelectorAll('section[role=tabpanel]')].filter(el=>getComputedStyle(el).display!=='none').length===(edit?1:2),'Only current sections are visible: '+JSON.stringify([...root.querySelectorAll('section[role=tabpanel]')].map(el=>[el.id,el.style.display,getComputedStyle(el).display]))+' step '+m.step);
+ document.querySelector('#result').textContent=`PASS ${count} assertions: ${edit?'section editor':'creation wizard'}, draft recovery, canonical components and responsive layout`;
+}catch(e){document.querySelector('#result').textContent='FAIL '+e.stack+' '+errors.join(';');}
+</script></body></html>

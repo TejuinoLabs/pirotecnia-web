@@ -1,3 +1,4 @@
+import './product-authoring.js';
 import "./bootstrap";
 import "./inventory-panel";
 import "./intelligent-inventory";
