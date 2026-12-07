@@ -378,3 +378,49 @@
 .pc-scroll-hint { padding:.5rem 1rem; color:var(--color-primary-200); font-size:.8rem; }
 
 .pc-filter.pc-search { flex:1 1 22rem; }
+
+/* One view over the canonical price cells, shared by authoring and the catalog. */
+.price-grid { min-width:0; max-width:100%; color:var(--color-on-primary); }
+.pm-statistics { display:flex; flex-wrap:wrap; gap:.5rem 1rem; padding:.75rem 0; }
+.pm-statistics strong { color:var(--color-secondary); }
+.pm-help,.pm-cell-state { font-size:.8em; color:var(--color-primary-200); }
+.pm-scroll { overflow:auto; max-width:100%; border:1px solid var(--color-primary-600); border-radius:.75rem; }
+.price-grid table { border-collapse:separate; border-spacing:0; width:100%; text-align:left; }
+.price-grid :is(th,td) { padding:.6rem; border-bottom:1px solid var(--color-primary-600); border-right:1px solid var(--color-primary-600); vertical-align:top; }
+.price-grid thead th { background:var(--color-primary-900); min-width:12rem; max-width:17rem; }
+.price-grid thead small { display:block; color:var(--color-primary-200); font-size:.75em; font-weight:400; margin-top:.25rem; }
+.price-grid :is(th,td):first-child { position:sticky; left:0; z-index:1; background:var(--color-primary-800); min-width:10rem; }
+.pm-input { min-height:2.75rem; width:100%; min-width:0; padding:.5rem .6rem; border-radius:.5rem; border:1px solid var(--color-primary-500); background:var(--color-primary-900); color:var(--color-on-primary); font:inherit; }
+.pm-cell-state,.pm-unsaved { display:block; margin-top:.25rem; }
+.price-grid [data-price-state=zero] .pm-cell-state,.price-grid [data-price-state=review] .pm-cell-state { color:var(--color-error); }
+.price-grid [data-changed=true] { box-shadow:inset 0 0 0 2px var(--color-secondary); }
+.pm-unsaved { font-size:.75em; color:var(--color-secondary); }
+.pm-phone { display:none; }
+.pm-phone-row { padding:.75rem; border:1px solid var(--color-primary-600); border-radius:.75rem; margin-top:.5rem; }
+.pm-phone-row label { display:grid; grid-template-columns:minmax(0,1fr) minmax(6rem,45%); gap:.75rem; align-items:center; }
+.pm-presentation-picker { display:block; font-weight:600; }
+.pm-presentation-picker select { display:block; width:100%; margin:.5rem 0; min-height:2.75rem; border:1px solid var(--color-primary-600); border-radius:.5rem; background:var(--color-primary-900); color:var(--color-on-primary); font:inherit; }
+.price-grid :is(input,select):focus-visible,.pm-scroll:focus-visible { outline:3px solid var(--color-secondary); outline-offset:3px; }
+.price-grid :is(input,select):disabled { opacity:.65; }
+.price-grid small { overflow-wrap:anywhere; }
+@media(max-width:639px){.pm-desktop{display:none}.pm-phone{display:block}}
+@media(prefers-contrast:more){.price-grid :is(th,td,.pm-phone-row,.pm-input){border-width:2px}.pm-cell-state{color:inherit}}
+.pm-save-bar { position:sticky; bottom:0; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:1rem; padding:1rem; background:var(--color-primary-900); border:1px solid var(--color-primary-600); z-index:5; border-radius:.75rem; }
+.price-matrix-page { overflow-wrap:anywhere; }
+.price-matrix-page .pa-button { min-height:2.75rem; padding:.5rem 1rem; border:1px solid var(--color-primary-600); border-radius:.5rem; }
+.price-matrix-page fieldset>label { display:flex; flex-direction:column; gap:.3rem; max-width:100%; }
+.price-matrix-page :is(input,select,textarea) { max-width:100%; }
+.accessibility-enabled .price-grid .pm-input,[data-density=accessible] .price-grid .pm-input { min-height:4rem; font-size:1.25em; }
+/* Anchor visually hidden cell labels inside their own scrolling surface. */
+.pm-scroll,.pm-phone { position:relative; }
+.price-matrix-page fieldset>label { min-width:0; }
+.price-matrix-page input[type=file] { width:100%; min-width:0; }
+.price-matrix-page fieldset { min-inline-size:0; width:100%; }
+.price-matrix-page fieldset>label { flex:1 1 12rem; }
+.price-matrix-page fieldset :is(input:not([type=checkbox]),select) { width:100%; min-width:0; }
+.price-matrix-page [hidden] { display:none !important; }
+.price-matrix-page fieldset>.pm-filter-toggle { flex-direction:row; align-items:center; }
+/* Readable status colors on the existing navy administrative surfaces. */
+.pm-statistics strong,.pm-unsaved { color:var(--color-secondary-200); }
+.price-grid [data-price-state=zero] .pm-cell-state,.price-grid [data-price-state=review] .pm-cell-state,.price-matrix-page [role=alert] { color:var(--color-warning-300); }
+@media(prefers-contrast:more){.price-grid .pm-cell-state,.price-grid .pm-unsaved{color:inherit}}
