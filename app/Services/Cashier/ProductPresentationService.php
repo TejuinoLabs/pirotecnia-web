@@ -61,6 +61,7 @@ class ProductPresentationService
         $pending = round($packages - $deduct, 3);
         if ($pending > 0) {
             $id = InventoryData::insert('sale_stock_reconciliations', ['sale_item_id' => $item, 'product_id' => $p->id, 'location_id' => $location, 'quantity' => $pending, 'status' => 'pending']);
+            app(\App\Services\Inventory\InventoryAlertService::class)->stock($p->id, $location, $actor);
             app(AuditService::class)->record($actor, 'sale_stock_pending', 'sale_stock_reconciliation', $id, ['sale_id' => $sale, 'quantity' => $pending]);
         }
         if ($split) {

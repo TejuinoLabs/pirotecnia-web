@@ -401,6 +401,7 @@ class OperationService
             $lineId = Data::insert('commercial_lines', ['operation_id' => $op->id, 'delivery_line_id' => $origin?->id, 'product_id' => $product->id, 'product_name' => $product->display_name, 'unit' => $product->unit, 'quantity_milli' => $milli, 'unit_price_cents' => $line['unit_price_cents'], 'amount_cents' => $line['amount_cents'], 'discount_cents' => $op->type === 'delivery' ? ($line['discount_cents'] ?? 0) : 0, 'consumer_amount_cents' => $line['consumer_amount_cents'], 'inventory_movement_id' => $movement]);
             if ($pendingStock > 0) {
                 $pendingId = Data::insert('commercial_stock_reconciliations', ['line_id' => $lineId, 'product_id' => $product->id, 'source_location_id' => $from, 'destination_location_id' => $to, 'quantity_milli' => $pendingStock]);
+                app(\App\Services\Inventory\InventoryAlertService::class)->stock($product->id, $from, $actor->id);
                 app(AuditService::class)->record($actor->id, 'pos_commercial_stock_pending', 'commercial_stock_reconciliation', $pendingId, ['operation_id' => $op->id, 'quantity_milli' => $pendingStock, 'physical_stock_confirmed' => true]);
             }
             if ($op->type === 'delivery' && $op->mode === 'credit') {

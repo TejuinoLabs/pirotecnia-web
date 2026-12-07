@@ -113,6 +113,10 @@ class InventoryMovementService
                 app(AuditService::class)->record($actor, 'pos_loose_count', 'product', $product->id, ['location_id' => $location->id, 'before' => $looseBefore, 'after' => $data['loose_quantity']]);
             }
             $delta = round((float) $data['quantity'] - $before, 3);
+            if (! $balance && $delta == 0) {
+                // An authorized physical count of zero is evidence, not a fictitious movement.
+                InventoryData::insert('inventory_balances', ['product_id' => $product->id, 'location_id' => $location->id, 'quantity' => 0]);
+            }
             $movement = $delta == 0 ? null : $this->record($product->id, abs($delta), $delta < 0 ? $location->id : null, $delta > 0 ? $location->id : null, $delta < 0 ? 'adjustment_out' : 'adjustment_in', $actor, $data['notes'], 'inventory_count', null, $data['purpose'] === 'initial' ? 'Carga inicial' : 'Conteo físico');
             $affected = app(InventorySupplyService::class)->rebalance($product->id, $location->id, $actor);
             foreach ($affected as $event) {
@@ -136,8 +140,11 @@ class InventoryMovementService
                     $values['status'] = 'reconciled';
                 }
                 InventoryData::update('commercial_stock_reconciliations', $pending->id, $values);
+                app(InventoryAlertService::class)->stock($product->id, $pending->source_location_id, $actor);
                 app(AuditService::class)->record($actor, 'commercial_stock_counted', 'commercial_stock_reconciliation', $pending->id, ['location_id' => $location->id, 'column' => $column]);
             }
+
+            app(InventoryAlertService::class)->stock($product->id, $location->id, $actor);
 
             return ['reconciled_sale_lines' => $pendingSales->count(), 'product_id' => $product->id, 'location_id' => $location->id, 'previous_quantity' => $before, 'quantity' => (float) $data['quantity'], 'difference' => $delta, 'movement_id' => $movement, 'affected_events' => array_map(function ($id) use ($actor) {
                 $s = app(InventorySupplyService::class)->event($id);

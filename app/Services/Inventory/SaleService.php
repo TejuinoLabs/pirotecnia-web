@@ -111,6 +111,7 @@ class SaleService
                     $pending = round((float) $item['quantity'] - $deduct, 3);
                     if ($pending > 0) {
                         $pendingId = InventoryData::insert('sale_stock_reconciliations', ['sale_item_id' => $saleItemId, 'product_id' => $product->id, 'location_id' => $location->id, 'quantity' => $pending, 'status' => 'pending']);
+                        app(InventoryAlertService::class)->stock($product->id, $location->id, $actor);
                         app(AuditService::class)->record($actor, 'sale_stock_pending', 'sale_stock_reconciliation', $pendingId, ['sale_id' => $id, 'product_id' => $product->id, 'location_id' => $location->id, 'quantity' => $pending]);
                     }
                 }
@@ -154,6 +155,7 @@ class SaleService
                 app(InventoryMovementService::class)->record($pending->product_id, (float) $pending->quantity, null, $pending->location_id, 'correction', $actor, $reason.' · devolución posterior al conteo físico', 'sale_pending_return', $pending->id);
             }
             InventoryData::update('sale_stock_reconciliations', $pending->id, ['status' => 'cancelled']);
+            app(InventoryAlertService::class)->stock($pending->product_id, $pending->location_id, $actor);
         }
 
     }

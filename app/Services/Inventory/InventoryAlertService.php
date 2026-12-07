@@ -21,8 +21,8 @@ class InventoryAlertService
         $context = app(InventoryAvailabilityService::class)->context($location, null, null, [$product], false);
         $stock = app(InventoryAvailabilityService::class)->stock($p, $location, demandProjection: [], context: $context);
         $minimum = $stock['minimum_stock'];
-        $status = $stock['available_stock'] <= 0 ? 'exhausted' : ($stock['available_stock'] <= $minimum ? 'low' : 'healthy');
-        $this->persist('stock:'.$product.':'.$location, 'stock', $status === 'healthy' ? 'info' : ($status === 'low' ? 'warning' : 'critical'), $status !== 'healthy', $status, ['product_id' => $product, 'location_id' => $location, 'product_name' => $p->display_name, 'status' => $status, 'stock' => $stock], $actor);
+        $status = $stock['needs_reconciliation'] ? 'pending_reconciliation' : (! $stock['physical_stock_known'] ? 'unknown' : ($stock['available_stock'] <= 0 ? 'exhausted' : ($stock['available_stock'] <= $minimum ? 'low' : 'healthy')));
+        $this->persist('stock:'.$product.':'.$location, 'stock', $status === 'healthy' ? 'info' : (in_array($status, ['low', 'unknown', 'pending_reconciliation'], true) ? 'warning' : 'critical'), $status !== 'healthy', $status.':'.($stock['needs_reconciliation'] ? $stock['pending_sale_stock'].':'.$stock['pending_commercial_stock'] : ''), ['product_id' => $product, 'location_id' => $location, 'product_name' => $p->display_name, 'status' => $status, 'stock' => $stock], $actor);
     }
 
     public function event(int $event, bool $defer = true): void
@@ -56,9 +56,11 @@ class InventoryAlertService
             }
             $id = Uuid::uuid5(Uuid::NAMESPACE_URL, 'inventory:'.$key.':'.$revision.':'.$user->id)->toString();
             $title = match ($kind) {
-                'stock' => $active ? 'Alerta de existencias' : 'Existencias recuperadas','inconsistency' => 'Inconsistencia de inventario','event_upcoming' => 'Evento próximo con faltantes',default => $active ? 'Evento pendiente de abastecimiento' : 'Abastecimiento del evento actualizado'
+                'stock' => ($details['status'] ?? '') === 'unknown' ? 'Inventario sin registrar' : (($details['status'] ?? '') === 'pending_reconciliation' ? 'Inventario por conciliar' : ($active ? 'Alerta de existencias' : 'Existencias recuperadas')),'inconsistency' => 'Inconsistencia de inventario','event_upcoming' => 'Evento próximo con faltantes',default => $active ? 'Evento pendiente de abastecimiento' : 'Abastecimiento del evento actualizado'
             };
-            $body = $kind === 'inconsistency' ? 'El saldo físico, el Kardex o las reservas requieren reconciliación.' : ($kind === 'stock' ? $details['product_name'].': '.$details['stock']['available_stock'].' disponibles.' : 'Evento #'.$details['event_id'].' · '.$details['supply']['event_date'].'. '.$details['supply']['label'].'. Reservadas: '.$details['supply']['reserved'].'. Faltantes: '.$details['supply']['missing'].'.');
+            $body = $kind === 'inconsistency' ? 'El saldo físico, el Kardex o las reservas requieren reconciliación.' : ($kind === 'stock' ? $details['product_name'].': '.match ($details['status'] ?? '') {
+                'unknown' => 'falta verificar el inventario físico; no se declara agotado.', 'pending_reconciliation' => 'hay mercancía entregada pendiente de conciliación física.', default => $details['stock']['available_stock'].' disponibles.'
+            } : 'Evento #'.$details['event_id'].' · '.$details['supply']['event_date'].'. '.$details['supply']['label'].'. Reservadas: '.$details['supply']['reserved'].'. Faltantes: '.$details['supply']['missing'].'.');
             DB::table('notifications')->insertOrIgnore(['id' => $id, 'type' => 'inventory_supply', 'notifiable_type' => $user->getMorphClass(), 'notifiable_id' => $user->id, 'data' => json_encode(['title' => $title, 'body' => $body, 'event_id' => $details['event_id'] ?? null, 'product_id' => $details['product_id'] ?? null, 'location_id' => $details['location_id'] ?? null, 'inventory_alert_key' => $key], JSON_THROW_ON_ERROR), 'created_at' => now(), 'updated_at' => now()]);
         }
     }
@@ -124,7 +126,7 @@ class InventoryAlertService
             app(InventoryTransaction::class)->flushStock();
             app(InventoryTransaction::class)->flushAlerts();
 
-            return ['active_alerts' => DB::table('inventory_alert_states')->where('active',true)->when($restricted,fn ($q) => $q->where(fn ($q) => $q->whereIn('location_id',$scopeIds)->orWhereIn('event_id',DB::table('events')->whereIn('inventory_location_id',$scopeIds)->select('id'))))->count()];
+            return ['active_alerts' => DB::table('inventory_alert_states')->where('active', true)->when($restricted, fn ($q) => $q->where(fn ($q) => $q->whereIn('location_id', $scopeIds)->orWhereIn('event_id', DB::table('events')->whereIn('inventory_location_id', $scopeIds)->select('id'))))->count()];
         });
     }
 }

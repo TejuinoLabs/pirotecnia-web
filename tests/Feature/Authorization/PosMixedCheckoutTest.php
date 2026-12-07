@@ -188,11 +188,13 @@ class PosMixedCheckoutTest extends TestCase
         $this->postJson($url, $body)->assertOk()->assertJsonCount(1, 'data.stock_reconciliation');
         $this->assertDatabaseCount('inventory_movements', 1);
         $pending = DB::table('commercial_stock_reconciliations')->first();
+        $this->getJson('/api/inventory?location_id='.$this->location.'&stock_state=reconciliation')->assertOk()->assertJsonPath('data.0.pending_commercial_stock', 4);
         $base = '/api/commercial/accounts/'.$this->account;
         $this->postJson($base.'/seasons/'.$this->season.'/close')->assertStatus(422);
         $this->postJson($base.'/stock-reconciliation/'.$pending->id.'/count', ['place' => 'source', 'expected_quantity' => '0', 'quantity' => '0', 'notes' => 'Conteo real posterior a entrega'])->assertOk();
         $this->postJson($base.'/stock-reconciliation/'.$pending->id.'/count', ['place' => 'destination', 'expected_quantity' => '0', 'quantity' => '4', 'notes' => 'Conteo real de la mercancía en custodia'])->assertOk();
         $this->assertDatabaseHas('commercial_stock_reconciliations', ['id' => $pending->id, 'status' => 'reconciled']);
+        $this->getJson('/api/inventory?location_id='.$this->location.'&stock_state=reconciliation')->assertOk()->assertJsonCount(0, 'data');
         $this->assertDatabaseHas('inventory_balances', ['location_id' => $pending->destination_location_id, 'product_id' => $p->id, 'quantity' => 4]);
         $this->postJson($base.'/seasons/'.$this->season.'/close')->assertOk()->assertJsonPath('data.settlement_cents', 4000);
     }
