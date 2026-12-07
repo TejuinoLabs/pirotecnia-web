@@ -14,10 +14,10 @@ class PurchaseReceiptService
         $required = $update ? 'sometimes' : 'required';
 
         return Validator::make($payload, [
-            'purchase_date' => [$required, 'date'], 'supplier_name' => ['nullable', 'string', 'max:255'],
+            'administrative_only' => ['sometimes', 'boolean'], 'purchase_date' => [$required, 'date'], 'supplier_name' => ['nullable', 'string', 'max:255'],
             'expected_date' => ['nullable', 'date'], 'status' => ['sometimes', $update ? 'in:draft,ordered' : 'in:draft,ordered,received'],
             'warehouse_location_id' => ['required_if:status,received', 'nullable', 'integer', 'exists:inventory_locations,id'],
-            'tax' => ['numeric', 'min:0', 'decimal:0,2'], 'notes' => ['nullable', 'string', 'max:2000'], 'observations' => ['nullable', 'string', 'max:2000'],
+            'tax' => ['required_if:administrative_only,true', 'numeric', 'min:0', 'decimal:0,2'], 'notes' => ['nullable', 'string', 'max:2000'], 'observations' => ['nullable', 'string', 'max:2000'],
             'items' => [$required, 'array', 'min:1'], 'items.*' => ['array:product_id,quantity,unit_cost'],
             'items.*.product_id' => ['required', 'integer', 'distinct', 'exists:products,id'],
             'items.*.quantity' => ['required', 'numeric', 'gt:0', 'decimal:0,3'], 'items.*.unit_cost' => ['required', 'numeric', 'min:0', 'decimal:0,2'],
@@ -27,6 +27,7 @@ class PurchaseReceiptService
     public function create(array $data, int $actor): array
     {
         $data = $this->validate($data);
+        InventoryData::assert(empty($data['administrative_only']) || in_array($data['status'] ?? 'ordered', ['draft', 'ordered'], true), 'Un documento administrativo no confirma una recepción física.');
 
         return app(InventoryTransaction::class)->run(function () use ($data, $actor) {
             if (! empty($data['warehouse_location_id'])) {
@@ -59,7 +60,20 @@ class PurchaseReceiptService
     {
         $purchase = InventoryData::get('purchases', $id);
 
-        return ['purchase' => (array) $purchase,
+        $legacyItems = [];
+        if (! $purchase->uses_operational_inventory) {
+            $legacy = Purchase::with(['products', 'equipments'])->findOrFail($id);
+            foreach (['products' => 'product', 'equipments' => 'equipment'] as $relation => $kind) {
+                foreach ($legacy->$relation as $item) {
+                    $legacyItems[] = ['id' => $relation.'-'.$item->id, 'kind' => $kind, 'product_id' => $kind === 'product' ? $item->id : null, 'product_name' => $kind === 'product' ? $item->display_name : $item->name, 'unit' => $item->unit, 'quantity' => $item->pivot->quantity, 'unit_cost' => $item->pivot->price, 'received_quantity' => null, 'source' => $relation];
+                }
+            }
+            foreach (DB::table('purchase_items')->join('product_presentations', 'product_presentations.id', '=', 'product_presentation_id')->where('purchase_id', $id)->get(['purchase_items.id', 'product_presentations.name', 'purchase_items.quantiy']) as $item) {
+                $legacyItems[] = ['id' => 'presentation-'.$item->id, 'kind' => 'presentation', 'product_name' => $item->name, 'quantity' => $item->quantiy, 'unit_cost' => null, 'received_quantity' => null, 'source' => 'purchase_items'];
+            }
+        }
+
+        return ['purchase' => (array) $purchase, 'legacy_items' => $legacyItems,
             'items' => DB::table('operational_purchase_items')->join('products', 'products.id', '=', 'product_id')->where('purchase_id', $id)->select('operational_purchase_items.*', 'products.name', 'products.caliber', 'products.unit')->orderBy('operational_purchase_items.id')->get()->map(function ($item) {
                 $item->product_name = (new Product(['name' => $item->name, 'caliber' => $item->caliber]))->display_name;
 
@@ -135,7 +149,7 @@ class PurchaseReceiptService
                     InventoryData::insert('operational_purchase_items', ['purchase_id' => $id, ...$item]);
                 }
             }
-            $values = collect($data)->except(['items', 'purchase_date', 'notes', 'warehouse_location_id'])->all();
+            $values = collect($data)->except(['administrative_only', 'items', 'purchase_date', 'notes', 'warehouse_location_id'])->all();
             if (array_key_exists('warehouse_location_id', $data)) {
                 $values['destination_location_id'] = $data['warehouse_location_id'];
             }

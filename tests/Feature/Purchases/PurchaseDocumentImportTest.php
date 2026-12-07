@@ -72,6 +72,21 @@ class PurchaseDocumentImportTest extends TestCase
         $this->assertDatabaseHas('operational_purchase_items', ['purchase_id' => $purchase, 'product_id' => $items[0]['product_id'], 'quantity' => 24, 'unit_cost' => 427]);
     }
 
+    public function test_administrative_wizard_requires_tax_review_and_never_confirms_physical_receipt(): void
+    {
+        $items = $this->products();
+        $preview = $this->postJson('/api/purchases/documents/preview', ['document' => $this->file()])->assertOk()->assertJsonPath('tax_status', 'not_itemized');
+        $payload = ['token' => $preview->json('token'), 'administrative_only' => true, 'supplier_name' => 'Proveedor revisado', 'status' => 'ordered', 'items' => $items];
+        $this->postJson('/api/purchases/documents/import', $payload)->assertUnprocessable()->assertJsonValidationErrors('tax_reviewed');
+        $this->postJson('/api/purchases/documents/import', [...$payload, 'tax_reviewed' => true, 'status' => 'received'])->assertUnprocessable();
+        $result = $this->postJson('/api/purchases/documents/import', [...$payload, 'tax_reviewed' => true])->assertCreated()->assertJsonPath('purchase.status', 'ordered');
+        $this->assertStringContainsString('impuestos no desglosados', $result->json('purchase.observations'));
+        $this->assertDatabaseCount('purchase_receipts', 0);
+        $this->assertDatabaseCount('inventory_movements', 0);
+        $this->postJson('/api/purchases/documents/import', [...$payload, 'tax_reviewed' => true])->assertCreated()->assertJsonPath('purchase.id', $result->json('purchase.id'));
+        $this->assertDatabaseCount('purchases', 1);
+    }
+
     public function test_pending_import_requires_supplier_and_all_catalog_mappings_and_does_not_move_stock(): void
     {
         $items = $this->products();

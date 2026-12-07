@@ -34,6 +34,7 @@ class OperationalInventoryController extends Controller
         $request->validate(['page' => ['sometimes', 'integer', 'min:1'], 'q' => ['nullable', 'string', 'max:255'], 'category_id' => ['nullable', 'integer']]);
 
         $query = Product::query()->when($request->filled('category_id'), fn ($q) => $q->where('category_id', $request->integer('category_id')));
+
         return app(\App\Services\Products\ProductSearch::class)->apply($query, $request->input('q'))->orderBy('id')->paginate(15)->withQueryString()->through(function ($product) {
             $data = $product->toArray();
             if (auth()->user() && ! app(\App\Services\Inventory\InventoryAccess::class)->allows(auth()->user(), 'products.manage') && ! app(\App\Services\Inventory\InventoryAccess::class)->allows(auth()->user(), 'finance.reports.view') && ! app(\App\Services\Inventory\InventoryAccess::class)->allows(auth()->user(), 'purchases.view')) {
@@ -90,7 +91,7 @@ class OperationalInventoryController extends Controller
 
     public function count(Request $request)
     {
-        $data = $request->validate(['product_id' => ['required', 'integer', 'exists:products,id'], 'location_id' => ['required', 'integer', 'exists:inventory_locations,id'], 'quantity' => ['required', 'numeric', 'min:0', 'decimal:0,3'], 'loose_quantity'=>['nullable','numeric','min:0','decimal:0,3'], 'expected_quantity' => ['required', 'numeric', 'min:0', 'decimal:0,3'], 'purpose' => ['required', 'in:initial,correction'], 'notes' => ['required', 'string', 'max:2000']]);
+        $data = $request->validate(['product_id' => ['required', 'integer', 'exists:products,id'], 'location_id' => ['required', 'integer', 'exists:inventory_locations,id'], 'quantity' => ['required', 'numeric', 'min:0', 'decimal:0,3'], 'loose_quantity' => ['nullable', 'numeric', 'min:0', 'decimal:0,3'], 'expected_quantity' => ['required', 'numeric', 'min:0', 'decimal:0,3'], 'purpose' => ['required', 'in:initial,correction'], 'notes' => ['required', 'string', 'max:2000']]);
 
         return $this->idempotent($request, 'inventory:count', $data, fn () => app(InventoryMovementService::class)->count($data, $request->user()->id));
     }
@@ -125,10 +126,21 @@ class OperationalInventoryController extends Controller
 
     public function purchases(Request $request)
     {
-        $data = $request->validate(['status' => ['nullable', 'in:draft,ordered,partial,received,cancelled'], 'q' => ['nullable', 'string', 'max:255']]);
+        $data = $request->validate(['status' => ['nullable', 'in:draft,ordered,partial,received,cancelled,confirmed'], 'q' => ['nullable', 'string', 'max:255'], 'origin' => ['nullable', 'in:current,historical'], 'date_from' => ['nullable', 'date_format:Y-m-d'], 'date_to' => ['nullable', 'date_format:Y-m-d']]);
+        \App\Services\Inventory\InventoryData::assert(empty($data['date_from']) || empty($data['date_to']) || $data['date_from'] <= $data['date_to'], 'El rango de fechas no es válido.');
+        $query = DB::table('purchases')->when($data['status'] ?? null, fn ($q, $status) => $q->where('status', $status))
+            ->when($data['q'] ?? null, fn ($q, $search) => $q->where(fn ($b) => $b->where('supplier_name', 'like', '%'.$search.'%')->orWhere('reference', 'like', '%'.$search.'%')->when(ctype_digit($search), fn ($b) => $b->orWhere('id', (int) $search))))
+            ->when(($data['origin'] ?? '') === 'current', fn ($q) => $q->where('uses_operational_inventory', true))
+            ->when(($data['origin'] ?? '') === 'historical', fn ($q) => $q->where(fn ($b) => $b->where('uses_operational_inventory', false)->orWhereNull('uses_operational_inventory')))
+            ->when($data['date_from'] ?? null, fn ($q, $date) => $q->whereDate('date', '>=', $date))
+            ->when($data['date_to'] ?? null, fn ($q, $date) => $q->whereDate('date', '<=', $date));
+        $metrics = (clone $query)->selectRaw("COUNT(*) as total, SUM(CASE WHEN uses_operational_inventory = 1 THEN 1 ELSE 0 END) as current_count, SUM(CASE WHEN uses_operational_inventory = 1 AND status IN ('ordered','partial') THEN 1 ELSE 0 END) as pending, SUM(CASE WHEN uses_operational_inventory = 1 AND status = 'received' THEN 1 ELSE 0 END) as received")->first();
+        $counts = collect((array) $metrics)->map(fn ($v) => (int) $v)->all();
+        $counts['current'] = $counts['current_count'];
+        unset($counts['current_count']);
+        $counts['historical'] = $counts['total'] - $counts['current'];
 
-        return DB::table('purchases')->when($data['status'] ?? null, fn ($query, $status) => $query->where('status', $status))
-            ->when($data['q'] ?? null, fn ($query, $search) => $query->where('supplier_name', 'like', '%'.$search.'%'))->orderByDesc('id')->paginate(15)->withQueryString();
+        return [...$query->orderByDesc('id')->paginate(15)->withQueryString()->toArray(), 'metrics' => $counts];
     }
 
     public function purchase(int $purchase)
