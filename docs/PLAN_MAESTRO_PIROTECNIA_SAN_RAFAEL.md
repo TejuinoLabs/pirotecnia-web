@@ -332,6 +332,8 @@ Anulaciones, devoluciones y correcciones posteriores se representan con movimien
 | POS-20 | Efectivo y transferencia combinables, comprobante opcional y cambio exacto. | P0 | EN_VALIDACION |
 | POS-21 | Apertura, movimientos y corte de caja por puesto. | Futuro | DIFERIDO |
 | POS-22 | POS de reventa propio de distribuidores. | No aplica | FUERA_DE_ALCANCE |
+| POS-23 | Redistribución web centrada en catálogo: encabezado/contexto compactos, filtros a demanda, carrito por orientación y tarjetas comerciales. | P0 | EN_VALIDACION |
+| POS-24 | Medir espacio y tarjetas visibles; capturas antes/después y regresiones de densidad, teclado, rotación y conservación de venta con M04. | P0 | EN_VALIDACION |
 
 
 **Avance de implementación M01 (2026-12-06):** implementados en web/Flutter el cierre general por importes, descuentos administrativos acumulables, efectivo/transferencia, cliente registrado opcional en contado, corrección de contacto sin alterar comprobante financiero, reimpresión PDF, abonos recuperables y cierre anual de temporada. M02 incorpora matriz administrativa, faltantes, altas rápidas e importación de precios revisada. [Evidencia actual](implementacion/evidencia/M01-M02-validacion.json): 430 pruebas Laravel, 219 Flutter y 25 Node aprobadas. El análisis de las áreas Flutter modificadas pasa; el global conserva 34 avisos previos ajenos a este incremento. M01 y M02 siguen PARCIAL por validación física y alcances pendientes documentados. Aplicaciones históricas de esquema y migración anual local con respaldos verificados. La discrepancia de price_list_items.client_type_id quedó reparada; la verificación local del controlador POS con los cinco tipos reales pasa. Evidencia actual de automatización en implementacion/evidencia/M01-temporada-automatica.json. Sin nuevas operaciones de negocio ni despliegue.
@@ -471,6 +473,8 @@ flowchart LR
 
 Mermaid no tiene un tipo nativo de diagrama UML de casos de uso en su sintaxis usual; se representa con actores, límite de sistema, nodos de casos de uso y relaciones. Se puede emplear PlantUML si el repositorio ya lo usa, pero conservar documentos renderizables y consistentes.
 
+**POS-23/24 y ACC-07 (2026-12-06):** rediseño de distribución web implementado, con servicios/API/reglas existentes conservados. [Componentes, decisiones, diagramas y aceptación](implementacion/M01-pos/tareas/POS-23-distribucion-catalogo.md); [mediciones y pruebas](implementacion/evidencia/M01-M04-distribucion-pos.json); [antes/después](implementacion/evidencia/POS-distribucion/README.md). Cuatro densidades y columnas por ancho real; criterios de ocupación de la vista normal no sustituyen controles obligatorios ni accesibilidad. Sin cambios Flutter, datos de negocio ni despliegue.
+
 ## 3. M02 - Catálogo de productos (P0)
 
 **Objetivo:** un producto canónico por identidad comercial, con presentaciones, precios contextuales, familias múltiples y alias reutilizables en todos los módulos.
@@ -534,6 +538,7 @@ Mermaid no tiene un tipo nativo de diagrama UML de casos de uso en su sintaxis u
 - [ ] ACC-04 | PARCIAL: diseños horizontal y vertical de tablet/iPad, soporte de escalado de texto y distribución adaptable sin recortes ni solapamientos.
 - [ ] ACC-05 | PARCIAL: flujo simplificado de búsqueda, alta rápida, selección, cobro y cambio; conservar todas las capacidades y validaciones.
 - [ ] ACC-06 | EN_VALIDACION: pruebas con escalado de texto, lector de pantalla y dispositivos disponibles; registrar hallazgos de usabilidad y pendientes reales.
+- [ ] ACC-07 | EN_VALIDACION: redistribución web del POS con cuatro densidades, preferencias, columnas por ancho/texto, barra inferior, adaptación al teclado y verificación de carrito al rotar; [diseño y diagramas](implementacion/M01-pos/tareas/POS-23-distribucion-catalogo.md), [evidencia](implementacion/evidencia/M01-M04-distribucion-pos.json). Validación humana/iPad físico pendiente.
 
 **Aceptación:** se puede realizar una venta completa en modo accesible, incluido el precio faltante y el cambio, sin volver al modo normal. No se pierde información al girar la iPad. La accesibilidad es parte del POS, no un rediseño posterior opcional.
 
@@ -872,6 +877,8 @@ Agregar filas sin borrar el historial. La fila inicial no representa una impleme
 | 2026-12-06 | M02 / CAT-09–15, CAT-01/02/03/07 | EN_VALIDACION | Wizard y edición dedicada, componentes, borradores privados, concurrencia por sección, fotografías e historial; documento CAT-09 y evidencia M02-autoria-productos.json. | Laravel, Node y Chrome móvil/escritorio aprobados según evidencia; POS e inventario existentes cubiertos por suite completa. | Sin despliegue; validación humana/dispositivos y pendientes globales de M02 permanecen. |
 
 | 2026-12-06 | M02 / CAT-16–21 | EN_VALIDACION | Tabla compacta, preferencias por usuario, accesos a ficha, lotes autorizados y salidas de selección; documento CAT-16 y evidencia M02-tabla-administrativa.json. | PHP, Node, Chrome y lectura MySQL local según evidencia. | Sin migraciones ni despliegue; aceptación humana y prueba física de etiquetas pendientes. |
+
+| 2026-12-06 | M01 / POS-23–24; M04 / ACC-07 | EN_VALIDACION web / módulos PARCIAL | Encabezado compacto, contexto operativo, filtros a demanda, carrito por orientación, cuatro densidades y tarjetas sin huecos de foto; documento POS-23 y evidencia M01-M04-distribucion-pos.json. | PHP, Node y Chrome; comparación de espacio y filas, teclado y rotación según evidencia. | Sin cambios de dominio, datos productivos ni Flutter; aceptación humana y hardware pendientes; sin despliegue. |
 
 ## 17. Instrucción inicial para Codex
 

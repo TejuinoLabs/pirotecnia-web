@@ -15,3 +15,13 @@ Implementados carrito recuperable, tipos/precios reales, alta rápida, confirmac
 430 pruebas Laravel, 219 Flutter y 25 Node aprobadas; Chrome móvil simulado POS 146 aserciones y matriz 6. Análisis Flutter del alcance sin incidencias; global con 34 avisos previos. Migraciones locales con respaldos verificados, sin nuevas operaciones de negocio. Pendientes: hardware/canales físicos, empaques abiertos y procedimientos especiales de mercancía regulada. Los diagramas consolidados anteriores representan el incremento de contado; el documento de cierre general contiene el flujo vigente.
 
 Actualización: temporada actual automática, sin selector en POS. Se elige responsable únicamente si hay varias cuentas. La columna faltante de precios ya está presente y el controlador carga los cinco tipos reales en MySQL local. Ver [evidencia de automatización](../evidencia/M01-temporada-automatica.json).
+
+## Distribución del catálogo — POS-23/24, ACC-07
+
+Implementado en web y EN_VALIDACION: encabezado compacto; contexto de punto/tipo en una fila; temporada/responsable/abonos en Opciones; filtros a demanda; catálogo y carrito 70/30 en horizontal amplia y barra inferior en vertical; tarjetas sin áreas vacías de fotografía y cuatro densidades persistidas. El cálculo de columnas usa el ancho real y el tamaño de texto, sin alterar los servicios ni la venta.
+
+- [Diseño, componentes, diagramas y aceptación](tareas/POS-23-distribucion-catalogo.md)
+- [Mediciones y pruebas](../evidencia/M01-M04-distribucion-pos.json)
+- [Comparativas antes/después](../evidencia/POS-distribucion/README.md)
+
+Mantener las metas de espacio como objetivos de la vista normal; errores, controles obligatorios y texto accesible tienen prioridad. Pendiente validación humana y dispositivos físicos.
