@@ -1,0 +1,6 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {decimalUnits,moneyText,lineCents,purchaseTotals,currentPurchase} from '../../resources/js/purchase-numbers.js';
+test('unknown amounts remain distinct from explicit zero',()=>{assert.equal(decimalUnits(''),null);assert.equal(decimalUnits(null),null);assert.equal(decimalUnits('0'),0n);assert.equal(moneyText(null),'Sin dato');assert.equal(moneyText(0n),'$0.00');assert.equal(purchaseTotals([{quantity:'2',unit_cost:'0'}],'').total,null);assert.equal(purchaseTotals([{quantity:'2',unit_cost:'0'}],'0').total,0n);});
+test('line rounding matches domain per-line then subtotal, with thousandths',()=>{assert.equal(lineCents({quantity:'0.005',unit_cost:'1'}),1n);const totals=purchaseTotals([{quantity:'0.005',unit_cost:'1'},{quantity:'0.005',unit_cost:'1'}],'0.16');assert.deepEqual(totals,{subtotal:2n,tax:16n,total:18n});assert.equal(lineCents({quantity:'1.0001',unit_cost:'1'}),null);assert.equal(decimalUnits('-1'),null);});
+test('current origin uses explicit operational flag, never status or year',()=>{assert.equal(currentPurchase({uses_operational_inventory:'1'}),true);assert.equal(currentPurchase({status:'received',date:'2026-12-07'}),false);assert.equal(currentPurchase({uses_operational_inventory:0}),false);});
