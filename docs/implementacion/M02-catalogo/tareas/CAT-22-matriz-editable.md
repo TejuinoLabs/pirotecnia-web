@@ -95,3 +95,5 @@ flowchart LR
 - CAT-25: consultas completas por producto, autorización, cero/nulo, conflicto, validación y recuperación mantienen compatibilidad. Verificación visual de escritorio, iPad vertical/horizontal y teléfono mediante tamaños emulados en Chrome.
 
 Las pruebas PHP usan base aislada; las de navegador renderizan Blade real con CSS compilado y API simulada. La lectura MySQL local verifica datos reales sin escribir. Las capturas corresponden al componente implementado, sin datos de clientes. La emulación no sustituye validación física en Safari/iPad, lector de pantalla o aceptación del operador. [Resultados y límites](../../evidencia/M02-matriz-editable.json); [capturas](../../evidencia/M02-matriz-precios/README.md).
+
+Incremento posterior: [CAT-39: vincular precios existentes a un tipo y Público predeterminado](CAT-39-vincular-precios-publico.md).
