@@ -16,6 +16,12 @@ return function (string $auth, string $prefix = '') {
         foreach ([['get', 'sales', 'index'], ['post', 'sales', 'store'], ['get', 'sales/{id}', 'show'], ['put', 'sales/{id}', 'update'], ['delete', 'sales/{id}', 'destroy']] as [$method, $uri, $action]) {
             Route::$method($uri, [\App\Http\Controllers\API\SaleController::class, $action]);
         }
+        $adminCatalog = \App\Http\Controllers\API\ProductAdminCatalogController::class;
+        Route::get('products/admin-table', [$adminCatalog, 'index']);
+        Route::get('products/admin-table/options', [$adminCatalog, 'options']);
+        Route::post('products/admin-table/bulk', [$adminCatalog, 'bulk']);
+        Route::post('products/admin-table/export', [$adminCatalog, 'export']);
+        Route::post('products/admin-table/labels', [$adminCatalog, 'labels']);
         $author = \App\Http\Controllers\API\ProductAuthoringController::class;
         Route::get('products/authoring/context', [$author, 'context']);
         Route::post('products/authoring/media', [$author, 'media']);
