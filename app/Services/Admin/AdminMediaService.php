@@ -41,13 +41,19 @@ class AdminMediaService
 
     public function url(string $id): string
     {
-        abort_unless(auth()->user(),403);
-        return URL::temporarySignedRoute('admin.media.download', now()->addMinutes(30), ['media' => $id,'viewer_id'=>auth()->id(),'grants'=>$this->grantFingerprint(auth()->user())]);
+        abort_unless(auth()->user(), 403);
+
+        return $this->signedUrl($id, $this->grantFingerprint(auth()->user()));
+    }
+
+    private function signedUrl(string $id, string $grants): string
+    {
+        return URL::temporarySignedRoute('admin.media.download', now()->addMinutes(30), ['media' => $id, 'viewer_id' => auth()->id(), 'grants' => $grants]);
     }
 
     public function grantFingerprint(\App\Models\User $user): string
     {
-        return hash('sha256',json_encode([app(\App\Services\Authorization\AuthorizationService::class)->effective($user), DB::table('authorization_scopes')->where('user_id',$user->id)->orderBy('id')->get(['kind','resource_id'])->all()],JSON_THROW_ON_ERROR));
+        return hash('sha256', json_encode([app(\App\Services\Authorization\AuthorizationService::class)->effective($user), DB::table('authorization_scopes')->where('user_id', $user->id)->orderBy('id')->get(['kind', 'resource_id'])->all()], JSON_THROW_ON_ERROR));
     }
 
     public function present(?string $url): ?string
@@ -57,6 +63,27 @@ class AdminMediaService
         }
 
         return $url;
+    }
+
+    /** Resolve private photo URLs in one query for list projections. */
+    public function presentMany(iterable $urls): array
+    {
+        $values = collect($urls)->filter()->unique()->values();
+        $ids = [];
+        foreach ($values as $url) {
+            if (preg_match('~/admin/media/([a-f0-9-]{36})(?:\?|$)~i', $url, $m)) {
+                $ids[$url] = $m[1];
+            }
+        }
+        $existing = $ids ? DB::table('admin_media')->whereIn('id', array_values($ids))->pluck('id')->flip() : collect();
+
+        $grants = null;
+        if ($existing->isNotEmpty()) {
+            abort_unless(auth()->user(), 403);
+            $grants = $this->grantFingerprint(auth()->user());
+        }
+
+        return $values->mapWithKeys(fn ($url) => [$url => isset($ids[$url]) ? (isset($existing[$ids[$url]]) ? $this->signedUrl($ids[$url], $grants) : null) : $url])->all();
     }
 
     public function assertReference(?string $url, string $kind): void
