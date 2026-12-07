@@ -4,6 +4,7 @@ export function posPreferences(value = {}) {
         ? Number(value[key]) : fallback;
     return {
         enabled: value.enabled === true,
+        density: ['compact','normal','accessible','list'].includes(value.density)?value.density:'normal',
         size: number('size', [0, 1, 2], 1),
         text: number('text', [1, 1.25, 1.5], 1),
         contrast: value.contrast === true,
