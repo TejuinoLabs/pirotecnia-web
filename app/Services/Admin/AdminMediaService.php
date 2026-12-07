@@ -79,6 +79,9 @@ class AdminMediaService
                 if (! $row) {
                     return 0;
                 }
+                if (\Illuminate\Support\Facades\Schema::hasTable('product_authoring_media') && DB::table('product_authoring_media as m')->join('product_authoring_drafts as d', 'd.id', '=', 'm.draft_id')->where('m.media_id', $media->id)->where('d.status', 'open')->exists()) {
+                    return 0;
+                }
                 foreach (['employees' => 'image_url', 'products' => 'image_url', 'equipments' => 'image_url', 'event_types' => 'image_url', 'packages' => 'video_url'] as $table => $column) {
                     if (DB::table($table)->where($column, 'like', '%/admin/media/'.$media->id.'%')->exists()) {
                         return 0;
