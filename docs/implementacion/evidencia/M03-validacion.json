@@ -1,0 +1,55 @@
+{
+  "date": "2026-12-06",
+  "module": "M03",
+  "status": "PARCIAL; núcleo EN_VALIDACION",
+  "implementation": [
+    "Distinción entre falta de registro, registro parcial y cero verificado",
+    "Conteo inicial de cero persistido con auditoría y sin movimiento ficticio",
+    "Pendientes de ventas y entregas comerciales sin segundo descuento al contar",
+    "Alertas internas de falta de registro y conciliación; actualización al resolver",
+    "Kardex y CSV con filtros por origen, venta, traslado y operación comercial",
+    "Filtros y etiquetas web/Flutter; paginación adaptable al 200% de texto"
+  ],
+  "validation": {
+    "laravel_full": {
+      "tests": 438,
+      "assertions": 4441,
+      "passed": true,
+      "driver": "SQLite testing; incluye prueba aislada de concurrencia SQLite"
+    },
+    "flutter_inventory_pos_commercial": {
+      "tests": 127,
+      "passed": true
+    },
+    "flutter_scoped_analyze": "No issues found",
+    "node": {
+      "tests": 29,
+      "passed": true
+    },
+    "vite_build": true,
+    "chrome_mobile_mock": {
+      "assertions": 22,
+      "passed": true,
+      "viewport": "390x844",
+      "text_scale": "Incluye 200%",
+      "screenshot_reviewed": true
+    },
+    "performance": "Preserva límites existentes de consultas; registro y suma física comparten agregación"
+  },
+  "database": {
+    "new_migrations": 0,
+    "real_mysql_business_writes": false,
+    "production_deployment": false
+  },
+  "limitations": [
+    "Concurrencia y bloqueos MySQL reales no certificados por SQLite",
+    "Conteo físico y dispositivos nativos pendientes",
+    "Equivalencias/empaques abiertos DP-26 y autorizaciones especiales vigentes",
+    "Reasignación adicional de reservas DP-24 pendiente",
+    "Proveedor de IA/voz/foto de M10 no implementado por este incremento"
+  ],
+  "baseline_commits": {
+    "web": "58dc30d12fd4ab997900c78e2d99bac42494f039",
+    "flutter": "6688eb44e1b22873575adb9bf18adfd8b5c2efe4"
+  }
+}

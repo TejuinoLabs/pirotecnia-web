@@ -453,7 +453,7 @@ class InventorySupplyTest extends TestCase
         $body['items'][0]['quantity'] = '1';
         $this->postJson('/api/cashier/sales', $body)->assertCreated()->assertJsonPath('data.stock_reconciliation.0.quantity', 1);
         $this->assertDatabaseCount('sales', 2);
-        $this->assertDatabaseHas('inventory_balances', ['product_id'=>$this->product->id,'location_id'=>$this->warehouse,'quantity'=>8]);
+        $this->assertDatabaseHas('inventory_balances', ['product_id' => $this->product->id, 'location_id' => $this->warehouse, 'quantity' => 8]);
     }
 
     public function test_stand_reservations_do_not_reduce_the_matrix_available_stock(): void
@@ -568,7 +568,72 @@ class InventorySupplyTest extends TestCase
         $d = $ship->create($event->id, ['picking_id' => $second['picking']['id'], 'technician_id' => $actor], $actor);
         $ship->confirm($d['dispatch']['id'], $actor);
         $this->assertEquals(5, $this->stock()['physical_stock']);
-        $this->assertEquals(15,$this->supply($event)['delivered']);
-        $this->assertDatabaseCount('inventory_movements',3);
+        $this->assertEquals(15, $this->supply($event)['delivered']);
+        $this->assertDatabaseCount('inventory_movements', 3);
+    }
+
+    public function test_unknown_stock_is_not_exhausted_and_zero_count_is_real_evidence_without_movement(): void
+    {
+        $this->assertSame('unknown', $this->stock()['stock_registration']);
+        $this->getJson('/api/inventory?location_id='.$this->warehouse.'&stock_state=unknown')->assertOk()->assertJsonCount(1, 'data');
+        $this->getJson('/api/inventory?location_id='.$this->warehouse.'&stock_state=exhausted')->assertOk()->assertJsonCount(0, 'data');
+        $this->getJson('/api/inventory/overview?location_id='.$this->warehouse)->assertOk()->assertJsonPath('data.unknown_stock_products', 1)->assertJsonPath('data.exhausted_products', 0);
+        app(\App\Services\Inventory\InventoryAlertService::class)->stock($this->product->id, $this->warehouse, $this->admin->id);
+        $alert = Data::json(DB::table('inventory_alert_states')->where('kind', 'stock')->value('details'));
+        $this->assertSame('unknown', $alert['status']);
+        $body = ['product_id' => $this->product->id, 'location_id' => $this->warehouse, 'quantity' => 0, 'expected_quantity' => 0, 'purpose' => 'initial', 'notes' => 'Conteo físico vacío verificado'];
+        $this->postJson('/api/inventory/counts', $body, ['Idempotency-Key' => 'verified-zero'])->assertOk()->assertJsonPath('movement_id', null);
+        $this->postJson('/api/inventory/counts', $body, ['Idempotency-Key' => 'verified-zero'])->assertOk();
+        $this->assertDatabaseCount('inventory_balances', 1);
+        $this->assertDatabaseCount('inventory_movements', 0);
+        $this->assertSame('registered', $this->stock()['stock_registration']);
+        $this->getJson('/api/inventory?location_id='.$this->warehouse.'&stock_state=exhausted')->assertOk()->assertJsonCount(1, 'data');
+        $alert = Data::json(DB::table('inventory_alert_states')->where('kind', 'stock')->value('details'));
+        $this->assertSame('exhausted', $alert['status']);
+    }
+
+    public function test_aggregate_partial_registration_does_not_leak_other_warehouses(): void
+    {
+        $this->add(8);
+        $other = Data::insert('inventory_locations', ['name' => 'Otro almacén', 'code' => 'PARTIAL', 'type' => 'warehouse']);
+        $this->getJson('/api/inventory?stock_state=partial')->assertOk()->assertJsonPath('data.0.physical_stock', 8)->assertJsonPath('data.0.registered_locations', 1)->assertJsonPath('data.0.expected_locations', 2);
+        $this->seed(\Database\Seeders\AuthorizationSeeder::class);
+        $user = User::factory()->create(['role_id' => DB::table('roles')->where('name', 'warehouse_manager')->value('id'), 'phone' => '3127766554']);
+        DB::table('authorization_scopes')->insert(['user_id' => $user->id, 'kind' => 'warehouse', 'resource_id' => $this->warehouse]);
+        $this->actingAs($user, 'api')->getJson('/api/inventory')->assertOk()->assertJsonPath('data.0.stock_registration', 'registered')->assertJsonPath('data.0.expected_locations', 1);
+        $this->getJson('/api/inventory?location_id='.$other)->assertNotFound();
+    }
+
+    public function test_pending_sale_is_visible_and_physical_count_reconciles_without_second_deduction(): void
+    {
+        app(\App\Services\Inventory\SaleService::class)->save(['date' => now()->toDateString(), 'client_name' => 'Venta de prueba', 'warehouse_location_id' => $this->warehouse, 'status' => 'completed', 'items' => [['product_id' => $this->product->id, 'quantity' => 5, 'unit_price' => 10]]], $this->admin->id, null, true);
+        $this->getJson('/api/inventory?location_id='.$this->warehouse.'&stock_state=reconciliation')->assertOk()->assertJsonPath('data.0.pending_sale_stock', 5)->assertJsonPath('data.0.needs_reconciliation', true);
+        $alert = Data::json(DB::table('inventory_alert_states')->where('kind', 'stock')->value('details'));
+        $this->assertSame('pending_reconciliation', $alert['status']);
+        $body = ['product_id' => $this->product->id, 'location_id' => $this->warehouse, 'quantity' => 3, 'expected_quantity' => 0, 'purpose' => 'correction', 'notes' => 'Existencia actual después de entregar venta'];
+        $this->postJson('/api/inventory/counts', $body, ['Idempotency-Key' => 'after-pending-sale'])->assertOk()->assertJsonPath('reconciled_sale_lines', 1);
+        $this->postJson('/api/inventory/counts', $body, ['Idempotency-Key' => 'after-pending-sale'])->assertOk();
+        $this->assertEquals(3, $this->stock()['physical_stock']);
+        $this->getJson('/api/inventory?location_id='.$this->warehouse.'&stock_state=reconciliation')->assertOk()->assertJsonCount(0, 'data');
+        $this->assertDatabaseCount('inventory_movements', 1);
+    }
+
+    public function test_ledger_filters_by_sale_and_transfer_preserve_running_balance_and_export(): void
+    {
+        $this->add(10);
+        $sale = app(\App\Services\Inventory\SaleService::class)->save(['date' => now()->toDateString(), 'client_name' => 'Venta de prueba', 'warehouse_location_id' => $this->warehouse, 'status' => 'completed', 'items' => [['product_id' => $this->product->id, 'quantity' => 2, 'unit_price' => 10]]], $this->admin->id);
+        $saleId = $sale['sale']['id'];
+        $this->getJson('/api/inventory/movements?sale_id='.$saleId.'&location_id='.$this->warehouse)->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.balance', 8)->assertJsonPath('data.0.source_document', 'Venta #'.$saleId);
+        $csv = $this->get('/api/inventory/movements/export?sale_id='.$saleId.'&location_id='.$this->warehouse)->assertOk()->streamedContent();
+        $this->assertStringContainsString('Documento de origen', $csv);
+        $this->assertStringContainsString('Venta #'.$saleId, $csv);
+        $destination = Data::insert('inventory_locations', ['name' => 'Destino', 'code' => 'TRACE', 'type' => 'warehouse']);
+        $service = app(InventoryTransferService::class);
+        $transfer = $service->create($this->admin, ['request_id' => (string) Str::uuid(), 'from_location_id' => $this->warehouse, 'to_location_id' => $destination, 'notes' => 'Traslado real de prueba', 'items' => [['product_id' => $this->product->id, 'quantity' => 1]]]);
+        $id = $transfer['transfer']->id;
+        $service->transition($id, $this->admin, 'send');
+        $service->transition($id, $this->admin, 'receive');
+        $this->getJson('/api/inventory/movements?origin=transfer&transfer_id='.$id)->assertOk()->assertJsonCount(2, 'data');
+        $this->getJson('/api/inventory/movements?origin=not-a-document')->assertUnprocessable();
     }
 }
