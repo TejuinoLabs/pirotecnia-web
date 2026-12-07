@@ -1,0 +1,90 @@
+{
+    "date": "2026-12-06",
+    "environment": "local",
+    "read_only": true,
+    "types": [
+        {
+            "id": 1,
+            "name": "Mayorista",
+            "price_list_id": null
+        },
+        {
+            "id": 2,
+            "name": "Mayorista Crédito",
+            "price_list_id": null
+        },
+        {
+            "id": 3,
+            "name": "Medio Mayorista",
+            "price_list_id": null
+        },
+        {
+            "id": 4,
+            "name": "Público",
+            "price_list_id": null
+        },
+        {
+            "id": 5,
+            "name": "Organizador",
+            "price_list_id": null
+        }
+    ],
+    "direct_references": {
+        "clients": [],
+        "operational_sale_items": [],
+        "pos_drafts": {
+            "4": 1
+        },
+        "price_list_items": [],
+        "sales": []
+    },
+    "foreign_keys": [
+        {
+            "table": "clients",
+            "constraint": "clients_client_type_id_foreign",
+            "columns": [
+                "client_type_id"
+            ],
+            "on_delete": "restrict"
+        },
+        {
+            "table": "operational_sale_items",
+            "constraint": "operational_sale_items_client_type_id_foreign",
+            "columns": [
+                "client_type_id"
+            ],
+            "on_delete": "no action"
+        },
+        {
+            "table": "pos_drafts",
+            "constraint": "pos_drafts_client_type_id_foreign",
+            "columns": [
+                "client_type_id"
+            ],
+            "on_delete": "no action"
+        },
+        {
+            "table": "price_list_items",
+            "constraint": "price_list_items_client_type_id_foreign",
+            "columns": [
+                "client_type_id"
+            ],
+            "on_delete": "no action"
+        },
+        {
+            "table": "sales",
+            "constraint": "sales_client_type_id_foreign",
+            "columns": [
+                "client_type_id"
+            ],
+            "on_delete": "cascade"
+        }
+    ],
+    "commercial_modes_for_types_2_and_5": [],
+    "policy": "RN-001: real database types, no remapping or deletion; commercial modes independent",
+    "limitations": [
+        "Counts cover typed columns and declared foreign keys, not arbitrary historical text or JSON snapshots.",
+        "Empty counts never authorize deletion or migration."
+    ],
+    "writes": 0
+}

@@ -1,0 +1,88 @@
+{
+  "date": "2026-12-06",
+  "module": "M02",
+  "tasks": [
+    "CAT-22",
+    "CAT-23",
+    "CAT-24",
+    "CAT-25"
+  ],
+  "status": "EN_VALIDACION",
+  "implemented": [
+    "shared Blade/Alpine matrix in wizard, editor and general catalog",
+    "real customer types by row and presentations by column",
+    "keyboard, unsaved indicators, counts, zero/null separation",
+    "single canonical save, existing CSV preview, UUID and expected_price contracts",
+    "complete product pagination with legacy flat contract retained"
+  ],
+  "verification": {
+    "php_full": {
+      "command": "php -d memory_limit=512M vendor/bin/phpunit",
+      "tests": 463,
+      "assertions": 4636,
+      "result": "PASS",
+      "database": "isolated testing SQLite"
+    },
+    "node": {
+      "command": "node --test tests/Browser/*.test.mjs",
+      "tests": 46,
+      "result": "PASS"
+    },
+    "build": {
+      "command": "npm run build",
+      "result": "PASS"
+    },
+    "pint": {
+      "command": "vendor/bin/pint --test app/Services/Products/PresentationPriceMatrix.php tests/Feature/Authorization/PresentationPriceMatrixTest.php",
+      "result": "PASS"
+    },
+    "browser": {
+      "engine": "local headless Chrome",
+      "source": "actual Blade rendered against isolated SQLite, compiled app CSS, real JS, simulated API",
+      "viewports": {
+        "desktop": "PASS 25 assertions: responsive price grid, keyboard, canonical cells, zero/null, retries and CSV; orientation preserves prices and native Tab PASS",
+        "portrait": "PASS 25 assertions: responsive price grid, keyboard, canonical cells, zero/null, retries and CSV; orientation preserves prices and native Tab PASS",
+        "landscape": "PASS 25 assertions: responsive price grid, keyboard, canonical cells, zero/null, retries and CSV; orientation preserves prices and native Tab PASS",
+        "phone": "PASS 25 assertions: responsive price grid, keyboard, canonical cells, zero/null, retries and CSV; orientation preserves prices and native Tab PASS"
+      },
+      "rotation": "same canonical cells before and after viewport swap",
+      "native_Tab": "CDP Input.dispatchKeyEvent, next visible price cell",
+      "authoring_edit": "PASS 14 assertions: section editor, draft recovery, canonical components and responsive layout",
+      "authoring_wizard": "PASS 16 assertions: creation wizard, draft recovery, canonical components and responsive layout",
+      "visual_inspection": "four captures reviewed; text 200%, accessibility target >=64px, no document overflow"
+    },
+    "mysql_read_smoke": {
+      "environment": "local",
+      "read_only": true,
+      "products_on_page": 5,
+      "total_products": 99,
+      "cells_on_page": 45,
+      "actual_types": 5,
+      "complete_cross_products": true,
+      "legacy_flat_paginator_preserved": true,
+      "writes": 0
+    },
+    "customer_type_audit": "M02-tipos-cliente-matriz.json",
+    "diff_check": "PASS",
+    "php_focused_final": {
+      "command": "php -d memory_limit=512M vendor/bin/phpunit tests/Feature/Authorization/PresentationPriceMatrixTest.php tests/Feature/Products/ProductAuthoringTest.php",
+      "result": "PASS",
+      "tests": 18,
+      "assertions": 141
+    }
+  },
+  "constraints": {
+    "schema_migrations": 0,
+    "local_business_writes": 0,
+    "historical_sales_rewrites": 0,
+    "customer_types_renamed_deleted_or_remapped": 0,
+    "additional_price_source": false,
+    "deployment": false
+  },
+  "limitations": [
+    "Chrome viewport emulation is not physical iPad/Safari validation.",
+    "Human operational acceptance and screen-reader checks remain pending.",
+    "Existing positive-price validation and limits retained: 200 general, 1000 authoring section.",
+    "Customer-type reference counts cover typed columns/foreign keys in local snapshot, not arbitrary historical text/JSON or production."
+  ]
+}
