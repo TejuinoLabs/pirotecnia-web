@@ -15,3 +15,9 @@ test('stock labels distinguish unknown, partial, recorded zero and non-applicabl
  assert.equal(stockLabel({registration:'not_tracked',physical:0}),'No aplica · sin control');
  assert.match(stockLabel({registration:'registered',physical:3,unit:'pz',pending:true}),/Por conciliar/);
 });
+
+test('legacy category column preference becomes sales group without restoring category controls',()=>{
+ const preferences=catalogPreferences('{"columns":["category","families"]}');
+ assert.deepEqual(preferences.columns,['product','sales_group','families','actions']);
+ assert.ok(!catalogPreferences('{}').columns.includes('category'));
+});
