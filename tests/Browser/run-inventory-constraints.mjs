@@ -72,6 +72,47 @@ try {
         await evaluate(`new Promise(r=>setTimeout(r,250))`);
         result += '; orientation preserves cart/context PASS';
     }
+    if (process.argv[5] === 'price-grid-orientation') {
+        const evaluate = async expression => (await command('Runtime.evaluate', {expression, returnByValue:true, awaitPromise:true}, sessionId)).result.value;
+        await evaluate(`document.querySelector(innerWidth<640?'.pm-phone input':'.pm-desktop input').focus()`);
+        await command('Input.dispatchKeyEvent', {type:'keyDown',key:'Tab',code:'Tab',windowsVirtualKeyCode:9},sessionId);
+        await command('Input.dispatchKeyEvent', {type:'keyUp',key:'Tab',code:'Tab',windowsVirtualKeyCode:9},sessionId);
+        if (!await evaluate(`document.activeElement?.dataset[innerWidth<640?'priceRow':'priceCol']==='1'`)) throw new Error('Native Tab did not reach the next price cell.');
+        const expression = `JSON.stringify(Alpine.$data(document.querySelector('.price-matrix-page')).data.rows.data)`;
+        const before = await evaluate(expression);
+        await command('Emulation.setDeviceMetricsOverride', {width:Number(viewport[2]),height:Number(viewport[1]),deviceScaleFactor:1,mobile:false},sessionId);
+        await evaluate(`new Promise(r=>setTimeout(r,250))`);
+        if (before !== await evaluate(expression)) throw new Error('Orientation changed canonical prices.');
+        if (!await evaluate(`document.documentElement.scrollWidth<=innerWidth+1`)) throw new Error('Orientation introduced page overflow.');
+        await command('Emulation.setDeviceMetricsOverride', {width:Number(viewport[1]),height:Number(viewport[2]),deviceScaleFactor:1,mobile:false},sessionId);
+        await evaluate(`new Promise(r=>setTimeout(r,250))`);
+        result += '; orientation preserves prices and native Tab PASS';
+    }
+    if (process.argv[5] === 'catalog-admin-keyboard') {
+        const evaluate=async expression=>(await command('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true},sessionId)).result.value;
+        if(!await evaluate(`document.querySelector('.ca-dialog form').contains(document.activeElement)`))throw new Error('Compact dialog did not receive focus.');
+        await command('Input.dispatchKeyEvent',{type:'keyDown',key:'Tab',code:'Tab',windowsVirtualKeyCode:9},sessionId);
+        await command('Input.dispatchKeyEvent',{type:'keyUp',key:'Tab',code:'Tab',windowsVirtualKeyCode:9},sessionId);
+        if(!await evaluate(`document.querySelector('.ca-dialog').contains(document.activeElement)`))throw new Error('Tab left the modal.');
+        await command('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27},sessionId);
+        await command('Input.dispatchKeyEvent',{type:'keyUp',key:'Escape',code:'Escape',windowsVirtualKeyCode:27},sessionId);
+        await evaluate(`new Promise(r=>setTimeout(r,100))`);
+        if(!await evaluate(`!document.querySelector('.ca-dialog')&&document.activeElement.getAttribute('aria-label')?.startsWith('Editar familia')`))throw new Error('Escape did not close and restore focus.');
+        await evaluate(`document.activeElement.click();new Promise(r=>setTimeout(r,100))`);
+        result+='; native Tab/Escape/focus PASS';
+    }
+    if (process.argv[5] === 'catalog-workspace-keyboard') {
+        const evaluate=async expression=>(await command('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true},sessionId)).result.value;
+        await evaluate(`document.querySelector('.pc-toolbar input[type=search]').focus()`);
+        for(const type of ['keyDown','keyUp'])await command('Input.dispatchKeyEvent',{type,key:'Tab',code:'Tab',windowsVirtualKeyCode:9},sessionId);
+        if(!await evaluate(`document.activeElement===document.querySelector('.pc-filters>summary')`))throw new Error('Tab did not reach filters from search.');
+        for(const type of ['keyDown','keyUp'])await command('Input.dispatchKeyEvent',{type,key:'Enter',code:'Enter',windowsVirtualKeyCode:13,...(type==='keyDown'?{text:'\r',unmodifiedText:'\r'}:{})},sessionId);
+        await evaluate(`new Promise(r=>setTimeout(r,100))`);
+        if(!await evaluate(`document.querySelector('.pc-filters').open`))throw new Error('Enter did not open filters.');
+        for(const type of ['keyDown','keyUp'])await command('Input.dispatchKeyEvent',{type,key:'Escape',code:'Escape',windowsVirtualKeyCode:27},sessionId);
+        if(!await evaluate(`!document.querySelector('.pc-filters').open&&document.activeElement===document.querySelector('.pc-filters>summary')`))throw new Error('Escape did not close filters and restore focus.');
+        result+='; native Tab/Enter/Escape PASS';
+    }
     if (process.argv[4]) {
         const screenshot = await command('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true }, sessionId);
         await writeFile(process.argv[4], Buffer.from(screenshot.data, 'base64'));
