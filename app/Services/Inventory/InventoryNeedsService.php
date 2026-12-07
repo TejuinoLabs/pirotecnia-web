@@ -47,7 +47,7 @@ class InventoryNeedsService
                         $unresolved[] = ['event_id' => $event->id, 'event_date' => $event->event_date, 'name' => $r['name'], 'requirement_id' => $r['requirement_id'], 'missing' => $missing];
                     }
 
-continue;
+                    continue;
                 }
                 $id = $r['product_id'];
                 $totals[$id] ??= ['pending_demand' => 0, 'missing' => 0, 'events' => [], 'next_event_date' => null];
@@ -72,7 +72,7 @@ continue;
             if ($suggested <= 0 && $demand['pending_demand'] <= 0) {
                 continue;
             }
-            $rows[] = ['product_id' => $p->id, 'name' => $p->display_name, 'unit' => $p->unit, 'location_id' => $location, 'physical_stock' => $stock['physical_stock'], 'available_stock' => $stock['available_stock'], 'reserved_stock' => $stock['reserved_stock'], 'minimum_stock' => $stock['minimum_stock'], 'incoming_stock' => $stock['incoming_stock'], 'in_transit_stock' => $stock['in_transit_stock'], 'suggested_restock' => $suggested] + $demand;
+            $rows[] = ['product_id' => $p->id, 'name' => $p->display_name, 'unit' => $p->unit, 'location_id' => $location, 'stock_registration' => $stock['stock_registration'], 'physical_stock_known' => $stock['physical_stock_known'], 'physical_stock' => $stock['physical_stock'], 'available_stock' => $stock['available_stock'], 'reserved_stock' => $stock['reserved_stock'], 'minimum_stock' => $stock['minimum_stock'], 'incoming_stock' => $stock['incoming_stock'], 'in_transit_stock' => $stock['in_transit_stock'], 'suggested_restock' => $suggested] + $demand;
         }
 
         return ['from' => $from, 'to' => $to, 'location_id' => $location, 'products' => $rows, 'unresolved_requirements' => $unresolved, 'policy' => (array) app(InventorySupplyService::class)->policy()];

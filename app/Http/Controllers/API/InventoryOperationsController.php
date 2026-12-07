@@ -64,7 +64,7 @@ class InventoryOperationsController extends Controller
         if (! $cost) {
             unset($summary['inventory_value']);
         }
-        $summary['critical_products'] = array_map(fn ($p) => collect($p)->only(array_merge(\App\Services\Inventory\InventoryStockService::FIELDS, ['physical_stock', 'reserved_stock', 'available_stock', 'shortage_stock', 'minimum_stock']))->all(), array_slice($summary['critical_products'], 0, 10));
+        $summary['critical_products'] = array_map(fn ($p) => collect($p)->only(array_merge(\App\Services\Inventory\InventoryStockService::FIELDS, ['physical_stock', 'reserved_stock', 'available_stock', 'shortage_stock', 'minimum_stock', 'stock_registration', 'physical_stock_known', 'pending_sale_stock', 'pending_commercial_stock', 'needs_reconciliation']))->all(), array_slice($summary['critical_products'], 0, 10));
         $summary['event_risks'] = array_map(fn ($r) => collect($r)->only(['event_id', 'client_name', 'event_date', 'status', 'supply_status', 'label', 'missing', 'percent'])->all(), array_slice($summary['event_risks'], 0, 10));
         unset($summary['event_supplies']);
         if (! app(InventoryAccess::class)->allows($request->user(), 'events.view')) {
@@ -235,9 +235,9 @@ class InventoryOperationsController extends Controller
     public function exportNeeds(Request $request)
     {
         $r = app(InventoryNeedsService::class)->report($request->user(), $request->all());
-        $rows = collect($r['products'])->map(fn ($p) => [$p['name'], $p['physical_stock'], $p['reserved_stock'], $p['available_stock'], $p['missing'], $p['minimum_stock'], $p['suggested_restock'], $p['next_event_date'] ?? '']);
+        $rows = collect($r['products'])->map(fn ($p) => [$p['name'], $p['physical_stock'], $p['reserved_stock'], $p['available_stock'], $p['missing'], $p['minimum_stock'], $p['suggested_restock'], $p['next_event_date'] ?? '', $p['stock_registration']]);
 
-        return $this->csv('necesidades-inventario.csv', ['Producto', 'Físico', 'Reservado', 'Disponible', 'Faltante', 'Mínimo', 'Reabastecimiento sugerido', 'Próximo evento'], $rows);
+        return $this->csv('necesidades-inventario.csv', ['Producto', 'Físico', 'Reservado', 'Disponible', 'Faltante', 'Mínimo', 'Reabastecimiento sugerido', 'Próximo evento', 'Estado del registro'], $rows);
     }
 
     public function exportLedger(Request $request)

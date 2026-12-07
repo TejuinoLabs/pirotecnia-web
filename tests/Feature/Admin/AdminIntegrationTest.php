@@ -247,7 +247,7 @@ class AdminIntegrationTest extends TestCase
         }
         DB::enableQueryLog();
         DB::flushQueryLog();
-        $this->getJson('/api/inventory/dashboard')->assertOk()->assertJsonPath('upcoming_events', 61)->assertJsonPath('low_stock_products', 81)->assertJsonPath('deficit_events', 1);
+        $this->getJson('/api/inventory/dashboard')->assertOk()->assertJsonPath('upcoming_events', 61)->assertJsonPath('low_stock_products', 1)->assertJsonPath('unknown_stock_products', 80)->assertJsonPath('deficit_events', 1);
         $this->assertLessThanOrEqual($firstCount + 2, count(DB::getQueryLog()));
         // Includes per-location minimums, transit and consignment; remains constant as products grow.
         $this->assertLessThan(45, count(DB::getQueryLog()));

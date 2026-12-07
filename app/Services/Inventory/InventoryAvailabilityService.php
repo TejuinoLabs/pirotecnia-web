@@ -111,9 +111,20 @@ class InventoryAvailabilityService
         }
         $transit = $transit->selectRaw('i.product_id, SUM(i.quantity) as total')->groupBy('i.product_id')->pluck('total', 'i.product_id');
 
+        $pendingSales = DB::table('sale_stock_reconciliations')->where('status', 'pending')->whereIn('location_id', $storageIds);
+        $pendingCommercial = DB::table('commercial_stock_reconciliations')->where('status', 'pending')->whereIn('source_location_id', $storageIds);
+        if ($productIds !== null) {
+            $pendingSales->whereIn('product_id', $productIds);
+            $pendingCommercial->whereIn('product_id', $productIds);
+        }
+        $physicalRows = $balances->selectRaw('product_id, SUM(quantity) as total, COUNT(DISTINCT location_id) as registered')->groupBy('product_id')->get()->keyBy('product_id');
+
         return [
+            'registered_counts' => $physicalRows->map(fn ($row) => $row->registered),
+            'pending_sales' => $pendingSales->selectRaw('product_id, SUM(quantity) as total')->groupBy('product_id')->pluck('total', 'product_id'),
+            'pending_commercial' => $pendingCommercial->selectRaw('product_id, SUM(quantity_milli)/1000.0 as total')->groupBy('product_id')->pluck('total', 'product_id'),
             'minimums' => $minimums, 'minimum_counts' => $minimumCounts, 'storage_count' => $storageIds->count(), 'transit' => $transit, 'shortages' => $shortage, 'consigned' => $consigned,
-            'physical' => $balances->selectRaw('product_id, SUM(quantity) as total')->groupBy('product_id')->pluck('total', 'product_id'),
+            'physical' => $physicalRows->map(fn ($row) => $row->total),
             'reserved' => $reserved->selectRaw('product_id, SUM(quantity) as total')->groupBy('product_id')->pluck('total', 'product_id'),
             'incoming' => $incoming->selectRaw('product_id, SUM(quantity - received_quantity) as total')->groupBy('product_id')->pluck('total', 'product_id'),
             'protection_rules' => DB::table('inventory_protection_rules')->where('active', true)->orderByDesc('priority')->get(),
@@ -133,7 +144,16 @@ class InventoryAvailabilityService
         $minimum = (float) ($context['minimums'][$product->id] ?? 0) + max(0, ($context['storage_count'] ?? 1) - ($context['minimum_counts'][$product->id] ?? 0)) * (float) $product->minimum_stock;
         $transit = (float) ($context['transit'][$product->id] ?? 0);
 
-        return ['product_id' => $product->id, 'physical_stock' => $physical, 'reserved_stock' => $reservedStock,
+        $registered = (int) ($context['registered_counts'][$product->id] ?? 0);
+        $expected = (int) ($context['storage_count'] ?? 0);
+        $registration = ! $product->tracks_inventory ? 'not_tracked' : ($registered === 0 ? 'unknown' : ($registered < $expected ? 'partial' : 'registered'));
+        $pendingSales = (float) ($context['pending_sales'][$product->id] ?? 0);
+        $pendingCommercial = (float) ($context['pending_commercial'][$product->id] ?? 0);
+
+        return ['stock_registration' => $registration, 'registered_locations' => $registered, 'expected_locations' => $expected,
+            'physical_stock_known' => $registration === 'registered', 'pending_sale_stock' => $pendingSales, 'pending_commercial_stock' => $pendingCommercial,
+            'needs_reconciliation' => $pendingSales > 0 || $pendingCommercial > 0,
+            'product_id' => $product->id, 'physical_stock' => $physical, 'reserved_stock' => $reservedStock,
             'protected_stock' => $protection['protected_stock'], 'available_stock' => $available,
             'future_demand' => $demand, 'incoming_stock' => $incomingStock, 'in_transit_stock' => $transit, 'minimum_stock' => $minimum,
             'uncommitted_stock' => max(0, $physical - $reservedStock), 'shortage_stock' => (float) ($context['shortages'][$product->id] ?? max(0, $reservedStock - $physical)), 'consigned_stock' => (float) ($context['consigned'][$product->id] ?? 0),
