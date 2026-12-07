@@ -40,6 +40,7 @@ window.cashierPOS = (user, review, own, record) => ({
  get density(){return this.prefs.enabled?'accessible':this.prefs.density==='accessible'?'normal':this.prefs.density;},
  get columns(){return posCatalogColumns({width:this.catalogWidth||this.viewport,density:this.density,textScale:this.fontScale*(this.prefs.enabled?this.prefs.text:1)*(this.visualMode==='xl'?1.25:1),columns:this.prefs.columns});},
  get lineCount(){return this.form.items.length;},
+ get contextRequirement(){const point=!this.form.warehouse_location_id,type=!!this.context?.client_types?.length&&!this.form.client_type_id;return point&&type?'Selecciona punto de venta y tipo de cliente para continuar.':point?'Selecciona el punto de venta para continuar.':type?'Selecciona el tipo de cliente para continuar.':'';},
  setDensity(value){if(!['compact','normal','accessible','list'].includes(value))return;this.prefs.density=value;this.prefs.enabled=value==='accessible';if(value==='accessible')this.prefs.size=1;this.preference();},
  openProductInfo(p){this.productInfo=p;this.showDialog('productInfoDialog');},
  openFilters(){this.showDialog('filtersDialog');},
