@@ -25,7 +25,7 @@ class ProductPresentationCatalog
         if ($grouped) {
             $q->whereNull('catalog_parent_id');
         }
-        $q = app(ProductSearch::class)->apply($q, $filters['q'] ?? '', $grouped);
+        $q = app(ProductSearch::class)->apply($q, $filters['q'] ?? '', $grouped, ! empty($filters['record_miss']));
 
         return $q->orderBy('id')->paginate(15)->withQueryString()->through(function ($p) use ($actor) {
             $row = array_merge($p->toArray(), ['name' => $p->catalog_name ?: $p->name, 'display_name' => $p->catalog_name ?: $p->display_name]);
@@ -142,7 +142,7 @@ class ProductPresentationCatalog
             $q->where(fn ($w) => $w->where('sales_group', $f['group'])->whereNull('catalog_parent_id')->orWhereIn('catalog_parent_id', Product::whereNull('catalog_parent_id')->where('sales_group', $f['group'])->select('id')));
         }
         $q->whereNull('catalog_parent_id');
-        $q = app(ProductSearch::class)->apply($q, $f['q'] ?? '', true);
+        $q = app(ProductSearch::class)->apply($q, $f['q'] ?? '', true, ! empty($f['record_miss']));
         $page = $q->orderByRaw("CASE sales_group WHEN 'toy' THEN 0 WHEN 'event' THEN 1 ELSE 2 END")->orderBy('name')->orderBy('id')->paginate(50);
         $ids = $page->pluck('id');
         $members = Product::where('active', true)->where(fn ($w) => $w->whereIn('id', $ids)->orWhereIn('catalog_parent_id', $ids))->orderBy('id')->get();

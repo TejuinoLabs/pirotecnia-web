@@ -105,6 +105,19 @@ class ProductSearchCatalog
         })->all();
     }
 
+    public function familyTable(User $actor, array $input)
+    {
+        $this->authorize($actor);
+        $f = Validator::make($input, ['q' => ['nullable', 'string', 'max:255'], 'active' => ['nullable', 'boolean'], 'page' => ['sometimes', 'integer', 'min:1']])->validate();
+
+        return DB::table('product_families as f')->select('f.*')
+            ->selectSub(DB::table('product_family_product as fp')->join('products as p', 'p.id', '=', 'fp.product_id')->whereColumn('fp.family_id', 'f.id')->selectRaw('COUNT(DISTINCT COALESCE(p.catalog_parent_id,p.id))'), 'product_count')
+            ->when(! empty($f['q']), fn ($q) => $q->where(fn ($b) => $b->where('f.name', 'like', '%'.$f['q'].'%')->orWhere('f.aliases', 'like', '%'.$f['q'].'%')))
+            ->when(isset($f['active']), fn ($q) => $q->where('f.active', (bool) $f['active']))
+            ->orderBy('f.name')->orderBy('f.id')->paginate(20)->withQueryString()
+            ->through(fn ($row) => array_merge((array) $row, ['aliases' => json_decode($row->aliases, true), 'active' => (bool) $row->active]));
+    }
+
     public function family(User $actor, array $input, ?int $id = null): array
     {
         $this->authorize($actor);

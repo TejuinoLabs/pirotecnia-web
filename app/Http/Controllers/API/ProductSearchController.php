@@ -4,6 +4,7 @@ namespace App\Http\Controllers\API;
 
 use App\Http\Controllers\Controller;
 use App\Models\Product;
+use App\Services\Inventory\AuditService;
 use App\Services\Inventory\InventoryAccess;
 use App\Services\Products\ProductSearch;
 use App\Services\Products\ProductSearchCatalog;
@@ -32,6 +33,11 @@ class ProductSearchController extends Controller
 
     public function families(Request $r)
     {
+        $r->validate(['table' => ['sometimes', 'boolean']]);
+        if ($r->boolean('table')) {
+            return app(ProductSearchCatalog::class)->familyTable($r->user(), $r->all());
+        }
+
         return ['data' => app(ProductSearchCatalog::class)->families($r->user())];
     }
 
@@ -49,7 +55,10 @@ class ProductSearchController extends Controller
     {
         app(InventoryAccess::class)->authorize($r->user(), 'products.manage');
 
-        return DB::table('product_search_misses')->orderByDesc('search_count')->orderByDesc('id')->paginate(30);
+        $f = $r->validate(['q' => ['nullable', 'string', 'max:255'], 'status' => ['sometimes', 'in:pending,reviewed,discarded,all'], 'page' => ['sometimes', 'integer', 'min:1']]);
+
+        return DB::table('product_search_misses')->when(($f['status'] ?? 'pending') !== 'all', fn ($q) => $q->where('review_status', $f['status'] ?? 'pending'))
+            ->when(! empty($f['q']), fn ($q) => $q->where('term', 'like', '%'.$f['q'].'%'))->orderByDesc('search_count')->orderByDesc('id')->paginate(20)->withQueryString();
     }
 
     public function resolve(Request $r, int $miss)
@@ -60,6 +69,7 @@ class ProductSearchController extends Controller
         return DB::transaction(function () use ($r, $miss, $d) {
             $term = DB::table('product_search_misses')->where('id', $miss)->lockForUpdate()->first();
             abort_unless($term, 404);
+            abort_unless($term->review_status === 'pending', 409, 'El término ya fue revisado. Actualiza la bandeja.');
             $catalog = app(ProductSearchCatalog::class);
             if ($d['target'] === 'family') {
                 $family = collect($catalog->families($r->user()))->firstWhere('id', $d['family_id']);
@@ -67,20 +77,43 @@ class ProductSearchController extends Controller
             } else {
                 $catalog->save($r->user(), $d['product_id'], ['aliases' => $d['target'] === 'alias' ? [$term->term] : [], 'keywords' => $d['target'] === 'keyword' ? [$term->term] : [], 'family_ids' => []], true);
             }
-            DB::table('product_search_misses')->where('id', $miss)->delete();
+            DB::table('product_search_misses')->where('id', $miss)->update(['review_status' => 'reviewed', 'reviewed_by' => $r->user()->id, 'reviewed_at' => now(), 'review_details' => json_encode($d)]);
+            app(AuditService::class)->record($r->user()->id, 'product_search_miss_reviewed', 'product_search_miss', $miss, $d, (array) $term);
 
             return ['resolved' => true];
         });
     }
 
+    public function discard(Request $r, int $miss)
+    {
+        app(InventoryAccess::class)->authorize($r->user(), 'products.manage');
+        $d = $r->validate(['reason' => ['required', 'string', 'max:1000']]);
+
+        return DB::transaction(function () use ($r, $miss, $d) {
+            $term = DB::table('product_search_misses')->where('id', $miss)->lockForUpdate()->first();
+            abort_unless($term, 404);
+            abort_unless($term->review_status === 'pending', 409, 'El término ya fue revisado. Actualiza la bandeja.');
+            DB::table('product_search_misses')->where('id', $miss)->update(['review_status' => 'discarded', 'reviewed_by' => $r->user()->id, 'reviewed_at' => now(), 'review_details' => json_encode($d)]);
+            app(AuditService::class)->record($r->user()->id, 'product_search_miss_discarded', 'product_search_miss', $miss, $d, (array) $term);
+
+            return ['discarded' => true];
+        });
+    }
+
     public function export(Request $r)
     {
+        $r->validate(['template' => ['sometimes', 'boolean']]);
         app(InventoryAccess::class)->authorize($r->user(), 'products.manage');
 
         return response()->streamDownload(function () use ($r) {
             $f = fopen('php://output', 'w');
             fwrite($f, "\xEF\xBB\xBF");
             fputcsv($f, ['product_id', 'sku', 'aliases', 'families', 'keywords'], ',', '"', '');
+            if ($r->boolean('template')) {
+                fclose($f);
+
+                return;
+            }
             $catalog = app(ProductSearchCatalog::class);
             $families = collect($catalog->families($r->user()))->keyBy('id');
             $canonical = Product::get(['id', 'catalog_parent_id'])->mapWithKeys(fn ($p) => [$p->id => $p->catalog_parent_id ?: $p->id]);
@@ -103,7 +136,7 @@ class ProductSearchController extends Controller
     public function import(Request $r)
     {
         app(InventoryAccess::class)->authorize($r->user(), 'products.manage');
-        $r->validate(['file' => ['required', 'file', 'max:2048']]);
+        $r->validate(['file' => ['required', 'file', 'max:2048'], 'preview' => ['sometimes', 'boolean']]);
         $f = fopen($r->file('file')->getRealPath(), 'r');
         try {
             $header = fgetcsv($f, null, ',', '"', '');
@@ -122,10 +155,21 @@ class ProductSearchController extends Controller
                 abort_unless(collect($values)->every(fn ($v) => is_array($v) && array_is_list($v)), 422, 'Los términos deben ser listas JSON.');
                 $p = Product::findOrFail($row[0]);
                 abort_unless((string) ($p->sku ?? '') === $row[1] || (preg_match('/^[=+@\-\t\r]/', (string) $p->sku) && "'".$p->sku === $row[1]), 422, 'La identidad SKU/producto del archivo no coincide.');
+                validator(['aliases' => $values[0], 'keywords' => $values[2], 'families' => $values[1]], ['aliases' => ['array', 'max:100'], 'aliases.*' => ['required', 'string', 'max:255'], 'keywords' => ['array', 'max:100'], 'keywords.*' => ['required', 'string', 'max:255'], 'families' => ['array', 'max:100']])->validate();
+                foreach ($values[1] as $family) {
+                    $family = is_string($family) ? ['name' => $family] : $family;
+                    abort_unless(is_array($family), 422, 'Familia inválida.');
+                    validator($family, ['name' => ['required', 'string', 'max:255'], 'aliases' => ['sometimes', 'array', 'max:100'], 'aliases.*' => ['required', 'string', 'max:255'], 'active' => ['sometimes', 'boolean']])->validate();
+                    abort_if(ProductSearch::normalize($family['name']) === '', 422, 'El nombre de familia debe contener letras o números.');
+                }
                 $rows[] = [$p->id, ...$values];
             }
         } finally {
             fclose($f);
+        }
+
+        if ($r->boolean('preview')) {
+            return ['preview' => true, 'valid' => true, 'row_count' => count($rows), 'rows' => array_map(fn ($row) => ['product_id' => $row[0], 'aliases' => $row[1], 'families' => $row[2], 'keywords' => $row[3]], $rows)];
         }
 
         return DB::transaction(function () use ($rows, $r) {

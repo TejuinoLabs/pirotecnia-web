@@ -39,7 +39,7 @@ class ProductSearch
         }, explode(' ', self::normalize($value))));
     }
 
-    public function apply(Builder $query, ?string $term, bool $grouped = false, bool $recordMiss = true): Builder
+    public function apply(Builder $query, ?string $term, bool $grouped = false, bool $recordMiss = false): Builder
     {
         $term = trim($term ?? '');
         if ($term === '') {

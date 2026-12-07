@@ -46,7 +46,7 @@ class CashierService
     {
         $this->permit($actor, 'sales.record_own');
         $this->permit($actor, 'prices.view');
-        $f = Validator::make($input, ['client_type_id' => ['nullable', 'integer', 'exists:client_types,id'], 'q' => ['nullable', 'string', 'max:255'], 'category_id' => ['nullable', 'integer', 'exists:categories,id'], 'group' => ['nullable', 'in:all,toy,event,unclassified'], 'page' => ['nullable', 'integer', 'min:1'], 'location_id' => ['nullable', 'integer']])->validate();
+        $f = Validator::make($input, ['record_miss' => ['sometimes', 'boolean'], 'client_type_id' => ['nullable', 'integer', 'exists:client_types,id'], 'q' => ['nullable', 'string', 'max:255'], 'category_id' => ['nullable', 'integer', 'exists:categories,id'], 'group' => ['nullable', 'in:all,toy,event,unclassified'], 'page' => ['nullable', 'integer', 'min:1'], 'location_id' => ['nullable', 'integer']])->validate();
         $locations = $this->locations($actor)->orderBy('name')->get(['id', 'name']);
         $location = isset($f['location_id']) ? (int) $f['location_id'] : ($locations->count() === 1 ? $locations->first()->id : null);
         if ($location !== null) {
@@ -59,7 +59,7 @@ class CashierService
         $query = Product::where('active', true)
             ->when($f['category_id'] ?? null, fn ($q, $id) => $q->where('category_id', $id))
             ->when(($f['group'] ?? 'all') !== 'all', fn ($q) => $q->where('sales_group', $f['group']));
-        $query = app(\App\Services\Products\ProductSearch::class)->apply($query, $f['q'] ?? '');
+        $query = app(\App\Services\Products\ProductSearch::class)->apply($query, $f['q'] ?? '', false, ! empty($f['record_miss']));
         $stockByProduct = [];
         if ($location !== null) {
             $catalog = (clone $query)->get();

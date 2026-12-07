@@ -40,7 +40,18 @@ class ProductCsvController extends Controller
 
     public function export(Request $request)
     {
-        $data = $request->validate(['location_id' => ['nullable', 'integer', 'exists:inventory_locations,id']]);
+        $data = $request->validate(['template' => ['sometimes', 'boolean'], 'location_id' => ['nullable', 'integer', 'exists:inventory_locations,id']]);
+
+        if ($request->boolean('template')) {
+            app(\App\Services\Inventory\InventoryAccess::class)->authorize($request->user(), 'products.manage');
+
+            return response()->streamDownload(function () {
+                $file = fopen('php://output', 'w');
+                fwrite($file, "\xEF\xBB\xBF");
+                fputcsv($file, \App\Services\Products\ProductCsvFormat::HEADERS, ',', '"', '');
+                fclose($file);
+            }, 'plantilla-productos.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+        }
 
         return app(ProductCsvExport::class)->response($request->user(), isset($data['location_id']) ? (int) $data['location_id'] : null);
     }

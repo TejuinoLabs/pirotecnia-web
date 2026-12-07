@@ -46,7 +46,7 @@ class ProductSearchTest extends TestCase
 
     private function ids(string $term): array
     {
-        return app(ProductSearch::class)->apply(Product::where('active', true), $term)->get()->pluck('id')->all();
+        return app(ProductSearch::class)->apply(Product::where('active', true), $term, false, true)->get()->pluck('id')->all();
     }
 
     public function test_official_alias_family_keyword_normalization_and_typos(): void
@@ -178,7 +178,7 @@ class ProductSearchTest extends TestCase
         $this->getJson('/api/products/search/misses')->assertOk()->assertJsonPath('data.0.id', $miss);
         $this->postJson('/api/products/search/misses/'.$miss.'/resolve', ['target' => 'alias', 'product_id' => $this->cometa->id])->assertOk();
         $this->assertContains($this->cometa->id, $this->ids('Bolita nueva'));
-        $this->assertDatabaseMissing('product_search_misses', ['id' => $miss]);
+        $this->assertDatabaseHas('product_search_misses', ['id' => $miss, 'review_status' => 'reviewed', 'reviewed_by' => $this->admin->id]);
     }
 
     public function test_scoped_projection_uses_bounded_queries_with_two_thousand_products(): void
@@ -226,5 +226,76 @@ class ProductSearchTest extends TestCase
         $this->assertDatabaseHas('inventory_product_aliases', ['id' => $alias, 'active' => false]);
         $this->assertDatabaseHas('inventory_product_aliases', ['product_id' => $this->cometa->id, 'normalized' => 'nombre historico', 'active' => true]);
         $this->assertDatabaseHas('inventory_audits', ['action' => 'product_search_terms_saved', 'entity_id' => $this->cometa->id]);
+    }
+
+    public function test_family_table_is_paginated_filterable_and_counts_related_products(): void
+    {
+        for ($i = 0; $i < 21; $i++) {
+            app(ProductSearchCatalog::class)->family($this->admin, ['name' => 'Familia '.$i, 'aliases' => ['Alternativo '.$i], 'active' => true]);
+        }
+        $family = DB::table('product_families')->where('name', 'Cañones')->value('id');
+        $this->getJson('/api/products/search/families?table=1')->assertOk()->assertJsonCount(20, 'data')->assertJsonPath('total', 22);
+        $this->getJson('/api/products/search/families?table=1&q=Cañones&active=1')->assertOk()->assertJsonPath('data.0.product_count', 1)->assertJsonPath('data.0.id', $family);
+        $this->getJson('/api/products/search/families?table=1&active=0')->assertOk()->assertJsonPath('total', 0);
+        $this->getJson('/api/products/search/families?table=1&q=Alternativo%2020')->assertOk()->assertJsonPath('total', 1);
+    }
+
+    public function test_miss_review_retains_history_and_discard_never_creates_associations(): void
+    {
+        app(ProductSearch::class)->miss('Término parcial');
+        $id = DB::table('product_search_misses')->value('id');
+        $aliases = DB::table('inventory_product_aliases')->count();
+        $this->postJson('/api/products/search/misses/'.$id.'/discard', ['reason' => 'Captura incompleta'])->assertOk();
+        $this->assertDatabaseHas('product_search_misses', ['id' => $id, 'review_status' => 'discarded', 'reviewed_by' => $this->admin->id]);
+        $this->assertSame($aliases, DB::table('inventory_product_aliases')->count());
+        $this->getJson('/api/products/search/misses?status=pending')->assertOk()->assertJsonPath('total', 0);
+        $this->getJson('/api/products/search/misses?status=discarded')->assertOk()->assertJsonPath('total', 1);
+        $this->postJson('/api/products/search/misses/'.$id.'/resolve', ['target' => 'alias', 'product_id' => $this->cometa->id])->assertConflict();
+        $this->assertDatabaseHas('inventory_audits', ['action' => 'product_search_miss_discarded']);
+    }
+
+    public function test_live_queries_do_not_record_fragments_and_explicit_queries_share_normalized_identity(): void
+    {
+        app(ProductSearch::class)->apply(Product::query(), 'parcial')->get();
+        $this->getJson('/api/products/admin-table?q=zzpar')->assertOk();
+        $this->getJson('/api/products/search/options?q=zzparc')->assertOk();
+        $this->assertDatabaseCount('product_search_misses', 0);
+        $this->getJson('/api/products/admin-table?q=zzparcial&record_miss=1')->assertOk();
+        $this->getJson('/api/products/admin-table?q=ZZPARCIAL&record_miss=1')->assertOk();
+        $this->assertDatabaseCount('product_search_misses', 1);
+        $this->assertDatabaseHas('product_search_misses', ['normalized' => 'zzparcial', 'search_count' => 2, 'review_status' => 'pending']);
+    }
+
+    public function test_search_csv_preview_validates_without_writes_and_templates_have_no_business_rows(): void
+    {
+        $f = fopen('php://temp', 'r+');
+        fputcsv($f, ['product_id', 'sku', 'aliases', 'families', 'keywords'], ',', '"', '');
+        fputcsv($f, [$this->cometa->id, $this->cometa->sku, '["Alias revisado"]', '["Familia nueva"]', '[]'], ',', '"', '');
+        rewind($f);
+        $csv = stream_get_contents($f);
+        fclose($f);
+        $file = \Illuminate\Http\UploadedFile::fake()->createWithContent('terms.csv', $csv);
+        $this->post('/api/products/search/import', ['file' => $file, 'preview' => '1'], ['Accept' => 'application/json'])->assertOk()->assertJsonPath('row_count', 1)->assertJsonPath('preview', true);
+        $this->assertDatabaseMissing('product_families', ['name' => 'Familia nueva']);
+        $this->assertDatabaseMissing('inventory_product_aliases', ['alias' => 'Alias revisado']);
+        $this->post('/api/products/search/import', ['file' => $file], ['Accept' => 'application/json'])->assertOk()->assertJsonPath('imported_rows', 1);
+        $this->assertDatabaseHas('inventory_product_aliases', ['alias' => 'Alias revisado']);
+        $export = $this->get('/api/products/search/export?template=1')->assertOk()->streamedContent();
+        $this->assertSame(1, substr_count(trim($export), "\n") + 1);
+        $this->assertStringNotContainsString('REF-001', $export);
+        $productTemplate = $this->get('/api/products/csv/export?template=1')->assertOk()->streamedContent();
+        $this->assertSame(1, substr_count(trim($productTemplate), "\n") + 1);
+    }
+
+    public function test_new_review_table_and_transfer_endpoints_keep_management_authorization(): void
+    {
+        app(ProductSearch::class)->miss('sin asociación');
+        $id = DB::table('product_search_misses')->value('id');
+        DB::table('user_permission_denials')->insert(['user_id' => $this->admin->id, 'permission' => 'products.manage']);
+        $this->getJson('/api/products/search/families?table=1')->assertForbidden();
+        $this->getJson('/api/products/search/misses?status=all')->assertForbidden();
+        $this->postJson('/api/products/search/misses/'.$id.'/discard', ['reason' => 'No permitido'])->assertForbidden();
+        $this->get('/api/products/search/export?template=1')->assertForbidden();
+        $this->get('/api/products/csv/export?template=1')->assertForbidden();
     }
 }

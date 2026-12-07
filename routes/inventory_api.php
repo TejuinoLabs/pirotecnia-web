@@ -46,6 +46,7 @@ return function (string $auth, string $prefix = '') {
         Route::post('products/search/assign', [$search, 'assign']);
         Route::get('products/search/misses', [$search, 'misses']);
         Route::post('products/search/misses/{miss}/resolve', [$search, 'resolve'])->whereNumber('miss');
+        Route::post('products/search/misses/{miss}/discard', [$search, 'discard'])->whereNumber('miss');
         Route::get('products/search/export', [$search, 'export']);
         Route::post('products/search/import', [$search, 'import'])->middleware('throttle:20,1');
         Route::get('products/{product}/search-terms', [$search, 'terms'])->whereNumber('product');
