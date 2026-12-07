@@ -248,10 +248,10 @@ class InventoryOperationsController extends Controller
         $rows = (function () use ($q, $upper, $service) {
             foreach ($q->where('inventory_movements.id', '<=', $upper ?? 0)->orderBy('inventory_movements.id')->cursor() as $m) {
                 $m = $service->present($m);
-                yield [$m->id, $m->occurred_at, $m->product_name, $m->movement_type, $m->quantity, $m->origin, $m->destination, $m->balance, $m->actor, $m->reference, $m->notes, json_encode($m->balances)];
+                yield [$m->id, $m->occurred_at, $m->product_name, $m->movement_type, $m->quantity, $m->origin, $m->destination, $m->balance, $m->actor, $m->reference, $m->notes, json_encode($m->balances), $m->source_type, $m->source_id, $m->source_document];
             }
         })();
 
-        return $this->csv('kardex.csv', ['ID', 'Fecha', 'Producto', 'Movimiento', 'Cantidad', 'Origen', 'Destino', 'Saldo', 'Responsable', 'Referencia', 'Motivo', 'Saldos antes/después'], $rows);
+        return $this->csv('kardex.csv', ['ID', 'Fecha', 'Producto', 'Movimiento', 'Cantidad', 'Origen', 'Destino', 'Saldo', 'Responsable', 'Referencia', 'Motivo', 'Saldos antes/después', 'Tipo de origen', 'ID de origen', 'Documento de origen'], $rows);
     }
 }
