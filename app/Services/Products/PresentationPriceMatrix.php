@@ -23,8 +23,14 @@ class PresentationPriceMatrix
     public function index(User $actor, array $input): array
     {
         $this->permit($actor);
-        $f = Validator::make($input, ['q' => ['nullable', 'string', 'max:100'], 'client_type_id' => ['nullable', 'integer', 'exists:client_types,id'], 'missing' => ['sometimes', 'boolean'], 'quick' => ['sometimes', 'boolean'], 'page' => ['sometimes', 'integer', 'min:1']])->validate();
-        $q = DB::table('product_presentations as p')->join('products as s', 's.id', '=', 'p.inventory_product_id')->join('products as r', 'r.id', '=', 'p.product_id')->crossJoin('client_types as t')->leftJoin('price_list_items as v', fn ($j) => $j->on('v.product_presentetion_id', '=', 'p.id')->on('v.client_type_id', '=', 't.id'))->where('p.is_active', true)->where('s.active', true)->where('r.active', true);
+        $f = Validator::make($input, ['product_id' => ['nullable', 'integer', 'exists:products,id'], 'include_inactive' => ['sometimes', 'boolean'], 'q' => ['nullable', 'string', 'max:100'], 'client_type_id' => ['nullable', 'integer', 'exists:client_types,id'], 'missing' => ['sometimes', 'boolean'], 'quick' => ['sometimes', 'boolean'], 'page' => ['sometimes', 'integer', 'min:1']])->validate();
+        $q = DB::table('product_presentations as p')->join('products as s', 's.id', '=', 'p.inventory_product_id')->join('products as r', 'r.id', '=', 'p.product_id')->crossJoin('client_types as t')->leftJoin('price_list_items as v', fn ($j) => $j->on('v.product_presentetion_id', '=', 'p.id')->on('v.client_type_id', '=', 't.id'));
+        if (empty($f['include_inactive'])) {
+            $q->where('p.is_active', true)->where('s.active', true)->where('r.active', true);
+        }
+        if (! empty($f['product_id'])) {
+            $q->where('p.product_id', $f['product_id']);
+        }
         if (! empty($f['q'])) {
             $q->where(fn ($b) => $b->where('p.sku', 'like', '%'.$f['q'].'%')->orWhere('p.name', 'like', '%'.$f['q'].'%')->orWhere('r.name', 'like', '%'.$f['q'].'%')->orWhere('r.catalog_name', 'like', '%'.$f['q'].'%'));
         }
@@ -53,17 +59,17 @@ class PresentationPriceMatrix
                 Data::assert(! isset($seen[$pair]), 'La combinación está repetida.');
                 $seen[$pair] = true;
                 Data::assert(Fixed::parse($line['price']) > 0, 'Un precio vacío o cero no se convierte en una venta gratuita. Captura un precio positivo.');
-                $presentation = DB::table('product_presentations')->where('id', $line['presentation_id'])->where('is_active', true)->lockForUpdate()->first();
+                $presentation = DB::table('product_presentations')->where('id', $line['presentation_id'])->lockForUpdate()->first();
                 Data::assert($presentation !== null, 'Presentación inactiva.');
-                $stock = \App\Models\Product::whereKey($presentation->inventory_product_id)->where('active', true)->lockForUpdate()->firstOrFail();
-                Data::assert(\App\Models\Product::whereKey($presentation->product_id)->where('active', true)->exists(), 'Producto principal inactivo.');
+                $stock = \App\Models\Product::whereKey($presentation->inventory_product_id)->lockForUpdate()->firstOrFail();
+                Data::assert(\App\Models\Product::whereKey($presentation->product_id)->exists(), 'Producto principal inactivo.');
                 $old = DB::table('price_list_items')->where('product_presentetion_id', $presentation->id)->where('client_type_id', $line['client_type_id'])->lockForUpdate()->first();
                 Data::assert(($old === null && $line['expected_price'] === null) || ($old !== null && $line['expected_price'] !== null && (int) $old->price === Fixed::parse($line['expected_price'])), 'El precio cambió desde la revisión. Recarga la matriz.', 'PRICE_CHANGED');
                 if ($old) {
                     Data::assert($old->currency === 'MXN', 'La moneda necesita revisión.');
                     Data::update('price_list_items', $old->id, ['price' => Fixed::parse($line['price'])]);
                 } else {
-                    app(PosPriceService::class)->saveMissing($stock, (int) $line['client_type_id'], ['presentation_id' => $presentation->id, 'price_tier' => 'unit', 'expected_price' => '0.00', 'unit_price' => $line['price']]);
+                    app(PosPriceService::class)->saveMissing($stock, (int) $line['client_type_id'], ['presentation_id' => $presentation->id, 'price_tier' => 'unit', 'expected_price' => '0.00', 'unit_price' => $line['price']], true);
                 }
                 app(AuditService::class)->record($actor->id, 'presentation_type_price_updated', 'product_presentation', $presentation->id, ['client_type_id' => $line['client_type_id'], 'price' => $line['price'], 'previous_price' => $old ? Fixed::money((int) $old->price) : null]);
             }

@@ -9,20 +9,20 @@ use Illuminate\Validation\Rule;
 
 class ProductCatalogService
 {
-    public function save(array $payload, int $actor, ?int $id = null): array
+    public function validatePayload(array $payload, ?int $id = null, bool $partial = false): array
     {
-        $data = Validator::make($payload, [
-            'catalog_name'=>['sometimes','string','max:255'],
-            'name' => [$id ? 'sometimes' : 'required', 'string', 'max:255'],
+        return Validator::make($payload, [
+            'catalog_name' => ['sometimes', 'string', 'max:255'],
+            'name' => [($id || $partial) ? 'sometimes' : 'required', 'string', 'max:255'],
             'sku' => ['nullable', 'string', 'max:255', Rule::unique('products', 'sku')->ignore($id)],
             'image_url' => ['nullable', 'url:http,https', 'max:4096'],
-            'product_role_id' => [$id ? 'sometimes' : 'required', 'exists:product_roles,id'],
+            'product_role_id' => [($id || $partial) ? 'sometimes' : 'required', 'exists:product_roles,id'],
             'inventory_pack_size' => ['sometimes', 'integer', 'min:1', 'max:1000000'], 'open_unit_name' => ['sometimes', 'string', 'max:100'],
             ...collect(['package', 'wholesale_package', 'distributor'])->flatMap(fn ($key) => ['price_'.$key => ['nullable', 'numeric', 'min:0', 'max:999999999.99', 'decimal:0,2'], 'units_'.$key => ['nullable', 'integer', 'min:1', 'max:1000000']])->all(),
             'sales_group' => ['sometimes', 'in:toy,event,unclassified'],
             'category_id' => ['nullable', 'exists:categories,id'], 'caliber' => ['nullable', 'string', 'max:100'], 'description' => ['nullable', 'string'],
             'legacy_equipment_id' => ['nullable', 'integer', 'exists:equipments,id', Rule::unique('products', 'legacy_equipment_id')->ignore($id)],
-            'unit' => [$id ? 'sometimes' : 'required', 'string', 'max:100'],
+            'unit' => [($id || $partial) ? 'sometimes' : 'required', 'string', 'max:100'],
             'tracks_individual_assets' => ['boolean'], 'requires_document_review' => ['boolean'],
             'active' => ['boolean'], 'tracks_inventory' => ['boolean'], 'is_consumable' => ['boolean'], 'is_returnable' => ['boolean'], 'is_sellable' => ['boolean'], 'is_event_usable' => ['boolean'],
             'reference_value' => ['nullable', 'numeric', 'min:0'], 'purchase_cost' => ['nullable', 'numeric', 'min:0'], 'sale_price' => ['nullable', 'numeric', 'min:0'], 'minimum_stock' => ['numeric', 'min:0'],
@@ -31,6 +31,11 @@ class ProductCatalogService
             'attributes.*' => ['present'],
             'attributes.shape' => ['nullable', 'string', 'max:255'], 'attributes.duration' => ['nullable', 'numeric', 'min:0'], 'attributes.shots' => ['nullable', 'integer', 'min:0'],
         ])->validate();
+    }
+
+    public function save(array $payload, int $actor, ?int $id = null): array
+    {
+        $data = $this->validatePayload($payload, $id);
 
         return DB::transaction(function () use ($data, $id, $actor) {
             if (! \Illuminate\Support\Facades\Schema::hasTable('pos_open_stock')) {
@@ -76,12 +81,19 @@ class ProductCatalogService
                 $fields['is_returnable'] = true;
                 $fields['is_consumable'] = false;
             }
-            if (isset($fields['description']) && $fields['description'] === null) {
+            if (array_key_exists('description', $fields) && $fields['description'] === null) {
                 $fields['description'] = '';
             }
             $product->forceFill($fields)->save();
-            if(\Illuminate\Support\Facades\Schema::hasColumn('product_presentations','inventory_product_id')){
-                $prices=[];if(array_key_exists('sale_price',$fields))$prices['price']=$product->sale_price;if(array_key_exists('purchase_cost',$fields))$prices['cost']=$product->purchase_cost;if($prices)DB::table('product_presentations')->where('inventory_product_id',$product->id)->update($prices+['updated_at'=>now()]);
+            if (\Illuminate\Support\Facades\Schema::hasColumn('product_presentations', 'inventory_product_id')) {
+                $prices = [];
+                if (array_key_exists('sale_price', $fields)) {
+                    $prices['price'] = $product->sale_price;
+                }if (array_key_exists('purchase_cost', $fields)) {
+                    $prices['cost'] = $product->purchase_cost;
+                }if ($prices) {
+                    DB::table('product_presentations')->where('inventory_product_id', $product->id)->update($prices + ['updated_at' => now()]);
+                }
             }
             if (array_key_exists('attributes', $data)) {
                 foreach ($data['attributes'] as $code => $value) {

@@ -50,7 +50,7 @@ class ProductPresentationCatalog
     {
         abort_unless(app(InventoryAccess::class)->allows($actor, 'products.manage') || ($posCapture && $id === null && app(InventoryAccess::class)->allows($actor, 'sales.catalog.capture')), 403);
         InventoryData::assert(app(ProductCatalogGrouping::class)->ready(), 'Aplica la migración de consolidación.');
-        $data = Validator::make($input, ['name' => ['required', 'string', 'max:255'], 'sku' => ['required', 'string', 'max:255', Rule::unique('product_presentations', 'sku')->ignore($id)], 'barcode' => ['nullable', 'string', 'max:255'], 'qr_code' => ['sometimes', 'nullable', 'string', 'max:255'], 'price' => ['nullable', 'numeric', 'min:0', 'max:999999999.99', 'decimal:0,2'], 'cost' => ['nullable', 'numeric', 'min:0', 'decimal:0,2'], 'unit' => ['required', 'string', 'max:100'], 'is_active' => ['required', 'boolean'], 'tracks_inventory' => ['sometimes', 'boolean'], 'requires_document_review' => ['sometimes', 'boolean'], 'inventory_pack_size' => ['sometimes', 'integer', 'min:1', 'max:1000000'], 'open_unit_name' => ['sometimes', 'string', 'max:100']])->validate();
+        $data = Validator::make($input, ['name' => ['required', 'string', 'max:255'], 'sku' => ['required', 'string', 'max:255', Rule::unique('product_presentations', 'sku')->ignore($id)], 'barcode' => ['nullable', 'string', 'max:255'], 'qr_code' => ['sometimes', 'nullable', 'string', 'max:255'], 'price' => ['nullable', 'numeric', 'min:0', 'max:999999999.99', 'decimal:0,2'], 'cost' => ['nullable', 'numeric', 'min:0', 'decimal:0,2'], 'unit' => ['required', 'string', 'max:100'], 'is_active' => ['required', 'boolean'], 'is_sellable' => ['sometimes', 'boolean'], 'tracks_inventory' => ['sometimes', 'boolean'], 'requires_document_review' => ['sometimes', 'boolean'], 'inventory_pack_size' => ['sometimes', 'integer', 'min:1', 'max:1000000'], 'open_unit_name' => ['sometimes', 'string', 'max:100']])->validate();
 
         return app(InventoryTransaction::class)->run(function () use ($actor, $root, $id, $data, $posCapture) {
             $parent = Product::whereKey($root)->lockForUpdate()->firstOrFail();
@@ -68,8 +68,8 @@ class ProductPresentationCatalog
                 app(ProductCatalogGrouping::class)->attach([['handle' => $handle, 'base_name' => $parent->catalog_name ?: $parent->name, 'ref' => $ref, 'options' => [['name' => 'Presentación', 'value' => $parent->unit]]]], [$ref => $root]);
             }
             $data += ['price' => $old->price ?? null, 'cost' => $old->cost ?? null, 'barcode' => $old->barcode ?? ''];
-            $payload = ['name' => ($parent->catalog_name ?: $parent->name).' · '.$data['name'], 'sku' => $data['sku'], 'unit' => $data['unit'], 'sale_price' => $data['price'] ?? 0, 'purchase_cost' => $data['cost'] ?? null, 'product_role_id' => $parent->product_role_id, 'category_id' => $parent->category_id, 'description' => $parent->description, 'is_sellable' => true];
-            foreach (['tracks_inventory', 'requires_document_review', 'inventory_pack_size', 'open_unit_name'] as $k) {
+            $payload = ['name' => ($parent->catalog_name ?: $parent->name).' · '.$data['name'], 'sku' => $data['sku'], 'unit' => $data['unit'], 'sale_price' => $data['price'] ?? 0, 'purchase_cost' => $data['cost'] ?? null, 'product_role_id' => $parent->product_role_id, 'category_id' => $parent->category_id, 'description' => $parent->description, 'is_sellable' => $old ? (bool) Product::findOrFail($old->inventory_product_id)->is_sellable : (bool) $parent->is_sellable];
+            foreach (['is_sellable', 'tracks_inventory', 'requires_document_review', 'inventory_pack_size', 'open_unit_name'] as $k) {
                 if (array_key_exists($k, $data)) {
                     $payload[$k] = $data[$k];
                 }
@@ -85,7 +85,10 @@ class ProductPresentationCatalog
             DB::table('product_csv_variants')->updateOrInsert(['product_id' => $stockId], ['presentation_id' => $pid, 'reference' => $data['sku'], 'handle' => $handle, 'base_name' => $parent->catalog_name ?: $parent->name, 'sold_by_weight' => $data['unit'] === 'kg', 'options' => json_encode([['name' => 'Presentación', 'value' => $data['name']]], JSON_THROW_ON_ERROR), 'barcode' => $data['barcode'] ?? null, 'position' => $pid, 'created_at' => now(), 'updated_at' => now()]);
             app(AuditService::class)->record($actor->id, $old ? 'presentation_updated' : 'presentation_created', 'product_presentation', $pid, $values, $old ? (array) $old : []);
 
-            if (! $posCapture) return $this->rows($actor, $root);
+            if (! $posCapture) {
+                return $this->rows($actor, $root);
+            }
+
             return ['product_id' => $root, 'presentations' => DB::table('product_presentations')->where('id', $pid)->get()->map(fn ($row) => (array) $row)->all()];
         });
     }
@@ -132,7 +135,9 @@ class ProductPresentationCatalog
     public function cashier(User $actor, array $f, $locations, ?int $location): array
     {
         $q = Product::where('active', true);
-        if ($f['category_id'] ?? null) $q->where('category_id', $f['category_id']);
+        if ($f['category_id'] ?? null) {
+            $q->where('category_id', $f['category_id']);
+        }
         if (($f['group'] ?? 'all') !== 'all') {
             $q->where(fn ($w) => $w->where('sales_group', $f['group'])->whereNull('catalog_parent_id')->orWhereIn('catalog_parent_id', Product::whereNull('catalog_parent_id')->where('sales_group', $f['group'])->select('id')));
         }

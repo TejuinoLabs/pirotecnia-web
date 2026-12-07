@@ -71,12 +71,17 @@ class PosPriceService
     }
 
     /** Caller holds the idempotent inventory transaction and catalog permissions. Only fills a missing combination. */
-    public function saveMissing(Product $product, int $typeId, array $input): array
+    public function saveMissing(Product $product, int $typeId, array $input, bool $catalogEditing = false): array
     {
         Data::assert($input['price_tier'] === 'unit', 'Selecciona la presentación física.');
         $type = DB::table('client_types')->where('id', $typeId)->lockForUpdate()->first();
         abort_unless($type, 404);
-        $presentation = $this->presentation($product, $input['presentation_id'] ?? null);
+        if ($catalogEditing) {
+            $presentation = (int) ($input['presentation_id'] ?? 0);
+            Data::assert(DB::table('product_presentations')->where('id', $presentation)->where('inventory_product_id', $product->id)->exists(), 'Presentación ajena al artículo.');
+        } else {
+            $presentation = $this->presentation($product, $input['presentation_id'] ?? null);
+        }
         Data::assert(! DB::table('price_list_items')->where('client_type_id', $typeId)->where('product_presentetion_id', $presentation)->exists(), 'Esta combinación ya tiene precio. El POS no modifica precios permanentes existentes.', 'PRICE_ALREADY_CONFIGURED');
         Data::assert(Fixed::parse($input['expected_price']) === 0, 'Actualiza el precio antes de guardar.', 'PRICE_CHANGED');
         $list = $type->price_list_id;
