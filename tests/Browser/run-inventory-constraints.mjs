@@ -60,6 +60,18 @@ try {
         if (!await evaluate(`!document.querySelector('[x-ref=settingsDialog]').open && document.activeElement?.getAttribute('aria-label') === 'Limpiar búsqueda'`)) throw new Error('Escape no cierra el modal y restaura el enfoque.');
         result += '; keyboard Tab/Escape/focus PASS';
     }
+    if (process.argv[5] === 'pos-orientation') {
+        const evaluate = async expression => (await command('Runtime.evaluate', {expression, returnByValue:true, awaitPromise:true}, sessionId)).result.value;
+        const before = await evaluate(`JSON.stringify({items:Alpine.$data(document.querySelector('.pos')).form.items,type:Alpine.$data(document.querySelector('.pos')).form.client_type_id,point:Alpine.$data(document.querySelector('.pos')).form.warehouse_location_id})`);
+        await command('Emulation.setDeviceMetricsOverride', {width:Number(viewport[2]),height:Number(viewport[1]),deviceScaleFactor:1,mobile:false},sessionId);
+        await evaluate(`new Promise(r=>setTimeout(r,250))`);
+        const after = await evaluate(`JSON.stringify({items:Alpine.$data(document.querySelector('.pos')).form.items,type:Alpine.$data(document.querySelector('.pos')).form.client_type_id,point:Alpine.$data(document.querySelector('.pos')).form.warehouse_location_id})`);
+        if (before !== after) throw new Error('Orientation changed cart or operation context.');
+        if (!await evaluate(`document.querySelector('.pos').scrollWidth<=innerWidth+1`)) throw new Error('Orientation introduced horizontal overflow.');
+        await command('Emulation.setDeviceMetricsOverride', {width:Number(viewport[1]),height:Number(viewport[2]),deviceScaleFactor:1,mobile:false},sessionId);
+        await evaluate(`new Promise(r=>setTimeout(r,250))`);
+        result += '; orientation preserves cart/context PASS';
+    }
     if (process.argv[4]) {
         const screenshot = await command('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true }, sessionId);
         await writeFile(process.argv[4], Buffer.from(screenshot.data, 'base64'));
