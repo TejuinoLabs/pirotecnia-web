@@ -1,0 +1,57 @@
+{
+  "date": "2026-12-07",
+  "status": "EN_VALIDACION",
+  "php": {
+    "tests": 493,
+    "assertions": 5106,
+    "passed": true,
+    "database": "isolated SQLite",
+    "memory_limit": "512M"
+  },
+  "node": {
+    "tests": 58,
+    "passed": true
+  },
+  "build": "passed; existing Vite chunk-size warning",
+  "desktop": {
+    "viewport": "1280x800",
+    "table_top_px": 224.296875,
+    "target_max_px": 280,
+    "at_least_six_rows": true
+  },
+  "browser": {
+    "engine": "local Chrome headless; emulated viewports",
+    "list": [
+      "1280x800",
+      "768x1024",
+      "1024x768",
+      "390x844"
+    ],
+    "keyboard": [
+      "native Tab",
+      "native Enter",
+      "Escape",
+      "dialog focus return"
+    ],
+    "accessibility": "application mode and 200% text, responsive cards, no page overflow",
+    "documents": [
+      "create",
+      "edit",
+      "historical read-only",
+      "PDF review",
+      "independent receipt dialog"
+    ],
+    "recovery": "frozen request body and same idempotency key after ambiguous response",
+    "regressions": [
+      "inventory: 29 assertions and native keyboard/orientation",
+      "catalog: compact table and native Tab/Enter/Escape"
+    ]
+  },
+  "pending": [
+    "human acceptance",
+    "screen reader",
+    "physical iPad and phone/Safari",
+    "real receiving procedure"
+  ],
+  "business_data_mutated": false
+}
