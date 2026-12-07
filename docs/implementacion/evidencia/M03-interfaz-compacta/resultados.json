@@ -1,0 +1,63 @@
+{
+  "fecha": "2026-12-07",
+  "estado": "EN_VALIDACION",
+  "php": {
+    "pruebas": 488,
+    "aserciones": 5024,
+    "resultado": "PASS"
+  },
+  "node": {
+    "pruebas": 55,
+    "resultado": "PASS"
+  },
+  "viewport": {
+    "antes_1280x800": {
+      "tabla_y": 1424,
+      "filas": 0,
+      "columnas": 16,
+      "overflow_tabla": true
+    },
+    "despues_1280x800": {
+      "tabla_y": 231,
+      "filas": 8,
+      "columnas": 7,
+      "overflow_tabla": false
+    },
+    "768x1024": {
+      "tabla_y": 231,
+      "filas": 12,
+      "aserciones": 26
+    },
+    "1024x768": {
+      "tabla_y": 231,
+      "filas": 8,
+      "aserciones": 26
+    },
+    "390x844": {
+      "tabla_y": 312,
+      "filas": 1,
+      "aserciones": 26
+    }
+  },
+  "chrome": {
+    "existencias_escritorio": 29,
+    "resumen": 8,
+    "kardex": 9,
+    "necesidades": 9,
+    "transferencias": 9,
+    "auditoria": 9,
+    "solo_lectura": 19,
+    "almacen_restringido": 22,
+    "catalogo_regresion": 25,
+    "teclado_nativo_y_rotacion": "PASS"
+  },
+  "datos": "SQLite en memoria y API simulada; sin escrituras en la base del negocio",
+  "build": "PASS",
+  "pint": "PASS",
+  "diff": "PASS",
+  "pendientes": [
+    "Aceptación de operadores",
+    "Lector de pantalla",
+    "Safari e iPad/teléfono físicos"
+  ]
+}
