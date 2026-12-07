@@ -1,0 +1,258 @@
+{
+  "modules": [
+    "M01",
+    "M04"
+  ],
+  "tasks": [
+    "POS-23",
+    "POS-24",
+    "ACC-07"
+  ],
+  "status": "EN_VALIDACION web; modules PARCIAL",
+  "date": "2026-12-06",
+  "timezone": "America/Mexico_City",
+  "branch": "sergio/new-design",
+  "scope": "Presentation only; Laravel services, API, schema and business data unchanged",
+  "comparisons": [
+    {
+      "view": "iPad vertical",
+      "before": {
+        "assertions": 1,
+        "width": 820,
+        "height": 1180,
+        "mode": "standard",
+        "top_percent": 45.5,
+        "catalog_percent": 55.2,
+        "complete_cards": 3,
+        "complete_rows": 1,
+        "columns": 3
+      },
+      "after": {
+        "assertions": 27,
+        "width": 820,
+        "height": 1180,
+        "mode": "standard",
+        "top_percent": 16.4,
+        "catalog_percent": 79.2,
+        "complete_cards": 9,
+        "complete_rows": 3,
+        "columns": 3
+      },
+      "before_image": "POS-distribucion/antes-ipad-vertical.png",
+      "after_image": "POS-distribucion/despues-ipad-vertical.png"
+    },
+    {
+      "view": "iPad horizontal",
+      "before": {
+        "assertions": 1,
+        "width": 1180,
+        "height": 820,
+        "mode": "standard",
+        "top_percent": 45.9,
+        "catalog_percent": 55.2,
+        "complete_cards": 3,
+        "complete_rows": 1,
+        "columns": 3
+      },
+      "after": {
+        "assertions": 27,
+        "width": 1180,
+        "height": 820,
+        "mode": "standard",
+        "top_percent": 23.7,
+        "catalog_percent": 77.1,
+        "complete_cards": 6,
+        "complete_rows": 2,
+        "columns": 3
+      },
+      "before_image": "POS-distribucion/antes-ipad-horizontal.png",
+      "after_image": "POS-distribucion/despues-ipad-horizontal.png"
+    },
+    {
+      "view": "Computadora",
+      "before": {
+        "assertions": 1,
+        "width": 1440,
+        "height": 1000,
+        "mode": "standard",
+        "top_percent": 37.7,
+        "catalog_percent": 63.3,
+        "complete_cards": 4,
+        "complete_rows": 1,
+        "columns": 4
+      },
+      "after": {
+        "assertions": 27,
+        "width": 1440,
+        "height": 1000,
+        "mode": "standard",
+        "top_percent": 19.4,
+        "catalog_percent": 81.2,
+        "complete_cards": 12,
+        "complete_rows": 3,
+        "columns": 4
+      },
+      "before_image": "POS-distribucion/antes-escritorio.png",
+      "after_image": "POS-distribucion/despues-escritorio.png"
+    },
+    {
+      "view": "Teléfono",
+      "before": {
+        "assertions": 1,
+        "width": 390,
+        "height": 844,
+        "mode": "standard",
+        "top_percent": 65.3,
+        "catalog_percent": 35.6,
+        "complete_cards": 0,
+        "complete_rows": 0,
+        "columns": 2
+      },
+      "after": {
+        "assertions": 24,
+        "width": 390,
+        "height": 844,
+        "mode": "standard",
+        "top_percent": 23,
+        "catalog_percent": 68.1,
+        "complete_cards": 2,
+        "complete_rows": 2,
+        "columns": 1
+      },
+      "before_image": "POS-distribucion/antes-movil.png",
+      "after_image": "POS-distribucion/despues-movil.png"
+    },
+    {
+      "view": "Accesible vertical",
+      "before": {
+        "assertions": 1,
+        "width": 820,
+        "height": 1180,
+        "mode": "accessible",
+        "top_percent": 57.5,
+        "catalog_percent": 43.2,
+        "complete_cards": 0,
+        "complete_rows": 0,
+        "columns": 2
+      },
+      "after": {
+        "assertions": 24,
+        "width": 820,
+        "height": 1180,
+        "mode": "accessible",
+        "top_percent": 22.1,
+        "catalog_percent": 71.9,
+        "complete_cards": 4,
+        "complete_rows": 2,
+        "columns": 2
+      },
+      "before_image": "POS-distribucion/antes-accesible.png",
+      "after_image": "POS-distribucion/despues-accesible.png"
+    }
+  ],
+  "other_densities": {
+    "compact": {
+      "assertions": 27,
+      "width": 1180,
+      "height": 820,
+      "mode": "compact",
+      "top_percent": 23,
+      "catalog_percent": 77.8,
+      "complete_cards": 8,
+      "complete_rows": 2,
+      "columns": 4
+    },
+    "list": {
+      "assertions": 27,
+      "width": 1180,
+      "height": 820,
+      "mode": "list",
+      "top_percent": 23.7,
+      "catalog_percent": 77.1,
+      "complete_cards": 6,
+      "complete_rows": 6,
+      "columns": 1
+    }
+  },
+  "checks": {
+    "php": {
+      "command": "php -d memory_limit=512M vendor/bin/phpunit",
+      "passed": true,
+      "tests": 461,
+      "assertions": 4616,
+      "log": "/private/tmp/psr-pos-layout-php.log"
+    },
+    "javascript": {
+      "command": "node --test tests/Browser/*.test.mjs",
+      "passed": true,
+      "tests": 39,
+      "log": "/private/tmp/psr-pos-layout-node-final.log"
+    },
+    "build": {
+      "command": "npm run build",
+      "passed": true
+    },
+    "browser": {
+      "runner": "node tests/Browser/run-inventory-constraints.mjs",
+      "actual_module_and_blade_source": true,
+      "apis": "simulated",
+      "normal_portrait_rotation": {
+        "passed": true,
+        "assertions": 27,
+        "log": "/private/tmp/psr-pos-after-portrait.log"
+      },
+      "normal_landscape_rotation": {
+        "passed": true,
+        "assertions": 27,
+        "log": "/private/tmp/psr-pos-after-landscape.log"
+      },
+      "phone_rotation": {
+        "passed": true,
+        "assertions": 24,
+        "log": "/private/tmp/psr-pos-after-phone.log"
+      },
+      "cash_transfer_discounts": {
+        "passed": true,
+        "assertions": 150,
+        "log": "/private/tmp/psr-pos-mixed-final.log"
+      },
+      "software_keyboard_and_keyboard_focus": {
+        "passed": true,
+        "assertions": 155,
+        "log": "/private/tmp/psr-pos-keyboard-final.log"
+      },
+      "customer_type_price_review": {
+        "passed": true,
+        "assertions": 148,
+        "log": "/private/tmp/psr-pos-types-final.log"
+      },
+      "quick_capture": {
+        "passed": true,
+        "assertions": 149,
+        "log": "/private/tmp/psr-pos-capture-final.log"
+      },
+      "text_200_percent": true,
+      "visual_review": "Inspected before/after tablet, desktop, mobile, accessible and list screenshots."
+    }
+  },
+  "regressions_corrected": [
+    "Selected point/type are represented after their asynchronous options render, using presentation synchronization only.",
+    "ResizeObserver reactive column updates are batched with requestAnimationFrame and deduplicated, preventing resize delivery loops."
+  ],
+  "implementation": [
+    "Compact header and operational context; secondary season/account/payment and settings in dialog.",
+    "Search with inline clear, existing scanner entry and filter dialog with removable chips.",
+    "Bottom cart bar for vertical/narrow screens, 70/30 simultaneous panels for wide landscape.",
+    "Compact cards without reserved photo blocks; full names, offer states and blockers retained.",
+    "Four validated persistent densities; actual catalog width and text scale determine column caps.",
+    "Existing transactional handlers, customer type rules, permissions and physical-confirmation controls retained."
+  ],
+  "limitations": [
+    "Emulated Chrome viewports, not physical iPad, Safari or human screen-reader certification.",
+    "No printer/scanner hardware validation; software keyboard events are simulated.",
+    "Metrics use deterministic configured products without photographs; long names, photographs, multiple presentations and mandatory warnings may reduce visible rows.",
+    "Narrow landscape retains single-pane layout; accessibility and required warnings have priority over space targets.",
+    "One exploratory combined capture+types fixture attempt was invalid because its capture modal remained open; these flows were subsequently verified as independent scenarios.",
+    "Flutter unchanged; no business writes, migrations, production deployment, commits or push in this implementation."
+  ]
+}
