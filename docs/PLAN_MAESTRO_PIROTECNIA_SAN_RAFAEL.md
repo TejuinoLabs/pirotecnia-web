@@ -490,7 +490,7 @@ Mermaid no tiene un tipo nativo de diagrama UML de casos de uso en su sintaxis u
 
 - [ ] CAT-09 | EN_VALIDACION: creación por wizard de cuatro pasos con progreso, validación por sección y retroceso conservando captura.
 - [ ] CAT-10 | EN_VALIDACION: edición dedicada de ocho secciones, lateral de escritorio y pestañas adaptativas; acceso directo sin wizard.
-- [ ] CAT-11 | EN_VALIDACION: componentes compartidos de presentaciones, precios, familias autocompletadas, chips, atributos, switches y opciones colapsables.
+- [ ] CAT-11 | EN_VALIDACION: componentes compartidos de presentaciones, precios, familias autocompletadas, chips, atributos, switches y opciones colapsables. Familias existentes agregables con Enter o botón explícito; coincidencias ambiguas e inexistentes muestran orientación y no crean registros automáticamente.
 - [ ] CAT-12 | EN_VALIDACION: borradores privados incompletos, recuperación, reintento idempotente y prevención de pérdida/conflictos entre ediciones.
 - [ ] CAT-13 | EN_VALIDACION: aplicabilidad explícita de atributos por tipo real, conservación de campos heredados y autorización de reglas.
 - [ ] CAT-14 | EN_VALIDACION: fotografía protegida en borradores, estado publicado, cambios pendientes, acciones persistentes e historial por campo.
@@ -498,10 +498,39 @@ Mermaid no tiene un tipo nativo de diagrama UML de casos de uso en su sintaxis u
 
 - [ ] CAT-16 | EN_VALIDACION: tabla administrativa compacta con selección inicial, identidad unificada, nombre visual de dos líneas y acciones horizontales/contextuales.
 - [ ] CAT-17 | EN_VALIDACION: columnas visibles y tres densidades con preferencias por usuario en el navegador; diseño responsive y controles accesibles.
-- [ ] CAT-18 | EN_VALIDACION: lotes autorizados de familias, categorías y activación/desactivación con versiones, transacción, auditoría e idempotencia.
+- [ ] CAT-18 | EN_VALIDACION: lotes autorizados de familias, grupos de venta y activación/desactivación con versiones, transacción, auditoría e idempotencia.
 - [ ] CAT-19 | EN_VALIDACION: exportar reporte de selección y generar etiquetas de barras de códigos existentes sin alterar referencias ni datos importados.
 - [ ] CAT-20 | EN_VALIDACION: filtros, orden y paginación en servidor; carga, errores recuperables, vacío y estados cero/desconocido/no aplicable.
 - [ ] CAT-21 | EN_VALIDACION: proyección por lote sin N+1, pruebas de regresión, documentación y diagramas de la tabla.
+
+- [ ] CAT-22 | EN_VALIDACION: matriz compartida con filas por tipo real y columnas por presentación, equivalencias explícitas y un guardado canónico por pantalla.
+- [ ] CAT-23 | EN_VALIDACION: teclado, contadores, cambios pendientes y selector móvil; captura preservada al cambiar orientación, tamaño o presentación.
+- [ ] CAT-24 | EN_VALIDACION: auditoría de tipos reales y referencias; Mayorista Crédito y Organizador conservados sin mapeo a modalidades comerciales.
+- [ ] CAT-25 | EN_VALIDACION: paginación por producto completo compatible con contrato anterior, regresiones y evidencia visual en cuatro tamaños.
+
+- [ ] CAT-26 | EN_VALIDACION: Productos, Familias, Términos de búsqueda e Importar y exportar; paneles persistentes sin modal general.
+- [ ] CAT-27 | EN_VALIDACION: tabla de familias con conteos y paginación en servidor, filtros, vacío y diálogo compacto con chips.
+- [ ] CAT-28 | EN_VALIDACION: asignar y retirar familias desde selección contextual de productos, conteo previo, versiones y conservación de otras relaciones.
+- [ ] CAT-29 | EN_VALIDACION: bandeja paginada de términos, un formulario bajo demanda, revisión/descarte auditados sin borrar registros.
+- [ ] CAT-30 | EN_VALIDACION: herramientas CSV separadas por alcance, plantilla vacía, exportación existente y previsualización de términos sin escritura.
+- [ ] CAT-31 | EN_VALIDACION: auditoría de fragmentos y duplicados, registro explícito de búsquedas, migración aditiva respaldada, pruebas y comparación visual antes/después.
+
+- [ ] CAT-32 | EN_VALIDACION: encabezado compacto compartido, alta primaria a la derecha, pestañas compactas y eliminación de encabezados/contenedores redundantes.
+- [ ] CAT-33 | EN_VALIDACION: indicadores globales de productos principales, filtros por estado y coherencia con el listado y resultados filtrados.
+- [ ] CAT-34 | EN_VALIDACION: barra unificada con buscador dominante, filtros/columnas contextuales, densidad y chips eliminables.
+- [ ] CAT-35 | EN_VALIDACION: anchos por contenido, encabezados fijos, pie único con tamaño de página y aviso horizontal condicionado al desbordamiento.
+- [ ] CAT-36 | EN_VALIDACION: controles táctiles, teclado nativo, texto ampliado y conservación de foco, estado y desplazamiento entre secciones.
+- [ ] CAT-37 | EN_VALIDACION: medición visual 1280×800, comparación antes/después, pruebas de regresión y documentación de la segunda iteración.
+
+- [ ] CAT-38 | EN_VALIDACION: asignación masiva de grupo de venta con selección, cantidad previa, permisos, versiones e idempotencia; Grupo de venta sustituye a Categoría en tabla/filtros y Familias es la clasificación vigente de la ficha.
+
+**Decisión del propietario (2026-12-07):** categoría deja de ser funcional en la interfaz del catálogo y se sustituye por familias. Se conservan campos y contratos legados para evitar pérdida histórica o ruptura de dependencias; no se convierten datos automáticamente. [Grupo de venta masivo y clasificación por familias](implementacion/M02-catalogo/tareas/CAT-38-grupo-venta-masivo.md); [pruebas](implementacion/evidencia/M02-grupo-venta-masivo.json).
+
+**Espacio útil del catálogo M02 (2026-12-06):** [segunda iteración, contratos, diagramas y aceptación](implementacion/M02-catalogo/tareas/CAT-32-espacio-tabla.md); [medidas y resultados](implementacion/evidencia/M02-espacio-tabla.json). Presentación compacta con indicadores basados en el mismo scope canónico de la tabla y capacidades filtradas por permisos existentes. Sin migraciones ni escrituras de negocio; validación humana y dispositivos físicos pendientes.
+
+**Administración de familias y búsqueda M02 (2026-12-06):** [auditoría, funcionalidad, contratos, diagramas y aceptación](implementacion/M02-catalogo/tareas/CAT-26-administracion-catalogo.md); [resultados](implementacion/evidencia/M02-administracion-catalogo.json). Se elimina el modal general, se reutilizan servicios y se conserva estado de Productos. Estados de revisión añadidos a la tabla existente con respaldo y verificación local, sin remediaciones automáticas ni cambios de precios/stock/historial comercial. Sin despliegue; aceptación humana y dispositivos físicos pendientes.
+
+**Matriz editable M02 (2026-12-06):** [funcionalidad, auditoría, arquitectura, diagramas y aceptación](implementacion/M02-catalogo/tareas/CAT-22-matriz-editable.md); [pruebas y evidencia](implementacion/evidencia/M02-matriz-editable.json). Precios y presentaciones canónicos, permisos, validadores e historial conservados. Sin migraciones, remediaciones de tipos ni escrituras MySQL durante auditoría. Emulación visual Chrome; aceptación operativa y dispositivos físicos pendientes.
 
 **Tabla administrativa M02 (2026-12-06):** implementación web sin migraciones ni reescritura histórica. [Funcionalidad, arquitectura, diagramas y aceptación](implementacion/M02-catalogo/tareas/CAT-16-tabla-administrativa.md); [evidencia](implementacion/evidencia/M02-tabla-administrativa.json). Se conservan CSV completo, gestión de búsqueda/familias, ficha de edición, permisos y servicios canónicos. Verificación MySQL local de solo lectura; validación humana e impresión/escáner físicos pendientes. Sin despliegue.
 
@@ -877,6 +906,10 @@ Agregar filas sin borrar el historial. La fila inicial no representa una impleme
 | 2026-12-06 | M02 / CAT-09–15, CAT-01/02/03/07 | EN_VALIDACION | Wizard y edición dedicada, componentes, borradores privados, concurrencia por sección, fotografías e historial; documento CAT-09 y evidencia M02-autoria-productos.json. | Laravel, Node y Chrome móvil/escritorio aprobados según evidencia; POS e inventario existentes cubiertos por suite completa. | Sin despliegue; validación humana/dispositivos y pendientes globales de M02 permanecen. |
 
 | 2026-12-06 | M02 / CAT-16–21 | EN_VALIDACION | Tabla compacta, preferencias por usuario, accesos a ficha, lotes autorizados y salidas de selección; documento CAT-16 y evidencia M02-tabla-administrativa.json. | PHP, Node, Chrome y lectura MySQL local según evidencia. | Sin migraciones ni despliegue; aceptación humana y prueba física de etiquetas pendientes. |
+| 2026-12-06 | M02 / CAT-22–25 | EN_VALIDACION | Matriz compartida, navegación por teclado, selector móvil, guardado único y auditoría de tipos reales. | PHP, Node, Chrome y lectura MySQL local según evidencia M02-matriz-editable.json. | Sin migraciones ni despliegue; aceptación humana y dispositivos físicos pendientes. |
+| 2026-12-06 | M02 / CAT-26–31 | EN_VALIDACION | Secciones independientes, familias compactas, selección masiva, revisión auditada y CSV con previsualización. | PHP, Node, Chrome, comparación visual y migración local respaldada según evidencia. | Sin despliegue; aceptación humana pendiente. |
+| 2026-12-06 | M02 / CAT-32–37 | EN_VALIDACION | Segunda iteración compacta: encabezado, indicadores canónicos, herramientas contextuales, tabla y pie único. | PHP, Node, Chrome, métricas 1280×800 y MySQL de solo lectura según evidencia. | Sin migraciones ni despliegue; aceptación humana pendiente. |
+| 2026-12-07 | M02 / CAT-38 | EN_VALIDACION | Grupo de venta masivo con permisos y concurrencia; familias sustituyen categoría en los controles del catálogo. | PHP, Node y Chrome según evidencia M02-grupo-venta-masivo.json. | Sin migraciones ni remediaciones de datos; aceptación humana pendiente. |
 
 | 2026-12-06 | M01 / POS-23–24; M04 / ACC-07 | EN_VALIDACION web / módulos PARCIAL | Encabezado compacto, contexto operativo, filtros a demanda, carrito por orientación, cuatro densidades y tarjetas sin huecos de foto; documento POS-23 y evidencia M01-M04-distribucion-pos.json. | PHP, Node y Chrome; comparación de espacio y filas, teclado y rotación según evidencia. | Sin cambios de dominio, datos productivos ni Flutter; aceptación humana y hardware pendientes; sin despliegue. |
 

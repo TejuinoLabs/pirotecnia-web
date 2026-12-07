@@ -147,3 +147,15 @@ Resultados y comandos ejecutados en [evidencia de autoría](../../evidencia/M02-
 Aplicar las migraciones aditivas 2026_12_19 y 2026_12_20 antes del código de autoría. En MySQL local se aplicaron con respaldo cifrado verificado y comparación de filas originales: 323 productos conservados, sin productos de prueba ni modificaciones de stock. La comprobación posterior fue solo lectura con catálogos reales.
 
 Sin despliegue a producción ni cambios de dependencias. No se certifican impresora, lector de pantalla humano, iPad físico ni concurrencia MySQL mediante SQLite/Chrome. Las equivalencias de empaque, controles especiales y remediación ambigua mantienen los procedimientos del plan. La experiencia nativa Flutter no se rediseña en este incremento web; sus servicios y contratos existentes se conservan. El alta rápida del POS no incorpora formularios administrativos ni borradores del wizard.
+
+## Matriz editable compartida (CAT-22–25)
+
+La sección de precios y la matriz general presentan tipos reales por filas y presentaciones por columnas; en teléfono comparten la captura mediante selector de presentación. [Interacción, auditoría, arquitectura, diagramas, aceptación y pruebas](CAT-22-matriz-editable.md). Estado EN_VALIDACION, sin migraciones ni cambios de tipos o importes históricos.
+
+## Corrección de selección de familias con Enter · 2026-12-06
+
+El campo de familias filtra registros existentes; no crea nombres al escribirlos. Enter y el botón **Agregar familia** agregan una coincidencia exacta o única, ignorando diferencias de mayúsculas y acentos solo para buscar. Repetir Enter no quita ni duplica una familia. Varias coincidencias requieren selección explícita; un nombre inexistente muestra cómo crear una familia mediante **Familias → Crear familia → Guardar familia** en el catálogo. Después se vuelve a abrir la ficha para cargar el catálogo actualizado, se selecciona la familia y se pulsa **Guardar sección**. Antes de salir de una ficha con cambios, guardarlos o conservar un borrador.
+
+Se mantienen casillas, chips y guardado de clasificación con los servicios y permisos existentes. No hay creación automática, reactivación de familias ni escritura en base de datos desde el buscador. Un mensaje con `role=status` confirma la selección; el campo referencia instrucciones accesibles. Se conserva el flujo de clasificación del diagrama existente; solo se añade la interacción de teclado antes del mismo guardado.
+
+Validación: 48 pruebas Node aprobadas, build aprobado y fixture Chrome de edición en 1440×1000 y 390×844 con 17 aserciones por escenario, incluyendo Enter, repetición y persistencia mediante el contrato de sección con API simulada. [Evidencia de la corrección](../../evidencia/M02-familias-teclado.json). Estado EN_VALIDACION; sin cambios de esquema, permisos ni datos locales del negocio.

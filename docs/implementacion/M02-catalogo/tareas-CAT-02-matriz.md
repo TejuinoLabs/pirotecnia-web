@@ -62,3 +62,7 @@ flowchart LR
 ## 10. Pendientes
 
 M02 conserva pendientes de auditoría integral de catálogo, remediación ambigua de duplicados, equivalencias abiertas y verificación administrativa física. Esta importación actualiza precios existentes; la importación general de productos mantiene su procedimiento independiente. No se modifican datos productivos ni se declara terminado todo M02.
+
+## Matriz editable compartida (CAT-22–25)
+
+La sección de precios y la matriz general presentan tipos reales por filas y presentaciones por columnas; en teléfono comparten la captura mediante selector de presentación. [Interacción, auditoría, arquitectura, diagramas, aceptación y pruebas](tareas/CAT-22-matriz-editable.md). Estado EN_VALIDACION, sin migraciones ni cambios de tipos o importes históricos.

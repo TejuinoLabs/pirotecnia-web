@@ -25,3 +25,19 @@ Implementada la tabla compacta con identidad unificada, selección inicial, colu
 - [Evidencia de tabla administrativa](../evidencia/M02-tabla-administrativa.json)
 
 Estado EN_VALIDACION; sin migraciones ni despliegue a producción. Preferencias por usuario en el mismo navegador y etiquetas Code 39 sujetas a códigos compatibles y verificación física.
+
+## Matriz editable compartida (CAT-22–25)
+
+La sección de precios y la matriz general presentan tipos reales por filas y presentaciones por columnas; en teléfono comparten la captura mediante selector de presentación. [Interacción, auditoría, arquitectura, diagramas, aceptación y pruebas](tareas/CAT-22-matriz-editable.md). Estado EN_VALIDACION, sin migraciones ni cambios de tipos o importes históricos.
+
+## Familias, términos y transferencias
+
+El catálogo separa Productos, Familias, Términos de búsqueda e Importar y exportar. Conserva el estado de Productos y sustituye el modal general por tablas paginadas y un formulario bajo demanda. Los términos revisados/descartados se conservan con auditoría; escribir en buscadores ya no genera fragmentos automáticamente. [CAT-26–31: funcionalidad, auditoría, contratos, diagramas y aceptación](tareas/CAT-26-administracion-catalogo.md). Estado EN_VALIDACION; migración aditiva local respaldada, sin despliegue.
+
+## Segunda iteración: espacio útil para Productos
+
+Encabezado compacto y alta primaria, indicadores canónicos, barra de herramientas unificada con paneles/chips y un pie de resultados. Se preservan las cuatro secciones y el estado del listado. [CAT-32–37: funcionalidad, arquitectura, diagramas, medidas y aceptación](tareas/CAT-32-espacio-tabla.md). Estado EN_VALIDACION; sin migraciones ni escrituras de negocio.
+
+## Grupo de venta masivo y clasificación vigente
+
+Desde 2026-12-07, la clasificación del catálogo usa Familias. Categoría deja de aparecer en tabla, filtros, lotes y ficha, conservando sus datos legados. La selección permite **Asignar grupo de venta** con los valores existentes, sin cambiar familias ni importes. [CAT-38: flujo, arquitectura y pruebas](tareas/CAT-38-grupo-venta-masivo.md).
