@@ -32,11 +32,12 @@ try {
         });
         socket.send(JSON.stringify({ id, method, params, ...(sessionId ? { sessionId } : {}) }));
     });
-    const { targetId } = await command('Target.createTarget', { url: new URL(process.argv[2] || './inventory-constraints.html', import.meta.url).href });
+    const { targetId } = await command('Target.createTarget', { url: 'about:blank' });
     const { sessionId } = await command('Target.attachToTarget', { targetId, flatten: true });
     const viewport = /^(\d+)x(\d+)$/.exec(process.argv[3] || '');
     if (viewport) await command('Emulation.setDeviceMetricsOverride', {width: Number(viewport[1]), height: Number(viewport[2]), deviceScaleFactor: 1, mobile: false}, sessionId);
     if (process.argv[3] === 'mobile') await command('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true }, sessionId);
+    await command('Page.navigate', {url: new URL(process.argv[2] || './inventory-constraints.html', import.meta.url).href}, sessionId);
     const deadline = Date.now() + 45000;
     let result = '';
     while (Date.now() < deadline) {
@@ -46,6 +47,38 @@ try {
         await new Promise(resolve => setTimeout(resolve, 100));
     }
     if (!result.startsWith('PASS')) throw new Error(result || 'La prueba de navegador no terminó.');
+    if (process.argv[5] === 'panel-navigation') {
+        const evaluate = async expression => (await command('Runtime.evaluate', {expression, returnByValue: true, awaitPromise: true}, sessionId)).result.value;
+        const key = async (key, code, number, modifiers = 0) => { for (const type of ['keyDown', 'keyUp']) await command('Input.dispatchKeyEvent', {type, key, code, windowsVirtualKeyCode: number, modifiers}, sessionId); };
+        if (Number(viewport?.[1]) < 1024) {
+            await evaluate(`document.querySelector('#app-sidebar a[aria-label="Cerrar sesión"]').focus()`);
+            await key('Tab', 'Tab', 9);
+            if (!await evaluate(`document.activeElement.id === 'sidebar-close'`)) throw Error('Mobile Tab did not wrap focus');
+            await key('Tab', 'Tab', 9, 8);
+            if (!await evaluate(`document.activeElement.getAttribute('aria-label') === 'Cerrar sesión'`)) throw Error('Mobile Shift Tab did not wrap');
+            await key('Escape', 'Escape', 27);
+            await evaluate(`new Promise(r=>setTimeout(r,200))`);
+            if (!await evaluate(`document.activeElement.id === 'sidebar-open' && document.getElementById('app-sidebar').inert`)) throw Error('Native Escape failed to close/restore focus');
+            await evaluate(`document.getElementById('sidebar-open').click(); new Promise(r=>setTimeout(r,250))`);
+        } else {
+            await evaluate(`document.querySelector('[data-nav-toggle="general"]').focus()`);
+            await key('ArrowRight', 'ArrowRight', 39);
+            await evaluate(`new Promise(r=>setTimeout(r,100))`);
+            if (!await evaluate(`document.querySelector('[data-nav-toggle="general"]').getAttribute('aria-expanded') === 'true'`)) throw Error('ArrowRight failed to expand');
+            await key('ArrowDown', 'ArrowDown', 40);
+            if (!await evaluate(`document.activeElement.tagName === 'A'`)) throw Error('ArrowDown failed to navigate');
+            await command('Page.reload', {}, sessionId);
+            await new Promise(r=>setTimeout(r,1200));
+            if (!await evaluate(`Alpine.$data(document.body).mode === 'compact' && Alpine.$data(document.body).groups.administration`)) throw Error('Reload lost mode or active group');
+            await command('Emulation.setDeviceMetricsOverride', {width:390,height:844,deviceScaleFactor:1,mobile:false}, sessionId);
+            await evaluate(`new Promise(r=>setTimeout(r,200))`);
+            if (!await evaluate(`document.getElementById('app-sidebar').inert && document.documentElement.scrollWidth<=innerWidth+1`)) throw Error('Resizing to mobile failed');
+            await command('Emulation.setDeviceMetricsOverride', {width:Number(viewport[1]),height:Number(viewport[2]),deviceScaleFactor:1,mobile:false}, sessionId);
+            await evaluate(`new Promise(r=>setTimeout(r,200))`);
+            await evaluate(`Alpine.$data(document.body).mode='expanded'; new Promise(r=>setTimeout(r,250))`);
+        }
+        result += '; native keyboard, resize and persistence PASS';
+    }
     if (process.argv[5] === 'keyboard') {
         const evaluate = async expression => (await command('Runtime.evaluate', {expression, returnByValue: true, awaitPromise: true}, sessionId)).result.value;
         await evaluate(`document.querySelector('[x-ref=searchInput]').focus()`);
