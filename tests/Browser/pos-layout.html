@@ -35,6 +35,7 @@ model.visibleProducts=Array.from({length:24},(_,i)=>({...product,id:901+i,name:[
 const fixtureProducts=model.visibleProducts;model.form.items=[];model.add(model.visibleProducts[0],2);model.add(model.visibleProducts[1],1);model.status='';model.mobilePane='catalog';display();
 await Alpine.nextTick();await new Promise(r=>setTimeout(r,200));
 
+model.form.client_type_id=null;await Alpine.nextTick();assert(root.querySelector('.context-required').textContent==='Selecciona el tipo de cliente para continuar.','Selected point is never requested again when only type is missing');model.form.client_type_id=17;await Alpine.nextTick();assert(root.querySelector('.context-required').hidden,'Complete context has no selection warning');
 assert(root.querySelector('.operation-context select').value==='10','Point selection remains represented');assert(root.querySelector('.operation-context label:nth-child(2) select').value==='17','Type selection remains represented after options load');
 const cart=JSON.stringify(model.form.items),type=model.form.client_type_id,point=model.form.warehouse_location_id;
 for(const density of ['compact','normal','accessible','list']) {model.setDensity(density);await Alpine.nextTick();await new Promise(r=>setTimeout(r,60));assert(JSON.stringify(model.form.items)===cart,'Density preserves cart '+density);assert(JSON.parse(localStorage.getItem('pos.accessibility.5')).density===density,'Density persists '+density);if(density==='list')assert(model.columns===1,'List has one column');}
