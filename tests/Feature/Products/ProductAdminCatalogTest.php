@@ -206,4 +206,72 @@ class ProductAdminCatalogTest extends TestCase
         $this->assertNull($barcode->svg('<script>'));
         $this->assertNull($barcode->svg(''));
     }
+
+    public function test_bulk_family_removal_only_removes_explicit_links_and_preserves_other_families(): void
+    {
+        $id = $this->product();
+        $catalog = app(\App\Services\Products\ProductSearchCatalog::class);
+        $first = $catalog->family($this->admin, ['name' => 'Primera', 'aliases' => [], 'active' => true]);
+        $other = $catalog->family($this->admin, ['name' => 'Otra', 'aliases' => [], 'active' => true]);
+        foreach ([$first, $other] as $family) {
+            $catalog->assign($this->admin, ['product_ids' => [$id], 'family_id' => $family['id']]);
+        }
+        $payload = $this->bulk('family_remove', [$id], ['family_ids' => [$first['id']]]);
+        $this->postJson($this->base.'/bulk', $payload)->assertOk()->assertJsonPath('data.updated', 1);
+        $this->postJson($this->base.'/bulk', $payload)->assertOk();
+        $this->assertDatabaseMissing('product_family_product', ['product_id' => $id, 'family_id' => $first['id']]);
+        $this->assertDatabaseHas('product_family_product', ['product_id' => $id, 'family_id' => $other['id']]);
+        $this->assertDatabaseHas('product_families', ['id' => $first['id']]);
+    }
+
+    public function test_summary_uses_the_same_canonical_scope_as_table_and_state_filters(): void
+    {
+        $first = $this->product('Activo uno');
+        $this->product('Activo dos');
+        $this->product('Inactivo', ['active' => false]);
+        $reference = $this->product('Referencia física');
+        DB::table('products')->where('id', $reference)->update(['catalog_parent_id' => $first]);
+        $this->getJson($this->base.'/options')->assertOk()->assertJsonPath('data.summary.total', 3)->assertJsonPath('data.summary.active', 2)->assertJsonPath('data.summary.inactive', 1);
+        $this->getJson($this->base)->assertOk()->assertJsonPath('total', 3);
+        $this->getJson($this->base.'?active=1')->assertOk()->assertJsonPath('total', 2);
+        $this->getJson($this->base.'?active=0')->assertOk()->assertJsonPath('total', 1);
+        $this->getJson($this->base.'?active=0&q=Inactivo')->assertOk()->assertJsonPath('total', 1);
+        $this->getJson($this->base.'/options')->assertOk()->assertJsonPath('data.summary.total', 3);
+    }
+
+    public function test_bulk_sales_group_updates_only_selection_and_preserves_families_category_and_values(): void
+    {
+        $category = DB::table('categories')->insertGetId(['name' => 'Legada', 'code' => 'LEG']);
+        $ids = [$this->product('Uno', ['category_id' => $category]), $this->product('Dos')];
+        $other = $this->product('Fuera de selección');
+        $catalog = app(\App\Services\Products\ProductSearchCatalog::class);
+        $family = $catalog->family($this->admin, ['name' => 'Familia vigente', 'aliases' => [], 'active' => true]);
+        $catalog->assign($this->admin, ['product_ids' => $ids, 'family_id' => $family['id']]);
+        $before = DB::table('products')->whereIn('id', $ids)->get(['id', 'name', 'sku', 'category_id', 'sale_price'])->toJson();
+        $payload = $this->bulk('sales_group', $ids, ['sales_group' => 'event']);
+        $this->postJson($this->base.'/bulk', $payload)->assertOk()->assertJsonPath('data.updated', 2);
+        $this->postJson($this->base.'/bulk', $payload)->assertOk();
+        foreach ($ids as $id) {
+            $this->assertDatabaseHas('products', ['id' => $id, 'sales_group' => 'event']);
+            $this->assertDatabaseHas('product_family_product', ['product_id' => $id, 'family_id' => $family['id']]);
+        }
+        $this->assertDatabaseHas('products', ['id' => $other, 'sales_group' => 'unclassified']);
+        $this->assertSame($before, DB::table('products')->whereIn('id', $ids)->get(['id', 'name', 'sku', 'category_id', 'sale_price'])->toJson());
+        $this->getJson($this->base.'?sales_group=event')->assertOk()->assertJsonPath('total', 2)->assertJsonPath('data.0.sales_group', 'event');
+        $this->assertDatabaseHas('inventory_audits', ['action' => 'product_updated']);
+    }
+
+    public function test_bulk_sales_group_rejects_invalid_stale_or_unauthorized_changes(): void
+    {
+        $id = $this->product();
+        $this->postJson($this->base.'/bulk', $this->bulk('sales_group', [$id], ['sales_group' => 'inventado']))->assertUnprocessable();
+        $this->postJson($this->base.'/bulk', $this->bulk('sales_group', [$id]))->assertUnprocessable();
+        $payload = $this->bulk('sales_group', [$id], ['sales_group' => 'event']);
+        DB::table('products')->where('id', $id)->update(['sales_group' => 'toy']);
+        $this->postJson($this->base.'/bulk', $payload)->assertConflict();
+        $this->assertDatabaseHas('products', ['id' => $id, 'sales_group' => 'toy']);
+        $payload = $this->bulk('sales_group', [$id], ['sales_group' => 'unclassified']);
+        DB::table('user_permission_denials')->insert(['user_id' => $this->admin->id, 'permission' => 'products.manage']);
+        $this->postJson($this->base.'/bulk', $payload)->assertForbidden();
+    }
 }

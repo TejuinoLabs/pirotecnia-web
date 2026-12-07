@@ -18,7 +18,9 @@ class ProductAdminCatalog
     {
         app(InventoryAccess::class)->authorize($actor, 'products.view');
 
-        return ['categories' => DB::table('categories')->orderBy('name')->get(['id', 'name']), 'families' => DB::table('product_families')->orderBy('name')->get(['id', 'name', 'active'])];
+        $summary = Product::whereNull('catalog_parent_id')->selectRaw('COUNT(*) as total, COALESCE(SUM(CASE WHEN active = 1 THEN 1 ELSE 0 END), 0) as active_count')->first();
+
+        return ['summary' => ['total' => (int) $summary->total, 'active' => (int) $summary->active_count, 'inactive' => (int) $summary->total - (int) $summary->active_count], 'categories' => DB::table('categories')->orderBy('name')->get(['id', 'name']), 'families' => DB::table('product_families')->orderBy('name')->get(['id', 'name', 'active'])];
     }
 
     private function priceState()
@@ -33,7 +35,7 @@ class ProductAdminCatalog
     public function page(User $actor, array $input)
     {
         app(InventoryAccess::class)->authorize($actor, 'products.view');
-        $f = Validator::make($input, ['q' => ['nullable', 'string', 'max:255'], 'category_id' => ['nullable', 'integer', 'exists:categories,id'], 'family_id' => ['nullable', 'integer', 'exists:product_families,id'], 'active' => ['nullable', 'in:0,1'], 'price_state' => ['nullable', 'in:complete,partial,unconfigured'], 'sort' => ['nullable', 'in:name,sku,category,active,presentations,prices'], 'direction' => ['nullable', 'in:asc,desc'], 'per_page' => ['nullable', 'integer', 'in:15,30,50'], 'page' => ['nullable', 'integer', 'min:1']])->validate();
+        $f = Validator::make($input, ['record_miss' => ['sometimes', 'boolean'], 'q' => ['nullable', 'string', 'max:255'], 'category_id' => ['nullable', 'integer', 'exists:categories,id'], 'sales_group' => ['nullable', 'in:toy,event,unclassified'], 'family_id' => ['nullable', 'integer', 'exists:product_families,id'], 'active' => ['nullable', 'in:0,1'], 'price_state' => ['nullable', 'in:complete,partial,unconfigured'], 'sort' => ['nullable', 'in:name,sku,category,sales_group,active,presentations,prices'], 'direction' => ['nullable', 'in:asc,desc'], 'per_page' => ['nullable', 'integer', 'in:15,30,50'], 'page' => ['nullable', 'integer', 'min:1']])->validate();
         $canPrices = app(InventoryAccess::class)->allows($actor, 'prices.view');
         abort_if(! $canPrices && (! empty($f['price_state']) || ($f['sort'] ?? '') === 'prices'), 403);
         $q = Product::query()->whereNull('catalog_parent_id')
@@ -49,6 +51,9 @@ class ProductAdminCatalog
         if (! empty($f['category_id'])) {
             $q->where('products.category_id', $f['category_id']);
         }
+        if (isset($f['sales_group'])) {
+            $q->where('products.sales_group', $f['sales_group']);
+        }
         if (! empty($f['family_id'])) {
             $q->whereExists(fn ($s) => $s->selectRaw('1')->from('product_family_product as fp')->whereColumn('fp.product_id', 'products.id')->where('fp.family_id', $f['family_id']));
         }
@@ -56,8 +61,8 @@ class ProductAdminCatalog
             $s = $this->priceState();
             $q->whereRaw('('.$s->toSql().') = ?', [...$s->getBindings(), $f['price_state']]);
         }
-        $q = app(ProductSearch::class)->apply($q, $f['q'] ?? '', true);
-        $sort = ['name' => 'admin_name', 'sku' => 'products.sku', 'category' => 'c.name', 'active' => 'products.active', 'presentations' => 'presentation_count', 'prices' => 'price_state'][$f['sort'] ?? 'name'];
+        $q = app(ProductSearch::class)->apply($q, $f['q'] ?? '', true, ! empty($f['record_miss']));
+        $sort = ['name' => 'admin_name', 'sku' => 'products.sku', 'category' => 'c.name', 'sales_group' => 'products.sales_group', 'active' => 'products.active', 'presentations' => 'presentation_count', 'prices' => 'price_state'][$f['sort'] ?? 'name'];
         $page = $q->reorder()->orderBy($sort, $f['direction'] ?? 'asc')->orderBy('products.id')->paginate((int) ($f['per_page'] ?? 30))->withQueryString();
         $roots = $page->getCollection();
         $ids = $roots->pluck('id');
@@ -77,7 +82,7 @@ class ProductAdminCatalog
         return $page->through(function ($p) use ($families, $presentations, $members, $canStock, $context, $photos, $priceCounts) {
             $fs = $families[$p->id] ?? collect();
 
-            return ['id' => $p->id, 'name' => $p->admin_name, 'sku' => $p->sku, 'image_url' => $photos[$p->image_url] ?? null, 'category_id' => $p->category_id, 'category_name' => $p->category_name, 'families' => $fs->values(), 'presentations' => ($presentations[$p->id] ?? collect())->values(), 'presentation_count' => (int) $p->presentation_count, 'price_state' => $p->price_state ?? 'restricted', 'zero_prices' => (int) ($priceCounts[$p->id]->zeros ?? 0), 'price_applicable' => (bool) $p->is_sellable || isset($priceCounts[$p->id]), 'active' => (bool) $p->active, 'version' => $this->version($p, $fs),
+            return ['id' => $p->id, 'name' => $p->admin_name, 'sku' => $p->sku, 'image_url' => $photos[$p->image_url] ?? null, 'sales_group' => $p->sales_group, 'category_id' => $p->category_id, 'category_name' => $p->category_name, 'families' => $fs->values(), 'presentations' => ($presentations[$p->id] ?? collect())->values(), 'presentation_count' => (int) $p->presentation_count, 'price_state' => $p->price_state ?? 'restricted', 'zero_prices' => (int) ($priceCounts[$p->id]->zeros ?? 0), 'price_applicable' => (bool) $p->is_sellable || isset($priceCounts[$p->id]), 'active' => (bool) $p->active, 'version' => $this->version($p, $fs),
                 'inventory' => $canStock ? ($members[$p->id] ?? collect())->map(function ($s) use ($context) {
                     $stock = app(InventoryAvailabilityService::class)->stock($s, demandProjection: [], context: $context);
 
@@ -93,7 +98,7 @@ class ProductAdminCatalog
 
     private function version(Product $p, $families): string
     {
-        return hash('sha256', json_encode([$p->getRawOriginal('updated_at'), (int) $p->category_id, (bool) $p->active, $families->pluck('id')->map(fn ($id) => (int) $id)->all()]));
+        return hash('sha256', json_encode([$p->getRawOriginal('updated_at'), (int) $p->category_id, (string) $p->sales_group, (bool) $p->active, $families->pluck('id')->map(fn ($id) => (int) $id)->all()]));
     }
 
     public function selection(User $actor, array $input): array
@@ -109,7 +114,7 @@ class ProductAdminCatalog
     public function bulk(User $actor, array $input): array
     {
         app(InventoryAccess::class)->authorize($actor, 'products.manage');
-        $v = Validator::make($input, ['request_id' => ['required', 'uuid'], 'action' => ['required', 'in:family,category,activate,deactivate'], 'product_ids' => ['required', 'array', 'min:1', 'max:200'], 'product_ids.*' => ['integer', 'distinct', 'exists:products,id'], 'versions' => ['required', 'array'], 'versions.*' => ['required', 'string', 'size:64'], 'family_ids' => ['required_if:action,family', 'array', 'min:1', 'max:100'], 'family_ids.*' => ['integer', 'distinct', 'exists:product_families,id'], 'category_id' => ['present_if:action,category', 'nullable', 'integer', 'exists:categories,id']])->validate();
+        $v = Validator::make($input, ['request_id' => ['required', 'uuid'], 'action' => ['required', 'in:family,family_remove,category,sales_group,activate,deactivate'], 'product_ids' => ['required', 'array', 'min:1', 'max:200'], 'product_ids.*' => ['integer', 'distinct', 'exists:products,id'], 'versions' => ['required', 'array'], 'versions.*' => ['required', 'string', 'size:64'], 'family_ids' => ['required_if:action,family,family_remove', 'array', 'min:1', 'max:100'], 'family_ids.*' => ['integer', 'distinct', 'exists:product_families,id'], 'sales_group' => ['required_if:action,sales_group', 'in:toy,event,unclassified'], 'category_id' => ['present_if:action,category', 'nullable', 'integer', 'exists:categories,id']])->validate();
 
         return app(IdempotencyService::class)->run($actor->id, $v['request_id'], 'catalog:admin:bulk', $v, function () use ($actor, $v) {
             [$products,$ids] = $this->selection($actor, $v);
@@ -118,16 +123,20 @@ class ProductAdminCatalog
             foreach ($products as $p) {
                 abort_unless(isset($v['versions'][$p->id]) && hash_equals($this->version($p, $families[$p->id] ?? collect()), (string) $v['versions'][$p->id]), 409, 'La selección cambió. Actualiza la tabla y vuelve a seleccionarla.');
             }
-            if ($v['action'] === 'family') {
+            if (in_array($v['action'], ['family', 'family_remove'], true)) {
                 foreach ($v['family_ids'] as $family) {
-                    app(ProductSearchCatalog::class)->assign($actor, ['product_ids' => $ids, 'family_id' => $family]);
+                    app(ProductSearchCatalog::class)->assign($actor, ['product_ids' => $ids, 'family_id' => $family, 'remove' => $v['action'] === 'family_remove']);
                 }
             } else {
                 foreach ($products as $p) {
                     if ($v['action'] === 'activate') {
                         app(ProductAuthoringService::class)->validateSection($actor, 'general', ['name' => $p->name, 'product_role_id' => $p->product_role_id, 'unit' => $p->unit], $p->id);
                     }
-                    app(ProductCatalogService::class)->save($v['action'] === 'category' ? ['category_id' => $v['category_id']] : ['active' => $v['action'] === 'activate'], $actor->id, $p->id);
+                    app(ProductCatalogService::class)->save(match ($v['action']) {
+                        'category' => ['category_id' => $v['category_id']],
+                        'sales_group' => ['sales_group' => $v['sales_group']],
+                        default => ['active' => $v['action'] === 'activate'],
+                    }, $actor->id, $p->id);
                 }
             }
 
