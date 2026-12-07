@@ -166,6 +166,20 @@ class ProductAuthoringTest extends TestCase
         $this->getJson('/api/products/price-matrix?product_id='.$id.'&include_inactive=1')->assertOk()->assertJsonCount(1, 'data.rows.data');
     }
 
+    public function test_uploaded_photograph_is_associated_when_saving_an_existing_product_and_survives_reload(): void
+    {
+        \Illuminate\Support\Facades\Storage::fake('local');
+        $row = $this->published();
+        $png = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j33sAAAAASUVORK5CYII=');
+        $media = $this->post($this->base.'/media', ['file' => \Illuminate\Http\UploadedFile::fake()->createWithContent('photo.png', $png)], ['Accept' => 'application/json'])->assertCreated()->assertJsonStructure(['id', 'url'])->json();
+        $id = $row['product_id'];
+        $general = [...$row['sections']['general'], 'image_url' => $media['url']];
+        $this->putJson($this->base.'/'.$id.'/general', ['request_id' => (string) Str::uuid(), 'expected_version' => $row['versions']['general'], 'data' => $general])->assertOk()->assertJsonPath('data.sections.general.image_url', $media['url']);
+        $this->assertDatabaseHas('products', ['id' => $id, 'image_url' => $media['url']]);
+        $this->getJson($this->base.'/'.$id)->assertOk()->assertJsonPath('data.preview_url', $media['url']);
+        $this->assertDatabaseCount('admin_media', 1);
+    }
+
     public function test_draft_photograph_survives_orphan_cleanup_and_is_refreshed_on_resume(): void
     {
         \Illuminate\Support\Facades\Storage::fake('local');
