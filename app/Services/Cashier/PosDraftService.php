@@ -124,6 +124,7 @@ class PosDraftService
             $id = InventoryData::insert('pos_drafts', [
                 'uuid' => $data['uuid'], 'owner_id' => $actor->id,
                 'location_id' => $data['location_id'] ?? null, 'label' => $data['label'] ?? null,
+                'client_type_id' => app(PosPriceService::class)->defaultClientTypeId(),
                 'client_name' => $data['client_name'] ?? '', 'status' => 'open', 'last_activity_at' => now(),
             ]);
             app(AuditService::class)->record($actor->id, 'pos_draft_opened', 'pos_draft', $id, ['uuid' => $data['uuid']]);

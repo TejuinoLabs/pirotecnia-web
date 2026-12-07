@@ -15,3 +15,11 @@ test('server restoration keeps pending manual prices and stable presentation ide
  const m=model(async()=>{});await m.applyDraft({uuid:m.draftUuid,revision:2,status:'open',location_id:1,client_name:'Cliente',client_address:'Prueba',client_phone:'',client_permit:'',items:[{product_id:3,price_tier:'unit',quantity:'2.000',unit_price:'8.00',reference_price:'10.00',price_state:'manual',line_uuid:'line',captured_name:'Original',product:{id:3,name:'Canónico',price_options:[{key:'unit',units:1,unit_price:'10.00'}]}}]});
  assert.equal(m.form.items[0].entered_price,'8.00');assert.equal(m.form.items[0].expected_unit_price,'10.00');assert.equal(m.draftSnapshot().items[0].captured_name,'Original');assert.equal(m.draftUnsaved,false);
 });
+test('a new sale restores the server public default instead of the previous negotiated type',async()=>{
+ const m=model(async()=>{});m.context={default_client_type_id:73};m.form.items=[];m.form.client_type_id=17;m.syncCurrentSeason=()=>{};let snapshot;
+ m.flushDraft=async()=>{snapshot=m.draftSnapshot();};await m.resetDraft();assert.equal(m.form.client_type_id,73);assert.equal(snapshot.client_type_id,73);assert.equal(m.form.customer_id,null);
+});
+test('recovering an existing draft keeps its chosen type even when the public default differs',async()=>{
+ const m=model(async()=>{});m.context={default_client_type_id:73};m.syncCurrentSeason=()=>{};
+ await m.applyDraft({uuid:m.draftUuid,revision:2,status:'open',client_type_id:17,location_id:1,client_name:'',items:[]});assert.equal(m.form.client_type_id,17);
+});

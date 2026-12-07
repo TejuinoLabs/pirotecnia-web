@@ -59,6 +59,6 @@ export function posDraft() {
    if(this.draftSaving)return;if(this.draftReady&&this.form.items.length&&!window.confirm('¿Recuperar la versión guardada? Los cambios locales sin guardar se reemplazarán.'))return;
    await this.run(async()=>{const d=(await this.api('/drafts/current')).data.draft;if(d)await this.applyDraft(d);this.draftReady=true;});
   },
-  async resetDraft(){this.commercialAccountId=null;this.customerEditId=null;this.form.sale_mode='cash';this.form.mode_amounts={};this.form.discounts={};this.totalDiscountType='';this.totalDiscountValue='';this.form.customer_id=null;this.form.season_id=null;this.form.client_type_id=null;this.draftClosed=false;this.draftCreated=false;this.draftRevision=0;this.draftUuid=crypto.randomUUID();this.draftRequest=null;this.draftIds=new Map();this.draftSavedJson='';this.syncCurrentSeason();await this.flushDraft();},
+  async resetDraft(){this.commercialAccountId=null;this.customerEditId=null;this.form.sale_mode='cash';this.form.mode_amounts={};this.form.discounts={};this.totalDiscountType='';this.totalDiscountValue='';this.form.customer_id=null;this.form.season_id=null;this.form.client_type_id=this.context?.default_client_type_id??null;this.draftClosed=false;this.draftCreated=false;this.draftRevision=0;this.draftUuid=crypto.randomUUID();this.draftRequest=null;this.draftIds=new Map();this.draftSavedJson='';this.syncCurrentSeason();await this.flushDraft();},
  };
 }

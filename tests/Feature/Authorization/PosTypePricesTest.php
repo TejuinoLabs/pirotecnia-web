@@ -61,6 +61,31 @@ class PosTypePricesTest extends TestCase
         return ['client_type_id' => $type, 'request_id' => (string) Str::uuid(), 'location_id' => $this->location, 'product_id' => $this->priced->id, 'price_tier' => 'unit', 'expected_price' => '0.00', 'unit_price' => $price];
     }
 
+    public function test_new_pos_context_and_draft_default_to_the_existing_public_type_without_changing_recovered_types(): void
+    {
+        $this->setupTypes();
+        DB::table('client_types')->insert(['id' => 73, 'name' => 'Público', 'description' => 'Tipo público existente']);
+        $this->postJson('/api/cashier/prices', $this->saveTyped(73, '12.50'))->assertOk();
+        $context = $this->getJson('/api/cashier/context?location_id='.$this->location)->assertOk()->assertJsonPath('data.default_client_type_id', 73)->assertJsonPath('data.selected_client_type_id', 73)->json('data');
+        $this->assertSame('12.50', collect($context['products']['data'])->firstWhere('id', $this->priced->id)['price_options'][0]['unit_price']);
+        $this->getJson('/api/cashier/context?client_type_id=17')->assertOk()->assertJsonPath('data.selected_client_type_id', 17);
+        $uuid = (string) Str::uuid();
+        $this->postJson('/api/cashier/drafts', ['uuid' => $uuid])->assertCreated()->assertJsonPath('data.client_type_id', 73);
+        DB::table('pos_drafts')->where('uuid', $uuid)->update(['client_type_id' => 17]);
+        $this->getJson('/api/cashier/drafts/'.$uuid)->assertOk()->assertJsonPath('data.client_type_id', 17);
+        $this->assertDatabaseCount('client_types', 3);
+    }
+
+    public function test_public_default_does_not_guess_when_missing_or_ambiguous(): void
+    {
+        $this->setupTypes();
+        $this->assertNull(app(\App\Services\Cashier\PosPriceService::class)->defaultClientTypeId());
+        DB::table('client_types')->insert(['id' => 73, 'name' => 'Público en general', 'description' => 'Existente']);
+        $this->assertSame(73, app(\App\Services\Cashier\PosPriceService::class)->defaultClientTypeId());
+        DB::table('client_types')->insert(['id' => 74, 'name' => 'Publico', 'description' => 'Otro']);
+        $this->assertNull(app(\App\Services\Cashier\PosPriceService::class)->defaultClientTypeId());
+    }
+
     public function test_missing_matrix_price_never_falls_back_and_permanent_fill_is_unique_global_and_idempotent(): void
     {
         $this->setupTypes();

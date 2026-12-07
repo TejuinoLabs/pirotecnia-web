@@ -27,9 +27,19 @@ class PosPriceService
         return $offer;
     }
 
+    /** Resolve the existing public type; never invent a type or assume its ID. */
+    public function defaultClientTypeId(?\Illuminate\Support\Collection $types = null): ?int
+    {
+        $matches = ($types ?? DB::table('client_types')->get(['id', 'name']))->filter(fn ($type) => in_array(\Illuminate\Support\Str::lower(\Illuminate\Support\Str::ascii(\Illuminate\Support\Str::squish($type->name))), ['publico', 'publico general', 'publico en general'], true));
+
+        return $matches->count() === 1 ? (int) $matches->first()->id : null;
+    }
+
     public function context(array $context, ?int $type): array
     {
         $context['client_types'] = DB::table('client_types')->orderBy('name')->get(['id', 'name']);
+        $context['default_client_type_id'] = $this->defaultClientTypeId($context['client_types']);
+        $type ??= $context['default_client_type_id'];
         $context['selected_client_type_id'] = $type;
         if ($type === null) {
             return $context;
