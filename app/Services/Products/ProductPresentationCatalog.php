@@ -93,6 +93,34 @@ class ProductPresentationCatalog
         });
     }
 
+    /** Read-only preflight; never infers equivalences, prices or balances. */
+    public function auditReport(): array
+    {
+        $products = DB::table('products')->whereNull('catalog_parent_id')->orderBy('id')->get(['id', 'name', 'sku', 'unit']);
+        $presentations = DB::table('product_presentations')->orderBy('id')->get()->groupBy('product_id');
+        $summary = ['products' => $products->count(), 'without_presentations' => 0, 'single' => 0, 'multiple' => 0, 'duplicate_names' => 0, 'unknown_equivalences' => 0, 'legacy_base_prices' => 0, 'missing_stock_reference' => 0];
+        $stockIds = DB::table('products')->pluck('id')->flip();
+        $references = DB::table('product_csv_variants')->pluck('reference', 'product_id');
+        $affected = [];
+        foreach ($products as $product) {
+            $rows = $presentations->get($product->id, collect());
+            $summary[$rows->isEmpty() ? 'without_presentations' : ($rows->count() === 1 ? 'single' : 'multiple')]++;
+            $duplicates = $rows->groupBy(fn ($r) => mb_strtolower(preg_replace('/\s+/u', ' ', trim($r->name))))->filter(fn ($r) => $r->count() > 1)->map(fn ($r) => $r->pluck('id')->all())->values()->all();
+            $unknown = $rows->where('equivalence_verified', false)->pluck('id')->all();
+            $legacy = $rows->whereNotNull('price')->pluck('id')->all();
+            $missing = $rows->filter(fn ($r) => ! $r->inventory_product_id || ! isset($stockIds[$r->inventory_product_id]))->pluck('id')->all();
+            $summary['duplicate_names'] += count($duplicates);
+            $summary['unknown_equivalences'] += count($unknown);
+            $summary['legacy_base_prices'] += count($legacy);
+            $summary['missing_stock_reference'] += count($missing);
+            if ($rows->isEmpty() || $duplicates || $unknown || $legacy || $missing) {
+                $affected[] = ['product_id' => $product->id, 'name' => $product->name, 'sku' => $product->sku, 'base_unit' => $product->unit, 'original_reference' => $product->sku ?: ($references[$product->id] ?? null), 'presentation_ids' => $rows->pluck('id')->all(), 'duplicate_names' => $duplicates, 'unknown_equivalences' => $unknown, 'legacy_base_prices' => $legacy, 'missing_stock_reference' => $missing, 'proposal' => $rows->isEmpty() ? 'Revisar identificación y unidad; preparar explícitamente Unidad (c/u) sobre la referencia original.' : 'Revisar sin fusionar, eliminar ni cambiar referencias históricas.'];
+            }
+        }
+
+        return ['read_only' => true, 'generated_at' => now()->toIso8601String(), 'summary' => $summary, 'affected' => $affected, 'historical_references' => ['sales' => DB::table('operational_sale_items')->whereNotNull('presentation_id')->count(), 'purchases' => DB::table('purchase_items')->count(), 'legacy_product_purchase_links' => DB::table('productables')->where('productable_type', 'like', '%Purchase')->count(), 'prices' => DB::table('price_list_items')->count()]];
+    }
+
     public function offer(Product $stock, ?int $presentation, string $tier = 'unit'): array
     {
         $offer = app(ProductPresentationService::class)->offer($stock, $tier);

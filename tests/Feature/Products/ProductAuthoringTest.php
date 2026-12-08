@@ -166,6 +166,21 @@ class ProductAuthoringTest extends TestCase
         $this->getJson('/api/products/price-matrix?product_id='.$id.'&include_inactive=1')->assertOk()->assertJsonCount(1, 'data.rows.data');
     }
 
+    public function test_preflight_reports_missing_and_duplicate_presentations_without_writing(): void
+    {
+        $result = $this->published();
+        $id = $result['product_id'];
+        app(\App\Services\Products\ProductPresentationCatalog::class)->save($this->admin, $id, ['name' => 'Pieza', 'sku' => 'DUP-NAME', 'unit' => 'pz', 'is_active' => true]);
+        app(ProductCatalogService::class)->save(['name' => 'Sin presentación', 'product_role_id' => 7, 'unit' => 'caja'], $this->admin->id);
+        $before = DB::table('product_presentations')->orderBy('id')->get()->toJson();
+        $audit = app(\App\Services\Products\ProductPresentationCatalog::class)->auditReport();
+        $this->assertTrue($audit['read_only']);
+        $this->assertEquals(1, $audit['summary']['without_presentations']);
+        $this->assertEquals(1, $audit['summary']['duplicate_names']);
+        $this->assertSame($before, DB::table('product_presentations')->orderBy('id')->get()->toJson());
+        $this->artisan('catalog:audit-presentations')->assertSuccessful();
+    }
+
     public function test_uploaded_photograph_is_associated_when_saving_an_existing_product_and_survives_reload(): void
     {
         \Illuminate\Support\Facades\Storage::fake('local');

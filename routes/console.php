@@ -224,3 +224,7 @@ Artisan::command('commercial:start-seasons', function () {
     });
     $this->info('Cuentas con temporada anual: '.$started);
 })->purpose('Iniciar automáticamente la temporada actual de cada cuenta habilitada')->dailyAt('00:00')->timezone(config('mobile.event_timezone'))->withoutOverlapping();
+
+Artisan::command('catalog:audit-presentations', function () {
+    $this->line(json_encode(app(\App\Services\Products\ProductPresentationCatalog::class)->auditReport(), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
+})->purpose('Reporte de presentaciones heredadas, duplicados y equivalencias; solo lectura');
