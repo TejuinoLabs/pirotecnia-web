@@ -166,6 +166,92 @@ class ProductAuthoringTest extends TestCase
         $this->getJson('/api/products/price-matrix?product_id='.$id.'&include_inactive=1')->assertOk()->assertJsonCount(1, 'data.rows.data');
     }
 
+    public function test_single_creation_keeps_pending_prices_and_verifies_only_explicit_base_confirmation(): void
+    {
+        $payload = $this->payload();
+        $payload['presentations'][0] = [...$payload['presentations'][0], 'name' => 'Unidad (c/u)', 'use_base_reference' => true, 'base_unit_confirmed' => true, 'prices' => []];
+        $draft = $this->draft($payload);
+        $this->postJson($this->base.'/drafts/'.$draft['uuid'].'/publish', ['request_id' => (string) Str::uuid(), 'revision' => $draft['revision']])->assertOk()->assertJsonCount(1, 'data.sections.presentations')->assertJsonPath('data.sections.presentations.0.equivalence_verified', 1)->assertJsonPath('data.sections.prices.0.price', null);
+        $this->assertDatabaseCount('products', 1);
+        $this->assertDatabaseCount('price_list_items', 0);
+        $this->assertDatabaseCount('inventory_balances', 0);
+    }
+
+    public function test_base_verification_rejects_changed_units_and_respects_permissions(): void
+    {
+        $product = app(ProductCatalogService::class)->save(['name' => 'Base', 'sku' => 'BASE', 'unit' => 'caja', 'product_role_id' => 7], $this->admin->id);
+        $id = $product['id'];
+        $snapshot = $this->getJson($this->base.'/'.$id)->json('data');
+        $row = ['name' => 'Unidad (c/u)', 'sku' => 'BASE', 'unit' => 'pz', 'is_active' => true, 'use_base_reference' => true, 'base_unit_confirmed' => true];
+        $input = ['request_id' => (string) Str::uuid(), 'expected_version' => $snapshot['versions']['presentations'], 'data' => ['rows' => [$row]]];
+        $this->putJson($this->base.'/'.$id.'/presentations', $input)->assertUnprocessable();
+        $this->assertDatabaseCount('product_presentations', 0);
+        $role = DB::table('roles')->insertGetId(['name' => 'reader', 'permissions_configured' => true]);
+        $reader = User::factory()->create(['role_id' => $role, 'phone' => '3125550123']);
+        $this->actingAs($reader, 'api')->putJson($this->base.'/'.$id.'/presentations', $input)->assertForbidden();
+        $this->assertDatabaseCount('product_presentations', 0);
+    }
+
+    public function test_single_presentation_regularizes_only_the_original_reference_without_prices_or_stock(): void
+    {
+        $product = app(ProductCatalogService::class)->save(['name' => 'Nombre histórico', 'sku' => 'HIST-ONE', 'unit' => 'pz', 'product_role_id' => 7, 'sale_price' => 12.34], $this->admin->id);
+        $id = $product['id'];
+        $before = $this->getJson($this->base.'/'.$id)->assertOk()->json('data');
+        $row = ['name' => 'Unidad (c/u)', 'sku' => 'HIST-ONE', 'unit' => 'pz', 'is_active' => true, 'use_base_reference' => true, 'base_unit_confirmed' => false];
+        $input = ['request_id' => (string) Str::uuid(), 'expected_version' => $before['versions']['presentations'], 'data' => ['rows' => [$row]]];
+        $result = $this->putJson($this->base.'/'.$id.'/presentations', $input)->assertOk()->assertJsonCount(1, 'data.sections.presentations')->json('data');
+        $presentation = $result['sections']['presentations'][0];
+        $this->assertEquals($id, $presentation['inventory_product_id']);
+        $this->assertFalse((bool) $presentation['equivalence_verified']);
+        $this->assertTrue($presentation['is_default']);
+        $this->assertDatabaseHas('products', ['id' => $id, 'name' => 'Nombre histórico', 'sku' => 'HIST-ONE', 'sale_price' => 12.34]);
+        $this->assertDatabaseCount('products', 1);
+        $this->assertDatabaseCount('price_list_items', 0);
+        $this->assertDatabaseCount('inventory_balances', 0);
+        $this->assertDatabaseCount('inventory_movements', 0);
+        $this->putJson($this->base.'/'.$id.'/presentations', $input)->assertOk()->assertJsonPath('data.sections.presentations.0.id', $presentation['id']);
+        $this->assertDatabaseCount('product_presentations', 1);
+        $verify = [...$presentation, 'base_unit_confirmed' => true];
+        $this->putJson($this->base.'/'.$id.'/presentations', ['request_id' => (string) Str::uuid(), 'expected_version' => $result['versions']['presentations'], 'data' => ['rows' => [$verify]]])->assertOk()->assertJsonPath('data.sections.presentations.0.equivalence_verified', 1);
+        $verified = $this->getJson($this->base.'/'.$id)->json('data');
+        $changedUnit = [...$verified['sections']['presentations'][0], 'unit' => 'caja'];
+        $this->putJson($this->base.'/'.$id.'/presentations', ['request_id' => (string) Str::uuid(), 'expected_version' => $verified['versions']['presentations'], 'data' => ['rows' => [$changedUnit]]])->assertUnprocessable();
+        $this->assertDatabaseHas('products', ['id' => $id, 'unit' => 'pz']);
+    }
+
+    public function test_single_to_multiple_preserves_default_identity_prices_and_old_purchase_links(): void
+    {
+        $result = $this->published();
+        $id = $result['product_id'];
+        $first = $result['sections']['presentations'][0];
+        $purchase = \App\Models\Purchase::create(['user_id' => $this->admin->id, 'date' => '2025-12-01', 'status' => 'confirmed']);
+        $purchase->products()->attach($id, ['quantity' => 3, 'price' => 9]);
+        $extra = ['name' => 'Caja', 'sku' => 'MORE-2', 'unit' => 'caja', 'is_active' => true];
+        $updated = $this->putJson($this->base.'/'.$id.'/presentations', ['request_id' => (string) Str::uuid(), 'expected_version' => $result['versions']['presentations'], 'data' => ['rows' => [$first, $extra]]])->assertOk()->assertJsonCount(2, 'data.sections.presentations')->json('data');
+        $this->assertEquals($first['id'], $updated['sections']['presentations'][0]['id']);
+        $this->assertCount(1, array_filter($updated['sections']['presentations'], fn ($r) => $r['is_default']));
+        $this->assertDatabaseHas('price_list_items', ['product_presentetion_id' => $first['id'], 'client_type_id' => 43, 'price' => 1234]);
+        $this->assertEquals($id, $purchase->fresh()->products->first()->id);
+        $this->assertEquals(3, $purchase->fresh()->products->first()->pivot->quantity);
+        $child = [...$updated['sections']['presentations'][1], 'base_unit_confirmed' => true];
+        $this->putJson($this->base.'/'.$id.'/presentations', ['request_id' => (string) Str::uuid(), 'expected_version' => $updated['versions']['presentations'], 'data' => ['rows' => [$child]]])->assertUnprocessable();
+        $this->assertDatabaseHas('product_presentations', ['id' => $child['id'], 'equivalence_verified' => false]);
+    }
+
+    public function test_missing_sku_uses_existing_csv_reference_without_overwriting_it(): void
+    {
+        $product = app(ProductCatalogService::class)->save(['name' => 'Legado CSV', 'product_role_id' => 7, 'unit' => 'pz'], $this->admin->id);
+        $id = $product['id'];
+        DB::table('product_csv_variants')->insert(['product_id' => $id, 'reference' => 'CSV-ORIGINAL', 'handle' => 'csv-original', 'base_name' => 'Legado CSV', 'sold_by_weight' => false, 'options' => '[]', 'position' => 0]);
+        $snapshot = $this->getJson($this->base.'/'.$id)->assertOk()->assertJsonPath('data.default_reference', 'CSV-ORIGINAL')->json('data');
+        $row = ['name' => 'Unidad (c/u)', 'sku' => 'INCORRECTO', 'unit' => 'pz', 'is_active' => true, 'use_base_reference' => true];
+        $this->putJson($this->base.'/'.$id.'/presentations', ['request_id' => (string) Str::uuid(), 'expected_version' => $snapshot['versions']['presentations'], 'data' => ['rows' => [$row]]])->assertUnprocessable();
+        $row['sku'] = 'CSV-ORIGINAL';
+        $this->putJson($this->base.'/'.$id.'/presentations', ['request_id' => (string) Str::uuid(), 'expected_version' => $snapshot['versions']['presentations'], 'data' => ['rows' => [$row]]])->assertOk()->assertJsonCount(1, 'data.sections.presentations');
+        $this->assertDatabaseHas('product_csv_variants', ['product_id' => $id, 'reference' => 'CSV-ORIGINAL', 'handle' => 'csv-original', 'options' => '[]']);
+        $this->assertDatabaseCount('products', 1);
+    }
+
     public function test_preflight_reports_missing_and_duplicate_presentations_without_writing(): void
     {
         $result = $this->published();

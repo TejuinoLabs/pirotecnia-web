@@ -42,15 +42,17 @@ class ProductPresentationCatalog
         app(InventoryAccess::class)->authorize($actor, 'products.manage');
         $p = Product::findOrFail($id);
         $root = $p->catalog_parent_id ?: $id;
+        $baseUnit = Product::findOrFail($root)->unit;
+        $default = DB::table('product_presentations')->where('product_id', $root)->orderByRaw('CASE WHEN inventory_product_id = ? THEN 0 ELSE 1 END', [$root])->orderBy('id')->value('id');
 
-        return ['product_id' => $root, 'name' => Product::findOrFail($root)->catalog_name ?: Product::findOrFail($root)->name, 'presentations' => DB::table('product_presentations as v')->leftJoin('products as s', 's.id', '=', 'v.inventory_product_id')->where('v.product_id', $root)->select('v.*', 's.unit', 's.tracks_inventory', 's.is_sellable', 's.requires_document_review', 's.inventory_pack_size', 's.open_unit_name', 's.image_url')->orderBy('v.id')->get()->map(fn ($row) => array_merge((array) $row, ['requires_document_review' => (bool) ($row->requires_document_review ?? true), 'is_active' => (bool) $row->is_active, 'tracks_inventory' => (bool) $row->tracks_inventory, 'is_sellable' => (bool) $row->is_sellable]))->all()];
+        return ['product_id' => $root, 'name' => Product::findOrFail($root)->catalog_name ?: Product::findOrFail($root)->name, 'presentations' => DB::table('product_presentations as v')->leftJoin('products as s', 's.id', '=', 'v.inventory_product_id')->where('v.product_id', $root)->select('v.*', 's.unit', 's.tracks_inventory', 's.is_sellable', 's.requires_document_review', 's.inventory_pack_size', 's.open_unit_name', 's.image_url')->orderBy('v.id')->get()->map(fn ($row) => array_merge((array) $row, ['base_unit' => $baseUnit, 'is_default' => (int) $row->id === (int) $default, 'requires_document_review' => (bool) ($row->requires_document_review ?? true), 'is_active' => (bool) $row->is_active, 'tracks_inventory' => (bool) $row->tracks_inventory, 'is_sellable' => (bool) $row->is_sellable]))->all()];
     }
 
     public function save(User $actor, int $root, array $input, ?int $id = null, bool $posCapture = false): array
     {
         abort_unless(app(InventoryAccess::class)->allows($actor, 'products.manage') || ($posCapture && $id === null && app(InventoryAccess::class)->allows($actor, 'sales.catalog.capture')), 403);
         InventoryData::assert(app(ProductCatalogGrouping::class)->ready(), 'Aplica la migración de consolidación.');
-        $data = Validator::make($input, ['name' => ['required', 'string', 'max:255'], 'sku' => ['required', 'string', 'max:255', Rule::unique('product_presentations', 'sku')->ignore($id)], 'barcode' => ['nullable', 'string', 'max:255'], 'qr_code' => ['sometimes', 'nullable', 'string', 'max:255'], 'price' => ['nullable', 'numeric', 'min:0', 'max:999999999.99', 'decimal:0,2'], 'cost' => ['nullable', 'numeric', 'min:0', 'decimal:0,2'], 'unit' => ['required', 'string', 'max:100'], 'is_active' => ['required', 'boolean'], 'is_sellable' => ['sometimes', 'boolean'], 'tracks_inventory' => ['sometimes', 'boolean'], 'requires_document_review' => ['sometimes', 'boolean'], 'inventory_pack_size' => ['sometimes', 'integer', 'min:1', 'max:1000000'], 'open_unit_name' => ['sometimes', 'string', 'max:100']])->validate();
+        $data = Validator::make($input, ['use_base_reference' => ['sometimes', 'boolean'], 'base_unit_confirmed' => ['sometimes', 'boolean'], 'name' => ['required', 'string', 'max:255'], 'sku' => ['required', 'string', 'max:255', Rule::unique('product_presentations', 'sku')->ignore($id)], 'barcode' => ['nullable', 'string', 'max:255'], 'qr_code' => ['sometimes', 'nullable', 'string', 'max:255'], 'price' => ['nullable', 'numeric', 'min:0', 'max:999999999.99', 'decimal:0,2'], 'cost' => ['nullable', 'numeric', 'min:0', 'decimal:0,2'], 'unit' => ['required', 'string', 'max:100'], 'is_active' => ['required', 'boolean'], 'is_sellable' => ['sometimes', 'boolean'], 'tracks_inventory' => ['sometimes', 'boolean'], 'requires_document_review' => ['sometimes', 'boolean'], 'inventory_pack_size' => ['sometimes', 'integer', 'min:1', 'max:1000000'], 'open_unit_name' => ['sometimes', 'string', 'max:100']])->validate();
 
         return app(InventoryTransaction::class)->run(function () use ($actor, $root, $id, $data, $posCapture) {
             $parent = Product::whereKey($root)->lockForUpdate()->firstOrFail();
@@ -59,13 +61,27 @@ class ProductPresentationCatalog
             if ($id) {
                 abort_unless($old, 404);
             }
-            $handle = $parent->catalog_handle ?: 'product-'.$parent->id;
+            $csvMetadata = DB::table('product_csv_variants')->where('product_id', $root)->lockForUpdate()->first();
+            $originalReference = $parent->sku ?: $csvMetadata?->reference;
+            if (! empty($data['use_base_reference'])) {
+                InventoryData::assert(trim((string) $parent->unit) !== '' && $data['unit'] === $parent->unit, 'La presentación individual debe conservar la unidad base registrada.');
+                InventoryData::assert(! $originalReference || $data['sku'] === $originalReference, 'Conserva la referencia principal del producto.');
+                InventoryData::assert(! $old || (int) $old->inventory_product_id === $root, 'No conviertas otra referencia en la unidad base.');
+                InventoryData::assert($old || ! DB::table('product_presentations')->where('product_id', $root)->exists(), 'El producto ya tiene presentaciones. Recupera la sección antes de añadir otra.');
+            }
+            InventoryData::assert(! $old || ($old->inventory_product_id && Product::whereKey($old->inventory_product_id)->exists()), 'La presentación heredada no tiene una referencia física vinculada. Revisa el reporte de regularización antes de editarla.');
+            $handle = $parent->catalog_handle ?: (! empty($data['use_base_reference']) ? $csvMetadata?->handle : null) ?: 'product-'.$parent->id;
             DB::table('products')->where('id', $root)->update(['catalog_handle' => $handle, 'catalog_name' => $parent->catalog_name ?: $parent->name]);
             // Initialize the original inventory reference as the first presentation of a previously standalone product.
             if (! $old && ! DB::table('product_presentations')->where('product_id', $root)->exists()) {
-                $ref = $parent->sku ?: 'PSR-'.$parent->id.'-'.\Illuminate\Support\Str::uuid();
-                DB::table('product_csv_variants')->updateOrInsert(['product_id' => $root], ['reference' => $ref, 'handle' => $handle, 'base_name' => $parent->catalog_name ?: $parent->name, 'sold_by_weight' => $parent->unit === 'kg', 'options' => '[]', 'position' => 0, 'created_at' => now(), 'updated_at' => now()]);
+                $ref = $originalReference ?: (! empty($data['use_base_reference']) ? $data['sku'] : null) ?: 'PSR-'.$parent->id.'-'.\Illuminate\Support\Str::uuid();
+                if (empty($data['use_base_reference']) || ! $csvMetadata) {
+                    DB::table('product_csv_variants')->updateOrInsert(['product_id' => $root], ['reference' => $ref, 'handle' => $handle, 'base_name' => $parent->catalog_name ?: $parent->name, 'sold_by_weight' => $parent->unit === 'kg', 'options' => '[]', 'position' => 0, 'created_at' => now(), 'updated_at' => now()]);
+                }
                 app(ProductCatalogGrouping::class)->attach([['handle' => $handle, 'base_name' => $parent->catalog_name ?: $parent->name, 'ref' => $ref, 'options' => [['name' => 'Presentación', 'value' => $parent->unit]]]], [$ref => $root]);
+                if (! empty($data['use_base_reference'])) {
+                    $old = DB::table('product_presentations')->where('product_id', $root)->where('inventory_product_id', $root)->lockForUpdate()->first();
+                }
             }
             $data += ['price' => $old->price ?? null, 'cost' => $old->cost ?? null, 'barcode' => $old->barcode ?? ''];
             $payload = ['name' => ($parent->catalog_name ?: $parent->name).' · '.$data['name'], 'sku' => $data['sku'], 'unit' => $data['unit'], 'sale_price' => $data['price'] ?? 0, 'purchase_cost' => $data['cost'] ?? null, 'product_role_id' => $parent->product_role_id, 'category_id' => $parent->category_id, 'description' => $parent->description, 'is_sellable' => $old ? (bool) Product::findOrFail($old->inventory_product_id)->is_sellable : (bool) $parent->is_sellable];
@@ -74,15 +90,28 @@ class ProductPresentationCatalog
                     $payload[$k] = $data[$k];
                 }
             }
+            if ($old && (int) $old->inventory_product_id === $root) {
+                $payload['name'] = $parent->name;
+            }
+            if ($old && $old->equivalence_verified) {
+                InventoryData::assert($data['unit'] === Product::findOrFail($old->inventory_product_id)->unit, 'La unidad de una equivalencia verificada requiere revisión física; conserva la unidad o registra otra referencia autorizada.');
+            }
+            if (! empty($data['base_unit_confirmed'])) {
+                InventoryData::assert($old && (int) $old->inventory_product_id === $root && (int) $old->multiplier_to_base === 1 && trim((string) $parent->unit) !== '' && $data['unit'] === $parent->unit, 'Solo verifica equivalencia 1 para la misma referencia y unidad base registrada.');
+            }
             $stock = app(ProductCatalogService::class)->save($payload, $actor->id, $old?->inventory_product_id);
             $stockId = $stock['id'];
             DB::table('products')->where('id', $stockId)->where('id', '!=', $root)->update(['catalog_parent_id' => $root, 'catalog_archived_at' => now()]);
-            $values = ['product_id' => $root, 'inventory_product_id' => $stockId, 'sku' => $data['sku'], 'name' => $data['name'], 'barcode' => $data['barcode'] ?? '', 'qr_code' => $data['qr_code'] ?? $old->qr_code ?? null, 'price' => $data['price'] ?? null, 'cost' => $data['cost'] ?? null, 'multiplier_to_base' => $old->multiplier_to_base ?? 1, 'is_active' => $data['is_active'], 'inventory_mode' => $old->inventory_mode ?? 'independent', 'equivalence_verified' => (bool) ($old->equivalence_verified ?? false)];
+            $values = ['product_id' => $root, 'inventory_product_id' => $stockId, 'sku' => $data['sku'], 'name' => $data['name'], 'barcode' => $data['barcode'] ?? '', 'qr_code' => $data['qr_code'] ?? $old->qr_code ?? null, 'price' => $data['price'] ?? null, 'cost' => $data['cost'] ?? null, 'multiplier_to_base' => $old->multiplier_to_base ?? 1, 'is_active' => $data['is_active'], 'inventory_mode' => $old->inventory_mode ?? 'independent', 'equivalence_verified' => (! empty($data['base_unit_confirmed']) || (bool) ($old->equivalence_verified ?? false))];
             $pid = $old ? $old->id : InventoryData::insert('product_presentations', $values);
             if ($old) {
                 InventoryData::update('product_presentations', $pid, $values);
             }
-            DB::table('product_csv_variants')->updateOrInsert(['product_id' => $stockId], ['presentation_id' => $pid, 'reference' => $data['sku'], 'handle' => $handle, 'base_name' => $parent->catalog_name ?: $parent->name, 'sold_by_weight' => $data['unit'] === 'kg', 'options' => json_encode([['name' => 'Presentación', 'value' => $data['name']]], JSON_THROW_ON_ERROR), 'barcode' => $data['barcode'] ?? null, 'position' => $pid, 'created_at' => now(), 'updated_at' => now()]);
+            if (! empty($data['use_base_reference']) && $csvMetadata) {
+                DB::table('product_csv_variants')->where('id', $csvMetadata->id)->update(['presentation_id' => $pid, 'updated_at' => now()]);
+            } else {
+                DB::table('product_csv_variants')->updateOrInsert(['product_id' => $stockId], ['presentation_id' => $pid, 'reference' => $data['sku'], 'handle' => $handle, 'base_name' => $parent->catalog_name ?: $parent->name, 'sold_by_weight' => $data['unit'] === 'kg', 'options' => json_encode([['name' => 'Presentación', 'value' => $data['name']]], JSON_THROW_ON_ERROR), 'barcode' => $data['barcode'] ?? null, 'position' => $pid, 'created_at' => now(), 'updated_at' => now()]);
+            }
             app(AuditService::class)->record($actor->id, $old ? 'presentation_updated' : 'presentation_created', 'product_presentation', $pid, $values, $old ? (array) $old : []);
 
             if (! $posCapture) {

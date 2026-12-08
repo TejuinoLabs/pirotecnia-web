@@ -78,7 +78,7 @@ class ProductAuthoringService
             }
         }
 
-        return ['product_id' => $id, 'sections' => $sections, 'versions' => array_map(fn ($s) => $this->hash($s), $sections), 'preview_url' => $source['image_url'] ? app(\App\Services\Admin\AdminMediaService::class)->present($source['image_url']) : null];
+        return ['product_id' => $id, 'default_reference' => Product::findOrFail($id)->sku ?: DB::table('product_csv_variants')->where('product_id', $id)->value('reference'), 'sections' => $sections, 'versions' => array_map(fn ($s) => $this->hash($s), $sections), 'preview_url' => $source['image_url'] ? app(\App\Services\Admin\AdminMediaService::class)->present($source['image_url']) : null];
     }
 
     private function hash(array $data): string
