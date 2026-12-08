@@ -721,3 +721,12 @@
  .purchase-workspace .purchase-match { min-width:0; }
 
 }
+
+/* A single presentation reuses the price grid's cells and persistence as a two-column table. */
+.price-grid.pm-single .pm-desktop { display:block; }
+.price-grid.pm-single .pm-phone { display:none; }
+.price-grid.pm-single table { min-width:0; width:100%; }
+.price-grid.pm-single th,.price-grid.pm-single td { min-width:0; width:50%; overflow-wrap:anywhere; }
+.price-grid.pm-single .pm-input { min-width:0; width:100%; }
+
+.price-grid.pm-single :is(th,td):first-child { min-width:0; }
