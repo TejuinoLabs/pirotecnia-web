@@ -1,0 +1,20 @@
+{
+  "read_only": true,
+  "summary": {
+    "products": 219,
+    "without_presentations": 120,
+    "single": 14,
+    "multiple": 85,
+    "duplicate_names": 0,
+    "unknown_equivalences": 203,
+    "legacy_base_prices": 203,
+    "missing_stock_reference": 0
+  },
+  "historical_references": {
+    "sales": 22,
+    "purchases": 0,
+    "legacy_product_purchase_links": 3,
+    "prices": 200
+  },
+  "applied": false
+}

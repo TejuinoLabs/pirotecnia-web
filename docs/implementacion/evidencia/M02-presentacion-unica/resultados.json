@@ -1,0 +1,57 @@
+{
+  "date": "2026-12-07",
+  "status": "EN_VALIDACION",
+  "php": {
+    "runtime": "8.5.10",
+    "tests": 500,
+    "assertions": 5172,
+    "passed": true,
+    "database": "isolated SQLite"
+  },
+  "authoring_scope": {
+    "tests": 19,
+    "assertions": 154,
+    "passed": true
+  },
+  "node": {
+    "tests": 64,
+    "passed": true
+  },
+  "build": "passed; existing chunk size warning",
+  "formatter": "Pint passed",
+  "browser": {
+    "engine": "Chrome local, emulated viewports",
+    "scenarios": [
+      "none",
+      "single",
+      "multiple"
+    ],
+    "viewports": [
+      "1280x800",
+      "390x844"
+    ],
+    "checks": [
+      "explicit preparation",
+      "one physical identity",
+      "unverified base unit remains unknown",
+      "adaptive table/matrix",
+      "zero distinct from pending",
+      "capture retained while navigating",
+      "switching view never deletes rows",
+      "text at 200% without page overflow"
+    ],
+    "regressions": [
+      "creation wizard",
+      "section editor",
+      "photograph upload"
+    ]
+  },
+  "local_regularization_applied": false,
+  "schema_changes": false,
+  "pending": [
+    "operator acceptance",
+    "physical evidence of unit equivalence",
+    "screen reader",
+    "physical devices"
+  ]
+}
