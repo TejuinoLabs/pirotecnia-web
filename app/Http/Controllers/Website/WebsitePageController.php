@@ -1,0 +1,82 @@
+<?php
+
+namespace App\Http\Controllers\Website;
+
+use App\Http\Controllers\Controller;
+use App\Services\Website\PublicWebsiteService;
+use Illuminate\Http\Response;
+
+class WebsitePageController extends Controller
+{
+    public function index(PublicWebsiteService $website): Response
+    {
+        $site = $website->published();
+
+        return response()->view('landing-page', ['site' => $site, 'seo' => $this->seo($site)])
+            ->header('Referrer-Policy', 'strict-origin-when-cross-origin')
+            ->header('X-Content-Type-Options', 'nosniff');
+    }
+
+    public function legal(string $slug, PublicWebsiteService $website): Response
+    {
+        $site = $website->published();
+        $document = collect($site['entries']['legal'])->firstWhere('slug', $slug);
+        $title = $document['title'] ?? match ($slug) {
+            'privacy_policy' => 'Aviso de privacidad',
+            'terms_of_service' => 'Términos del servicio',
+            default => 'Documento no disponible',
+        };
+        if (! $document && ! in_array($slug, ['privacy_policy', 'terms_of_service'], true)) {
+            abort(404);
+        }
+        $seo = $this->seo($site, '/legal/'.$slug, $title.' | Pirotecnia San Rafael');
+        $seo['description'] = $document ? $title.'. Documento institucional de Pirotecnia San Rafael.' : 'Documento pendiente de revisión y publicación.';
+        $seo['noindex'] = ! $document;
+
+        return response()->view('public-site.legal', compact('site', 'seo', 'document', 'title'), $document ? 200 : 503)
+            ->header('X-Robots-Tag', $document ? 'index, follow' : 'noindex, nofollow')
+            ->header('X-Content-Type-Options', 'nosniff');
+    }
+
+    public function sitemap(PublicWebsiteService $website): Response
+    {
+        $urls = [rtrim(config('public-website.canonical_url'), '/').'/'];
+        foreach ($website->published()['entries']['legal'] as $document) {
+            $urls[] = rtrim(config('public-website.canonical_url'), '/').'/legal/'.$document['slug'];
+        }
+
+        return response()->view('public-site.sitemap', compact('urls'))->header('Content-Type', 'application/xml; charset=UTF-8');
+    }
+
+    public function robots(): Response
+    {
+        return response("User-agent: *\nAllow: /\nDisallow: /panel/\nDisallow: /settings\nDisallow: /api/\nDisallow: /inventory\nDisallow: /commercial\nDisallow: /cashier\nDisallow: /authorization\nDisallow: /workspace\nDisallow: /login\nDisallow: /register\nDisallow: /contratos/\nDisallow: /eventDetails\nDisallow: /documentos/\nSitemap: ".rtrim(config('public-website.canonical_url'), '/')."/sitemap.xml\n")
+            ->header('Content-Type', 'text/plain; charset=UTF-8');
+    }
+
+    private function seo(array $site, string $path = '/', ?string $title = null): array
+    {
+        $settings = $site['settings'];
+        $canonical = rtrim(config('public-website.canonical_url'), '/');
+        $description = $settings['seo_description'] ?? 'Pirotecnia San Rafael. Conoce nuestra propuesta para tu celebración y consulta las condiciones de tu evento con atención personal.';
+        $structured = ['@context' => 'https://schema.org', '@type' => 'Organization', 'name' => 'Pirotecnia San Rafael', 'url' => $canonical.'/'];
+        if (! empty($settings['contact_phone'])) {
+            $digits = preg_replace('/\D/', '', $settings['contact_phone']);
+            $structured['telephone'] = '+'.(strlen($digits) === 10 ? '52' : '').$digits;
+        }
+        if (! empty($settings['contact_email'])) {
+            $structured['email'] = $settings['contact_email'];
+        }
+        $socials = array_values(array_filter(array_column($site['entries']['social'], 'url')));
+        if ($socials) {
+            $structured['sameAs'] = $socials;
+        }
+
+        $image = ! empty($settings['seo_image_url']) ? $canonical.parse_url($settings['seo_image_url'], PHP_URL_PATH) : $canonical.'/images/site-share.png';
+        if (! empty($settings['seo_image_url']) && ($query = parse_url($settings['seo_image_url'], PHP_URL_QUERY))) {
+            $image .= '?'.$query;
+        }
+
+        return ['title' => $title ?? ($settings['seo_title'] ?? 'Pirotecnia San Rafael | Luz para tus grandes momentos'), 'description' => $description, 'canonical' => $canonical.$path, 'image' => $image, 'image_width' => (int) ($settings['seo_image_width'] ?? 1200), 'image_height' => (int) ($settings['seo_image_height'] ?? 630), 'image_alt' => $settings['seo_image_alt'] ?? 'Pirotecnia San Rafael. Luz para tus grandes momentos.', 'structured' => $structured, 'noindex' => false];
+    }
+}

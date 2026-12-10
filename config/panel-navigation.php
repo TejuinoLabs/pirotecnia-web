@@ -49,6 +49,7 @@ return [
     ],
     'settings' => [
         'general' => ['label' => 'General', 'icon' => 'settings', 'items' => [
+            ['id' => 'website', 'label' => 'Sitio web público', 'description' => 'Contenido, medios autorizados y publicación del sitio institucional.', 'icon' => 'language', 'route' => 'settings.website.index', 'all' => ['settings.manage']],
             ['id' => 'setup', 'label' => 'Asistente de configuración inicial', 'description' => 'Asistente existente para preparar el sistema.', 'icon' => 'tune', 'route' => 'settings.setup', 'all' => ['settings.manage', 'system.setup']],
         ]],
         'commercial' => ['label' => 'Comercial', 'icon' => 'storefront', 'items' => [

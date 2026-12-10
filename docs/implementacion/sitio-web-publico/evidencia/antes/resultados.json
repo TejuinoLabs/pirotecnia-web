@@ -1,0 +1,212 @@
+{
+  "url": "https://pirotecniasanrafael.com",
+  "mode": "before",
+  "browser": "Chrome headless; viewports emulados, no dispositivos físicos",
+  "results": [
+    {
+      "viewport": "escritorio",
+      "width": 1280,
+      "scrollWidth": 1280,
+      "headings": 1,
+      "title": "Pirotecnia San Rafael | El Arte de la Luz",
+      "images": [
+        {
+          "alt": "Espectáculo de fuegos artificiales iluminando el cielo nocturno",
+          "loaded": true
+        },
+        {
+          "alt": "Equipo profesional preparando un espectáculo pirotécnico",
+          "loaded": true
+        },
+        {
+          "alt": "Luces de bengala premium",
+          "loaded": true
+        },
+        {
+          "alt": "Final épico de espectáculo pirotécnico",
+          "loaded": true
+        },
+        {
+          "alt": "Bengalas en una boda",
+          "loaded": true
+        },
+        {
+          "alt": "Pirotecnia para concierto",
+          "loaded": true
+        },
+        {
+          "alt": "Cascada pirotécnica",
+          "loaded": true
+        },
+        {
+          "alt": "Mapa de ubicación",
+          "loaded": true
+        }
+      ]
+    },
+    {
+      "viewport": "iphone",
+      "width": 390,
+      "scrollWidth": 390,
+      "headings": 1,
+      "title": "Pirotecnia San Rafael | El Arte de la Luz",
+      "images": [
+        {
+          "alt": "Espectáculo de fuegos artificiales iluminando el cielo nocturno",
+          "loaded": true
+        },
+        {
+          "alt": "Equipo profesional preparando un espectáculo pirotécnico",
+          "loaded": true
+        },
+        {
+          "alt": "Luces de bengala premium",
+          "loaded": true
+        },
+        {
+          "alt": "Final épico de espectáculo pirotécnico",
+          "loaded": true
+        },
+        {
+          "alt": "Bengalas en una boda",
+          "loaded": true
+        },
+        {
+          "alt": "Pirotecnia para concierto",
+          "loaded": true
+        },
+        {
+          "alt": "Cascada pirotécnica",
+          "loaded": true
+        },
+        {
+          "alt": "Mapa de ubicación",
+          "loaded": true
+        }
+      ]
+    },
+    {
+      "viewport": "android",
+      "width": 412,
+      "scrollWidth": 412,
+      "headings": 1,
+      "title": "Pirotecnia San Rafael | El Arte de la Luz",
+      "images": [
+        {
+          "alt": "Espectáculo de fuegos artificiales iluminando el cielo nocturno",
+          "loaded": true
+        },
+        {
+          "alt": "Equipo profesional preparando un espectáculo pirotécnico",
+          "loaded": true
+        },
+        {
+          "alt": "Luces de bengala premium",
+          "loaded": true
+        },
+        {
+          "alt": "Final épico de espectáculo pirotécnico",
+          "loaded": true
+        },
+        {
+          "alt": "Bengalas en una boda",
+          "loaded": true
+        },
+        {
+          "alt": "Pirotecnia para concierto",
+          "loaded": true
+        },
+        {
+          "alt": "Cascada pirotécnica",
+          "loaded": true
+        },
+        {
+          "alt": "Mapa de ubicación",
+          "loaded": true
+        }
+      ]
+    },
+    {
+      "viewport": "ipad-vertical",
+      "width": 768,
+      "scrollWidth": 791,
+      "headings": 1,
+      "title": "Pirotecnia San Rafael | El Arte de la Luz",
+      "images": [
+        {
+          "alt": "Espectáculo de fuegos artificiales iluminando el cielo nocturno",
+          "loaded": true
+        },
+        {
+          "alt": "Equipo profesional preparando un espectáculo pirotécnico",
+          "loaded": true
+        },
+        {
+          "alt": "Luces de bengala premium",
+          "loaded": true
+        },
+        {
+          "alt": "Final épico de espectáculo pirotécnico",
+          "loaded": true
+        },
+        {
+          "alt": "Bengalas en una boda",
+          "loaded": true
+        },
+        {
+          "alt": "Pirotecnia para concierto",
+          "loaded": true
+        },
+        {
+          "alt": "Cascada pirotécnica",
+          "loaded": true
+        },
+        {
+          "alt": "Mapa de ubicación",
+          "loaded": true
+        }
+      ]
+    },
+    {
+      "viewport": "ipad-horizontal",
+      "width": 1024,
+      "scrollWidth": 1024,
+      "headings": 1,
+      "title": "Pirotecnia San Rafael | El Arte de la Luz",
+      "images": [
+        {
+          "alt": "Espectáculo de fuegos artificiales iluminando el cielo nocturno",
+          "loaded": true
+        },
+        {
+          "alt": "Equipo profesional preparando un espectáculo pirotécnico",
+          "loaded": true
+        },
+        {
+          "alt": "Luces de bengala premium",
+          "loaded": true
+        },
+        {
+          "alt": "Final épico de espectáculo pirotécnico",
+          "loaded": true
+        },
+        {
+          "alt": "Bengalas en una boda",
+          "loaded": true
+        },
+        {
+          "alt": "Pirotecnia para concierto",
+          "loaded": true
+        },
+        {
+          "alt": "Cascada pirotécnica",
+          "loaded": true
+        },
+        {
+          "alt": "Mapa de ubicación",
+          "loaded": true
+        }
+      ]
+    }
+  ]
+}

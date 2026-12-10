@@ -1,0 +1,22 @@
+{
+  "pages": 9,
+  "native_editable_text_boxes": 76,
+  "notes_with_sources": 9,
+  "heading_roles_checked": true,
+  "pdf_text_matches_source": true,
+  "geometry_inside_canvas": true,
+  "whatsapp_link_pdf_and_pptx": "https://wa.me/523121769109",
+  "rendering": "Keynote PDF, inspección visual individual de 9 páginas; no validación en Microsoft PowerPoint",
+  "files": [
+    {
+      "name": "Presentacion-comercial-Pirotecnia-San-Rafael.pdf",
+      "bytes": 2024887,
+      "sha256": "debcaf516576eeb094c1d2b40653c8e27d52448d0c37068939b795ae02587130"
+    },
+    {
+      "name": "Presentacion-comercial-Pirotecnia-San-Rafael.pptx",
+      "bytes": 1597948,
+      "sha256": "a01aeba535e3674820a630d70bdbbfaed42204fa43211fef146bfbb64c848b92"
+    }
+  ]
+}

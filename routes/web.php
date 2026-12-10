@@ -20,7 +20,10 @@ use App\Http\Controllers\Panel\UserController;
 use App\Presentation\Http\Controllers\Web\SettingsController;
 use Illuminate\Support\Facades\Route;
 
-Route::view('/', 'landing-page');
+Route::get('/', [\App\Http\Controllers\Website\WebsitePageController::class, 'index'])->name('website.home');
+Route::get('/sitemap.xml', [\App\Http\Controllers\Website\WebsitePageController::class, 'sitemap'])->name('website.sitemap');
+Route::get('/robots.txt', [\App\Http\Controllers\Website\WebsitePageController::class, 'robots'])->name('website.robots');
+Route::get('/sitio/medios/{content}', [\App\Http\Controllers\Website\PublicWebsiteController::class, 'media'])->whereNumber('content')->name('website.media');
 
 // Auth
 Route::get('/login', [AuthController::class, 'login'])->name('login');
@@ -53,15 +56,13 @@ Route::get('eventDetailsContract/{id}', [\App\Http\Controllers\PublicEventContra
 
 Route::get('eventDetails/{id}', [EventController::class, 'showByWhatsapp'])->middleware('auth')->name('showByWhatsapp');
 
-Route::get('catalogo', [ProductController::class, 'catalogo']);
+// Preserve shared links without exposing unreviewed legacy PDFs or operational data.
+Route::permanentRedirect('/catalogo', '/#eventos');
 
-Route::get('legal/privacy_policy', function () {
-    return view('legal.privacy_policy');
-})->name('legal.privacy_policy');
+Route::get('legal/privacy_policy', [\App\Http\Controllers\Website\WebsitePageController::class, 'legal'])->defaults('slug', 'privacy_policy')->name('legal.privacy_policy');
 
-Route::get('legal/terms_of_service', function () {
-    return view('legal.terms_of_service');
-})->name('legal.terms_of_service');
+Route::get('legal/terms_of_service', [\App\Http\Controllers\Website\WebsitePageController::class, 'legal'])->defaults('slug', 'terms_of_service')->name('legal.terms_of_service');
+Route::get('legal/{slug}', [\App\Http\Controllers\Website\WebsitePageController::class, 'legal'])->where('slug', '[a-z0-9_-]+')->name('website.legal');
 Route::get('/webhook', [ChatbotWaController::class, 'webhook']);
 Route::post('/webhook', [ChatbotWaController::class, 'recibe']);
 
@@ -80,6 +81,10 @@ Route::middleware('auth')->group(function () {
     Route::get('/panel/purchases', [PurchaseController::class, 'index'])->name('purchases.index');
     Route::get('/panel/sales', [SaleController::class, 'index'])->name('sales.index');
     Route::get('/settings', [SettingsController::class, 'indexSettings'])->name('settings.index');
+    Route::get('/settings/website', [\App\Http\Controllers\Website\WebsiteAdminController::class, 'index'])->name('settings.website.index');
+    Route::get('/settings/website/{content}/media', [\App\Http\Controllers\Website\WebsiteAdminController::class, 'media'])->whereNumber('content')->name('settings.website.media');
+    Route::get('/settings/website/{content}/preview', [\App\Http\Controllers\Website\WebsiteAdminController::class, 'preview'])->whereNumber('content')->name('settings.website.preview');
+    Route::post('/settings/website', [\App\Http\Controllers\Website\WebsiteAdminController::class, 'store'])->name('settings.website.store');
     Route::get('/settings/events/{event}/protocol-upgrade', [\App\Http\Controllers\Panel\MobileProtocolUpgradeController::class, 'show'])->whereNumber('event')->name('settings.protocol-upgrade');
     Route::post('/settings/events/{event}/protocol-upgrade', [\App\Http\Controllers\Panel\MobileProtocolUpgradeController::class, 'store'])->whereNumber('event')->name('settings.protocol-upgrade.store');
     Route::get('/settings/setup', [\App\Http\Controllers\Panel\SetupWizardController::class, 'index'])->name('settings.setup');

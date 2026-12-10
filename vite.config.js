@@ -6,7 +6,7 @@ export default defineConfig({
     plugins: [
         tailwindcss(),
         laravel({
-            input: ["resources/css/app.css", "resources/css/cashier-pos.css", "resources/js/app.js"],
+            input: ["resources/css/app.css", "resources/css/cashier-pos.css", "resources/js/app.js", "resources/css/public-site.css", "resources/js/public-site.js", "resources/css/website-admin.css"],
             refresh: true,
         }),
     ],

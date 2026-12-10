@@ -1,0 +1,136 @@
+{
+  "fixture": "Actual Blade, SQLite :memory:, admin autorizado y medio diagnóstico local; no producción",
+  "browser": "Chrome headless, viewports emulados",
+  "results": [
+    {
+      "viewport": "escritorio",
+      "width": 1280,
+      "scrollWidth": 1280,
+      "title": "Sitio web público",
+      "tableKeepsDarkTheme": true,
+      "actionBarPosition": "static",
+      "uploadAccept": "image/jpeg,image/png,image/webp,image/avif,video/mp4,video/webm",
+      "status": "draft",
+      "previewLoaded": true,
+      "previewAlt": "Imagen diagnóstica de prueba. No es un trabajo de San Rafael.",
+      "fields": [
+        {
+          "id": "website-title",
+          "left": 736.640625,
+          "right": 1235
+        },
+        {
+          "id": "website-body",
+          "left": 736.640625,
+          "right": 1235
+        },
+        {
+          "id": "website-alt",
+          "left": 736.640625,
+          "right": 1235
+        },
+        {
+          "id": "website-category",
+          "left": 736.640625,
+          "right": 1235
+        },
+        {
+          "id": "website-media",
+          "left": 736.640625,
+          "right": 1235
+        },
+        {
+          "id": "",
+          "left": 736.640625,
+          "right": 756.640625
+        },
+        {
+          "id": "website-evidence",
+          "left": 749.640625,
+          "right": 1222
+        },
+        {
+          "id": "",
+          "left": 749.640625,
+          "right": 769.640625
+        },
+        {
+          "id": "website-status",
+          "left": 736.640625,
+          "right": 1235
+        },
+        {
+          "id": "Guardar cambios",
+          "left": 749.640625,
+          "right": 921.953125
+        }
+      ],
+      "pending_changes": true
+    },
+    {
+      "viewport": "telefono",
+      "width": 390,
+      "scrollWidth": 390,
+      "title": "Sitio web público",
+      "tableKeepsDarkTheme": true,
+      "actionBarPosition": "static",
+      "uploadAccept": "image/jpeg,image/png,image/webp,image/avif,video/mp4,video/webm",
+      "status": "draft",
+      "previewLoaded": true,
+      "previewAlt": "Imagen diagnóstica de prueba. No es un trabajo de San Rafael.",
+      "fields": [
+        {
+          "id": "website-title",
+          "left": 33,
+          "right": 357
+        },
+        {
+          "id": "website-body",
+          "left": 33,
+          "right": 357
+        },
+        {
+          "id": "website-alt",
+          "left": 33,
+          "right": 357
+        },
+        {
+          "id": "website-category",
+          "left": 33,
+          "right": 357
+        },
+        {
+          "id": "website-media",
+          "left": 33,
+          "right": 357
+        },
+        {
+          "id": "",
+          "left": 33,
+          "right": 53
+        },
+        {
+          "id": "website-evidence",
+          "left": 46,
+          "right": 344
+        },
+        {
+          "id": "",
+          "left": 46,
+          "right": 66
+        },
+        {
+          "id": "website-status",
+          "left": 33,
+          "right": 357
+        },
+        {
+          "id": "Guardar cambios",
+          "left": 46,
+          "right": 218.3125
+        }
+      ],
+      "pending_changes": true
+    }
+  ]
+}

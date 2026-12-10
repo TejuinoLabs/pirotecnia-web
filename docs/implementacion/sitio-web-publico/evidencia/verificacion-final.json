@@ -1,0 +1,53 @@
+{
+  "date": "2026-12-07",
+  "php": {
+    "runtime": "PHP 8.5.10",
+    "framework": "PHPUnit 13.0.5",
+    "command": "php85 -d memory_limit=512M vendor/bin/phpunit tests/Feature/Website tests/Feature/Authorization/PanelNavigationTest.php tests/Feature/Events/PublicContractTest.php tests/Feature/Events/MobileEventPdfTest.php tests/Feature/Setup/SetupWizardTest.php",
+    "tests": 47,
+    "assertions": 585,
+    "passed": true,
+    "database": "SQLite :memory:",
+    "cms_subset": {
+      "tests": 13,
+      "assertions": 78,
+      "included_in_total": true
+    }
+  },
+  "build": {
+    "command": "npm run build",
+    "passed": true,
+    "installed_vite": "5.4.21",
+    "public_css_kb": 21.61,
+    "public_css_gzip_kb": 4.74,
+    "public_js_kb": 1.27,
+    "public_js_gzip_kb": 0.62,
+    "warning": "Existing admin app chunk >500kB; not loaded on public website"
+  },
+  "formatting": {
+    "pint_files": 13,
+    "passed": true,
+    "diff_check": true,
+    "js_syntax": true
+  },
+  "browser_evidence": [
+    "antes/resultados.json",
+    "despues/resultados.json",
+    "multimedia/resultados.json",
+    "admin/resultados.json"
+  ],
+  "limits": [
+    "No production deployment or production migration. Additive CMS migration applied to verified local MySQL only.",
+    "No physical iOS/Android, screen reader or field Core Web Vitals validation",
+    "No verified photography, testimonials, address, email, hours or legal text supplied",
+    "Synthetic media used exclusively in isolated preview"
+  ],
+  "local_mysql_migration": {
+    "environment": "local",
+    "host": "127.0.0.1",
+    "migration": "2026_12_22_000001_create_website_contents",
+    "applied": true,
+    "content_rows": 0,
+    "scope": "Only additive CMS table. No production deployment, historical writes or fixture import."
+  }
+}

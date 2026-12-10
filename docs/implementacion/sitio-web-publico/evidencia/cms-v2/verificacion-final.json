@@ -1,0 +1,61 @@
+{
+  "date": "2026-12-08",
+  "scope": "CMS segunda iteración; verificación automatizada local",
+  "implementation_status": "COMPLETADO",
+  "global_public_release_status": "EN_VALIDACION",
+  "phpunit": {
+    "passed": true,
+    "tests": 57,
+    "assertions": 696,
+    "runtime": "PHP 8.5.10",
+    "database": "SQLite aislado",
+    "output": "phpunit.txt"
+  },
+  "browser": {
+    "passed": true,
+    "scenarios": 15,
+    "viewports": 5,
+    "engine": "Chrome CDP",
+    "states": [
+      "gallery",
+      "errors",
+      "approved"
+    ],
+    "main_screenshots_visually_reviewed": 15,
+    "results": "despues/resultados.json",
+    "submit_intercepted_in_fixture": true,
+    "http_persistence_verified_in_phpunit": true
+  },
+  "build": {
+    "passed": true,
+    "installed_vite": "5.4.21",
+    "dependency_updates": false,
+    "admin_css_kb": 8.9,
+    "admin_css_gzip_kb": 2.12,
+    "public_css_kb": 21.61,
+    "public_js_kb": 1.27,
+    "existing_admin_bundle_warning_kb": 531.92
+  },
+  "format": {
+    "pint_passed": true,
+    "pint_files": 14,
+    "node_check_files": 2,
+    "diff_check_passed": true
+  },
+  "local_schema": {
+    "already_applied_verified": true,
+    "content_rows": 1,
+    "revision_rows": 2,
+    "active_publications": 0,
+    "private_backup_created": true,
+    "official_content_approved_or_published_by_this_task": false
+  },
+  "production_deployed": false,
+  "pending": [
+    "Aceptación editorial",
+    "Safari y dispositivos físicos",
+    "Lector de pantalla y zoom real",
+    "Concurrencia MySQL",
+    "Despliegue productivo"
+  ]
+}

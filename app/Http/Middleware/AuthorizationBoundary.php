@@ -43,7 +43,13 @@ class AuthorizationBoundary
         if (in_array($short, ['NotificationController', 'UserController']) && str_contains($class, '\\API\\')) {
             return $next($r);
         }
-        if ($short === 'PerformanceController') {
+        if (in_array($short, ['WebsitePageController', 'PublicWebsiteController'])) {
+            // These controllers project explicitly reviewed website content only.
+            return $next($r);
+        }
+        if ($short === 'WebsiteAdminController') {
+            $permission = 'settings.manage';
+        } elseif ($short === 'PerformanceController') {
             $permission = 'platform.admin';
         } elseif ($short === 'DashboardController' && $r->is('home')) {
             return $next($r);

@@ -1,0 +1,167 @@
+{
+  "url": "http://127.0.0.1:8794/",
+  "mode": "after",
+  "browser": "Chrome headless; viewports emulados, no dispositivos físicos",
+  "results": [
+    {
+      "viewport": "escritorio",
+      "width": 1280,
+      "scrollWidth": 1280,
+      "headings": 1,
+      "title": "Pirotecnia San Rafael | Luz para tus grandes momentos",
+      "canonical": "https://pirotecniasanrafael.com/",
+      "images": [
+        {
+          "alt": "Gráfico institucional sintético de prueba",
+          "loaded": true
+        },
+        {
+          "alt": "Gráfico de prueba, no fotografía de un espectáculo",
+          "loaded": true
+        },
+        {
+          "alt": "Segundo gráfico sintético de prueba",
+          "loaded": true
+        }
+      ]
+    },
+    {
+      "viewport": "iphone",
+      "width": 390,
+      "scrollWidth": 390,
+      "headings": 1,
+      "title": "Pirotecnia San Rafael | Luz para tus grandes momentos",
+      "canonical": "https://pirotecniasanrafael.com/",
+      "images": [
+        {
+          "alt": "Gráfico institucional sintético de prueba",
+          "loaded": true
+        },
+        {
+          "alt": "Gráfico de prueba, no fotografía de un espectáculo",
+          "loaded": true
+        },
+        {
+          "alt": "Segundo gráfico sintético de prueba",
+          "loaded": true
+        }
+      ]
+    },
+    {
+      "viewport": "android",
+      "width": 412,
+      "scrollWidth": 412,
+      "headings": 1,
+      "title": "Pirotecnia San Rafael | Luz para tus grandes momentos",
+      "canonical": "https://pirotecniasanrafael.com/",
+      "images": [
+        {
+          "alt": "Gráfico institucional sintético de prueba",
+          "loaded": true
+        },
+        {
+          "alt": "Gráfico de prueba, no fotografía de un espectáculo",
+          "loaded": true
+        },
+        {
+          "alt": "Segundo gráfico sintético de prueba",
+          "loaded": true
+        }
+      ]
+    },
+    {
+      "viewport": "ipad-vertical",
+      "width": 768,
+      "scrollWidth": 768,
+      "headings": 1,
+      "title": "Pirotecnia San Rafael | Luz para tus grandes momentos",
+      "canonical": "https://pirotecniasanrafael.com/",
+      "images": [
+        {
+          "alt": "Gráfico institucional sintético de prueba",
+          "loaded": true
+        },
+        {
+          "alt": "Gráfico de prueba, no fotografía de un espectáculo",
+          "loaded": true
+        },
+        {
+          "alt": "Segundo gráfico sintético de prueba",
+          "loaded": true
+        }
+      ]
+    },
+    {
+      "viewport": "ipad-horizontal",
+      "width": 1024,
+      "scrollWidth": 1024,
+      "headings": 1,
+      "title": "Pirotecnia San Rafael | Luz para tus grandes momentos",
+      "canonical": "https://pirotecniasanrafael.com/",
+      "images": [
+        {
+          "alt": "Gráfico institucional sintético de prueba",
+          "loaded": true
+        },
+        {
+          "alt": "Gráfico de prueba, no fotografía de un espectáculo",
+          "loaded": true
+        },
+        {
+          "alt": "Segundo gráfico sintético de prueba",
+          "loaded": true
+        }
+      ]
+    },
+    {
+      "gallery": "Filtros, restablecimiento y conservación en rotación aprobados"
+    },
+    {
+      "video": {
+        "ready": 4,
+        "error": null,
+        "source": "http://127.0.0.1:8794/sitio/medios/4",
+        "autoplay": false
+      }
+    },
+    {
+      "resources": [
+        {
+          "url": "http://127.0.0.1:8794/build/assets/public-site-DIKBoOf5.css",
+          "bytes": 21610
+        },
+        {
+          "url": "http://127.0.0.1:8794/build/assets/public-site-Dd8iF5Ss.js",
+          "bytes": 1267
+        },
+        {
+          "url": "http://127.0.0.1:8794/sitio/medios/1?w=640",
+          "bytes": 10214
+        },
+        {
+          "url": "http://127.0.0.1:8794/sitio/medios/2?w=640",
+          "bytes": 10214
+        },
+        {
+          "url": "http://127.0.0.1:8794/sitio/medios/3?w=640",
+          "bytes": 10214
+        },
+        {
+          "url": "http://127.0.0.1:8794/favicon.ico",
+          "bytes": 0
+        },
+        {
+          "url": "http://127.0.0.1:8794/sitio/medios/4",
+          "bytes": 1375
+        }
+      ]
+    },
+    {
+      "reflow_320px": true
+    },
+    {
+      "keyboard": "Tab alcanza el enlace de salto",
+      "reduced_motion": true
+    }
+  ]
+}

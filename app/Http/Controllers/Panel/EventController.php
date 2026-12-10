@@ -25,6 +25,7 @@ class EventController extends Controller
         [$startDate, $endDate] = $this->resolveIndexDateRange($request);
 
         $events = Event::with(['packages', 'employees', 'typeEvent', 'products'])
+            ->where('status','!=','cancelled')
             ->whereBetween('event_date', [
                 $startDate->toDateTimeString(),
                 $endDate->toDateTimeString(),

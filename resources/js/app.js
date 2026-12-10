@@ -1,4 +1,5 @@
 import './purchases-workspace.js';
+import './website-editor.js';
 import './panel-navigation.js';
 import './product-authoring.js';
 import "./bootstrap";

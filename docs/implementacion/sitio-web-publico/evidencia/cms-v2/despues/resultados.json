@@ -1,0 +1,806 @@
+{
+  "fixture": "Blade/Alpine reales, SQLite aislado, medios sintéticos; persistencia HTTP validada por PHPUnit, submit de navegación interceptado solo en prueba de navegador",
+  "browser": "Chrome headless; viewports emulados",
+  "results": [
+    {
+      "viewport": "escritorio",
+      "scenario": "gallery",
+      "width": 1280,
+      "scrollWidth": 1280,
+      "actionBarPosition": "fixed",
+      "navigationOpen": true,
+      "hasStatusSelector": false,
+      "fields": [
+        {
+          "id": "website-title",
+          "left": 515,
+          "right": 1235
+        },
+        {
+          "id": "website-body",
+          "left": 515,
+          "right": 1235
+        },
+        {
+          "id": "website-alt",
+          "left": 515,
+          "right": 1235
+        },
+        {
+          "id": "website-category",
+          "left": 515,
+          "right": 1235
+        },
+        {
+          "id": "website-media",
+          "left": 515,
+          "right": 1235
+        },
+        {
+          "id": "",
+          "left": 515,
+          "right": 535
+        },
+        {
+          "id": "website-publication-evidence",
+          "left": 515,
+          "right": 1235
+        },
+        {
+          "id": "website-rights-confirmed",
+          "left": 515,
+          "right": 535
+        }
+      ],
+      "inlineErrors": [],
+      "errorLinks": [],
+      "keyboard_and_preservation": true
+    },
+    {
+      "viewport": "escritorio",
+      "scenario": "errors",
+      "width": 1280,
+      "scrollWidth": 1280,
+      "actionBarPosition": "fixed",
+      "navigationOpen": true,
+      "hasStatusSelector": false,
+      "fields": [
+        {
+          "id": "website-hero-title",
+          "left": 515,
+          "right": 1235
+        },
+        {
+          "id": "website-hero-subtitle",
+          "left": 515,
+          "right": 1235
+        },
+        {
+          "id": "website-alt",
+          "left": 515,
+          "right": 1235
+        },
+        {
+          "id": "website-media",
+          "left": 515,
+          "right": 1235
+        },
+        {
+          "id": "website-publication-evidence",
+          "left": 515,
+          "right": 1235
+        }
+      ],
+      "inlineErrors": [
+        {
+          "id": "website-hero-title",
+          "description": "website-hero-title-error"
+        },
+        {
+          "id": "website-hero-subtitle",
+          "description": "website-hero-subtitle-error"
+        }
+      ],
+      "errorLinks": [
+        {
+          "href": "#website-hero-title",
+          "target": true
+        },
+        {
+          "href": "#website-hero-subtitle",
+          "target": true
+        }
+      ],
+      "keyboard_and_preservation": true
+    },
+    {
+      "viewport": "escritorio",
+      "scenario": "approved",
+      "width": 1280,
+      "scrollWidth": 1280,
+      "actionBarPosition": "fixed",
+      "navigationOpen": true,
+      "hasStatusSelector": false,
+      "fields": [
+        {
+          "id": "website-title",
+          "left": 515,
+          "right": 1235
+        },
+        {
+          "id": "website-body",
+          "left": 515,
+          "right": 1235
+        },
+        {
+          "id": "website-alt",
+          "left": 515,
+          "right": 1235
+        },
+        {
+          "id": "website-category",
+          "left": 515,
+          "right": 1235
+        },
+        {
+          "id": "website-media",
+          "left": 515,
+          "right": 1235
+        },
+        {
+          "id": "",
+          "left": 515,
+          "right": 535
+        },
+        {
+          "id": "website-publication-evidence",
+          "left": 515,
+          "right": 1235
+        }
+      ],
+      "inlineErrors": [],
+      "errorLinks": [],
+      "keyboard_and_preservation": true
+    },
+    {
+      "viewport": "telefono",
+      "scenario": "gallery",
+      "width": 390,
+      "scrollWidth": 390,
+      "actionBarPosition": "fixed",
+      "navigationOpen": false,
+      "hasStatusSelector": false,
+      "fields": [
+        {
+          "id": "website-title",
+          "left": 33,
+          "right": 357
+        },
+        {
+          "id": "website-body",
+          "left": 33,
+          "right": 357
+        },
+        {
+          "id": "website-alt",
+          "left": 33,
+          "right": 357
+        },
+        {
+          "id": "website-category",
+          "left": 33,
+          "right": 357
+        },
+        {
+          "id": "website-media",
+          "left": 33,
+          "right": 357
+        },
+        {
+          "id": "",
+          "left": 33,
+          "right": 53
+        },
+        {
+          "id": "website-publication-evidence",
+          "left": 33,
+          "right": 357
+        },
+        {
+          "id": "website-rights-confirmed",
+          "left": 33,
+          "right": 53
+        }
+      ],
+      "inlineErrors": [],
+      "errorLinks": [],
+      "keyboard_and_preservation": true
+    },
+    {
+      "viewport": "telefono",
+      "scenario": "errors",
+      "width": 390,
+      "scrollWidth": 390,
+      "actionBarPosition": "fixed",
+      "navigationOpen": false,
+      "hasStatusSelector": false,
+      "fields": [
+        {
+          "id": "website-hero-title",
+          "left": 33,
+          "right": 357
+        },
+        {
+          "id": "website-hero-subtitle",
+          "left": 33,
+          "right": 357
+        },
+        {
+          "id": "website-alt",
+          "left": 33,
+          "right": 357
+        },
+        {
+          "id": "website-media",
+          "left": 33,
+          "right": 357
+        },
+        {
+          "id": "website-publication-evidence",
+          "left": 33,
+          "right": 357
+        }
+      ],
+      "inlineErrors": [
+        {
+          "id": "website-hero-title",
+          "description": "website-hero-title-error"
+        },
+        {
+          "id": "website-hero-subtitle",
+          "description": "website-hero-subtitle-error"
+        }
+      ],
+      "errorLinks": [
+        {
+          "href": "#website-hero-title",
+          "target": true
+        },
+        {
+          "href": "#website-hero-subtitle",
+          "target": true
+        }
+      ],
+      "keyboard_and_preservation": true
+    },
+    {
+      "viewport": "telefono",
+      "scenario": "approved",
+      "width": 390,
+      "scrollWidth": 390,
+      "actionBarPosition": "fixed",
+      "navigationOpen": false,
+      "hasStatusSelector": false,
+      "fields": [
+        {
+          "id": "website-title",
+          "left": 33,
+          "right": 357
+        },
+        {
+          "id": "website-body",
+          "left": 33,
+          "right": 357
+        },
+        {
+          "id": "website-alt",
+          "left": 33,
+          "right": 357
+        },
+        {
+          "id": "website-category",
+          "left": 33,
+          "right": 357
+        },
+        {
+          "id": "website-media",
+          "left": 33,
+          "right": 357
+        },
+        {
+          "id": "",
+          "left": 33,
+          "right": 53
+        },
+        {
+          "id": "website-publication-evidence",
+          "left": 33,
+          "right": 357
+        }
+      ],
+      "inlineErrors": [],
+      "errorLinks": [],
+      "keyboard_and_preservation": true
+    },
+    {
+      "viewport": "android",
+      "scenario": "gallery",
+      "width": 412,
+      "scrollWidth": 412,
+      "actionBarPosition": "fixed",
+      "navigationOpen": false,
+      "hasStatusSelector": false,
+      "fields": [
+        {
+          "id": "website-title",
+          "left": 33,
+          "right": 379
+        },
+        {
+          "id": "website-body",
+          "left": 33,
+          "right": 379
+        },
+        {
+          "id": "website-alt",
+          "left": 33,
+          "right": 379
+        },
+        {
+          "id": "website-category",
+          "left": 33,
+          "right": 379
+        },
+        {
+          "id": "website-media",
+          "left": 33,
+          "right": 379
+        },
+        {
+          "id": "",
+          "left": 33,
+          "right": 53
+        },
+        {
+          "id": "website-publication-evidence",
+          "left": 33,
+          "right": 379
+        },
+        {
+          "id": "website-rights-confirmed",
+          "left": 33,
+          "right": 53
+        }
+      ],
+      "inlineErrors": [],
+      "errorLinks": [],
+      "keyboard_and_preservation": true
+    },
+    {
+      "viewport": "android",
+      "scenario": "errors",
+      "width": 412,
+      "scrollWidth": 412,
+      "actionBarPosition": "fixed",
+      "navigationOpen": false,
+      "hasStatusSelector": false,
+      "fields": [
+        {
+          "id": "website-hero-title",
+          "left": 33,
+          "right": 379
+        },
+        {
+          "id": "website-hero-subtitle",
+          "left": 33,
+          "right": 379
+        },
+        {
+          "id": "website-alt",
+          "left": 33,
+          "right": 379
+        },
+        {
+          "id": "website-media",
+          "left": 33,
+          "right": 379
+        },
+        {
+          "id": "website-publication-evidence",
+          "left": 33,
+          "right": 379
+        }
+      ],
+      "inlineErrors": [
+        {
+          "id": "website-hero-title",
+          "description": "website-hero-title-error"
+        },
+        {
+          "id": "website-hero-subtitle",
+          "description": "website-hero-subtitle-error"
+        }
+      ],
+      "errorLinks": [
+        {
+          "href": "#website-hero-title",
+          "target": true
+        },
+        {
+          "href": "#website-hero-subtitle",
+          "target": true
+        }
+      ],
+      "keyboard_and_preservation": true
+    },
+    {
+      "viewport": "android",
+      "scenario": "approved",
+      "width": 412,
+      "scrollWidth": 412,
+      "actionBarPosition": "fixed",
+      "navigationOpen": false,
+      "hasStatusSelector": false,
+      "fields": [
+        {
+          "id": "website-title",
+          "left": 33,
+          "right": 379
+        },
+        {
+          "id": "website-body",
+          "left": 33,
+          "right": 379
+        },
+        {
+          "id": "website-alt",
+          "left": 33,
+          "right": 379
+        },
+        {
+          "id": "website-category",
+          "left": 33,
+          "right": 379
+        },
+        {
+          "id": "website-media",
+          "left": 33,
+          "right": 379
+        },
+        {
+          "id": "",
+          "left": 33,
+          "right": 53
+        },
+        {
+          "id": "website-publication-evidence",
+          "left": 33,
+          "right": 379
+        }
+      ],
+      "inlineErrors": [],
+      "errorLinks": [],
+      "keyboard_and_preservation": true
+    },
+    {
+      "viewport": "ipad-vertical",
+      "scenario": "gallery",
+      "width": 768,
+      "scrollWidth": 768,
+      "actionBarPosition": "fixed",
+      "navigationOpen": false,
+      "hasStatusSelector": false,
+      "fields": [
+        {
+          "id": "website-title",
+          "left": 33,
+          "right": 735
+        },
+        {
+          "id": "website-body",
+          "left": 33,
+          "right": 735
+        },
+        {
+          "id": "website-alt",
+          "left": 33,
+          "right": 735
+        },
+        {
+          "id": "website-category",
+          "left": 33,
+          "right": 735
+        },
+        {
+          "id": "website-media",
+          "left": 33,
+          "right": 735
+        },
+        {
+          "id": "",
+          "left": 33,
+          "right": 53
+        },
+        {
+          "id": "website-publication-evidence",
+          "left": 33,
+          "right": 735
+        },
+        {
+          "id": "website-rights-confirmed",
+          "left": 33,
+          "right": 53
+        }
+      ],
+      "inlineErrors": [],
+      "errorLinks": [],
+      "keyboard_and_preservation": true
+    },
+    {
+      "viewport": "ipad-vertical",
+      "scenario": "errors",
+      "width": 768,
+      "scrollWidth": 768,
+      "actionBarPosition": "fixed",
+      "navigationOpen": false,
+      "hasStatusSelector": false,
+      "fields": [
+        {
+          "id": "website-hero-title",
+          "left": 33,
+          "right": 735
+        },
+        {
+          "id": "website-hero-subtitle",
+          "left": 33,
+          "right": 735
+        },
+        {
+          "id": "website-alt",
+          "left": 33,
+          "right": 735
+        },
+        {
+          "id": "website-media",
+          "left": 33,
+          "right": 735
+        },
+        {
+          "id": "website-publication-evidence",
+          "left": 33,
+          "right": 735
+        }
+      ],
+      "inlineErrors": [
+        {
+          "id": "website-hero-title",
+          "description": "website-hero-title-error"
+        },
+        {
+          "id": "website-hero-subtitle",
+          "description": "website-hero-subtitle-error"
+        }
+      ],
+      "errorLinks": [
+        {
+          "href": "#website-hero-title",
+          "target": true
+        },
+        {
+          "href": "#website-hero-subtitle",
+          "target": true
+        }
+      ],
+      "keyboard_and_preservation": true
+    },
+    {
+      "viewport": "ipad-vertical",
+      "scenario": "approved",
+      "width": 768,
+      "scrollWidth": 768,
+      "actionBarPosition": "fixed",
+      "navigationOpen": false,
+      "hasStatusSelector": false,
+      "fields": [
+        {
+          "id": "website-title",
+          "left": 33,
+          "right": 735
+        },
+        {
+          "id": "website-body",
+          "left": 33,
+          "right": 735
+        },
+        {
+          "id": "website-alt",
+          "left": 33,
+          "right": 735
+        },
+        {
+          "id": "website-category",
+          "left": 33,
+          "right": 735
+        },
+        {
+          "id": "website-media",
+          "left": 33,
+          "right": 735
+        },
+        {
+          "id": "",
+          "left": 33,
+          "right": 53
+        },
+        {
+          "id": "website-publication-evidence",
+          "left": 33,
+          "right": 735
+        }
+      ],
+      "inlineErrors": [],
+      "errorLinks": [],
+      "keyboard_and_preservation": true
+    },
+    {
+      "viewport": "ipad-horizontal",
+      "scenario": "gallery",
+      "width": 1024,
+      "scrollWidth": 1024,
+      "actionBarPosition": "fixed",
+      "navigationOpen": false,
+      "hasStatusSelector": false,
+      "fields": [
+        {
+          "id": "website-title",
+          "left": 289,
+          "right": 991
+        },
+        {
+          "id": "website-body",
+          "left": 289,
+          "right": 991
+        },
+        {
+          "id": "website-alt",
+          "left": 289,
+          "right": 991
+        },
+        {
+          "id": "website-category",
+          "left": 289,
+          "right": 991
+        },
+        {
+          "id": "website-media",
+          "left": 289,
+          "right": 991
+        },
+        {
+          "id": "",
+          "left": 289,
+          "right": 309
+        },
+        {
+          "id": "website-publication-evidence",
+          "left": 289,
+          "right": 991
+        },
+        {
+          "id": "website-rights-confirmed",
+          "left": 289,
+          "right": 309
+        }
+      ],
+      "inlineErrors": [],
+      "errorLinks": [],
+      "keyboard_and_preservation": true
+    },
+    {
+      "viewport": "ipad-horizontal",
+      "scenario": "errors",
+      "width": 1024,
+      "scrollWidth": 1024,
+      "actionBarPosition": "fixed",
+      "navigationOpen": false,
+      "hasStatusSelector": false,
+      "fields": [
+        {
+          "id": "website-hero-title",
+          "left": 289,
+          "right": 991
+        },
+        {
+          "id": "website-hero-subtitle",
+          "left": 289,
+          "right": 991
+        },
+        {
+          "id": "website-alt",
+          "left": 289,
+          "right": 991
+        },
+        {
+          "id": "website-media",
+          "left": 289,
+          "right": 991
+        },
+        {
+          "id": "website-publication-evidence",
+          "left": 289,
+          "right": 991
+        }
+      ],
+      "inlineErrors": [
+        {
+          "id": "website-hero-title",
+          "description": "website-hero-title-error"
+        },
+        {
+          "id": "website-hero-subtitle",
+          "description": "website-hero-subtitle-error"
+        }
+      ],
+      "errorLinks": [
+        {
+          "href": "#website-hero-title",
+          "target": true
+        },
+        {
+          "href": "#website-hero-subtitle",
+          "target": true
+        }
+      ],
+      "keyboard_and_preservation": true
+    },
+    {
+      "viewport": "ipad-horizontal",
+      "scenario": "approved",
+      "width": 1024,
+      "scrollWidth": 1024,
+      "actionBarPosition": "fixed",
+      "navigationOpen": false,
+      "hasStatusSelector": false,
+      "fields": [
+        {
+          "id": "website-title",
+          "left": 289,
+          "right": 991
+        },
+        {
+          "id": "website-body",
+          "left": 289,
+          "right": 991
+        },
+        {
+          "id": "website-alt",
+          "left": 289,
+          "right": 991
+        },
+        {
+          "id": "website-category",
+          "left": 289,
+          "right": 991
+        },
+        {
+          "id": "website-media",
+          "left": 289,
+          "right": 991
+        },
+        {
+          "id": "",
+          "left": 289,
+          "right": 309
+        },
+        {
+          "id": "website-publication-evidence",
+          "left": 289,
+          "right": 991
+        }
+      ],
+      "inlineErrors": [],
+      "errorLinks": [],
+      "keyboard_and_preservation": true
+    }
+  ]
+}

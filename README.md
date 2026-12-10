@@ -7,6 +7,28 @@
 <a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
 </p>
 
+## Entorno local: PHP 8.5
+
+El entorno verificado de este proyecto utiliza PHP 8.5. Con Laravel Herd, el PHP
+global de la terminal puede ser distinto del PHP aislado del sitio. Usa los
+comandos del proyecto para mantener la misma versión en web y consola:
+
+```sh
+herd php -v
+herd php artisan migrate
+herd composer install
+```
+
+Si necesitas ejecutar directamente el binario instalado, también puedes usar
+`php85 artisan migrate`. Ejecutar `php artisan migrate` con el PHP global 8.6
+produce avisos de obsolescencia en las dependencias instaladas y puede impedir
+el arranque por `DatabaseSessionHandler`/`SessionHandlerInterface`. No requiere
+modificar `vendor` ni ocultar avisos: utiliza PHP 8.5 para este proyecto.
+
+Para configurar otra instalación de Herd, ejecuta `herd isolate 8.5` desde este
+directorio. Esto configura el sitio; en consola sigue utilizando `herd php`.
+Consulta la [documentación de versiones PHP de Herd](https://herd.laravel.com/docs/macos/technology/php-versions).
+
 ## About Laravel
 
 Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
