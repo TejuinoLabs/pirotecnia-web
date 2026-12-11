@@ -1,0 +1,33 @@
+{
+  "browser": "Chrome, HTTP/CSRF y SQLite desechable",
+  "results": [
+    {
+      "viewport": "escritorio",
+      "width": 1280,
+      "height": 800,
+      "no_overflow": true
+    },
+    {
+      "viewport": "ipad-vertical",
+      "width": 768,
+      "height": 1024,
+      "no_overflow": true
+    },
+    {
+      "viewport": "ipad-horizontal",
+      "width": 1024,
+      "height": 768,
+      "no_overflow": true
+    },
+    {
+      "viewport": "telefono",
+      "width": 390,
+      "height": 844,
+      "no_overflow": true
+    },
+    {
+      "scenario": "Cambiar producto, cantidad, precio y cliente; total 37.50; PDF actual y anterior, revisión obsoleta rechazada, enlace de impresión en listado",
+      "passed": true
+    }
+  ]
+}
