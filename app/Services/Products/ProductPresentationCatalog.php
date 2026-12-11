@@ -52,7 +52,7 @@ class ProductPresentationCatalog
     {
         abort_unless(app(InventoryAccess::class)->allows($actor, 'products.manage') || ($posCapture && $id === null && app(InventoryAccess::class)->allows($actor, 'sales.catalog.capture')), 403);
         InventoryData::assert(app(ProductCatalogGrouping::class)->ready(), 'Aplica la migración de consolidación.');
-        $data = Validator::make($input, ['use_base_reference' => ['sometimes', 'boolean'], 'base_unit_confirmed' => ['sometimes', 'boolean'], 'name' => ['required', 'string', 'max:255'], 'sku' => ['required', 'string', 'max:255', Rule::unique('product_presentations', 'sku')->ignore($id)], 'barcode' => ['nullable', 'string', 'max:255'], 'qr_code' => ['sometimes', 'nullable', 'string', 'max:255'], 'price' => ['nullable', 'numeric', 'min:0', 'max:999999999.99', 'decimal:0,2'], 'cost' => ['nullable', 'numeric', 'min:0', 'decimal:0,2'], 'unit' => ['required', 'string', 'max:100'], 'is_active' => ['required', 'boolean'], 'is_sellable' => ['sometimes', 'boolean'], 'tracks_inventory' => ['sometimes', 'boolean'], 'requires_document_review' => ['sometimes', 'boolean'], 'inventory_pack_size' => ['sometimes', 'integer', 'min:1', 'max:1000000'], 'open_unit_name' => ['sometimes', 'string', 'max:100']])->validate();
+        $data = Validator::make($input, ['use_base_reference' => ['sometimes', 'boolean'], 'base_unit_confirmed' => ['sometimes', 'boolean'], 'name' => ['required', 'string', 'max:255'], 'sku' => [$id ? 'required' : 'nullable', 'string', 'max:255', Rule::unique('product_presentations', 'sku')->ignore($id)], 'barcode' => ['nullable', 'string', 'max:255'], 'qr_code' => ['sometimes', 'nullable', 'string', 'max:255'], 'price' => ['nullable', 'numeric', 'min:0', 'max:999999999.99', 'decimal:0,2'], 'cost' => ['nullable', 'numeric', 'min:0', 'decimal:0,2'], 'unit' => ['required', 'string', 'max:100'], 'is_active' => ['required', 'boolean'], 'is_sellable' => ['sometimes', 'boolean'], 'tracks_inventory' => ['sometimes', 'boolean'], 'requires_document_review' => ['sometimes', 'boolean'], 'inventory_pack_size' => ['sometimes', 'integer', 'min:1', 'max:1000000'], 'open_unit_name' => ['sometimes', 'string', 'max:100']])->validate();
 
         return app(InventoryTransaction::class)->run(function () use ($actor, $root, $id, $data, $posCapture) {
             $parent = Product::whereKey($root)->lockForUpdate()->firstOrFail();
@@ -63,6 +63,11 @@ class ProductPresentationCatalog
             }
             $csvMetadata = DB::table('product_csv_variants')->where('product_id', $root)->lockForUpdate()->first();
             $originalReference = $parent->sku ?: $csvMetadata?->reference;
+            if (! $id && trim((string) ($data['sku'] ?? '')) === '') {
+                $data['sku'] = ! empty($data['use_base_reference']) && $originalReference
+                    ? $originalReference
+                    : app(ProductCatalogService::class)->generateSku();
+            }
             if (! empty($data['use_base_reference'])) {
                 InventoryData::assert(trim((string) $parent->unit) !== '' && $data['unit'] === $parent->unit, 'La presentación individual debe conservar la unidad base registrada.');
                 InventoryData::assert(! $originalReference || $data['sku'] === $originalReference, 'Conserva la referencia principal del producto.');

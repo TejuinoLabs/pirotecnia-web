@@ -178,7 +178,9 @@ class ProductCsvTest extends TestCase
 
     public function test_export_assigns_durable_identity_without_changing_sku_and_can_reimport_it(): void
     {
-        app(ProductCatalogService::class)->save(['name' => 'Sin REF', 'product_role_id' => 1, 'unit' => 'pz', 'sale_price' => '10.00'], $this->admin->id);
+        $legacy = app(ProductCatalogService::class)->save(['name' => 'Sin REF', 'product_role_id' => 1, 'unit' => 'pz', 'sale_price' => '10.00'], $this->admin->id);
+        // This export regression covers historical rows without a reference.
+        DB::table('products')->where('id', $legacy['id'])->update(['sku' => null]);
         $first = $this->get('/api/products/csv/export')->assertOk()->streamedContent();
         $second = $this->get('/api/products/csv/export')->assertOk()->streamedContent();
         $this->assertSame($first, $second);

@@ -147,7 +147,7 @@ class ProductAuthoringService
         abort_unless(in_array($section, array_merge(array_keys(self::FIELDS), ['search', 'presentations', 'prices']), true), 404);
         $rules = match ($section) {
             'general' => ['name' => ['required', 'string', 'max:255'], 'product_role_id' => ['required', 'integer', 'exists:product_roles,id'], 'unit' => ['required', 'string', 'max:100'], 'sku' => ['nullable', 'string', 'max:255'], 'description' => ['nullable', 'string'], 'caliber' => ['nullable', 'string', 'max:100'], 'image_url' => ['nullable', 'url:http,https', 'max:4096']],
-            'presentations' => ['rows' => ['present', 'array', 'max:50'], 'rows.*.name' => ['required', 'string', 'max:255'], 'rows.*.sku' => ['required', 'string', 'max:255', 'distinct'], 'rows.*.unit' => ['required', 'string', 'max:100'], 'rows.*.is_active' => ['required', 'boolean']],
+            'presentations' => ['rows' => ['present', 'array', 'max:50'], 'rows.*.name' => ['required', 'string', 'max:255'], 'rows.*.sku' => ['nullable', 'string', 'max:255', 'distinct'], 'rows.*.unit' => ['required', 'string', 'max:100'], 'rows.*.is_active' => ['required', 'boolean']],
             'search' => ['aliases' => ['present', 'array', 'max:100'], 'aliases.*' => ['string', 'max:255'], 'keywords' => ['present', 'array', 'max:100'], 'keywords.*' => ['string', 'max:255']],
             default => [],
         };
@@ -259,6 +259,14 @@ class ProductAuthoringService
             $this->validateSection($actor, 'presentations', ['rows' => $rows]);
             Data::assert(count($rows) > 0, 'Agrega una presentación identificada antes de crear el producto.');
             $general = collect($payload['general'])->only(self::FIELDS['general'])->all();
+            foreach ($rows as $i => &$row) {
+                if (trim((string) ($row['sku'] ?? '')) === '') {
+                    $row['sku'] = $i === 0 && ! empty($general['sku'])
+                        ? $general['sku']
+                        : app(ProductCatalogService::class)->generateSku();
+                }
+            }
+            unset($row);
             Data::assert(empty($general['sku']) || $general['sku'] === $rows[0]['sku'], 'La referencia principal debe coincidir con la primera presentación.');
             $general['sku'] = $rows[0]['sku'];
             $p = app(ProductCatalogService::class)->save($general + ['active' => false, 'is_sellable' => false], $actor->id);

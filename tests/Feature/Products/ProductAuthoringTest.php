@@ -48,6 +48,39 @@ class ProductAuthoringTest extends TestCase
         return $this->postJson($this->base.'/drafts/'.$d['uuid'].'/publish', ['request_id' => (string) Str::uuid(), 'revision' => $d['revision']])->assertOk()->json('data');
     }
 
+    public function test_publish_generates_distinct_skus_for_presentations_and_reuses_them_on_retry(): void
+    {
+        $payload = $this->payload();
+        unset($payload['presentations'][0]['sku']);
+        $payload['presentations'][] = ['key' => 'second', 'name' => 'Caja', 'sku' => '', 'unit' => 'caja', 'is_active' => true];
+        $this->postJson($this->base.'/validate/presentations', ['rows' => $payload['presentations']])->assertOk();
+        $draft = $this->draft($payload);
+        $body = ['request_id' => (string) Str::uuid(), 'revision' => $draft['revision']];
+        $result = $this->postJson($this->base.'/drafts/'.$draft['uuid'].'/publish', $body)->assertOk()->json('data');
+        $skus = DB::table('product_presentations')->orderBy('id')->pluck('sku')->all();
+        $this->assertCount(2, array_unique($skus));
+        foreach ($skus as $sku) {
+            $this->assertMatchesRegularExpression('/^PSR-[0-9A-HJKMNP-TV-Z]{26}$/', $sku);
+        }
+        $this->assertSame($skus[0], Product::findOrFail($result['product_id'])->sku);
+        $this->postJson($this->base.'/drafts/'.$draft['uuid'].'/publish', $body)->assertOk()->assertJsonPath('data.product_id', $result['product_id']);
+        $this->assertSame($skus, DB::table('product_presentations')->orderBy('id')->pluck('sku')->all());
+        $this->assertDatabaseCount('inventory_movements', 0);
+    }
+
+    public function test_direct_creation_generates_sku_but_edits_preserve_historical_references(): void
+    {
+        $service = app(ProductCatalogService::class);
+        $product = $service->save(['name' => 'Nuevo', 'unit' => 'pz', 'product_role_id' => 7], $this->admin->id);
+        $this->assertStringStartsWith('PSR-', $product['sku']);
+        $updated = $service->save(['name' => 'Nuevo nombre'], $this->admin->id, $product['id']);
+        $this->assertSame($product['sku'], $updated['sku']);
+        $historic = $service->save(['name' => 'Histórico', 'unit' => 'pz', 'sku' => 'ORIGINAL-99', 'product_role_id' => 7], $this->admin->id);
+        $row = app(\App\Services\Products\ProductPresentationCatalog::class)->save($this->admin, $historic['id'], ['name' => 'Unidad', 'unit' => 'pz', 'is_active' => true, 'use_base_reference' => true]);
+        $this->assertSame('ORIGINAL-99', $row['presentations'][0]['sku']);
+        $this->assertDatabaseHas('products', ['id' => $historic['id'], 'sku' => 'ORIGINAL-99']);
+    }
+
     public function test_empty_draft_survives_reload_without_catalog_stock_or_price_writes(): void
     {
         $d = $this->draft([]);
@@ -241,6 +274,8 @@ class ProductAuthoringTest extends TestCase
     public function test_missing_sku_uses_existing_csv_reference_without_overwriting_it(): void
     {
         $product = app(ProductCatalogService::class)->save(['name' => 'Legado CSV', 'product_role_id' => 7, 'unit' => 'pz'], $this->admin->id);
+        // Simulate the historical model, before automatic references existed.
+        DB::table('products')->where('id', $product['id'])->update(['sku' => null]);
         $id = $product['id'];
         DB::table('product_csv_variants')->insert(['product_id' => $id, 'reference' => 'CSV-ORIGINAL', 'handle' => 'csv-original', 'base_name' => 'Legado CSV', 'sold_by_weight' => false, 'options' => '[]', 'position' => 0]);
         $snapshot = $this->getJson($this->base.'/'.$id)->assertOk()->assertJsonPath('data.default_reference', 'CSV-ORIGINAL')->json('data');

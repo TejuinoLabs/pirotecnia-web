@@ -9,6 +9,18 @@ use Illuminate\Validation\Rule;
 
 class ProductCatalogService
 {
+    /** Generate an opaque reference without relying on row counts or historical names. */
+    public function generateSku(): string
+    {
+        do {
+            $sku = 'PSR-'.\Illuminate\Support\Str::ulid();
+        } while (DB::table('products')->where('sku', $sku)->exists()
+            || DB::table('product_presentations')->where('sku', $sku)->exists()
+            || DB::table('product_csv_variants')->where('reference', $sku)->exists());
+
+        return $sku;
+    }
+
     public function validatePayload(array $payload, ?int $id = null, bool $partial = false): array
     {
         return Validator::make($payload, [
@@ -76,6 +88,10 @@ class ProductCatalogService
             }
             if (! $id) {
                 $fields['description'] ??= '';
+                if (trim((string) ($fields['sku'] ?? '')) === '') {
+                    $fields['sku'] = $this->generateSku();
+                    $data['sku'] = $fields['sku'];
+                }
             }
             if ($fields['legacy_equipment_id'] ?? $product->legacy_equipment_id) {
                 $fields['is_returnable'] = true;
