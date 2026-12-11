@@ -31,7 +31,8 @@ window.cashierPOS = (user, review, own, record) => ({
   document.body.classList.add('pos-workspace');
   this.$nextTick(()=>{if(!this.$root?.isConnected)return;this.viewportCleanup=watchPosViewport(this.$root,state=>{this.keyboardOpen=state.keyboard;this.searchKeyboard=state.searchKeyboard;});this.catalogWidthCleanup=watchCatalogWidth(this.$root.querySelector('.catalog'),(width,scale)=>{this.catalogWidth=width;this.fontScale=scale;});});
   const d=new Date(); this.form.date=[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
-  await this.run(async()=>{if(this.canRecord){await this.initDraft();await this.catalog();}else this.draftReady=true;await this.load();});
+  await this.run(async()=>{if(this.canRecord){await this.initDraft();await this.catalog();}else this.draftReady=true;await this.load();if(this.canRecord){await this.pollPublicRequests();this.requestTimer=setInterval(()=>this.pollPublicRequests(),5000);}});
+  if(this.canRecord&&this.draftReady)await this.openRequestSale();
  },
  preference(){try{localStorage.setItem('pos.accessibility.'+user,JSON.stringify(this.prefs));this.prefError='';}catch(e){this.prefError='No se pudo guardar la configuración en este navegador.';}},
  get visualMode(){return !this.prefs.enabled?'standard':this.prefs.size===2?'xl':'accessible';},
@@ -58,11 +59,11 @@ window.cashierPOS = (user, review, own, record) => ({
  openClient(){if(!this.locked)this.showDialog('clientDialog','clientInput');},
  clearSearch(){this.q='';this.$refs.searchInput?.focus({preventScroll:true});return this.search();},
  changeCategory(){return this.search();},
- openPayment(){if(this.pending){this.paymentOpen=true;this.showDialog('paymentDialog');return;}if(this.locked)return;if(this.allocationDifference!==0n){this.error='La distribución debe sumar el total neto de la venta.';return;}if((this.context?.client_types?.length&&!this.form.client_type_id)||this.hasPendingPrices||!this.form.items.length||!this.form.warehouse_location_id){this.error=this.hasPendingPrices?'Asigna los precios pendientes desde el carrito.':'Selecciona tipo de cliente, punto de venta y agrega al menos un artículo.';this.mobilePane='cart';return;}this.form.client_name=this.form.client_name.trim()||'Venta al público';this.physicalConfirmed=false;this.paymentMethod='cash';this.transferReceived='0.00';this.cashReceived=this.money(this.dueNow).slice(1);this.paymentError='';this.paymentOpen=true;this.showDialog('paymentDialog','cashInput');},
+ openPayment(){if(this.pending){this.paymentOpen=true;this.showDialog('paymentDialog');return;}if(this.locked)return;if(this.allocationDifference!==0n){this.error='La distribución debe sumar el total neto de la venta.';return;}if((this.context?.client_types?.length&&!this.form.client_type_id)||(this.hasPendingPrices&&this.form.sale_mode!=='consignment')||!this.form.items.length||!this.form.warehouse_location_id){this.error=this.hasPendingPrices?'Asigna los precios pendientes desde el carrito.':'Selecciona tipo de cliente, punto de venta y agrega al menos un artículo.';this.mobilePane='cart';return;}if(this.form.sale_mode!=='cash'&&!this.form.customer_id&&!this.form.client_name.trim()){this.error='Identifica al cliente o responsable.';this.openClient();return;}if(this.form.sale_mode==='cash')this.form.client_name=this.form.client_name.trim()||'Venta al público';this.physicalConfirmed=false;this.paymentMethod='cash';this.transferReceived='0.00';this.cashReceived=this.money(this.dueNow).slice(1);this.paymentError='';this.paymentOpen=true;this.showDialog('paymentDialog','cashInput');},
  closePayment(){if(this.pending||this.busy){this.paymentError='Recupera el comprobante de la misma operación antes de cerrar.';return;}this.paymentOpen=false;this.closeDialog('paymentDialog');},
  async confirmPayment(){if(!this.pending&&this.transferCents>this.dueNow){this.paymentError='La transferencia excede lo exigible de contado; registra el abono por separado.';return;}if(!this.pending&&this.cashShortage>0n){this.paymentError='El efectivo recibido no cubre el total.';return;}await this.save(true);if(!this.pending&&this.selected?.receipt){this.paymentOpen=false;this.closeDialog('paymentDialog');this.$nextTick(()=>this.$refs.receiptTitle?.focus());}},
  async newSale(){if(this.pending||this.busy)return;this.selected=null;this.history=false;this.mobilePane='catalog';if(this.draftCreated&&!this.draftClosed){this.$nextTick(()=>this.$refs.searchInput?.focus());return;}if(!this.form.items.length){this.form.client_name='';this.cashReceived='';}await this.run(()=>this.resetDraft());this.$nextTick(()=>this.$refs.searchInput?.focus());},
- get locked(){return !this.draftReady||this.catalogLoading||this.busy||this.pending!==null||this.customerRequest!==null||this.priceDraft!==null||this.captureDraft!==null;},
+ get locked(){return this.recoveryRequired||!this.draftReady||this.catalogLoading||this.busy||this.pending!==null||this.customerRequest!==null||this.priceDraft!==null||this.captureDraft!==null;},
  get hasPendingPrices(){return this.form.items.some(l=>l.price_pending===true||l.unit_price==null);},
  get total(){return this.discountSummary.total;},
  cents(price){const [whole,decimal='']=String(price).split('.');return BigInt(whole)*100n+BigInt(decimal.padEnd(2,'0').slice(0,2));},
@@ -89,9 +90,9 @@ window.cashierPOS = (user, review, own, record) => ({
  },
  catalog(page=1){return this.searchController().run(this.catalogQuery(page));},
  queueSearch(){if(this.busy||this.pending||this.priceDraft)return;this.error='';this.blockedProduct=null;this.searchController().schedule(this.catalogQuery());},
- destroy(){clearTimeout(this.draftTimer);this.viewportCleanup?.();this.catalogWidthCleanup?.();this.catalogSearch?.dispose();document.body.classList.remove('pos-workspace','pos-sale-mode');},
+ destroy(){clearInterval(this.requestTimer);clearTimeout(this.draftTimer);this.viewportCleanup?.();this.catalogWidthCleanup?.();this.catalogSearch?.dispose();document.body.classList.remove('pos-workspace','pos-sale-mode');},
  async changeLocation(id){if(this.locked){this.form.warehouse_location_id=this.catalogLocation;return;}if(this.form.items.length&&!window.confirm('Cambiar de punto descartará este borrador. ¿Continuar?')){this.form.warehouse_location_id=this.catalogLocation;return;}this.form.items=[];this.form.warehouse_location_id=id;this.visibleProducts=[];await this.run(()=>this.catalog());},
- async changeClientType(value,keepCustomer=false){if(this.locked)return;await this.run(async()=>{if(!keepCustomer)this.form.customer_id=null;this.form.discounts={};this.form.client_type_id=value?Number(value):null;for(const l of this.form.items){l.price_pending=true;l.unit_price=null;delete l.entered_price;delete l.price_override;delete l.expected_unit_price;}await this.flushDraft();await this.applyDraft((await this.api('/drafts/'+this.draftUuid)).data);await this.catalog();this.status='Revisa los precios del carrito para el tipo de cliente seleccionado.';});},
+ async changeClientType(value,keepCustomer=false){if(this.locked)return;await this.run(async()=>{if(!keepCustomer)this.form.customer_id=null;this.form.discounts={};this.form.client_type_id=value?Number(value):null;for(const l of this.form.items){if(l.entered_price!=null)continue;l.price_pending=false;}await this.flushDraft(true);await this.applyDraft((await this.api('/drafts/'+this.draftUuid)).data);await this.catalog();this.status='Revisa los precios del carrito para el tipo de cliente seleccionado.';});},
  async changeGroup(value){if(this.busy)return;this.group=value;await this.search();},
  async toggleSaleMode(){this.saleMode=!this.saleMode;document.body.classList.toggle('pos-sale-mode',this.saleMode);if(!this.saleMode&&document.fullscreenElement){try{await document.exitFullscreen();}catch{}}},
  async fullscreen(){this.saleMode=true;document.body.classList.add('pos-sale-mode');try{await document.documentElement.requestFullscreen();}catch{this.status='Modo venta activado. El navegador no permitió ocultar sus controles.';}},
@@ -120,8 +121,8 @@ window.cashierPOS = (user, review, own, record) => ({
  openResolution(p,o,amount,edit=false){
   const id=o.product_id||p.product_id||p.id,line=this.form.items.find(l=>l.product_id===id&&(l.price_tier||'unit')===(o.price_tier||o.key));
   if(line&&!edit){amount+=line.count;edit=true;}
-  this.stockCount='';this.stockReason='';this.stockStatus='';
-  this.priceDraft={product:{...p},offer:{...o},amount,edit,stock:this.stockState(p,o,amount,edit),request:null};
+  this.stockCount='';this.stockReason='';this.stockStatus='';this.priceReason=line?.notes||'';
+  this.priceDraft={current_price:line?.unit_price??null,product:{...p},offer:{...o},amount,edit,stock:this.stockState(p,o,amount,edit),request:null};
   this.priceInput=(this.cents(o.unit_price||'0')<=0n||this.context?.can_override_prices?line?.entered_price:null)||(this.cents(o.unit_price||'0')>0n?o.unit_price:'');this.priceError='';
   this.$nextTick(()=>{this.$refs.priceDialog.showModal();this.$refs.priceInput.focus();});
  },
@@ -136,6 +137,8 @@ window.cashierPOS = (user, review, own, record) => ({
    if(options.manual){next.entered_price=options.price;if(this.cents(o.unit_price||'0')>0n){next.price_override=true;next.expected_unit_price=o.unit_price;}}
   }else if(!l){next.unit_price=o.unit_price;next.price_pending=false;}
   if(l)Object.assign(l,next);else this.form.items.push(next);
+  if(this.hasPendingPrices){this.form.sale_mode='consignment';this.form.mode_amounts={};}
+  if(options.notes!==undefined)next.notes=options.notes;if(l)Object.assign(l,next);
   if(l){for(const key of ['entered_price','price_override','expected_unit_price'])if(!(key in next))delete l[key];}
   this.error='';this.blockedProduct=null;this.status='✓ '+p.name+' · '+(o.presentation||o.label)+': '+count+' en el carrito.';
  },
@@ -147,7 +150,7 @@ window.cashierPOS = (user, review, own, record) => ({
  },
  async confirmPrice(saveCatalog=false){
   if(!this.priceDraft||this.priceSaving||this.pending)return;const raw=String(this.priceInput).trim().replace(',','.');
-  if(!/^\d{1,9}(?:\.\d{1,2})?$/.test(raw)||this.cents(raw)<=0n){this.priceError='Captura un precio mayor a cero, con máximo dos decimales.';return;}
+  if(!/^\d{1,9}(?:\.\d{1,2})?$/.test(raw)||(this.cents(raw)===0n&&!this.context?.can_override_prices)){this.priceError='Captura un precio válido; cero requiere autorización, con máximo dos decimales.';return;}
   const draft=this.priceDraft,o=draft.offer,price=this.money(this.cents(raw)).slice(1),configured=this.cents(o.unit_price||'0')>0n;
   if(configured&&this.cents(price)!==this.cents(o.unit_price)&&!this.context?.can_override_prices){this.priceError='Tu perfil permite usar el precio configurado; su modificación requiere autorización.';return;}
   if(saveCatalog){
@@ -160,7 +163,7 @@ window.cashierPOS = (user, review, own, record) => ({
    }catch(e){this.priceError=e.message+' Puedes volver a pulsar Guardar para recuperar la misma operación.';return;}finally{this.priceSaving=false;}
   }
   const manual=!saveCatalog&&(!configured||this.cents(price)!==this.cents(o.unit_price));
-  this.priceDraft=null;this.$refs.priceDialog.close();this.appendLine(draft.product,o,draft.amount,{edit:draft.edit,price:saveCatalog?o.unit_price:price,manual});
+  this.priceDraft=null;this.$refs.priceDialog.close();this.appendLine(draft.product,o,draft.amount,{edit:draft.edit,price:saveCatalog?o.unit_price:price,manual,notes:this.priceReason||null});
  },
  pendingPrice(){if(!this.priceDraft||this.priceSaving)return;const d=this.priceDraft;this.priceDraft=null;this.$refs.priceDialog.close();this.appendLine(d.product,d.offer,d.amount,{edit:d.edit,pending:true});},
  cancelPrice(){if(this.priceSaving)return;this.priceDraft=null;this.priceInput='';this.priceError='';this.$refs.priceDialog.close();},
@@ -169,11 +172,11 @@ window.cashierPOS = (user, review, own, record) => ({
  async downloadReceipt(){if(this.pdfBusy||!this.selected?.receipt)return;const sale=this.selected.sale,receipt=this.selected.receipt;this.pdfBusy=true;this.pdfError='';try{const r=await fetch(this.base+(this.selected.checkout?'/checkouts/'+this.selected.checkout.uuid:'/sales/'+sale.id)+'/receipt.pdf',{credentials:'same-origin',headers:{Accept:'application/pdf'}});if(!r.ok||!r.headers.get('Content-Type')?.includes('application/pdf'))throw Error('PDF no disponible');const url=URL.createObjectURL(await r.blob()),a=document.createElement('a');a.href=url;a.download='Nota-'+receipt.folio+'.pdf';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);}catch(e){this.pdfError='La venta está confirmada. No se pudo descargar la nota PDF; pulsa Descargar nota PDF para reintentar.';}finally{this.pdfBusy=false;}},
  async save(fromPayment=false){
   if(this.busy)return;
-  if(!this.pending&&(this.hasPendingPrices||!this.form.items.length)){this.error='Agrega artículos y resuelve los precios pendientes.';return;}
+  if(!this.pending&&((this.hasPendingPrices&&this.form.sale_mode!=='consignment')||!this.form.items.length)){this.error='Agrega artículos y resuelve los precios pendientes.';return;}
   if(!this.pending&&!fromPayment&&!window.confirm('Confirma únicamente si recibiste el efectivo. Total: '+this.money(this.total)+' MXN.'))return;
   await this.run(async()=>{
    if(!this.pending){
-    await this.flushDraft();
+    await this.flushDraft(true);
     this.pending={revision:this.draftRevision,date:this.form.date,cash_received_cents:Number(fromPayment?this.cashCents:this.dueNow),expected_total_cents:Number(this.total),physical_stock_confirmed:this.physicalConfirmed,method:this.paymentMethod,transfer_received_cents:Number(this.transferCents),transfer_reference:this.transferReference||null};
    }
    try{
@@ -185,7 +188,7 @@ window.cashierPOS = (user, review, own, record) => ({
    await this.downloadReceipt();await this.catalog();await this.load();
   });
  },
- async api(path='',method='GET',body){const r=await fetch(this.base+path,{method,headers:{Accept:'application/json','Content-Type':'application/json','X-CSRF-TOKEN':document.querySelector('[data-workflow-csrf]').dataset.workflowCsrf},body:body?JSON.stringify(body):undefined});const j=await r.json();if(!r.ok){const detail=Object.values(j.errors||{}).flat().join(' ')||j.message||'';const messages={401:'Tu sesión expiró. Inicia sesión nuevamente y consulta el historial antes de volver a cobrar.',403:'Ya no tienes permiso para esta operación. Consulta a tu responsable.',404:'El registro o punto de venta ya no está disponible para tu cuenta.',409:'La operación cambió. Recupera su comprobante antes de volver a cobrar.',429:'Hay demasiadas solicitudes. Espera un momento y vuelve a intentar.',500:'El servidor no pudo completar la solicitud. Consulta al administrador; si estabas cobrando, recupera la misma operación antes de reintentar.'};const e=Error(messages[r.status]||(r.status===422?(detail&&!detail.startsWith('The ')?detail:'Revisa cliente, fecha, punto de venta y cantidades antes de confirmar.'):'No se pudo comunicar con el punto de venta. No hay confirmación del servidor; reintenta la misma operación.'));e.status=r.status;e.code=j.code;throw e;}return j;},
+ async api(path='',method='GET',body){const r=await fetch(this.base+path,{method,headers:{Accept:'application/json','Content-Type':'application/json',...(this.deviceId?{'X-POS-Device':this.deviceId}:{}),'X-CSRF-TOKEN':document.querySelector('[data-workflow-csrf]').dataset.workflowCsrf},body:body?JSON.stringify(body):undefined});const j=await r.json();if(!r.ok){const detail=Object.values(j.errors||{}).flat().join(' ')||j.message||'';const messages={401:'Tu sesión expiró. Inicia sesión nuevamente y consulta el historial antes de volver a cobrar.',403:'Ya no tienes permiso para esta operación. Consulta a tu responsable.',404:'El registro o punto de venta ya no está disponible para tu cuenta.',409:'La operación cambió. Recupera su comprobante antes de volver a cobrar.',429:'Hay demasiadas solicitudes. Espera un momento y vuelve a intentar.',500:'El servidor no pudo completar la solicitud. Consulta al administrador; si estabas cobrando, recupera la misma operación antes de reintentar.'};const e=Error(messages[r.status]||(r.status===422?(detail&&!detail.startsWith('The ')?detail:'Revisa cliente, fecha, punto de venta y cantidades antes de confirmar.'):'No se pudo comunicar con el punto de venta. No hay confirmación del servidor; reintenta la misma operación.'));e.status=r.status;e.code=j.code;throw e;}return j;},
  async cancel(){if(!window.confirm('¿Solicitar la cancelación a otra persona autorizada?'))return;await this.run(async()=>{await this.api('/sales/'+this.selected.sale.id+'/cancellation-requests','POST',{request_id:crypto.randomUUID(),reason:this.reason});this.status='✓ Cancelación solicitada. Pendiente de revisión independiente.';await this.load();});},
  async review(id,action){if(!window.confirm('¿Confirmar esta decisión de cancelación?'))return;await this.run(async()=>{await this.api('/cancellation-requests/'+id+'/'+action,'POST',{reason:this.reason});this.status='✓ Decisión registrada.';await this.load();});},
  beforeLeave(e){if(this.pending||this.draftUnsaved||this.draftSaving){e.preventDefault();e.returnValue='';}},
