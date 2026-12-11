@@ -384,6 +384,7 @@ if (root) {
     async function saleForm(id) {
         if (!id && !(config.catalogs.products || []).some(p => p.is_sellable)) { msg('Agrega primero un artículo vendible en Configuración → Productos.', true); return; }
         const data = id ? await api(`sales/${id}`) : null;
+        if(data?.can_correct){window.location.assign('/panel/sales/'+id+'/edit');return;}
         if(data?.is_cashier){form(`Actualizar cliente de venta #${id}`,saleFields().filter(f=>['client_name','client_phone','client_email','client_address'].includes(f.name)).concat([field('client_permit','Permiso General','text',{optional:true})]),values=>api(`sales/${id}/customer`,'PUT',values),data.sale);return;}
         const fields = saleFields();
         if (data?.sale.status === 'completed') fields.find(field => field.name === 'status').options = [['completed', 'Finalizada']];
@@ -395,7 +396,7 @@ if (root) {
         table([data.sale], [['client_name', 'Cliente'], ['date', 'Fecha'], ['status', 'Estado'], [row => currency(row.total), 'Total']], dialogContent);
         table(data.items, [['product_name', 'Producto o material'], ['quantity', 'Cantidad'], ['unit', 'Unidad'], [row => currency(row.unit_price), 'Precio'], [row => currency(row.subtotal), 'Subtotal']], dialogContent);
         dialogContent.append(el('p', `Subtotal: ${currency(data.sale.subtotal)} · Descuento: ${currency(data.sale.discount)} · Impuesto: ${currency(data.sale.tax)} · Total: ${currency(data.sale.total)}`, 'py-4 font-semibold text-on-primary'));
-        if(data.is_cashier){const link=el('a','Reimprimir / descargar PDF','inline-flex min-h-12 items-center text-secondary underline');link.href=`/inventory/operations/sales/${id}/receipt.pdf`;link.target='_blank';link.rel='noopener';dialogContent.append(link);}
+        {const link=el('a','Imprimir nota PDF','inline-flex min-h-12 items-center text-secondary underline');link.href=`/inventory/operations/sales/${id}/receipt.pdf?inline=1`;link.target='_blank';link.rel='noopener';dialogContent.append(link);}
         if (data.sale.notes) dialogContent.append(el('p', data.sale.notes, 'text-sm text-primary-200'));
         dialog.showModal();
     }
@@ -417,6 +418,7 @@ if (root) {
         const show = async () => { content.replaceChildren(); const path = `sales?${new URLSearchParams(readFields(filters))}`;
             paged(await api(path), [['id', 'Folio'], ['client_name', 'Cliente'], ['date', 'Fecha'], ['status', 'Estado'], [row => currency(row.total), 'Total']], content, (row, actions) => {
                 button('Detalle', () => saleDetail(row.id), actions);
+                const pdfLink=el('a','Imprimir nota PDF','pc-button');pdfLink.href=`/inventory/operations/sales/${row.id}/receipt.pdf?inline=1`;pdfLink.target='_blank';pdfLink.rel='noopener';actions.append(pdfLink);
                 if (row.uses_operational_inventory && ['draft', 'completed'].includes(row.status)) {
                     canButton('sales.manage', 'Editar', () => saleForm(row.id), actions);
                     canButton('sales.manage', 'Cancelar', () => { form(`Cancelar venta #${row.id}`, [], (_, __, key) => api(`sales/${row.id}`, 'DELETE', {}, key)); dialogContent.prepend(el('p', 'Al cancelar una venta finalizada se reincorporan sus cantidades al almacén.', 'mb-5 text-sm text-primary-200')); }, actions);

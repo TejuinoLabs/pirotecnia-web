@@ -3,9 +3,9 @@
 namespace App\Http\Controllers\Panel;
 
 use App\Http\Controllers\Controller;
-use App\Services\Panel\InventoryPanelView;
 use App\Services\Inventory\InventoryAccess;
 use App\Services\Inventory\InventoryData;
+use App\Services\Panel\InventoryPanelView;
 use Illuminate\Http\Request;
 
 class SaleController extends Controller
@@ -33,7 +33,11 @@ class SaleController extends Controller
     public function edit(Request $request, InventoryPanelView $panel, int $id)
     {
         app(InventoryAccess::class)->authorize($request->user(), 'sales.manage');
-        InventoryData::get('sales', $id);
+        if (app(\App\Services\Authorization\AuthorizationService::class)->roles($request->user())->whereIn('name', ['root', 'admin'])->isNotEmpty()) {
+            $data = app(\App\Services\Cashier\SaleCorrectionService::class)->context($request->user(), $id);
+
+            return response()->view('panel.sales.editor', ['saleId' => $id, 'initial' => $data])->header('Cache-Control', 'private, no-store');
+        }
 
         return $this->index($request, $panel);
     }
