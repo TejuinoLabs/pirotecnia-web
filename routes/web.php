@@ -57,7 +57,11 @@ Route::get('eventDetailsContract/{id}', [\App\Http\Controllers\PublicEventContra
 Route::get('eventDetails/{id}', [EventController::class, 'showByWhatsapp'])->middleware('auth')->name('showByWhatsapp');
 
 // Preserve shared links without exposing unreviewed legacy PDFs or operational data.
-Route::permanentRedirect('/catalogo', '/#eventos');
+Route::get('/pedido/{token}', [\App\Http\Controllers\Website\PublicCatalogController::class, 'tracking'])->where('token', '[A-Za-z0-9_-]{80,2048}')->middleware('throttle:60,1')->name('public-request.tracking');
+Route::get('/catalogo', [\App\Http\Controllers\Website\PublicCatalogController::class, 'index']);
+Route::get('/catalogo/datos', [\App\Http\Controllers\Website\PublicCatalogController::class, 'data'])->middleware('throttle:60,1');
+Route::post('/catalogo/solicitudes', [\App\Http\Controllers\Website\PublicCatalogController::class, 'store'])->middleware('throttle:6,1');
+Route::get('/catalogo/productos/{product}/imagen', [\App\Http\Controllers\Website\PublicCatalogController::class, 'image'])->whereNumber('product')->middleware('throttle:120,1');
 
 Route::get('legal/privacy_policy', [\App\Http\Controllers\Website\WebsitePageController::class, 'legal'])->defaults('slug', 'privacy_policy')->name('legal.privacy_policy');
 
@@ -267,6 +271,7 @@ Route::middleware('auth')->group(function () {
         return view('panel.authorization.index');
     });
     Route::get('/workspace', fn () => view('panel.authorization.workspace'));
+    Route::get('/cashier/solicitudes', [\App\Http\Controllers\API\PublicRequestController::class, 'page'])->name('cashier.public-requests');
     Route::get('/cashier', [\App\Http\Controllers\API\CashierController::class, 'page']);
     Route::get('/inventory/adjustment-requests', function () {
         abort_unless(\Illuminate\Support\Facades\Gate::allows('inventory.adjustments.request') || \Illuminate\Support\Facades\Gate::allows('inventory.adjustments.approve'), 403);

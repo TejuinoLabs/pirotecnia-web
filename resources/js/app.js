@@ -1,3 +1,4 @@
+import './public-request-workspace.js';
 import './purchases-workspace.js';
 import './website-editor.js';
 import './panel-navigation.js';
