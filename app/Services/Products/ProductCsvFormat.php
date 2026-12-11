@@ -51,8 +51,8 @@ class ProductCsvFormat
                 }
                 foreach ($row as &$cell) {
                     $cell = (string) $cell;
-                    if (! mb_check_encoding($cell, 'UTF-8') || str_contains($cell, "\0")) {
-                        $errors[] = ['row' => $line, 'message' => 'Usa texto UTF-8 sin caracteres nulos.'];
+                    if (! mb_check_encoding($cell, 'UTF-8') || str_contains($cell, "\0") || str_contains($cell, "\u{FFFD}")) {
+                        $errors[] = ['row' => $line, 'message' => 'Usa texto UTF-8 sin caracteres nulos ni caracteres de reemplazo (�). Coteja el nombre con el archivo original.'];
                     }$cell = trim($cell);
                 }unset($cell);
                 $raw[] = ['row' => $line, 'cells' => array_combine(self::HEADERS, $row)];

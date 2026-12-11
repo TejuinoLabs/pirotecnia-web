@@ -60,6 +60,16 @@ class ProductCsvTest extends TestCase
         return $this->postJson('/api/products/csv/imports/'.$id.'/confirm');
     }
 
+    public function test_csv_rejects_replacement_characters_and_preserves_valid_spanish(): void
+    {
+        $bad = $this->preview([$this->row(['Nombre' => "Ca\u{FFFD}on"])]);
+        $this->assertFalse($bad['valid']);
+        $this->assertStringContainsString('caracteres de reemplazo', json_encode($bad, JSON_UNESCAPED_UNICODE));
+        $good = $this->preview([$this->row(['Nombre' => 'Cañón de celebración'])]);
+        $this->assertTrue($good['valid']);
+        $this->assertDatabaseCount('products', 0);
+    }
+
     public function test_preview_inherits_group_data_and_does_not_write_catalog_or_stock(): void
     {
         $a = $this->row(['Opción 1 nombre' => 'Presentación', 'Opción 1 valor' => 'c/25']);
@@ -321,9 +331,9 @@ class ProductCsvTest extends TestCase
         $this->confirm($p['id'])->assertForbidden();
         $this->get('/api/products/csv/export')->assertForbidden();
         $this->actingAs($this->admin, 'api')->getJson('/api/products/csv/imports/'.$p['id'])->assertNotFound();
-        DB::table('user_permission_denials')->where('user_id',$user->id)->delete();
-        $outside = InventoryData::insert('inventory_locations',['name' => 'Ajeno', 'code' => 'CSV-OTHER', 'type' => 'warehouse']);
-        $this->actingAs($user,'api')->get('/api/products/csv/export?location_id='.$outside)->assertNotFound();
-        $this->postJson('/api/products/csv/preview',['file' => UploadedFile::fake()->createWithContent('items.csv',$this->csv([$this->row()])), 'product_role_id' => 1, 'location_id' => $outside])->assertNotFound();
+        DB::table('user_permission_denials')->where('user_id', $user->id)->delete();
+        $outside = InventoryData::insert('inventory_locations', ['name' => 'Ajeno', 'code' => 'CSV-OTHER', 'type' => 'warehouse']);
+        $this->actingAs($user, 'api')->get('/api/products/csv/export?location_id='.$outside)->assertNotFound();
+        $this->postJson('/api/products/csv/preview', ['file' => UploadedFile::fake()->createWithContent('items.csv', $this->csv([$this->row()])), 'product_role_id' => 1, 'location_id' => $outside])->assertNotFound();
     }
 }
