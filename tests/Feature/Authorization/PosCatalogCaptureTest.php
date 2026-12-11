@@ -60,6 +60,18 @@ class PosCatalogCaptureTest extends TestCase
         ], $extra);
     }
 
+    public function test_capture_without_sku_generates_one_and_replays_same_identity(): void
+    {
+        $body = $this->capture();
+        unset($body['sku']);
+        $created = $this->postJson('/api/cashier/catalog-capture', $body)->assertCreated()->json('data');
+        $this->assertStringStartsWith('PSR-', $created['sku']);
+        $this->postJson('/api/cashier/catalog-capture', $body)->assertCreated()->assertJsonPath('data', $created);
+        $this->assertDatabaseHas('products', ['id' => $created['product_id'], 'sku' => $created['sku']]);
+        $this->assertDatabaseHas('product_presentations', ['id' => $created['presentation_id'], 'sku' => $created['sku']]);
+        $this->assertDatabaseCount('products', 3);
+    }
+
     public function test_capture_retry_lookup_and_paid_sale_keep_one_identity_receipt_and_no_fictitious_stock(): void
     {
         $body = $this->capture();

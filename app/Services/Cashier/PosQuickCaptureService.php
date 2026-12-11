@@ -132,7 +132,7 @@ class PosQuickCaptureService
         app(InventoryAccess::class)->authorize($actor, 'products.manage');
         $data = Validator::make($input, [
             'name' => ['required', 'string', 'max:255'],
-            'sku' => ['required', 'string', 'max:255'],
+            'sku' => ['nullable', 'string', 'max:255'],
             'price' => ['required', 'numeric', 'min:0', 'decimal:0,2'],
             'unit' => ['required', 'string', 'max:100'],
             'is_active' => ['sometimes', 'boolean'],
@@ -146,6 +146,7 @@ class PosQuickCaptureService
             }
             $root = Product::findOrFail($line->product_id);
             $root = $root->catalog_parent_id ?: $root->id;
+            $data['sku'] = trim((string) ($data['sku'] ?? '')) ?: app(\App\Services\Inventory\ProductCatalogService::class)->generateSku();
             $payload = array_filter([
                 'name' => $data['name'], 'sku' => $data['sku'], 'price' => $data['price'], 'unit' => $data['unit'],
                 'is_active' => $data['is_active'] ?? true, 'tracks_inventory' => $data['tracks_inventory'] ?? null,

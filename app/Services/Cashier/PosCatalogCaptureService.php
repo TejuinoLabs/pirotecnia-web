@@ -48,7 +48,7 @@ class PosCatalogCaptureService
             'location_id' => ['required', 'integer'],
             'product_id' => ['nullable', 'integer'],
             'name' => ['required', 'string', 'max:255', 'regex:/\S/u'],
-            'sku' => ['required', 'string', 'max:255', 'regex:/\S/u'],
+            'sku' => ['nullable', 'string', 'max:255', 'regex:/\S/u'],
             'unit' => ['required', 'string', 'max:100', 'regex:/\S/u'],
             'product_role_id' => ['required_without:product_id', 'nullable', 'integer', 'exists:product_roles,id'],
             'unit_price' => ['required', 'string', 'regex:/^\d{1,9}(?:\.\d{1,2})?$/D', 'numeric', 'gt:0'],
@@ -64,7 +64,7 @@ class PosCatalogCaptureService
 
         return app(IdempotencyService::class)->run($actor->id, $data['request_id'], 'cashier:catalog-capture', $data, function () use ($actor, $data, $persist) {
             $name = trim($data['name']);
-            $sku = trim($data['sku']);
+            $sku = trim((string) ($data['sku'] ?? '')) ?: app(ProductCatalogService::class)->generateSku();
             // Uniqueness is checked inside the idempotent callback so a retry returns the same identity.
             Validator::make(['sku' => $sku], ['sku' => ['unique:products,sku', 'unique:product_presentations,sku']])->validate();
             if (! empty($data['product_id'])) {
