@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {posDraft} from '../../resources/js/pos-draft.js';
-function model(api){return {...posDraft(),api,form:{date:'2026-12-06',warehouse_location_id:1,client_name:'Prueba',items:[{product_id:3,name:'Artículo',price_tier:'unit',count:2,unit_price:'10.00'}]},offer:()=>({unit_price:'10.00'}),cents:p=>BigInt(String(p).replace('.','')),draftReady:true,draftUuid:'8ea21db1-a441-480a-aadb-ab9bde5f2ab2'};}
+function model(api){return {...posDraft(),keepCart:true,api,form:{date:'2026-12-06',warehouse_location_id:1,client_name:'Prueba',items:[{product_id:3,name:'Artículo',price_tier:'unit',count:2,unit_price:'10.00'}]},offer:()=>({unit_price:'10.00'}),cents:p=>BigInt(String(p).replace('.','')),draftReady:true,draftUuid:'8ea21db1-a441-480a-aadb-ab9bde5f2ab2'};}
 test('lost save response retries identical UUID/body and then persists edits made while awaiting response',async()=>{
  const calls=[];let attempt=0;
  const m=model(async(path,method,body)=>{if(method==='POST')return {data:{revision:0}};calls.push(structuredClone(body));if(++attempt===1)throw Error('lost');return {data:{revision:attempt}};});
@@ -22,4 +22,24 @@ test('a new sale restores the server public default instead of the previous nego
 test('recovering an existing draft keeps its chosen type even when the public default differs',async()=>{
  const m=model(async()=>{});m.context={default_client_type_id:73};m.syncCurrentSeason=()=>{};
  await m.applyDraft({uuid:m.draftUuid,revision:2,status:'open',client_type_id:17,location_id:1,client_name:'',items:[]});assert.equal(m.form.client_type_id,17);
+});
+
+test('browser installation identity is shared across accounts but carts are fetched per authenticated device',async()=>{
+ const values=new Map(),old=globalThis.localStorage;
+ globalThis.localStorage={getItem:key=>values.get(key)||null,setItem:(key,value)=>values.set(key,value)};
+ try{const a=model(async()=>({data:{draft:null}}));a.$watch=()=>{};await a.initDraft();const b=model(async()=>({data:{draft:null}}));b.$watch=()=>{};await b.initDraft();assert.equal(a.deviceId,b.deviceId);assert.match(a.deviceId,/^[a-f0-9-]{36}$/i);assert.equal(values.size,1);assert.equal(values.has('psr.pos.device'),true);}finally{globalThis.localStorage=old;}
+});
+
+
+test('cart saving is off by default; payment preparation can persist its recovery record',async()=>{
+ let writes=0;const m=model(async(path,method,body)=>{writes++;if(method==='POST')return {data:{revision:0}};assert.equal(body.preserve_cart,false);return {data:{revision:1}};});
+ m.keepCart=false;await m.flushDraft();assert.equal(writes,0);m.queueDraftSave();assert.equal(m.draftTimer,null);
+ await m.flushDraft(true);assert.equal(writes,2);assert.equal(m.keepCart,false);
+});
+test('ordinary unretained carts are not restored while pending payment is always recovered',async()=>{
+ const old=globalThis.localStorage;globalThis.localStorage={getItem:()=>crypto.randomUUID(),setItem(){}};
+ try{
+  const calls=[];const m=model(async(path,method)=>{calls.push([path,method]);return {data:{draft:{uuid:'8ea21db1-a441-480a-aadb-ab9bde5f2ab2',status:'open',preserve_cart:false}}};});m.keepCart=false;m.$watch=()=>{};let restored=false;m.applyDraft=async()=>{restored=true;};await m.initDraft();assert.equal(restored,false);assert.ok(calls.some(([path])=>path.endsWith('/suspend')));
+  const pending=model(async()=>({data:{draft:{uuid:'8ea21db1-a441-480a-aadb-ab9bde5f2ab2',status:'payment_pending',preserve_cart:false}}}));pending.$watch=()=>{};pending.applyDraft=async d=>{restored=d.status==='payment_pending';};await pending.initDraft();assert.equal(restored,true);
+ }finally{globalThis.localStorage=old;}
 });

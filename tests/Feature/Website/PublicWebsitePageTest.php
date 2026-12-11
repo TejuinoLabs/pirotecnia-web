@@ -11,6 +11,13 @@ class PublicWebsitePageTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+        // Simulate a new HTTP lifecycle after suites rendering Livewire components.
+        app('livewire')->flushState();
+    }
+
     private static function content(array $attributes): WebsiteContent
     {
         $role = \App\Models\Role::firstOrCreate(['name' => 'admin']);

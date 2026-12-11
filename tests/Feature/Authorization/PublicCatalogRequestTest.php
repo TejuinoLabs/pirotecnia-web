@@ -1,0 +1,466 @@
+<?php
+
+namespace Tests\Feature\Authorization;
+
+use App\Models\Product;
+use App\Models\User;
+use App\Services\Inventory\InventoryData as Data;
+use App\Services\PublicCatalog\DeliveryFeeService;
+use App\Services\PublicCatalog\PublicCatalogService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Tests\TestCase;
+
+class PublicCatalogRequestTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private User $admin;
+
+    private int $product;
+
+    private int $presentation;
+
+    private int $location;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        DB::table('roles')->insert(['id' => 1, 'name' => 'admin', 'description' => 'Admin']);
+        $this->admin = User::factory()->create(['role_id' => 1, 'phone' => '3125550001']);
+        $this->seed(\Database\Seeders\AuthorizationSeeder::class);
+        DB::table('product_roles')->insert(['id' => 1, 'name' => 'Mercancía']);
+        $p = new Product;
+        $p->forceFill(['name' => 'Artículo autorizado', 'description' => 'Descripción pública', 'sku' => 'PUB1', 'unit' => 'pz', 'sale_price' => '10.00', 'product_role_id' => 1, 'is_sellable' => true, 'tracks_inventory' => true, 'requires_document_review' => false])->save();
+        $this->product = $p->id;
+        $this->presentation = app(\App\Services\Cashier\PosPriceService::class)->presentation($p);
+        $type = Data::insert('client_types', ['name' => 'Público', 'description' => 'Tipo real']);
+        $list = Data::insert('price_lists', ['name' => 'Pública', 'description' => 'Lista de prueba', 'currency' => 'MXN', 'is_active' => true, 'default_markup_percent' => 0]);
+        DB::table('client_types')->where('id', $type)->update(['price_list_id' => $list]);
+        Data::insert('price_list_items', ['price_list_id' => $list, 'product_presentetion_id' => $this->presentation, 'client_type_id' => $type, 'price' => 1000, 'currency' => 'MXN']);
+        $this->location = Data::insert('inventory_locations', ['name' => 'Almacén privado', 'code' => 'PRIV', 'type' => 'warehouse']);
+    }
+
+    private function configure(bool $delivery = false): void
+    {
+        app(PublicCatalogService::class)->configure($this->admin, ['revision' => 0, 'enabled' => true, 'delivery_enabled' => $delivery, 'authorization_reference' => 'Revisión autorizada en prueba', 'origin_latitude' => 19.24, 'origin_longitude' => -103.72, 'max_km' => 20, 'minimum_fee' => '50.00', 'distance_method' => 'radius', 'ranges' => [['up_to_km' => 10, 'fee' => '80.00'], ['up_to_km' => 20, 'fee' => '120.00']]]);
+        app(PublicCatalogService::class)->approveProduct($this->admin, $this->product, ['active' => true, 'image_approved' => false, 'authorization_reference' => 'Artículo revisado para solicitud']);
+    }
+
+    private function body(): array
+    {
+        return ['request_id' => (string) Str::uuid(), 'name' => 'Solicitante de prueba', 'phone' => '3125551234', 'email' => 'solicitud@example.test', 'address' => 'Dirección de prueba', 'privacy_consent' => true, 'delivery' => false, 'items' => [['presentation_id' => $this->presentation, 'quantity' => 2]]];
+    }
+
+    public function test_catalog_is_opt_in_and_exposes_only_public_projection(): void
+    {
+        $this->get('/catalogo')->assertStatus(301);
+        $this->getJson('/catalogo/datos')->assertNotFound();
+        $this->configure();
+        $r = $this->getJson('/catalogo/datos')->assertOk()->assertJsonPath('data.products.data.0.presentations.0.price', '10.00');
+        foreach (['purchase_price', 'inventory_pack_size', 'origin_latitude', 'client_type_id', 'Almacén privado'] as $private) {
+            $this->assertStringNotContainsString($private, $r->getContent());
+        }
+        $this->get('/catalogo')->assertOk()->assertSee('Catálogo y solicitudes')->assertSee('noindex,follow', false);
+    }
+
+    public function test_pos_products_are_public_and_requestable_without_individual_publication(): void
+    {
+        $this->configure();
+        DB::table('public_catalog_entries')->delete();
+        $this->getJson('/catalogo/datos')->assertOk()
+            ->assertJsonPath('data.products.total', 1)
+            ->assertJsonPath('data.products.data.0.id', $this->product)
+            ->assertJsonPath('data.products.data.0.image_url', null)
+            ->assertJsonPath('data.products.data.0.presentations.0.price', '10.00');
+        $this->postJson('/catalogo/solicitudes', $this->body())->assertCreated();
+        $items = Data::json(DB::table('public_catalog_requests')->value('items'));
+        $this->assertSame('10.00', $items[0]['unit_price']);
+        $this->assertDatabaseCount('public_catalog_entries', 0);
+        $this->assertDatabaseCount('sales', 0);
+        $this->assertDatabaseCount('inventory_movements', 0);
+        $this->get('/catalogo/productos/'.$this->product.'/imagen')->assertNotFound();
+    }
+
+    public function test_only_public_price_is_used_even_when_caller_requests_another_type(): void
+    {
+        $this->configure();
+        $other = Data::insert('client_types', ['name' => 'Mayorista Crédito', 'description' => 'Tipo existente']);
+        $price = DB::table('price_list_items')->where('product_presentetion_id', $this->presentation)->first();
+        Data::insert('price_list_items', ['price_list_id' => $price->price_list_id, 'product_presentetion_id' => $this->presentation, 'client_type_id' => $other, 'price' => 987654, 'currency' => 'MXN']);
+        $this->getJson('/catalogo/datos?client_type_id='.$other)->assertOk()->assertJsonPath('data.products.data.0.presentations.0.price', '10.00')->assertDontSee('9876.54');
+        DB::table('price_list_items')->where('id', $price->id)->delete();
+        $this->getJson('/catalogo/datos')->assertOk()->assertJsonPath('data.products.data.0.presentations.0.price', null);
+        $this->postJson('/catalogo/solicitudes', $this->body() + ['client_type_id' => $other])->assertCreated();
+        $this->assertNull(Data::json(DB::table('public_catalog_requests')->value('items'))[0]['unit_price']);
+        Data::insert('price_list_items', ['price_list_id' => $price->price_list_id, 'product_presentetion_id' => $this->presentation, 'client_type_id' => $price->client_type_id, 'price' => 0, 'currency' => 'MXN']);
+        $this->getJson('/catalogo/datos')->assertOk()->assertJsonPath('data.products.data.0.presentations.0.price', '0.00');
+        $this->postJson('/catalogo/solicitudes', $this->body())->assertCreated();
+        $this->assertSame('0.00', Data::json(DB::table('public_catalog_requests')->orderByDesc('id')->value('items'))[0]['unit_price']);
+    }
+
+    public function test_missing_public_type_does_not_expose_legacy_prices(): void
+    {
+        $this->configure();
+        DB::table('client_types')->update(['name' => 'Mayorista']);
+        $this->getJson('/catalogo/datos')->assertOk()->assertJsonPath('data.products.data.0.presentations.0.price', null);
+        $this->postJson('/catalogo/solicitudes', $this->body())->assertCreated();
+        $this->assertNull(Data::json(DB::table('public_catalog_requests')->value('items'))[0]['unit_price']);
+    }
+
+    public function test_unavailable_products_or_presentations_cannot_be_requested(): void
+    {
+        // Exercise repeated availability checks without exhausting the public rate limit.
+        $this->withoutMiddleware(\Illuminate\Routing\Middleware\ThrottleRequests::class);
+        $this->configure();
+        foreach (['active' => false, 'is_sellable' => false, 'tracks_individual_assets' => true] as $field => $value) {
+            DB::table('products')->where('id', $this->product)->update([$field => $value]);
+            $this->getJson('/catalogo/datos')->assertOk()->assertJsonPath('data.products.total', 0);
+            $this->postJson('/catalogo/solicitudes', $this->body())->assertUnprocessable();
+            DB::table('products')->where('id', $this->product)->update([$field => ! $value]);
+        }
+        DB::table('product_presentations')->where('id', $this->presentation)->update(['is_active' => false]);
+        $this->postJson('/catalogo/solicitudes', $this->body())->assertUnprocessable();
+        $this->assertDatabaseCount('public_catalog_requests', 0);
+    }
+
+    public function test_request_is_idempotent_private_and_does_not_create_financial_or_stock_records(): void
+    {
+        $this->configure();
+        $body = $this->body();
+        $first = $this->postJson('/catalogo/solicitudes', $body)->assertCreated()->json('data.reference');
+        $this->postJson('/catalogo/solicitudes', $body)->assertCreated()->assertJsonPath('data.reference', $first);
+        $this->postJson('/catalogo/solicitudes', array_replace($body, ['phone' => '3125559999']))->assertUnprocessable();
+        $this->assertDatabaseCount('public_catalog_requests', 1);
+        $this->assertDatabaseCount('sales', 0);
+        $this->assertDatabaseCount('inventory_movements', 0);
+        $this->assertDatabaseCount('commercial_ledger', 0);
+        $this->assertDatabaseCount('clients', 0);
+        $raw = DB::table('public_catalog_requests')->first();
+        $this->assertStringNotContainsString('solicitud@example.test', $raw->customer);
+        $this->assertDatabaseHas('notifications', ['type' => 'public_catalog_request', 'notifiable_id' => $this->admin->id]);
+        $this->getJson('/api/cashier/public-requests')->assertUnauthorized();
+        $this->actingAs($this->admin, 'api')->getJson('/api/cashier/public-requests')->assertOk()->assertJsonPath('data.pending', 1);
+        $this->getJson('/api/cashier/public-requests/'.$raw->id)->assertOk()->assertJsonPath('data.customer.email', 'solicitud@example.test');
+    }
+
+    public function test_review_lock_and_conversion_prepare_one_suspended_draft_only(): void
+    {
+        $this->configure();
+        $this->postJson('/catalogo/solicitudes', $this->body())->assertCreated();
+        $id = DB::table('public_catalog_requests')->value('id');
+        $this->actingAs($this->admin, 'api')->withHeader('X-POS-Device', (string) Str::uuid());
+        $url = '/api/cashier/public-requests/'.$id;
+        $this->postJson($url.'/review', ['revision' => 0, 'status' => 'under_review'])->assertOk();
+        $other = User::factory()->create(['role_id' => 1, 'phone' => '3125550002']);
+        $this->actingAs($other, 'api')->postJson($url.'/review', ['revision' => 1, 'status' => 'pending_information'])->assertUnprocessable()->assertJsonPath('code', 'REQUEST_ALREADY_ASSIGNED');
+        $this->actingAs($this->admin, 'api')->postJson($url.'/review', ['revision' => 1, 'status' => 'confirmed'])->assertUnprocessable();
+        $this->postJson($url.'/review', ['revision' => 1, 'status' => 'confirmed', 'regulatory_reviewed' => true])->assertOk();
+        $uuid = $this->postJson($url.'/prepare', ['location_id' => $this->location])->assertOk()->json('data.draft_uuid');
+        $this->postJson($url.'/prepare', ['location_id' => $this->location])->assertOk()->assertJsonPath('data.draft_uuid', $uuid)->assertJsonPath('data.already_prepared', true);
+        $this->assertDatabaseHas('pos_drafts', ['uuid' => $uuid, 'status' => 'suspended']);
+        $this->assertDatabaseCount('pos_drafts', 1);
+        $this->assertDatabaseCount('sales', 0);
+        $this->assertDatabaseCount('inventory_movements', 0);
+    }
+
+    public function test_only_administrator_sees_public_cart_retention_checkbox(): void
+    {
+        $this->configure();
+        $this->get('/catalogo')->assertOk()->assertDontSee('data-keep-public-cart', false);
+        $this->actingAs($this->admin)->get('/catalogo')->assertOk()->assertSee('data-keep-public-cart', false)->assertSee('Guardar este carrito');
+    }
+
+    public function test_existing_legacy_request_draft_is_claimed_only_when_explicitly_opened_on_device(): void
+    {
+        $this->configure();
+        $this->postJson('/catalogo/solicitudes', $this->body())->assertCreated();
+        $id = DB::table('public_catalog_requests')->value('id');
+        $this->actingAs($this->admin, 'api');
+        $url = '/api/cashier/public-requests/'.$id;
+        $this->postJson($url.'/review', ['revision' => 0, 'status' => 'under_review'])->assertOk();
+        $this->postJson($url.'/review', ['revision' => 1, 'status' => 'confirmed', 'regulatory_reviewed' => true])->assertOk();
+        $uuid = $this->postJson($url.'/prepare', ['location_id' => $this->location])->assertOk()->json('data.draft_uuid');
+        $this->postJson($url.'/prepare', ['location_id' => $this->location])->assertOk()->assertJsonPath('data.draft_uuid', $uuid);
+        $device = (string) Str::uuid();
+        $this->withHeader('X-POS-Device', $device)->postJson($url.'/prepare', ['location_id' => $this->location])->assertOk()->assertJsonPath('data.draft_uuid', $uuid);
+        $this->assertDatabaseHas('pos_drafts', ['uuid' => $uuid, 'device_id' => $device]);
+        $this->assertDatabaseCount('pos_drafts', 1);
+        $this->assertDatabaseCount('sales', 0);
+    }
+
+    public function test_customer_can_track_only_with_private_link_without_personal_or_internal_data(): void
+    {
+        $this->configure();
+        $result = $this->postJson('/catalogo/solicitudes', $this->body())->assertCreated()->json('data');
+        $id = DB::table('public_catalog_requests')->value('id');
+        $page = $this->get($result['tracking_url'])->assertOk()->assertSee($result['reference'])->assertSee('Recibida')->assertHeader('Referrer-Policy', 'no-referrer');
+        foreach (['solicitud@example.test', '3125551234', 'Dirección de prueba', 'origin_latitude', 'assigned_to'] as $private) {
+            $page->assertDontSee($private);
+        }
+        app(PublicCatalogService::class)->review($this->admin, $id, ['revision' => 0, 'status' => 'under_review']);
+        $this->get($result['tracking_url'])->assertOk()->assertSee('En revisión');
+        $this->get(substr($result['tracking_url'], 0, -4).'AAAA')->assertNotFound();
+        $this->get('/pedido/'.$id)->assertNotFound();
+        $wrong = rtrim(strtr(base64_encode(\Illuminate\Support\Facades\Crypt::encryptString(json_encode(['purpose' => 'otro', 'id' => $id]))), '+/', '-_'), '=');
+        $this->get('/pedido/'.$wrong)->assertNotFound();
+        $repeat = $this->postJson('/catalogo/solicitudes', $this->body()); // distinct UUID is a separate request
+        $repeat->assertCreated()->assertJsonStructure(['data' => ['tracking_url']]);
+    }
+
+    public function test_employee_can_change_products_and_quantities_without_admin_checklist(): void
+    {
+        $this->configure();
+        $this->postJson('/catalogo/solicitudes', $this->body())->assertCreated();
+        $id = DB::table('public_catalog_requests')->value('id');
+        $original = DB::table('public_catalog_requests')->value('payload_hash');
+        DB::table('price_list_items')->update(['price' => 2500]);
+        $role = \App\Models\Role::create(['name' => 'captura-solicitudes', 'permissions_configured' => true]);
+        DB::table('role_permissions')->insert(['role_id' => $role->id, 'permission' => 'sales.record_own']);
+        $seller = User::factory()->create(['role_id' => $role->id, 'phone' => '3125550077']);
+        $this->actingAs($seller, 'api');
+        $body = ['revision' => 0, 'items' => [['presentation_id' => $this->presentation, 'quantity' => 4, 'unit_price' => '1.00']]];
+        $this->putJson('/api/cashier/public-requests/'.$id.'/items', $body)->assertOk()->assertJsonPath('data.items.0.quantity', '4')->assertJsonPath('data.items.0.unit_price', '10.00')->assertJsonPath('data.items.0.subtotal', '40.00')->assertJsonPath('data.assigned_to', $seller->id)->assertJsonPath('data.status', 'under_review');
+        $this->putJson('/api/cashier/public-requests/'.$id.'/items', $body)->assertUnprocessable()->assertJsonPath('code', 'REQUEST_REVISION_CONFLICT');
+        $this->assertSame($original, DB::table('public_catalog_requests')->value('payload_hash'));
+        $audit = DB::table('inventory_audits')->where('action', 'public_request_items_updated')->first();
+        $this->assertSame('2', Data::json($audit->old_values)['items'][0]['quantity']);
+        $this->assertDatabaseCount('sales', 0);
+        $this->assertDatabaseCount('inventory_movements', 0);
+    }
+
+    public function test_replacing_a_product_resolves_its_public_price_and_keeps_original_items_in_audit(): void
+    {
+        $this->configure();
+        $this->postJson('/catalogo/solicitudes', $this->body())->assertCreated();
+        $id = DB::table('public_catalog_requests')->value('id');
+        $second = Product::findOrFail($this->product)->replicate();
+        $second->forceFill(['name' => 'Artículo sustituto', 'catalog_handle' => 'replacement', 'catalog_name' => 'Artículo sustituto', 'sku' => 'REPLACE'])->save();
+        $presentation = app(\App\Services\Cashier\PosPriceService::class)->presentation($second);
+        $price = DB::table('price_list_items')->first();
+        Data::insert('price_list_items', ['price_list_id' => $price->price_list_id, 'product_presentetion_id' => $presentation, 'client_type_id' => $price->client_type_id, 'price' => 250, 'currency' => 'MXN']);
+        $this->actingAs($this->admin, 'api')->putJson('/api/cashier/public-requests/'.$id.'/items', ['revision' => 0, 'items' => [['presentation_id' => $presentation, 'quantity' => 3, 'unit_price' => '0.00']]])->assertOk()->assertJsonPath('data.items.0.product_id', $second->id)->assertJsonPath('data.items.0.unit_price', '2.50')->assertJsonPath('data.items.0.subtotal', '7.50');
+        $audit = DB::table('inventory_audits')->where('action', 'public_request_items_updated')->first();
+        $this->assertSame($this->product, Data::json($audit->old_values)['items'][0]['product_id']);
+    }
+
+    public function test_item_changes_require_new_review_and_reject_other_owners_and_closed_requests(): void
+    {
+        $this->configure();
+        $this->postJson('/catalogo/solicitudes', $this->body())->assertCreated();
+        $id = DB::table('public_catalog_requests')->value('id');
+        $service = app(PublicCatalogService::class);
+        $service->review($this->admin, $id, ['revision' => 0, 'status' => 'under_review']);
+        $service->review($this->admin, $id, ['revision' => 1, 'status' => 'confirmed', 'regulatory_reviewed' => true]);
+        $other = User::factory()->create(['role_id' => 1, 'phone' => '3125550076']);
+        $payload = ['revision' => 2, 'items' => [['presentation_id' => $this->presentation, 'quantity' => 5]]];
+        $url = '/api/cashier/public-requests/'.$id.'/items';
+        $this->actingAs($other, 'api')->putJson($url, $payload)->assertUnprocessable()->assertJsonPath('code', 'REQUEST_ALREADY_ASSIGNED');
+        $this->actingAs($this->admin, 'api')->putJson($url, $payload)->assertOk()->assertJsonPath('data.status', 'under_review')->assertJsonPath('data.checklist.0.state', 'pending');
+        $this->putJson($url, ['revision' => 3, 'items' => []])->assertUnprocessable();
+        $this->postJson('/api/cashier/public-requests/'.$id.'/review', ['revision' => 3, 'status' => 'cancelled'])->assertOk();
+        $this->putJson($url, array_replace($payload, ['revision' => 4]))->assertUnprocessable();
+    }
+
+    public function test_completing_request_opens_unique_pos_sale_and_only_confirmation_registers_sale(): void
+    {
+        $this->configure();
+        $this->postJson('/catalogo/solicitudes', $this->body())->assertCreated();
+        $id = DB::table('public_catalog_requests')->value('id');
+        $this->actingAs($this->admin, 'api')->withHeader('X-POS-Device', (string) Str::uuid());
+        $url = '/api/cashier/public-requests/'.$id;
+        foreach ([['under_review', 0], ['confirmed', 1], ['preparing', 2], ['ready', 3]] as [$status, $revision]) {
+            $this->postJson($url.'/review', ['revision' => $revision, 'status' => $status, 'regulatory_reviewed' => true])->assertOk();
+        }
+        $this->postJson($url.'/review', ['revision' => 4, 'status' => 'completed'])->assertUnprocessable();
+        // A previous cart is preserved as suspended before the request's sale is opened.
+        $cart = $this->postJson('/api/cashier/drafts', ['uuid' => (string) Str::uuid(), 'location_id' => $this->location])->assertCreated()->json('data');
+        $uuid = $this->postJson($url.'/prepare', ['location_id' => $this->location])->assertOk()->json('data.draft_uuid');
+        $this->assertDatabaseHas('pos_drafts', ['uuid' => $cart['uuid'], 'status' => 'suspended']);
+        $this->postJson($url.'/prepare', ['location_id' => $this->location])->assertOk()->assertJsonPath('data.draft_uuid', $uuid);
+        $this->assertDatabaseCount('sales', 0);
+        $this->putJson($url.'/items', ['revision' => 5, 'items' => [['presentation_id' => $this->presentation, 'quantity' => 1]]])->assertUnprocessable();
+        $draft = $this->postJson('/api/cashier/drafts/'.$uuid.'/resume')->assertOk()->json('data');
+        $payment = ['revision' => $draft['revision'], 'date' => now()->toDateString(), 'cash_received_cents' => 2000, 'expected_total_cents' => 2000, 'physical_stock_confirmed' => true];
+        $this->postJson('/api/cashier/drafts/'.$uuid.'/confirm', $payment)->assertOk();
+        $this->postJson('/api/cashier/drafts/'.$uuid.'/confirm', $payment)->assertOk();
+        $this->assertDatabaseCount('sales', 1);
+        $this->getJson($url)->assertOk()->assertJsonPath('data.status', 'completed')->assertJsonPath('data.sale_confirmed', true);
+        $this->assertSame(1, DB::table('inventory_audits')->where('action', 'public_request_sale_confirmed')->count());
+    }
+
+    public function test_workspace_inbox_search_filters_unread_and_customer_names_are_private(): void
+    {
+        $this->configure();
+        $this->postJson('/catalogo/solicitudes', array_replace($this->body(), ['name' => 'José Muñoz']))->assertCreated();
+        $id = DB::table('public_catalog_requests')->value('id');
+        $this->get('/cashier/solicitudes')->assertRedirect('/login');
+        $this->actingAs($this->admin)->get('/cashier/solicitudes')->assertOk()->assertSee('Solicitudes del catálogo')->assertDontSee('Identificador del empleado');
+        $this->actingAs($this->admin, 'api');
+        $url = '/api/cashier/public-requests';
+        $this->getJson($url.'?group=new&q=Jose')->assertOk()->assertJsonPath('data.requests.total', 1)->assertJsonPath('data.requests.data.0.customer_name', 'José Muñoz')->assertJsonPath('data.requests.data.0.unread', true)->assertJsonPath('data.requests.data.0.employee_name', 'Sin asignar');
+        $this->getJson($url.'?q=nadie')->assertOk()->assertJsonPath('data.requests.total', 0);
+        $this->getJson($url.'?group=history')->assertOk()->assertJsonPath('data.requests.total', 0);
+        $this->getJson($url.'?mine=1')->assertOk()->assertJsonPath('data.requests.total', 0);
+        $this->postJson($url.'/'.$id.'/read')->assertOk();
+        $this->getJson($url.'?unread=1')->assertOk()->assertJsonPath('data.requests.total', 0)->assertJsonPath('data.unread', 0);
+        $this->postJson($url.'/'.$id.'/review', ['revision' => 0, 'status' => 'under_review'])->assertOk();
+        $this->getJson($url.'?group=review&mine=1&status=under_review')->assertOk()->assertJsonPath('data.requests.total', 1)->assertJsonPath('data.requests.data.0.employee_name', $this->admin->name);
+        $this->getJson($url.'?group=invalid')->assertUnprocessable();
+        $this->assertDatabaseCount('inventory_audits', 3); // configure, product approval, review; read tracking is not a state transition.
+    }
+
+    public function test_workspace_pagination_permission_and_unread_are_scoped_to_employee(): void
+    {
+        $this->configure();
+        $this->postJson('/catalogo/solicitudes', $this->body())->assertCreated();
+        $source = (array) DB::table('public_catalog_requests')->first();
+        $id = $source['id'];
+        unset($source['id']);
+        foreach (range(1, 21) as $index) {
+            DB::table('public_catalog_requests')->insert(array_replace($source, ['uuid' => (string) Str::uuid(), 'reference' => 'SOL-PRUEBA-'.$index]));
+        }
+        $other = User::factory()->create(['role_id' => 1, 'phone' => '3125550099']);
+        $this->actingAs($this->admin, 'api');
+        $this->getJson('/api/cashier/public-requests?page=2')->assertOk()->assertJsonPath('data.requests.total', 22)->assertJsonCount(2, 'data.requests.data');
+        $this->actingAs($other, 'api')->postJson('/api/cashier/public-requests/'.$id.'/read')->assertOk();
+        $this->actingAs($this->admin, 'api')->getJson('/api/cashier/public-requests?unread=1')->assertOk()->assertJsonPath('data.requests.total', 1);
+        $role = \App\Models\Role::create(['name' => 'sin-acceso-solicitudes', 'permissions_configured' => true]);
+        $denied = User::factory()->create(['role_id' => $role->id, 'phone' => '3125550098']);
+        $this->actingAs($denied)->get('/cashier/solicitudes')->assertForbidden();
+        $this->actingAs($denied, 'api')->getJson('/api/cashier/public-requests')->assertForbidden();
+        $this->getJson('/api/cashier/public-requests/'.$id)->assertForbidden();
+        $this->postJson('/api/cashier/public-requests/'.$id.'/read')->assertForbidden();
+    }
+
+    public function test_contextual_actions_checklist_and_history_follow_domain_transitions(): void
+    {
+        $this->configure();
+        $p = Product::findOrFail($this->product);
+        $p->forceFill(['name' => 'Cañón · Unidad'])->save();
+        DB::table('product_presentations')->where('id', $this->presentation)->update(['name' => 'Unidad']);
+        $this->postJson('/catalogo/solicitudes', $this->body())->assertCreated();
+        $id = DB::table('public_catalog_requests')->value('id');
+        $this->actingAs($this->admin, 'api');
+        $url = '/api/cashier/public-requests/'.$id;
+        $r = $this->getJson($url)->assertOk()->assertJsonPath('data.items.0.display_name', 'Cañón')->assertJsonPath('data.items.0.presentation_label', 'Unidad')->assertJsonPath('data.items.0.subtotal', '20.00')->assertJsonPath('data.checklist.0.state', 'pending');
+        $this->assertSame(['under_review', 'rejected', 'cancelled'], array_column($r->json('data.actions'), 'status'));
+        $this->postJson($url.'/review', ['revision' => 0, 'status' => 'ready'])->assertUnprocessable();
+        $this->postJson($url.'/review', ['revision' => 0, 'status' => 'under_review'])->assertOk();
+        $this->postJson($url.'/review', ['revision' => 1, 'status' => 'confirmed'])->assertUnprocessable();
+        $this->postJson($url.'/review', ['revision' => 1, 'status' => 'confirmed', 'regulatory_reviewed' => true])->assertOk()->assertJsonPath('data.checklist.0.state', 'completed')->assertJsonPath('data.activity.2.label', 'Revisión confirmada');
+        $this->getJson($url)->assertOk()->assertJsonPath('data.status', 'confirmed');
+        $this->assertDatabaseHas('inventory_audits', ['action' => 'public_request_reviewed', 'entity_id' => $id]);
+    }
+
+    public function test_assignment_search_and_reassignment_reason_keep_concurrency_checks(): void
+    {
+        $this->configure();
+        $this->postJson('/catalogo/solicitudes', $this->body())->assertCreated();
+        $id = DB::table('public_catalog_requests')->value('id');
+        $other = User::factory()->create(['role_id' => 1, 'name' => 'Ángela Instaladora', 'phone' => '3125550088']);
+        $this->actingAs($this->admin, 'api');
+        $this->getJson('/api/cashier/public-requests/employees?q=Angela')->assertOk()->assertJsonPath('data.0.name', 'Ángela Instaladora')->assertJsonPath('data.0.roles', 'Administrador');
+        $url = '/api/cashier/public-requests/'.$id;
+        $this->postJson($url.'/assign', ['revision' => 0, 'user_id' => $other->id])->assertOk()->assertJsonPath('data.employee_name', 'Ángela Instaladora');
+        $this->postJson($url.'/assign', ['revision' => 1, 'user_id' => $this->admin->id])->assertUnprocessable();
+        $this->postJson($url.'/assign', ['revision' => 0, 'user_id' => $this->admin->id, 'reason' => 'Cambio de turno'])->assertUnprocessable();
+        $this->postJson($url.'/review', ['revision' => 1, 'status' => 'confirmed', 'regulatory_reviewed' => true])->assertUnprocessable()->assertJsonPath('code', 'REQUEST_ALREADY_ASSIGNED');
+        $this->postJson($url.'/assign', ['revision' => 1, 'user_id' => $this->admin->id, 'reason' => 'Cambio de turno'])->assertOk();
+        $this->assertSame(2, DB::table('inventory_audits')->where('action', 'public_request_assigned')->count());
+    }
+
+    public function test_delivery_defaults_off_quotes_radius_snapshot_and_rejects_outside_coverage(): void
+    {
+        $this->configure(true);
+        $input = array_replace($this->body(), ['delivery' => true, 'latitude' => 19.24, 'longitude' => -103.72]);
+        $r = $this->postJson('/catalogo/solicitudes', $input)->assertCreated();
+        $this->assertStringNotContainsString('origin_latitude', $r->getContent());
+        $quote = Data::json(DB::table('public_catalog_requests')->value('delivery_quote'));
+        $this->assertSame(8000, $quote['fee_cents']);
+        $this->assertFalse($quote['authorized']);
+        $this->assertSame('radius', $quote['method']);
+        $this->postJson('/catalogo/solicitudes', array_replace($input, ['request_id' => (string) Str::uuid(), 'latitude' => 30]))->assertUnprocessable()->assertJsonPath('code', 'DELIVERY_OUTSIDE_COVERAGE');
+        $manual = app(DeliveryFeeService::class)->quote(array_replace($quote['configuration'], ['distance_method' => 'road']), $input);
+        $this->assertSame('manual_review', $manual['status']);
+        $this->assertNull($manual['fee_cents']);
+    }
+
+    public function test_delivery_review_uses_original_tariff_and_requires_independent_authorizations(): void
+    {
+        $this->configure(true);
+        $this->postJson('/catalogo/solicitudes', array_replace($this->body(), ['delivery' => true]))->assertCreated();
+        $id = DB::table('public_catalog_requests')->value('id');
+        $this->actingAs($this->admin, 'api');
+        $url = '/api/cashier/public-requests/'.$id;
+        $this->postJson($url.'/review', ['revision' => 0, 'status' => 'under_review'])->assertOk();
+        $config = app(PublicCatalogService::class)->settings();
+        app(PublicCatalogService::class)->configure($this->admin, array_replace($config, ['revision' => 1, 'minimum_fee' => '300.00']));
+        $this->postJson($url.'/delivery', ['revision' => 1, 'reason' => 'Dirección y coordenadas verificadas', 'latitude' => 19.24, 'longitude' => -103.72])->assertOk()->assertJsonPath('data.delivery_quote.fee_cents', 8000)->assertJsonPath('data.delivery_quote.authorized', false);
+        $this->postJson($url.'/review', ['revision' => 2, 'status' => 'confirmed', 'regulatory_reviewed' => true])->assertOk();
+        $this->postJson($url.'/review', ['revision' => 3, 'status' => 'preparing'])->assertOk();
+        $this->postJson($url.'/review', ['revision' => 4, 'status' => 'ready'])->assertOk();
+        $this->postJson($url.'/review', ['revision' => 5, 'status' => 'authorized_delivery', 'regulatory_reviewed' => true])->assertUnprocessable();
+        $this->postJson($url.'/review', ['revision' => 5, 'status' => 'authorized_delivery', 'regulatory_reviewed' => true, 'transport_authorized' => true, 'products_authorized' => true, 'destination_authorized' => true])->assertOk()->assertJsonPath('data.delivery_quote.authorized', true);
+        $this->assertDatabaseCount('sales', 0);
+        $this->assertDatabaseCount('inventory_movements', 0);
+    }
+
+    public function test_administrator_can_assign_active_employee_with_revision_and_audit(): void
+    {
+        $this->configure();
+        $this->postJson('/catalogo/solicitudes', $this->body())->assertCreated();
+        $id = DB::table('public_catalog_requests')->value('id');
+        $other = User::factory()->create(['role_id' => 1, 'phone' => '3125550002']);
+        $this->actingAs($this->admin, 'api')->postJson('/api/cashier/public-requests/'.$id.'/assign', ['revision' => 0, 'user_id' => $other->id, 'reason' => 'Atención asignada por administración'])->assertOk()->assertJsonPath('data.assigned_to', $other->id)->assertJsonPath('data.status', 'under_review');
+        $this->postJson('/api/cashier/public-requests/'.$id.'/review', ['revision' => 1, 'status' => 'confirmed', 'regulatory_reviewed' => true])->assertUnprocessable()->assertJsonPath('code', 'REQUEST_ALREADY_ASSIGNED');
+        $this->assertDatabaseHas('inventory_audits', ['actor_id' => $this->admin->id, 'action' => 'public_request_assigned', 'entity_id' => $id]);
+    }
+
+    public function test_sales_permission_does_not_grant_public_configuration_or_regulatory_confirmation(): void
+    {
+        $this->configure();
+        $this->postJson('/catalogo/solicitudes', $this->body())->assertCreated();
+        $role = \App\Models\Role::create(['name' => 'pos-request-reader', 'description' => 'Prueba', 'active' => true, 'permissions_configured' => true]);
+        DB::table('role_permissions')->insert(['role_id' => $role->id, 'permission' => 'sales.record_own']);
+        $seller = User::factory()->create(['role_id' => $role->id, 'phone' => '3125550003']);
+        $id = DB::table('public_catalog_requests')->value('id');
+        $this->actingAs($seller, 'api')->getJson('/api/cashier/public-requests')->assertOk();
+        $this->getJson('/api/cashier/public-requests/configuration')->assertForbidden();
+        $this->getJson('/api/cashier/public-requests/employees')->assertForbidden();
+        $this->getJson('/api/cashier/public-requests/'.$id)->assertOk()->assertJsonPath('data.can_manage', false);
+        $this->actingAs($seller)->get('/cashier/solicitudes')->assertOk();
+        $this->actingAs($seller, 'api');
+        $this->postJson('/api/cashier/public-requests/'.$id.'/review', ['revision' => 0, 'status' => 'under_review'])->assertOk();
+        $this->postJson('/api/cashier/public-requests/'.$id.'/review', ['revision' => 1, 'status' => 'confirmed', 'regulatory_reviewed' => true])->assertForbidden();
+        $this->assertDatabaseCount('sales', 0);
+    }
+
+    public function test_shipping_request_requires_an_address_and_storefront_keeps_checkout_separate(): void
+    {
+        $this->configure(true);
+        $this->get('/catalogo')->assertOk()->assertSee('data-shop-panel="catalogo"', false)->assertSee('data-shop-panel="carrito"', false)->assertSee('data-shop-panel="datos"', false)->assertSee('Continuar con mis datos')->assertSee('Enviar mi solicitud');
+        $this->postJson('/catalogo/solicitudes', array_replace($this->body(), ['delivery' => true, 'address' => '']))->assertUnprocessable()->assertJsonValidationErrors('address');
+        $this->assertDatabaseCount('public_catalog_requests', 0);
+    }
+
+    public function test_storefront_filters_use_real_families_and_aliases_and_hide_private_options(): void
+    {
+        $this->configure();
+        $second = Product::findOrFail($this->product)->replicate();
+        $second->forceFill(['name' => 'Otro producto público', 'catalog_name' => 'Otro producto público', 'catalog_handle' => 'public-second', 'sku' => 'PUBLIC-SECOND'])->save();
+        app(PublicCatalogService::class)->approveProduct($this->admin, $second->id, ['active' => true, 'image_approved' => false, 'authorization_reference' => 'Autorización de prueba']);
+        $family = Data::insert('product_families', ['name' => 'Luces de celebración', 'normalized' => 'luces de celebracion', 'aliases' => ['Otras luces'], 'active' => true, 'created_by' => $this->admin->id, 'updated_by' => $this->admin->id]);
+        Data::insert('product_family_product', ['product_id' => $this->product, 'family_id' => $family, 'created_by' => $this->admin->id]);
+        $alias = Data::insert('inventory_product_aliases', ['product_id' => $this->product, 'alias' => 'Nombre conocido', 'normalized' => 'nombre conocido', 'kind' => 'alias', 'active' => true, 'created_by' => $this->admin->id]);
+        $private = Product::findOrFail($this->product)->replicate();
+        $private->forceFill(['name' => 'No publicado', 'catalog_name' => 'No publicado', 'catalog_handle' => 'private-filter', 'sku' => 'PRIVATE-FILTER', 'active' => false])->save();
+        Data::insert('inventory_product_aliases', ['product_id' => $private->id, 'alias' => 'Nombre interno privado', 'normalized' => 'nombre interno privado', 'kind' => 'alias', 'active' => true, 'created_by' => $this->admin->id]);
+        $this->getJson('/catalogo/datos')->assertOk()->assertJsonPath('data.products.total', 2)->assertJsonPath('data.filters.types.0.name', 'Luces de celebración')->assertJsonPath('data.filters.names.0.alias', 'Nombre conocido')->assertDontSee('Nombre interno privado');
+        foreach (['tipo='.$family, 'nombre='.$alias, 'tipo='.$family.'&nombre='.$alias, 'nombre=tipo:'.$family.':0', 'q=Nombre%20conocido'] as $filter) {
+            $this->getJson('/catalogo/datos?'.$filter)->assertOk()->assertJsonPath('data.products.total', 1)->assertJsonPath('data.products.data.0.id', $this->product);
+        }
+        $this->get('/catalogo?tipo='.$family.'&nombre='.$alias)->assertOk()->assertSee('Tipo de producto')->assertSee('Nombre popular')->assertDontSee('Pasos de tu solicitud')->assertDontSee('data-step-link', false)->assertSee('Limpiar filtros');
+    }
+}

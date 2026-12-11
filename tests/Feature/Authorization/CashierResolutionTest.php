@@ -178,12 +178,12 @@ class CashierResolutionTest extends TestCase
         $this->assertSame('sale_only', $v['type']);
     }
 
-    public function test_unresolved_or_zero_price_cannot_confirm_a_sale(): void
+    public function test_unresolved_price_is_rejected_but_explicit_zero_requires_authorization(): void
     {
         $this->postJson('/api/cashier/sales', $this->sale($this->missing))->assertUnprocessable();
-        $this->postJson('/api/cashier/sales', $this->sale($this->missing, ['entered_price' => '0.00']))->assertUnprocessable();
+        $this->postJson('/api/cashier/sales', $this->sale($this->missing, ['entered_price' => '0.00']))->assertCreated()->assertJsonPath('data.receipt.amount_cents', 0);
         $this->postJson('/api/cashier/sales', $this->sale($this->priced, ['price_pending' => true]))->assertUnprocessable();
-        $this->assertDatabaseCount('sales', 0);
+        $this->assertDatabaseCount('sales', 1);
     }
 
     public function test_saving_a_specific_presentation_is_idempotent_and_leaves_siblings_and_stock_intact(): void

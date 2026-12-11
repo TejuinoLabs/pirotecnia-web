@@ -261,4 +261,57 @@ class PosMixedCheckoutTest extends TestCase
         $this->assertDatabaseHas('commercial_seasons', ['id' => $id, 'account_id' => $this->account, 'year' => 2027]);
         $this->assertDatabaseCount('commercial_operations', 0);
     }
+
+    public function test_unpriced_consignment_keeps_nulls_and_deferred_valuation_does_not_repeat_stock_or_payments(): void
+    {
+        $d = $this->draft(['consignment']);
+        $lines = array_map(fn ($l) => ['line_uuid' => $l['line_uuid'], 'product_id' => $l['product_id'], 'captured_name' => $l['captured_name'], 'quantity' => (string) (int) $l['quantity'], 'unit_price' => null, 'price_state' => 'pending'], $d['items']);
+        $d = $this->putJson('/api/cashier/drafts/'.$d['uuid'], ['request_id' => (string) Str::uuid(), 'revision' => $d['revision'], 'date' => '2026-12-06', 'location_id' => $this->location, 'season_id' => $this->season, 'sale_mode' => 'consignment', 'client_name' => 'Responsable identificado', 'items' => $lines])->assertOk()->assertJsonPath('data.pricing_status', 'pending')->assertJsonPath('data.can_confirm', true)->json('data');
+        $payment = array_replace($this->payment($d), ['cash_received_cents' => 0, 'transfer_received_cents' => 0, 'method' => 'cash']);
+        $this->postJson('/api/cashier/drafts/'.$d['uuid'].'/confirm', $payment)->assertOk()->assertJsonPath('data.receipt.pricing_status', 'pending')->assertJsonPath('data.items.0.unit_price', null)->assertJsonPath('data.items.0.subtotal', null);
+        $op = DB::table('commercial_operations')->where('type', 'delivery')->first();
+        $line = DB::table('commercial_lines')->where('operation_id', $op->id)->first();
+        $this->assertNull($line->unit_price_cents);
+        $moves = DB::table('inventory_movements')->count();
+        $body = ['request_id' => (string) Str::uuid(), 'revision' => 0, 'reason' => 'Precio negociado con responsable', 'items' => [['id' => $line->id, 'unit_price' => '12.50']]];
+        $url = '/api/cashier/consignments/'.$op->id.'/prices';
+        $this->postJson($url, $body)->assertOk()->assertJsonPath('data.pricing_status', 'valued')->assertJsonPath('data.amount_cents', 5000);
+        $this->postJson($url, $body)->assertOk();
+        $this->getJson('/api/cashier/checkouts/'.$d['uuid'])->assertOk()->assertJsonPath('data.valuation_summary.status', 'valued')->assertJsonPath('data.valuation_summary.known_amount_cents', 5000)->assertJsonPath('data.receipt.pricing_status', 'pending');
+        $this->assertSame($moves, DB::table('inventory_movements')->count());
+        $this->assertDatabaseHas('products', ['id' => $this->product->id, 'sale_price' => '10.00']);
+        $this->assertDatabaseCount('commercial_ledger', 0);
+        $this->getJson('/api/commercial/accounts/'.$this->account.'/seasons/'.$this->season)->assertOk()->assertJsonPath('data.delivered_cents', 5000)->assertJsonPath('data.pending_valuation_count', 0);
+    }
+
+    public function test_partial_valuation_keeps_season_payments_and_marks_statements_provisional(): void
+    {
+        $d = $this->draft(['cash', 'consignment']);
+        $lines = array_map(fn ($l, $i) => ['line_uuid' => $l['line_uuid'], 'product_id' => $l['product_id'], 'captured_name' => $l['captured_name'], 'quantity' => '2', 'unit_price' => $i === 0 ? '10.00' : null, 'price_state' => $i === 0 ? 'registered' : 'pending', 'reference_price' => '10.00'], $d['items'], array_keys($d['items']));
+        $d = $this->putJson('/api/cashier/drafts/'.$d['uuid'], ['request_id' => (string) Str::uuid(), 'revision' => $d['revision'], 'date' => '2026-12-06', 'location_id' => $this->location, 'season_id' => $this->season, 'sale_mode' => 'consignment', 'client_name' => 'Responsable identificado', 'items' => $lines])->assertOk()->assertJsonPath('data.pricing_status', 'partial')->json('data');
+        $pay = array_replace($this->payment($d), ['cash_received_cents' => 0, 'transfer_received_cents' => 0, 'method' => 'cash']);
+        $this->postJson('/api/cashier/drafts/'.$d['uuid'].'/confirm', $pay)->assertOk()->assertJsonPath('data.receipt.delivery_value_cents', 2000);
+        $this->postJson('/api/cashier/season-payments', ['request_id' => (string) Str::uuid(), 'season_id' => $this->season, 'date' => '2026-12-06', 'amount' => '5.00', 'method' => 'cash'])->assertOk();
+        $seasonUrl = '/api/commercial/accounts/'.$this->account.'/seasons/'.$this->season;
+        $this->getJson($seasonUrl)->assertJsonPath('data.amounts_are_partial', true)->assertJsonPath('data.paid_cents', 500)->assertJsonPath('data.settlement_cents', 1500);
+        $op = DB::table('commercial_operations')->where('type', 'delivery')->first();
+        $line = DB::table('commercial_lines')->where('operation_id', $op->id)->whereNull('unit_price_cents')->first();
+        $this->getJson('/api/commercial/accounts/'.$this->account)->assertOk()->assertJsonPath('data.statement.amounts_are_partial', true);
+        $this->postJson('/api/cashier/consignments/'.$op->id.'/prices', ['request_id' => (string) Str::uuid(), 'revision' => 0, 'reason' => 'Precio acordado posteriormente', 'items' => [['id' => $line->id, 'unit_price' => '12.50']]])->assertOk()->assertJsonPath('data.amount_cents', 4500);
+        $this->getJson($seasonUrl)->assertJsonPath('data.amounts_are_partial', false)->assertJsonPath('data.paid_cents', 500)->assertJsonPath('data.settlement_cents', 4000);
+        $this->assertDatabaseCount('pos_checkouts', 1);
+    }
+
+    public function test_unpriced_cash_or_unidentified_consignment_cannot_confirm(): void
+    {
+        $d = $this->draft(['consignment']);
+        $line = $d['items'][0];
+        foreach (['cash', 'credit', 'mixed', 'consignment'] as $mode) {
+            $d = $this->putJson('/api/cashier/drafts/'.$d['uuid'], ['request_id' => (string) Str::uuid(), 'revision' => $d['revision'], 'date' => '2026-12-06', 'location_id' => $this->location, 'season_id' => $this->season, 'sale_mode' => $mode, 'items' => [['line_uuid' => $line['line_uuid'], 'product_id' => $line['product_id'], 'captured_name' => 'Artículo identificado', 'quantity' => '1', 'unit_price' => null, 'price_state' => 'pending']]])->assertOk()->assertJsonPath('data.can_confirm', false)->json('data');
+            $pay = array_replace($this->payment($d), ['cash_received_cents' => 0, 'transfer_received_cents' => 0, 'method' => 'cash']);
+            $this->postJson('/api/cashier/drafts/'.$d['uuid'].'/confirm', $pay)->assertUnprocessable();
+        }
+        $this->assertDatabaseCount('commercial_operations', 0);
+        $this->assertDatabaseCount('pos_checkouts', 0);
+    }
 }

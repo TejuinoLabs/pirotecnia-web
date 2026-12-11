@@ -16,3 +16,19 @@ test('operation context asks only for the selections that are actually missing',
  pos.context.client_types=[];pos.form.client_type_id=null;assert.equal(pos.contextRequirement,'Selecciona el punto de venta para continuar.');
  pos.form.warehouse_location_id=10;assert.equal(pos.contextRequirement,'');
 });
+
+test('unknown prices force consignment while known and manual line values remain intact',()=>{
+ const pos=window.cashierPOS(1,false,true,true);pos.draftReady=true;pos.form.items=[];
+ const product={id:1,name:'Artículo',price_options:[{key:'unit',product_id:1,unit_price:'10.00',units:1}],can_sell:true};
+ pos.appendLine(product,product.price_options[0],1,{price:'8.00',manual:true});
+ const missing={id:2,name:'Sin precio',price_options:[{key:'unit',product_id:2,unit_price:'0.00',requires_price:true,units:1}],can_sell:true};
+ pos.appendLine(missing,missing.price_options[0],2,{pending:true});
+ assert.equal(pos.form.sale_mode,'consignment');assert.equal(pos.form.items[0].unit_price,'8.00');assert.equal(pos.form.items[0].entered_price,'8.00');assert.equal(pos.form.items[1].unit_price,null);assert.equal(pos.total,800n);
+});
+
+
+test('public request inbox uses the existing safe POS exit flow',async()=>{
+ const pos=window.cashierPOS(1,false,true,true);let destination=null;
+ pos.leavePos=async event=>{event.preventDefault();destination=event.currentTarget.href;};
+ await pos.openPublicInbox();assert.equal(destination,'/cashier/solicitudes');
+});
