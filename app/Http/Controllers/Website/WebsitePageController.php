@@ -12,7 +12,7 @@ class WebsitePageController extends Controller
     {
         $site = $website->published();
 
-        return response()->view('landing-page', ['site' => $site, 'seo' => $this->seo($site)])
+        return response()->view('landing-page', ['site' => $site, 'seo' => $this->seo($site), 'publicCatalogEnabled' => \Illuminate\Support\Facades\Schema::hasTable('public_catalog_settings') && app(\App\Services\PublicCatalog\PublicCatalogService::class)->settings()['enabled']])
             ->header('Referrer-Policy', 'strict-origin-when-cross-origin')
             ->header('X-Content-Type-Options', 'nosniff');
     }

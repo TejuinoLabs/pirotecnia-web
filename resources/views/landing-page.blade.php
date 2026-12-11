@@ -195,6 +195,6 @@
         </div></div></div></section>
     </main>
 
-    <footer class="web-footer"><div class="web-shell"><a class="web-brand" href="#inicio"><span class="web-brand__small">Pirotecnia</span><span class="web-brand__name">San Rafael</span></a><nav aria-label="Información institucional"><a href="#seguridad">Seguridad y responsabilidad</a>@foreach ($legal as $document)<a href="{{ ($document['url'] ?? null) ?: route('website.legal', ['slug' => $document['slug']]) }}">{{ $document['title'] }}</a>@endforeach</nav><p>© {{ now()->year }} Pirotecnia San Rafael</p></div></footer>
+    <footer class="web-footer"><div class="web-shell"><a class="web-brand" href="#inicio"><span class="web-brand__small">Pirotecnia</span><span class="web-brand__name">San Rafael</span></a><nav aria-label="Información institucional">@if($publicCatalogEnabled ?? false)<a href="/catalogo">Catálogo y solicitudes</a>@endif<a href="#seguridad">Seguridad y responsabilidad</a>@foreach ($legal as $document)<a href="{{ ($document['url'] ?? null) ?: route('website.legal', ['slug' => $document['slug']]) }}">{{ $document['title'] }}</a>@endforeach</nav><p>© {{ now()->year }} Pirotecnia San Rafael</p></div></footer>
 </body>
 </html>

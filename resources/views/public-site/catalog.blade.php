@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <title>Catálogo y solicitudes — Pirotecnia San Rafael</title>
+    <meta name="robots" content="noindex,follow">
+    @vite(['resources/css/public-site.css', 'resources/js/public-catalog.js'])
+</head>
+<body class="public-site request-catalog">
+<a class="web-skip" href="#shop-main">Ir al contenido</a>
+<header class="shop-header">
+    <div class="shop-shell shop-header__inner">
+        <a href="/" class="web-brand" aria-label="Pirotecnia San Rafael, inicio"><span class="web-brand__small">Pirotecnia</span><span class="web-brand__name">San Rafael<span aria-hidden="true">✦</span></span></a>
+        <a class="shop-cart-button" href="#carrito" data-open-cart aria-label="Ver carrito">
+            <svg width="29" height="29" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 3h2l3 12h10l3-9H6M9 20h.01M18 20h.01" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span class="shop-sr-only">Mi carrito</span><span class="shop-count" data-cart-count>0</span>
+        </a>
+    </div>
+</header>
+<div class="shop-shell">
+    <main id="shop-main">
+        <section data-shop-panel="catalogo" aria-labelledby="catalog-title"><div data-catalog-browser>
+            <div class="shop-page-heading"><div><p class="shop-eyebrow">Elige para tu celebración</p><h1 id="catalog-title" tabindex="-1">Catálogo y solicitudes</h1><p>Agrega tus productos al carrito. Después completa tus datos y envíanos tu solicitud.</p></div><span class="shop-note">Sin pago en línea</span></div>
+            <form method="get" class="shop-toolbar" role="search">
+                <div class="shop-search"><label for="catalog-search" class="shop-sr-only">Buscar productos</label><input id="catalog-search" type="search" name="q" value="{{ request('q') }}" maxlength="100" placeholder="Busca por nombre o como lo conoces"><button class="shop-button" type="submit">Buscar</button></div>
+                <label>Tipo de producto<select name="tipo" data-catalog-filter @disabled($catalog['filters']['types']->isEmpty())><option value="">{{ $catalog['filters']['types']->isEmpty() ? 'Sin tipos configurados' : 'Todos los productos' }}</option>@foreach($catalog['filters']['types'] as $type)<option value="{{ $type->id }}" @selected((string)request('tipo') === (string)$type->id)>{{ $type->name }}</option>@endforeach</select></label>
+                <label>Nombre popular<select name="nombre" data-catalog-filter @disabled($catalog['filters']['names']->isEmpty())><option value="">{{ $catalog['filters']['names']->isEmpty() ? 'Sin nombres adicionales' : 'Todos los nombres' }}</option>@foreach($catalog['filters']['names'] as $name)<option value="{{ $name->id }}" @selected((string)request('nombre') === (string)$name->id)>{{ $name->alias }}</option>@endforeach</select></label>
+            </form>
+            <div class="shop-result-bar"><p>{{ $catalog['products']->total() }} {{ $catalog['products']->total() === 1 ? 'producto' : 'productos' }}</p><div class="shop-active-filters" aria-label="Filtros activos">
+                @if(request('q'))<a href="{{ '/catalogo?'.http_build_query(request()->except('q', 'page')) }}" aria-label="Quitar búsqueda {{ request('q') }}">{{ request('q') }} <span aria-hidden="true">×</span></a>@endif
+                @if(request('tipo') && ($selectedType = $catalog['filters']['types']->firstWhere('id', request('tipo'))))<a href="{{ '/catalogo?'.http_build_query(request()->except('tipo', 'page')) }}" aria-label="Quitar filtro {{ $selectedType->name }}">{{ $selectedType->name }} <span aria-hidden="true">×</span></a>@endif
+                @if(request('nombre') && ($selectedName = $catalog['filters']['names']->firstWhere('id', request('nombre'))))<a href="{{ '/catalogo?'.http_build_query(request()->except('nombre', 'page')) }}" aria-label="Quitar filtro {{ $selectedName->alias }}">{{ $selectedName->alias }} <span aria-hidden="true">×</span></a>@endif
+                @if(request()->filled('q') || request()->filled('tipo') || request()->filled('nombre'))<a class="shop-clear-filters" href="/catalogo">Limpiar filtros</a>@endif
+            </div></div>
+            <div class="shop-products">
+                @forelse($catalog['products'] as $product)
+                <article class="shop-product">
+                    <div class="shop-product__media">
+                        @if($product['image_url'])<img src="{{ $product['image_url'] }}" alt="{{ $product['name'] }}" loading="lazy" width="320" height="220" onerror="this.hidden=true">@else<svg width="56" height="56" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m8 15 16-8 16 8v20l-16 8-16-8V15Zm0 0 16 8 16-8M24 23v20M16 11l16 8v9"/></svg><span>Fotografía no disponible</span>@endif
+                    </div>
+                    <div class="shop-product__body">
+                        <div class="shop-product__families">@foreach($product['families'] as $family)<span>{{ $family }}</span>@endforeach</div>
+                        <h2>{{ $product['name'] }}</h2><p class="shop-product__description">{{ $product['description'] }}</p>
+                        <label>Presentación<select class="public-presentation">@foreach($product['presentations'] as $presentation)<option value="{{ $presentation['id'] }}" data-price="{{ $presentation['price'] }}" data-name="{{ $product['name'].' · '.$presentation['name'] }}">{{ $presentation['name'] }}</option>@endforeach</select></label>
+                        <p class="shop-product__price" data-product-price>@if($product['presentations']->first()){{ $product['presentations']->first()['price'] === null ? 'Precio por confirmar' : '$'.$product['presentations']->first()['price'].' MXN' }}@else
+                            Sin presentaciones disponibles
+                        @endif</p>
+                        <button class="shop-button shop-button--wide" type="button" data-public-add @disabled($product['presentations']->isEmpty())>Agregar al carrito <span aria-hidden="true">＋</span></button>
+                    </div>
+                </article>
+                @empty<div class="shop-empty"><h2>No encontramos productos</h2><p>Prueba con otro nombre o consulta el catálogo completo.</p><a class="shop-button" href="/catalogo">Ver todos los productos</a></div>@endforelse
+            </div>
+            <div class="shop-pagination">{{ $catalog['products']->withQueryString()->links() }}</div>
+            <p class="shop-disclaimer">La disponibilidad y las condiciones de envío se confirman al revisar tu solicitud.</p></div>
+        </section>
+        <section data-shop-panel="carrito" aria-labelledby="cart-title" hidden>
+            <div class="shop-page-heading"><div><p class="shop-eyebrow">Tu selección</p><h1 id="cart-title" tabindex="-1">Mi carrito</h1><p>Revisa las presentaciones y cantidades antes de continuar.</p></div><a href="#catalogo" class="shop-text-link">← Seguir eligiendo productos</a></div>
+            @can('settings.manage')<label class="shop-retention"><input type="checkbox" data-keep-public-cart="{{ auth()->id() }}">Guardar este carrito para continuar después (administrador)</label>@endcan<div class="shop-checkout-layout"><div data-request-cart></div><aside class="shop-summary" data-cart-summary aria-label="Resumen del carrito"><h2>Resumen de tu solicitud</h2><div data-public-summary aria-live="polite"></div><p>Los precios pendientes se confirmarán al revisar tu solicitud.</p><a href="#datos" class="shop-button shop-button--wide" data-checkout-link>Continuar con mis datos <span aria-hidden="true">→</span></a><p class="shop-summary__footnote">Todavía no se confirma una venta ni se realiza ningún cobro.</p></aside></div>
+        </section>
+        <section data-shop-panel="datos" aria-labelledby="checkout-title" hidden>
+            <div class="shop-page-heading"><div><p class="shop-eyebrow">Datos de contacto</p><h1 id="checkout-title" tabindex="-1">Tus datos y dirección de envío</h1><p>Déjanos tus datos para revisar la solicitud y coordinar la entrega contigo.</p></div><a href="#carrito" class="shop-text-link">← Volver al carrito</a></div>
+            <div class="shop-checkout-layout">
+                <form data-public-request class="shop-form">
+                    <input type="hidden" name="request_id" value="{{ (string) Str::uuid() }}">
+                    <fieldset><legend>¿A quién contactamos?</legend><label>Nombre completo <span aria-hidden="true">*</span><input name="name" required maxlength="255" autocomplete="name"></label><div class="shop-form__row"><label>Teléfono <span aria-hidden="true">*</span><input name="phone" type="tel" required maxlength="100" autocomplete="tel"></label><label>Correo electrónico <span class="shop-optional">Opcional</span><input name="email" type="email" maxlength="255" autocomplete="email"></label></div></fieldset>
+                    <fieldset><legend>¿A dónde lo necesitas?</legend><label>Dirección completa <span aria-hidden="true">*</span><textarea name="address" required maxlength="255" rows="3" autocomplete="street-address" placeholder="Calle, número, colonia, municipio y estado"></textarea></label><label>Referencias de la dirección <span class="shop-optional">Opcional</span><textarea name="address_references" maxlength="500" rows="2" placeholder="Entre calles o indicaciones para localizar el domicilio"></textarea></label>
+                    @if($catalog['delivery_enabled'])<label class="shop-checkbox"><input type="checkbox" name="delivery" checked><span>Solicitar envío a esta dirección</span></label><p class="shop-field-help">Confirmaremos cobertura, costo y condiciones antes de autorizar la entrega.</p>@else<input type="hidden" name="delivery" value="0"><p class="shop-field-help">El envío a domicilio no está habilitado por el momento. Revisaremos tu solicitud y te contactaremos para coordinar una opción autorizada.</p>@endif
+                    </fieldset>
+                    <label>¿Quieres comentarnos algo? <span class="shop-optional">Opcional</span><textarea name="notes" maxlength="1000" rows="3" placeholder="Por ejemplo, la fecha en que necesitas los productos"></textarea></label>
+                    <label class="shop-checkbox"><input type="checkbox" name="privacy_consent" required><span>Acepto el tratamiento de mis datos para atender esta solicitud. <a href="/legal/privacy_policy" target="_blank" rel="noopener">Aviso de privacidad</a>.</span></label>
+                    <p data-request-error role="alert" tabindex="-1" hidden></p><button type="submit" class="shop-button shop-button--wide">Enviar mi solicitud <span aria-hidden="true">→</span></button><p class="shop-field-help">Te contactaremos para confirmar disponibilidad, precios pendientes y condiciones de envío. No se realiza ningún pago en este paso.</p>
+                </form>
+                <aside class="shop-summary" aria-label="Tu selección"><h2>Tu solicitud</h2><div data-checkout-items></div><div data-public-summary aria-live="polite"></div><a class="shop-text-link" href="#carrito">Editar productos o cantidades</a><p class="shop-summary__footnote">La solicitud está sujeta a revisión de disponibilidad y autorizaciones aplicables.</p></aside>
+            </div>
+        </section>
+        <section data-shop-panel="confirmacion" class="shop-success" aria-labelledby="success-title" hidden><span class="shop-success__icon" aria-hidden="true">✓</span><p class="shop-eyebrow">Recibimos tu selección</p><h1 id="success-title" tabindex="-1">¡Solicitud enviada!</h1><p>Conserva tu referencia. Nuestro equipo revisará los productos y se pondrá en contacto contigo para coordinar los siguientes pasos.</p><p class="shop-reference" data-request-reference></p><p data-request-result role="status"></p><a class="shop-button" data-tracking-link hidden>Consultar estado de mi pedido</a><a href="#catalogo" class="shop-button">Volver al catálogo</a></section>
+    </main>
+    <footer class="shop-footer"><span>Pirotecnia San Rafael</span><a href="/">Visitar sitio principal</a></footer>
+</div>
+<div class="shop-toast" data-cart-feedback role="status" hidden></div>
+<div class="shop-cart-dock" data-cart-dock hidden><span><strong data-cart-dock-count></strong><small data-cart-dock-total></small></span><a href="#carrito" class="shop-cart-dock__link" data-dock-cart-link>Ver carrito <span aria-hidden="true">→</span></a><a href="#datos" class="shop-button" data-dock-checkout-link hidden aria-label="Continuar con mis datos">Continuar →</a></div>
+<noscript><p class="shop-shell">Activa JavaScript en tu navegador para seleccionar productos y enviar tu solicitud.</p></noscript>
+</body></html>
