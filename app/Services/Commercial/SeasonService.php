@@ -114,7 +114,7 @@ class SeasonService
             return ['season' => (array) $s, 'currency' => 'MXN', 'delivered_cents' => $delivered, 'returned_cents' => $returned, 'paid_cents' => $paid,
                 'settlement_cents' => $balance, 'remaining_cents' => max(0, $balance), 'credit_cents' => max(0, -$balance),
                 'pending_count' => $ops->whereIn('status', ['draft', 'pending'])->count(),
-                'is_final' => false, 'operations' => $ops->map(fn ($op) => ['id' => $op->id, 'type' => $op->type, 'status' => $op->status, 'business_date' => $op->business_date, 'amount_cents' => (int) $op->amount_cents, 'method' => $op->method, 'registered_by' => $op->created_by])->all()];
+                'amounts_are_partial' => $posted->where('pricing_status', '!=', 'valued')->isNotEmpty(), 'pending_valuation_count' => $posted->where('pricing_status', '!=', 'valued')->count(), 'is_final' => false, 'operations' => $ops->map(fn ($op) => ['id' => $op->id, 'type' => $op->type, 'status' => $op->status, 'business_date' => $op->business_date, 'amount_cents' => (int) $op->amount_cents, 'method' => $op->method, 'registered_by' => $op->created_by])->all()];
         });
     }
 
@@ -131,6 +131,7 @@ class SeasonService
             }
             Data::assert($row->to_date <= app(OperationService::class)->today(), 'Espera al final de la temporada para conciliar definitivamente.');
             $snapshot = $this->statement($account, $season, $actor);
+            Data::assert(($snapshot['pending_valuation_count'] ?? 0) === 0, 'Hay consignaciones pendientes de valoración.');
             Data::assert($snapshot['pending_count'] === 0, 'Hay operaciones sin validar.');
             Data::assert(! DB::table('commercial_operations')->where('season_id', $season)->where('requires_resolution', true)->whereNull('resolved_at')->whereNotIn('status', ['rejected', 'cancelled'])->exists(), 'Hay incidencias sin resolver.');
             Data::assert(! DB::table('commercial_stock_reconciliations as s')->join('commercial_lines as l', 'l.id', '=', 's.line_id')->join('commercial_operations as o', 'o.id', '=', 'l.operation_id')->where('o.season_id', $season)->where('s.status', 'pending')->exists(), 'Hay entregas con faltante administrativo sin conciliar.');

@@ -22,8 +22,8 @@ class StatementService
 
             return (array) $line + ['received_milli' => $line->quantity_milli, 'sold_milli' => $sold, 'returned_milli' => $returned, 'remaining_milli' => $line->quantity_milli - $sold - $returned,
                 'sold_cents' => (int) ($rows['sale']->amount ?? 0), 'returned_cents' => (int) ($rows['return']->amount ?? 0),
-                'remaining_cents' => $line->amount_cents - (int) ($rows['sale']->amount ?? 0) - (int) ($rows['return']->amount ?? 0),
-                'label' => 'COM-'.str_pad((string) $line->delivery_id, 8, '0', STR_PAD_LEFT).' · '.$line->product_name.' · '.Fixed::money($line->unit_price_cents).' MXN/'.$line->unit];
+                'remaining_cents' => $line->amount_cents === null ? null : $line->amount_cents - (int) ($rows['sale']->amount ?? 0) - (int) ($rows['return']->amount ?? 0),
+                'label' => 'COM-'.str_pad((string) $line->delivery_id, 8, '0', STR_PAD_LEFT).' · '.$line->product_name.' · '.($line->unit_price_cents === null ? 'Precio pendiente' : Fixed::money($line->unit_price_cents).' MXN/'.$line->unit)];
         })->all();
     }
 
@@ -84,7 +84,7 @@ class StatementService
         $page = max(1, (int) ($filters['page'] ?? 1));
 
         return ['account' => (array) $a, 'currency' => 'MXN', 'from' => $from, 'to' => $until, 'opening_cents' => $opening, 'balance_cents' => $balance,
-            'due_cents' => max(0, $balance), 'credit_cents' => max(0, -$balance), 'paid_cents' => $paid, 'applied_cents' => $applied, 'unapplied_cents' => $paid - $applied - $seasonPaid, 'season_paid_cents' => $seasonPaid,
+            'amounts_are_partial' => $posted->where('pricing_status', '!=', 'valued')->isNotEmpty(), 'pending_valuation_count' => $posted->where('pricing_status', '!=', 'valued')->count(), 'due_cents' => max(0, $balance), 'credit_cents' => max(0, -$balance), 'paid_cents' => $paid, 'applied_cents' => $applied, 'unapplied_cents' => $paid - $applied - $seasonPaid, 'season_paid_cents' => $seasonPaid,
             'pending_payments_cents' => (int) $pending->where('type', 'payment')->sum('amount_cents'),
             'received_cents' => (int) collect($custody)->sum('amount_cents'), 'sold_cents' => (int) collect($custody)->sum('sold_cents'), 'returned_cents' => (int) collect($custody)->sum('returned_cents'), 'custody_cents' => (int) collect($custody)->sum('remaining_cents'),
             'custody' => $custody, 'pending_returns' => $pending->where('type', 'return')->count(), 'open_incidents' => DB::table('commercial_operations')->where('account_id', $account)->where('requires_resolution', true)->whereNull('resolved_at')->whereNotIn('status', ['cancelled', 'rejected'])->count(),
@@ -105,6 +105,7 @@ class StatementService
             }
             app(OperationService::class)->openDate($account, $data['from']);
             Data::assert(! DB::table('commercial_operations')->where('account_id', $account)->where('business_date', '<=', $data['to'])->where('status', 'pending')->exists(), 'Hay reportes pendientes de validar en el periodo.');
+            Data::assert(! DB::table('commercial_operations')->where('account_id', $account)->where('business_date', '<=', $data['to'])->whereNotNull('confirmed_at')->where('pricing_status', '!=', 'valued')->exists(), 'Hay consignaciones pendientes de valoración.');
             // Season labels select existing cuts only when reading, never while creating one.
             $snapshot = $this->statement($account, $actor, ['from' => $data['from'], 'to' => $data['to'], '_all' => true]);
             $snapshot['operation_ids'] = DB::table('commercial_operations')->where('account_id', $account)->whereNotNull('confirmed_at')->whereBetween('business_date', [$data['from'], $data['to']])->orderBy('id')->pluck('id')->all();

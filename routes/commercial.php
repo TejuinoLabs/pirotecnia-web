@@ -8,6 +8,7 @@ return function (string $auth, string $prefix = '') {
         Route::get('/', [C::class, 'index']);
         Route::get('/context', [C::class, 'context']);
         Route::post('/', [C::class, 'saveAccount']);
+        Route::post('/{account}/operations/{operation}/prices', [C::class, 'assignPrices'])->whereNumber(['account', 'operation']);
         Route::get('/{account}', [C::class, 'show'])->whereNumber('account');
         Route::put('/{account}', [C::class, 'saveAccount'])->whereNumber('account');
         Route::post('/{account}/members', [C::class, 'member'])->whereNumber('account');

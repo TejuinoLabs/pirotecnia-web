@@ -43,11 +43,16 @@ class CommercialController extends Controller
 
             return (array) $a + ['summary' => collect($s)->except(['account', 'custody', 'timeline'])->all(), 'last_operation_at' => DB::table('commercial_operations')->where('account_id', $a->id)->max('updated_at')];
         }),
-            'totals' => ['distributors' => (clone $visible)->where('type', 'distributor')->where('active', true)->count(), 'stands' => (clone $visible)->where('type', 'stand')->where('active', true)->count(), 'due_cents' => (int) $ledger->sum(fn ($l) => max(0, (int) $l->balance)),
+            'totals' => ['pending_valuation_count' => (clone $operations)->whereNotNull('confirmed_at')->where('pricing_status', '!=', 'valued')->count(), 'distributors' => (clone $visible)->where('type', 'distributor')->where('active', true)->count(), 'stands' => (clone $visible)->where('type', 'stand')->where('active', true)->count(), 'due_cents' => (int) $ledger->sum(fn ($l) => max(0, (int) $l->balance)),
                 'custody_cents' => (int) ($values['delivery'] ?? 0) - (int) ($values['sale'] ?? 0) - (int) ($values['return'] ?? 0),
                 'paid_cents' => (int) (clone $operations)->where('type', 'payment')->whereNotNull('confirmed_at')->sum('amount_cents') - (int) (clone $operations)->where('type', 'payment_reversal')->whereNotNull('confirmed_at')->sum('amount_cents'),
                 'pending_payments_cents' => (int) (clone $operations)->where('type', 'payment')->where('status', 'pending')->sum('amount_cents'), 'pending_returns' => (clone $operations)->where('type', 'return')->where('status', 'pending')->count(), 'incidents' => (clone $operations)->where('requires_resolution', true)->whereNull('resolved_at')->whereNotIn('status', ['cancelled', 'rejected'])->count()],
             'can_manage' => $this->access->staff($r->user(), 'manage')]]);
+    }
+
+    public function assignPrices(Request $r, int $account, int $operation)
+    {
+        return ['data' => app(\App\Services\Commercial\DeferredPricingService::class)->assign($r->user(), $account, $operation, $r->all())];
     }
 
     public function context(Request $r)
