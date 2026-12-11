@@ -1,0 +1,70 @@
+{
+  "date": "2026-12-10",
+  "status": "EN_VALIDACION",
+  "php_selected": {
+    "passed": true,
+    "tests": 188,
+    "assertions": 2068,
+    "command": "php85 -d memory_limit=768M vendor/bin/phpunit tests/Feature/Authorization tests/Feature/Commercial tests/Feature/Website"
+  },
+  "php_all_previous_pass": {
+    "passed": false,
+    "tests": 543,
+    "assertions": 5603,
+    "failures": 1,
+    "failure": "Tests\\Feature\\Events\\EventCancellationTest::test_cancel_preserves_contract_releases_reservations_and_records_reason",
+    "assertion": "events.index no contiene Cancelado",
+    "individually_reproduced": true,
+    "event_files_changed": false
+  },
+  "flutter": {
+    "passed": true,
+    "tests": 94,
+    "analysis": "No issues found",
+    "scope": "test/features/pos; incluye goldens existentes y cuatro pruebas nuevas"
+  },
+  "node": {
+    "passed": true,
+    "tests": 29
+  },
+  "chrome": {
+    "passed": true,
+    "viewports": 4,
+    "scenarios": 6,
+    "screenshots": 10,
+    "real_http": true,
+    "real_csrf_and_session": true,
+    "fixture_authentication": "Administrador sintético solo en router loopback",
+    "physical_devices": false,
+    "results": "resultados.json"
+  },
+  "build": {
+    "passed": true,
+    "installed_vite": "5.4.21",
+    "dependencies_changed": false,
+    "existing_private_bundle_warning": true
+  },
+  "pint": {
+    "passed": true,
+    "files": 32,
+    "last_two_files_rechecked": true
+  },
+  "local_mysql": {
+    "environment_verified_local": true,
+    "migrations_already_applied": 3,
+    "columns_verified": true,
+    "nullable_prices_verified": true,
+    "private_backup_after_schema_verification": true,
+    "legacy_editable_carts_left_intact": 1,
+    "historical_rows_rewritten": false,
+    "synthetic_records_inserted": false
+  },
+  "production_deployed": false,
+  "remaining": [
+    "Notificaciones instantáneas mediante canal de transmisión: actualmente consulta cada5 segundos",
+    "Aceptación humana y dispositivos físicos/Safari/lector de pantalla",
+    "Concurrencia MySQL entre procesos",
+    "Habilitación administrativa de productos, imágenes, condiciones y entrega",
+    "Investigación del fallo del listado de eventos fuera del POS"
+  ]
+}

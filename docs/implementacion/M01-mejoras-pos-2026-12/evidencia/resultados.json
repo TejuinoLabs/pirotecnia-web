@@ -1,0 +1,61 @@
+{
+  "browser": "Chrome headless; tamaños emulados; servidor real Laravel con SQLite aislado y autenticación sintética solo en router de pruebas",
+  "results": [
+    {
+      "scenario": "POS completo HTTP: persistencia, recuperación, precio manual, suspensión, consignación y valoración",
+      "before": {
+        "movements": 4,
+        "sales": 0,
+        "requests": 0,
+        "checkouts": 1
+      },
+      "after": {
+        "movements": 4,
+        "sales": 0,
+        "requests": 0,
+        "checkouts": 1
+      },
+      "status": "valued",
+      "known": 2050
+    },
+    {
+      "viewport": "escritorio",
+      "width": 1280,
+      "height": 800,
+      "pos_accessible": true,
+      "public_catalog": true,
+      "no_horizontal_overflow": true
+    },
+    {
+      "viewport": "ipad-vertical",
+      "width": 768,
+      "height": 1024,
+      "pos_accessible": true,
+      "public_catalog": true,
+      "no_horizontal_overflow": true
+    },
+    {
+      "viewport": "ipad-horizontal",
+      "width": 1024,
+      "height": 768,
+      "pos_accessible": true,
+      "public_catalog": true,
+      "no_horizontal_overflow": true
+    },
+    {
+      "viewport": "telefono",
+      "width": 390,
+      "height": 844,
+      "pos_accessible": true,
+      "public_catalog": true,
+      "no_horizontal_overflow": true
+    },
+    {
+      "scenario": "Solicitud pública real por HTTP, sin movimientos ni ventas adicionales",
+      "movements": 4,
+      "sales": 0,
+      "requests": 1,
+      "checkouts": 1
+    }
+  ]
+}
