@@ -367,7 +367,7 @@
                             </template>
                         </select></label>
                     <label>Referencia única (SKU)<input :value="captureDraft?.sku || ''"
-                            @input="captureDraft.sku=$event.target.value" required maxlength="255"></label>
+                            @input="captureDraft.sku=$event.target.value" placeholder="Se genera automáticamente al guardar" maxlength="255"></label>
                     <label>Unidad / presentación<input :value="captureDraft?.unit || ''"
                             @input="captureDraft.unit=$event.target.value" required maxlength="100"
                             placeholder="Ej. caja c/25"></label>
