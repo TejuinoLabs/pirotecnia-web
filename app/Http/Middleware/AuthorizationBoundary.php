@@ -34,7 +34,7 @@ class AuthorizationBoundary
             abort(410, 'Usa el módulo operativo autorizado; esta ruta heredada fue retirada.');
         }
         // These surfaces enforce action+resource scopes in their services.
-        if (in_array($short, ['ProductPresentationController','ProductCsvController','InventoryOperationsController', 'CommercialController', 'IntelligentInventoryController', 'OperationalInventoryController', 'InventoryCatalogController', 'DeparturePassController', 'TechnicianMobileController', 'MobileEventController', 'MobileController', 'CashierController', 'AdjustmentRequestController', 'AuthorizationController'])) {
+        if (in_array($short, ['ProductPresentationController', 'ProductCsvController', 'InventoryOperationsController', 'CommercialController', 'IntelligentInventoryController', 'OperationalInventoryController', 'InventoryCatalogController', 'DeparturePassController', 'TechnicianMobileController', 'MobileEventController', 'MobileController', 'CashierController', 'PublicRequestController', 'AdjustmentRequestController', 'AuthorizationController'])) {
             return $next($r);
         }
         if (str_contains($class, '\\Auth\\') || $short === 'AuthController') {
@@ -43,7 +43,7 @@ class AuthorizationBoundary
         if (in_array($short, ['NotificationController', 'UserController']) && str_contains($class, '\\API\\')) {
             return $next($r);
         }
-        if (in_array($short, ['WebsitePageController', 'PublicWebsiteController'])) {
+        if (in_array($short, ['WebsitePageController', 'PublicWebsiteController', 'PublicCatalogController'])) {
             // These controllers project explicitly reviewed website content only.
             return $next($r);
         }

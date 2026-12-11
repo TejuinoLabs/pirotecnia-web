@@ -222,10 +222,15 @@ class CashierService
                     Data::assert(false, 'Esta presentación ya tiene un precio configurado. Actualiza el catálogo y revisa la venta.', 'PRICE_CHANGED');
                 }
                 if (isset($line['entered_price'])) {
-                    Data::assert($price > 0, 'El precio capturado debe ser mayor a cero.', 'PRICE_REQUIRED');
+                    if ($price === 0) {
+                        abort_unless(app(InventoryAccess::class)->allows($actor, 'products.manage') || app(InventoryAccess::class)->allows($actor, 'sales.price.override'), 403, 'El precio en cero requiere autorización.');
+                    }
                     $priceChanges[] = ['product_id' => $p->id, 'presentation_id' => $offer['presentation_id'] ?? null, 'price_tier' => $tier, 'previous_price' => $oldPrice, 'unit_price' => Fixed::money($price), 'quantity' => $line['quantity'], 'type' => 'sale_only'];
                 }
-                Data::assert($quantity > 0 && $price > 0, 'Se necesita cantidad y precio autorizado mayor a cero.');
+                if ($price === 0) {
+                    abort_unless(app(InventoryAccess::class)->allows($actor, 'products.manage') || app(InventoryAccess::class)->allows($actor, 'sales.price.override'), 403, 'El precio en cero requiere autorización.');
+                }
+                Data::assert($quantity > 0 && $price >= 0, 'Se necesita cantidad y precio autorizado.');
                 $priceContexts[$p->id.':'.$tier] = ['reference_unit_price' => $oldPrice, 'price_origin' => isset($line['entered_price']) ? 'manual' : 'configured'];
                 $lineGross = Fixed::line($quantity, $price);
                 Data::assert(($discounts[$index] ?? 0) >= 0 && ($discounts[$index] ?? 0) <= $lineGross, 'Descuento fuera de rango.');

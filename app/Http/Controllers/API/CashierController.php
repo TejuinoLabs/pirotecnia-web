@@ -26,7 +26,7 @@ class CashierController extends Controller
 
     public function customer(Request $r, int $customer)
     {
-        return ['data' => (array) app(\App\Services\Cashier\PosCustomerService::class)->customer($r->user(), $customer)];
+        return ['data' => array_intersect_key((array) app(\App\Services\Cashier\PosCustomerService::class)->customer($r->user(), $customer), array_flip(['id', 'name', 'phone', 'email', 'address', 'client_type_id', 'active']))];
     }
 
     public function editCustomer(Request $r, int $customer)
@@ -68,6 +68,43 @@ class CashierController extends Controller
         return \Barryvdh\DomPDF\Facade\Pdf::loadView('pdf.pos-checkout', $data)->setPaper('a4')->setOptions(['isRemoteEnabled' => false, 'isPhpEnabled' => false])->download('Operacion-'.$data['receipt']['folio'].'.pdf')->withHeaders(['Cache-Control' => 'private, no-store']);
     }
 
+    public function drafts(Request $request)
+    {
+        return ['data' => ['drafts' => app(\App\Services\Cashier\PosDraftService::class)->drafts($request->user())]];
+    }
+
+    public function legacyDrafts(Request $request)
+    {
+        return ['data' => ['drafts' => app(\App\Services\Cashier\PosDraftService::class)->legacy($request->user())]];
+    }
+
+    public function transitionDraft(Request $request, string $uuid, string $action)
+    {
+        $service = app(\App\Services\Cashier\PosDraftService::class);
+
+        return ['data' => match ($action) {
+            'suspend' => $service->suspend($request->user(), $uuid),
+            'resume' => $service->resume($request->user(), $uuid),
+            'claim' => $service->claim($request->user(), $uuid),
+        }];
+    }
+
+    public function consignment(Request $request, int $operation)
+    {
+        $op = \Illuminate\Support\Facades\DB::table('commercial_operations')->where('id', $operation)->first();
+        abort_unless($op, 404);
+
+        return ['data' => app(\App\Services\Commercial\OperationService::class)->present(app(\App\Services\Commercial\OperationService::class)->load($op->account_id, $operation, $request->user()))];
+    }
+
+    public function assignPrices(Request $request, int $operation)
+    {
+        $op = \Illuminate\Support\Facades\DB::table('commercial_operations')->where('id', $operation)->first();
+        abort_unless($op, 404);
+
+        return ['data' => app(\App\Services\Commercial\DeferredPricingService::class)->assign($request->user(), $op->account_id, $operation, $request->all())];
+    }
+
     public function currentDraft(Request $request)
     {
         return ['data' => ['draft' => app(\App\Services\Cashier\PosDraftService::class)->current($request->user())]];
@@ -98,6 +135,28 @@ class CashierController extends Controller
         return ['data' => app(\App\Services\Cashier\PosDraftService::class)->cancel($request->user(), $uuid)];
     }
 
+    public function presentations(Request $r, int $product)
+    {
+        app(InventoryAccess::class)->authorize($r->user(), 'sales.record_own');
+        app(InventoryAccess::class)->authorize($r->user(), 'prices.view');
+        $f = $r->validate(['client_type_id' => ['nullable', 'integer', 'exists:client_types,id'], 'location_id' => ['required', 'integer']]);
+        abort_unless($this->cashier->locations($r->user())->where('id', $f['location_id'])->exists(), 404);
+        $stock = \App\Models\Product::findOrFail($product);
+        $rows = \Illuminate\Support\Facades\DB::table('product_presentations')->where('product_id', $stock->catalog_parent_id ?: $stock->id)->where('is_active', true)->get();
+        $options = [];
+        foreach ($rows as $row) {
+            $p = \App\Models\Product::find($row->inventory_product_id);
+            if (! $p || ! $p->active || ! $p->is_sellable || $p->tracks_individual_assets) {
+                continue;
+            }
+            $offer = app(\App\Services\Cashier\PosPriceService::class)->offer($p, $row->id, 'unit', $f['client_type_id'] ?? null);
+            $availability = app(\App\Services\Inventory\InventoryAvailabilityService::class)->stock($p, $f['location_id'], demandProjection: []);
+            $options[] = array_merge($offer, ['key' => 'presentation:'.$row->id.':unit', 'product_id' => $p->id, 'name' => $stock->display_name, 'available_units' => $availability['available_stock'] * max(1, $p->inventory_pack_size), 'physical_stock' => $availability['physical_stock'], 'tracks_inventory' => (bool) $p->tracks_inventory]);
+        }
+
+        return ['data' => ['options' => $options]];
+    }
+
     public function context(Request $request)
     {
         $context = app(\App\Services\Cashier\PosPriceService::class)->context($this->cashier->context($request->user(), $request->all()), $request->filled('client_type_id') ? (int) $request->input('client_type_id') : null);
@@ -109,6 +168,8 @@ class CashierController extends Controller
         $context['commercial_seasons'] = app(\App\Services\Commercial\SeasonService::class)->forPointOfSale($request->user());
         $context['can_record_season_payment'] = $commercial->staff($request->user(), 'finance');
         $context['can_discount'] = app(\App\Services\Authorization\AuthorizationService::class)->roles($request->user())->whereIn('name', ['root', 'admin'])->isNotEmpty();
+        $context['can_edit_confirmed_sales'] = app(InventoryAccess::class)->allows($request->user(), 'sales.manage') && app(\App\Services\Authorization\AuthorizationService::class)->roles($request->user())->whereIn('name', ['root', 'admin'])->isNotEmpty();
+        $context['can_manage_public_catalog'] = app(InventoryAccess::class)->allows($request->user(), 'settings.manage');
         $context['can_create_customer'] = app(InventoryAccess::class)->allows($request->user(), 'customers.manage');
 
         return ['data' => $context];

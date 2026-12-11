@@ -1,0 +1,395 @@
+<?php
+
+namespace App\Services\PublicCatalog;
+
+use App\Models\Product;
+use App\Models\User;
+use App\Services\Cashier\PosDraftService;
+use App\Services\Cashier\PosPriceService;
+use App\Services\Inventory\AuditService;
+use App\Services\Inventory\InventoryAccess;
+use App\Services\Inventory\InventoryData as Data;
+use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
+
+class PublicCatalogService
+{
+    public const STATES = ['received', 'under_review', 'pending_information', 'confirmed', 'preparing', 'ready', 'authorized_delivery', 'completed', 'cancelled', 'rejected'];
+
+    public const TRANSITIONS = ['received' => ['under_review', 'rejected', 'cancelled'], 'under_review' => ['pending_information', 'confirmed', 'rejected', 'cancelled'], 'pending_information' => ['under_review', 'rejected', 'cancelled'], 'confirmed' => ['preparing', 'cancelled'], 'preparing' => ['ready', 'cancelled'], 'ready' => ['completed', 'authorized_delivery', 'cancelled'], 'authorized_delivery' => ['completed', 'cancelled']];
+
+    public function settings(): array
+    {
+        return Data::json(DB::table('public_catalog_settings')->where('id', 1)->value('configuration')) + ['enabled' => false, 'delivery_enabled' => false, 'distance_method' => 'radius', 'ranges' => [], 'minimum_fee' => '0.00'];
+    }
+
+    public function configure(User $actor, array $input): array
+    {
+        app(InventoryAccess::class)->authorize($actor, 'settings.manage');
+        $data = Validator::make($input, [
+            'revision' => ['required', 'integer', 'min:0'], 'enabled' => ['required', 'boolean'], 'delivery_enabled' => ['required', 'boolean'],
+            'authorization_reference' => ['required', 'string', 'min:5', 'max:500'],
+            'origin_latitude' => ['required_if:delivery_enabled,true', 'nullable', 'numeric', 'between:-90,90'],
+            'origin_longitude' => ['required_if:delivery_enabled,true', 'nullable', 'numeric', 'between:-180,180'],
+            'max_km' => ['required_if:delivery_enabled,true', 'nullable', 'numeric', 'gt:0', 'max:1000'],
+            'distance_method' => ['required', 'in:radius,road'], 'minimum_fee' => ['required', 'string', 'regex:/^\d{1,9}(?:\.\d{1,2})?$/D'],
+            'ranges' => ['present', 'array', 'max:30'], 'ranges.*.up_to_km' => ['required', 'numeric', 'gt:0'], 'ranges.*.fee' => ['required', 'string', 'regex:/^\d{1,9}(?:\.\d{1,2})?$/D'],
+            'exceptions' => ['nullable', 'string', 'max:1000'],
+        ])->setCustomMessages(\App\Support\SpanishValidation::messages())->setAttributeNames(\App\Support\SpanishValidation::attributes())->validate();
+        if ($data['delivery_enabled']) {
+            $previous = 0;
+            foreach ($data['ranges'] as $range) {
+                Data::assert($range['up_to_km'] > $previous, 'Ordena los rangos de distancia sin repetir límites.');
+                $previous = $range['up_to_km'];
+            }
+            Data::assert($previous >= $data['max_km'], 'Las tarifas deben cubrir la distancia máxima.');
+        }
+
+        return DB::transaction(function () use ($actor, $data) {
+            DB::table('users')->where('id', $actor->id)->lockForUpdate()->first();
+            $old = DB::table('public_catalog_settings')->where('id', 1)->lockForUpdate()->first();
+            Data::assert(($old?->revision ?? 0) === $data['revision'], 'La configuración cambió. Recarga antes de guardar.');
+            DB::table('public_catalog_settings')->updateOrInsert(['id' => 1], ['configuration' => json_encode($data, JSON_THROW_ON_ERROR), 'revision' => $data['revision'] + 1, 'updated_by' => $actor->id, 'created_at' => $old?->created_at ?? now(), 'updated_at' => now()]);
+            app(AuditService::class)->record($actor->id, 'public_catalog_configured', 'public_catalog_settings', 1, ['enabled' => $data['enabled'], 'delivery_enabled' => $data['delivery_enabled'], 'revision' => $data['revision'] + 1]);
+
+            return ['revision' => $data['revision'] + 1, 'configuration' => $data];
+        });
+    }
+
+    public function approveProduct(User $actor, int $product, array $input): array
+    {
+        app(InventoryAccess::class)->authorize($actor, 'settings.manage');
+        $data = Validator::make($input, ['active' => ['required', 'boolean'], 'image_approved' => ['required', 'boolean'], 'authorization_reference' => ['required', 'string', 'min:5', 'max:500']])->setCustomMessages(\App\Support\SpanishValidation::messages())->setAttributeNames(\App\Support\SpanishValidation::attributes())->validate();
+        $p = Product::findOrFail($product);
+        Data::assert(! $data['active'] || ($p->active && $p->is_sellable && ! $p->tracks_individual_assets), 'El producto no admite solicitudes comerciales.');
+        DB::transaction(function () use ($actor, $product, $data, $p) {
+            DB::table('public_catalog_entries')->updateOrInsert(['product_id' => $product], $data + ['approved_image_url' => $data['image_approved'] ? $p->image_url : null, 'approved_by' => $actor->id, 'created_at' => now(), 'updated_at' => now()]);
+            app(AuditService::class)->record($actor->id, 'public_product_authorized', 'product', $product, $data);
+        });
+
+        return ['product_id' => $product, 'active' => $data['active']];
+    }
+
+    public function catalog(array $input): array
+    {
+        abort_unless($this->settings()['enabled'], 404, 'El catálogo público aún no está habilitado.');
+        $f = Validator::make($input, ['q' => ['nullable', 'string', 'max:100'], 'page' => ['nullable', 'integer', 'min:1'], 'tipo' => ['nullable', 'integer', 'min:1'], 'nombre' => ['nullable', 'regex:/^(?:\d+|tipo:\d+:\d+)$/D']])->setCustomMessages(\App\Support\SpanishValidation::messages())->setAttributeNames(\App\Support\SpanishValidation::attributes())->validate();
+        $type = app(PosPriceService::class)->defaultClientTypeId();
+        $query = Product::query()->whereNull('catalog_parent_id')->where('active', true)->where('is_sellable', true)->where('tracks_individual_assets', false);
+        // Temporary policy: POS sellable products are public; image approval remains independent.
+        $visibleRoots = (clone $query)->select('products.id');
+        $visibleReferences = Product::query()->where('active', true)->where('is_sellable', true)->where('tracks_individual_assets', false)
+            ->where(fn ($q) => $q->whereIn('id', clone $visibleRoots)->orWhereIn('id', DB::table('product_presentations')->where('is_active', true)->whereIn('product_id', clone $visibleRoots)->select('inventory_product_id')))->select('products.id');
+        $types = DB::table('product_families as f')->where('f.active', true)->whereIn('f.id', DB::table('product_family_product')->whereIn('product_id', clone $visibleReferences)->select('family_id'))->orderBy('f.name')->get(['f.id', 'f.name', 'f.aliases']);
+        $names = DB::table('inventory_product_aliases')->where('active', true)->where('kind', 'alias')->whereIn('product_id', clone $visibleReferences)->orderBy('alias')->get(['id', 'alias']);
+        foreach ($types as $family) {
+            foreach (array_values(Data::json($family->aliases)) as $index => $alias) {
+                if (is_string($alias) && trim($alias) !== '') {
+                    $names->push((object) ['id' => 'tipo:'.$family->id.':'.$index, 'alias' => trim($alias)]);
+                }
+            }
+            unset($family->aliases);
+        }
+        $names = $names->sortBy('alias')->values();
+        $matchReferences = function ($q, $references) {
+            $q->where(fn ($where) => $where->whereIn('products.id', clone $references)->orWhereIn('products.id', Product::whereIn('id', clone $references)->whereNotNull('catalog_parent_id')->select('catalog_parent_id')));
+        };
+        if (! empty($f['tipo'])) {
+            $references = DB::table('product_family_product')->where('family_id', $f['tipo'])->whereIn('family_id', $types->pluck('id'))->whereIn('product_id', clone $visibleReferences)->select('product_id');
+            $matchReferences($query, $references);
+        }
+        if (! empty($f['nombre'])) {
+            $selectedName = $names->first(fn ($name) => (string) $name->id === (string) $f['nombre']);
+            if ($selectedName && str_starts_with((string) $selectedName->id, 'tipo:')) {
+                $familyId = (int) explode(':', $selectedName->id)[1];
+                $references = DB::table('product_family_product')->where('family_id', $familyId)->whereIn('product_id', clone $visibleReferences)->select('product_id');
+            } else {
+                $references = DB::table('inventory_product_aliases')->where('id', $selectedName?->id ?? 0)->select('product_id');
+            }
+            $matchReferences($query, $references);
+        }
+        $query = app(\App\Services\Products\ProductSearch::class)->apply($query, $f['q'] ?? '', true);
+        $page = $query->orderBy('name')->paginate(24);
+        $presentations = DB::table('product_presentations as p')->join('products as s', 's.id', '=', 'p.inventory_product_id')->whereIn('p.product_id', $page->pluck('id'))->where('p.is_active', true)->where('s.active', true)->where('s.is_sellable', true)->where('s.tracks_individual_assets', false)->select('p.id', 'p.product_id', 'p.name', 'p.inventory_product_id', 's.unit')->get();
+        $prices = $type ? DB::table('price_list_items')->where('client_type_id', $type)->where('currency', 'MXN')->whereIn('product_presentetion_id', $presentations->pluck('id'))->get()->keyBy('product_presentetion_id') : collect();
+        $families = DB::table('product_family_product as p')->join('product_families as f', 'f.id', '=', 'p.family_id')->whereIn('p.product_id', $page->pluck('id'))->where('f.active', true)->get(['p.product_id', 'f.name'])->groupBy('product_id');
+        $images = DB::table('public_catalog_entries')->whereIn('product_id', $page->pluck('id'))->where('active', true)->where('image_approved', true)->pluck('approved_image_url', 'product_id');
+        $page->setCollection($page->getCollection()->map(fn ($p) => ['id' => $p->id, 'name' => $p->catalog_name ?: $p->display_name, 'description' => $p->description, 'image_url' => isset($images[$p->id]) && $images[$p->id] === $p->image_url ? '/catalogo/productos/'.$p->id.'/imagen' : null, 'families' => ($families[$p->id] ?? collect())->pluck('name'), 'presentations' => $presentations->where('product_id', $p->id)->map(fn ($v) => ['id' => $v->id, 'name' => $v->name, 'unit' => $v->unit, 'price' => isset($prices[$v->id]) ? \App\Services\Commercial\Fixed::money((int) $prices[$v->id]->price) : null])->values()]));
+
+        return ['products' => $page, 'filters' => ['types' => $types, 'names' => $names], 'delivery_enabled' => $this->settings()['delivery_enabled']];
+    }
+
+    public function receive(array $input): array
+    {
+        abort_unless($this->settings()['enabled'], 404);
+        $data = Validator::make($input, [
+            'request_id' => ['required', 'uuid'], 'name' => ['required', 'string', 'max:255'], 'phone' => ['required', 'string', 'max:100'],
+            'email' => ['nullable', 'email', 'max:255'], 'address' => ['required_if:delivery,true', 'nullable', 'string', 'max:255'], 'address_references' => ['nullable', 'string', 'max:500'], 'notes' => ['nullable', 'string', 'max:1000'], 'privacy_consent' => ['accepted'],
+            'delivery' => ['required', 'boolean'], 'latitude' => ['nullable', 'numeric', 'between:-90,90'], 'longitude' => ['nullable', 'numeric', 'between:-180,180'],
+            'items' => ['required', 'array', 'min:1', 'max:50'], 'items.*.presentation_id' => ['required', 'integer', 'distinct'], 'items.*.quantity' => ['required', 'integer', 'min:1', 'max:999999'],
+        ], ['privacy_consent.accepted' => 'Acepta el tratamiento de tus datos para atender esta solicitud.'])->setCustomMessages(\App\Support\SpanishValidation::messages())->setAttributeNames(\App\Support\SpanishValidation::attributes())->validate();
+        $phone = \App\Services\Cashier\PosCustomerService::phoneKey($data['phone']);
+        Data::assert(strlen($phone) >= 7 && strlen($phone) <= 15, 'Captura un teléfono válido.');
+        $hash = hash('sha256', json_encode($data, JSON_THROW_ON_ERROR));
+
+        return DB::transaction(function () use ($data, $hash) {
+            // Serialize request UUID creation without storing any network/device fingerprint.
+            DB::table('public_catalog_settings')->where('id', 1)->lockForUpdate()->first();
+            $old = DB::table('public_catalog_requests')->where('uuid', $data['request_id'])->first();
+            if ($old) {
+                Data::assert(hash_equals($old->payload_hash, $hash), 'La referencia ya corresponde a otra solicitud.');
+
+                return ['reference' => $old->reference, 'status' => $old->status, 'tracking_url' => $this->trackingUrl($old)];
+            }
+            $items = $this->resolveItems($data['items']);
+            $quote = $data['delivery'] ? app(DeliveryFeeService::class)->quote($this->settings(), $data) : null;
+            $customer = array_intersect_key($data, array_flip(['name', 'phone', 'email', 'address', 'address_references', 'notes', 'latitude', 'longitude', 'privacy_consent']));
+            $reference = 'SOL-'.strtoupper(substr(str_replace('-', '', $data['request_id']), 0, 16));
+            $id = Data::insert('public_catalog_requests', ['uuid' => $data['request_id'], 'reference' => $reference, 'payload_hash' => $hash, 'customer' => Crypt::encryptString(json_encode($customer, JSON_THROW_ON_ERROR)), 'items' => $items, 'delivery_quote' => $quote, 'status' => 'received']);
+            foreach (User::where('status', 'active')->cursor() as $user) {
+                if (! app(InventoryAccess::class)->allows($user, 'sales.record_own')) {
+                    continue;
+                }
+                $uuid = \Ramsey\Uuid\Uuid::uuid5(\Ramsey\Uuid\Uuid::NAMESPACE_URL, 'public-request:'.$id.':'.$user->id)->toString();
+                DB::table('notifications')->insertOrIgnore(['id' => $uuid, 'type' => 'public_catalog_request', 'notifiable_type' => $user->getMorphClass(), 'notifiable_id' => $user->id, 'data' => json_encode(['title' => 'Nueva solicitud del catálogo', 'body' => 'Requiere revisión autorizada.', 'request_id' => $id], JSON_THROW_ON_ERROR), 'created_at' => now(), 'updated_at' => now()]);
+            }
+
+            return ['reference' => $reference, 'status' => 'received', 'tracking_url' => $this->trackingUrl(Data::get('public_catalog_requests', $id)), 'message' => 'Solicitud recibida. Requiere revisión de disponibilidad, permisos y condiciones; todavía no es una venta confirmada.'];
+        });
+    }
+
+    private function resolveItems(array $lines): array
+    {
+        $items = [];
+        $type = app(PosPriceService::class)->defaultClientTypeId();
+        foreach ($lines as $line) {
+            $v = DB::table('product_presentations')->where('id', $line['presentation_id'])->where('is_active', true)->first();
+            Data::assert($v !== null, 'Una presentación ya no está disponible.');
+            $p = Product::findOrFail($v->inventory_product_id);
+            $root = Product::findOrFail($v->product_id);
+            Data::assert($p->active && $p->is_sellable && ! $p->tracks_individual_assets && $root->active && $root->is_sellable && ! $root->tracks_individual_assets, 'El artículo no está disponible.');
+            $offer = app(PosPriceService::class)->offer($p, $v->id, 'unit', $type);
+            $items[] = ['product_id' => $p->id, 'presentation_id' => $v->id, 'name' => $root->display_name, 'presentation_label' => $v->name, 'quantity' => (string) $line['quantity'], 'unit_price' => $type && ! $offer['requires_price'] ? $offer['unit_price'] : null];
+        }
+
+        return $items;
+    }
+
+    public function updateItems(User $actor, int $id, array $input): array
+    {
+        app(InventoryAccess::class)->authorize($actor, 'sales.record_own');
+        $data = Validator::make($input, ['revision' => ['required', 'integer', 'min:0'], 'items' => ['required', 'array', 'min:1', 'max:50'], 'items.*.presentation_id' => ['required', 'integer', 'distinct'], 'items.*.quantity' => ['required', 'integer', 'min:1', 'max:999999']])->setCustomMessages(\App\Support\SpanishValidation::messages())->setAttributeNames(\App\Support\SpanishValidation::attributes())->validate();
+
+        return DB::transaction(function () use ($actor, $id, $data) {
+            $r = Data::get('public_catalog_requests', $id, true);
+            Data::assert((int) $r->revision === $data['revision'], 'La solicitud cambió. Recarga antes de guardar.', 'REQUEST_REVISION_CONFLICT');
+            Data::assert($r->assigned_to === null || (int) $r->assigned_to === (int) $actor->id, 'Otra persona está atendiendo esta solicitud.', 'REQUEST_ALREADY_ASSIGNED');
+            Data::assert(! $r->draft_id && in_array($r->status, ['received', 'under_review', 'pending_information', 'confirmed', 'preparing', 'ready']), 'Cambia los productos de la venta preparada desde el POS; esta solicitud ya no permite cambios.');
+            $old = Data::json($r->items);
+            $items = $this->resolveItems($data['items']);
+            $previous = collect($old)->keyBy('presentation_id');
+            foreach ($items as &$line) {
+                if (isset($previous[$line['presentation_id']])) {
+                    Data::assert((int) $previous[$line['presentation_id']]['product_id'] === (int) $line['product_id'], 'La presentación cambió de referencia física; revisa el catálogo.');
+                    $line = array_replace($previous[$line['presentation_id']], ['quantity' => $line['quantity']]);
+                }
+            }
+            unset($line);
+            if ($items === $old) {
+                return $this->detail($actor, $id);
+            }
+            $status = $r->status === 'pending_information' ? 'pending_information' : 'under_review';
+            Data::update('public_catalog_requests', $id, ['items' => $items, 'status' => $status, 'assigned_to' => $actor->id, 'revision' => $r->revision + 1]);
+            app(AuditService::class)->record($actor->id, 'public_request_items_updated', 'public_catalog_request', $id, ['items' => $items, 'from' => $r->status, 'to' => $status], ['items' => $old]);
+
+            return $this->detail($actor, $id);
+        });
+    }
+
+    public function trackingUrl(object $request): string
+    {
+        $token = rtrim(strtr(base64_encode(Crypt::encryptString(json_encode(['purpose' => 'public-request-tracking', 'id' => $request->id, 'uuid' => $request->uuid], JSON_THROW_ON_ERROR))), '+/', '-_'), '=');
+
+        return url('/pedido/'.$token);
+    }
+
+    public function tracking(string $token): array
+    {
+        try {
+            $decoded = base64_decode(strtr($token, '-_', '+/'), true);
+            $payload = json_decode(Crypt::decryptString($decoded ?: ''), true, flags: JSON_THROW_ON_ERROR);
+        } catch (\Illuminate\Contracts\Encryption\DecryptException|\JsonException $e) {
+            abort(404);
+        }
+        abort_unless(($payload['purpose'] ?? '') === 'public-request-tracking' && isset($payload['id'], $payload['uuid']), 404);
+        $r = DB::table('public_catalog_requests')->where('id', $payload['id'])->where('uuid', $payload['uuid'])->first();
+        abort_unless($r, 404);
+
+        return ['reference' => $r->reference, 'status_label' => PublicRequestWorkspace::LABELS[$r->status], 'updated' => app(PublicRequestWorkspace::class)->date($r->updated_at)];
+    }
+
+    public function saleConfirmed(User $actor, int $draftId): void
+    {
+        $r = DB::table('public_catalog_requests')->where('draft_id', $draftId)->lockForUpdate()->first();
+        if (! $r) {
+            return;
+        }
+        Data::assert(! in_array($r->status, ['cancelled', 'rejected']), 'La solicitud fue cancelada o rechazada. Revisa la operación antes de cobrar.');
+        $status = in_array($r->status, ['ready', 'authorized_delivery']) ? 'completed' : $r->status;
+        Data::update('public_catalog_requests', $r->id, ['status' => $status, 'revision' => $r->revision + 1]);
+        app(AuditService::class)->record($actor->id, 'public_request_sale_confirmed', 'public_catalog_request', $r->id, ['draft_id' => $draftId, 'from' => $r->status, 'to' => $status]);
+    }
+
+    public function inbox(User $actor, array $input = []): array
+    {
+        return app(PublicRequestWorkspace::class)->inbox($actor, $input);
+    }
+
+    public function detail(User $actor, int $id): array
+    {
+        app(InventoryAccess::class)->authorize($actor, 'sales.record_own');
+        $r = Data::get('public_catalog_requests', $id);
+        $result = (array) $r;
+        unset($result['payload_hash'], $result['uuid']);
+        $result['customer'] = json_decode(Crypt::decryptString($r->customer), true, flags: JSON_THROW_ON_ERROR);
+        $result['items'] = Data::json($r->items);
+        $result['delivery_quote'] = Data::json($r->delivery_quote);
+        $result['tracking_url'] = $this->trackingUrl($r);
+
+        return app(PublicRequestWorkspace::class)->decorate($actor, $result);
+    }
+
+    public function review(User $actor, int $id, array $input): array
+    {
+        app(InventoryAccess::class)->authorize($actor, 'sales.record_own');
+        $data = Validator::make($input, ['revision' => ['required', 'integer', 'min:0'], 'status' => ['required', 'in:'.implode(',', self::STATES)], 'notes' => ['nullable', 'string', 'max:1000'], 'regulatory_reviewed' => ['sometimes', 'boolean'], 'transport_authorized' => ['sometimes', 'boolean'], 'products_authorized' => ['sometimes', 'boolean'], 'destination_authorized' => ['sometimes', 'boolean']])->setCustomMessages(\App\Support\SpanishValidation::messages())->setAttributeNames(\App\Support\SpanishValidation::attributes())->validate();
+
+        return DB::transaction(function () use ($actor, $id, $data) {
+            $r = DB::table('public_catalog_requests')->where('id', $id)->lockForUpdate()->first();
+            abort_unless($r, 404);
+            Data::assert((int) $r->revision === $data['revision'], 'Otra persona actualizó la solicitud. Recarga antes de continuar.', 'REQUEST_REVISION_CONFLICT');
+            Data::assert($r->assigned_to === null || $r->assigned_to === $actor->id, 'Otra persona está atendiendo esta solicitud.', 'REQUEST_ALREADY_ASSIGNED');
+
+            Data::assert(in_array($data['status'], self::TRANSITIONS[$r->status] ?? [], true), 'La transición no está disponible para este estado.');
+            if ($data['status'] === 'completed') {
+                Data::assert($r->draft_id && DB::table('pos_drafts')->where('id', $r->draft_id)->where('status', 'confirmed')->exists(), 'Confirma la venta en el POS para completar la solicitud.');
+            }
+            if (in_array($data['status'], ['confirmed', 'authorized_delivery'])) {
+                app(InventoryAccess::class)->authorize($actor, 'settings.manage');
+                Data::assert($data['regulatory_reviewed'] ?? false, 'Revisa los permisos y condiciones antes de confirmar.');
+            }
+            if ($data['status'] === 'authorized_delivery') {
+                app(InventoryAccess::class)->authorize($actor, 'inventory.dispatch');
+                $q = Data::json($r->delivery_quote);
+                Data::assert(($q['status'] ?? null) === 'quoted' && $this->settings()['delivery_enabled'], 'La dirección o tarifa necesita revisión antes de autorizar entrega.');
+                Data::assert(($data['transport_authorized'] ?? false) && ($data['products_authorized'] ?? false) && ($data['destination_authorized'] ?? false), 'Confirma transporte, mercancía y destino autorizados.');
+                $q['authorized'] = true;
+                $q['authorized_by'] = $actor->id;
+                $q['authorized_at'] = now()->toIso8601String();
+                Data::update('public_catalog_requests', $id, ['delivery_quote' => $q]);
+            }
+            Data::update('public_catalog_requests', $id, ['status' => $data['status'], 'assigned_to' => $actor->id, 'revision' => $r->revision + 1, 'review_notes' => $data['notes'] ?? null]);
+            app(AuditService::class)->record($actor->id, 'public_request_reviewed', 'public_catalog_request', $id, ['from' => $r->status, 'to' => $data['status'], 'notes' => $data['notes'] ?? null]);
+
+            return $this->detail($actor, $id);
+        });
+    }
+
+    public function assign(User $actor, int $id, array $input): array
+    {
+        app(InventoryAccess::class)->authorize($actor, 'settings.manage');
+        $data = Validator::make($input, ['revision' => ['required', 'integer', 'min:0'], 'user_id' => ['required', 'integer', 'exists:users,id'], 'reason' => ['nullable', 'string', 'min:5', 'max:500']])->setCustomMessages(\App\Support\SpanishValidation::messages())->validate();
+        $target = User::whereKey($data['user_id'])->where('status', 'active')->firstOrFail();
+        app(InventoryAccess::class)->authorize($target, 'sales.record_own');
+
+        return DB::transaction(function () use ($actor, $id, $data) {
+            $r = DB::table('public_catalog_requests')->where('id', $id)->lockForUpdate()->first();
+            abort_unless($r, 404);
+            Data::assert((int) $r->revision === $data['revision'], 'La solicitud cambió. Recarga antes de reasignar.');
+            Data::assert(! in_array($r->status, ['completed', 'cancelled', 'rejected']), 'La solicitud ya está cerrada.');
+            Data::assert($r->assigned_to === null || (int) $r->assigned_to === (int) $data['user_id'] || filled($data['reason'] ?? null), 'Indica el motivo de la reasignación.');
+            Data::update('public_catalog_requests', $id, ['assigned_to' => $data['user_id'], 'revision' => $r->revision + 1, 'status' => $r->status === 'received' ? 'under_review' : $r->status]);
+            app(AuditService::class)->record($actor->id, 'public_request_assigned', 'public_catalog_request', $id, ['assigned_to' => $data['user_id'], 'reason' => $data['reason'] ?? 'Asignación inicial'], ['assigned_to' => $r->assigned_to]);
+
+            return $this->detail($actor, $id);
+        });
+    }
+
+    public function reviewDelivery(User $actor, int $id, array $input): array
+    {
+        app(InventoryAccess::class)->authorize($actor, 'settings.manage');
+        $data = Validator::make($input, ['revision' => ['required', 'integer', 'min:0'], 'reason' => ['required', 'string', 'min:5', 'max:500'], 'latitude' => ['nullable', 'numeric', 'between:-90,90'], 'longitude' => ['nullable', 'numeric', 'between:-180,180'], 'distance_km' => ['nullable', 'numeric', 'min:0'], 'fee_override' => ['nullable', 'string', 'regex:/^\d{1,9}(?:\.\d{1,2})?$/D']])->setCustomMessages(\App\Support\SpanishValidation::messages())->setAttributeNames(\App\Support\SpanishValidation::attributes())->validate();
+
+        return DB::transaction(function () use ($actor, $id, $data) {
+            $r = DB::table('public_catalog_requests')->where('id', $id)->lockForUpdate()->first();
+            abort_unless($r, 404);
+            Data::assert($r->assigned_to === $actor->id && (int) $r->revision === $data['revision'], 'La solicitud cambió o tiene otro responsable.');
+            Data::assert(! in_array($r->status, ['authorized_delivery', 'completed', 'cancelled', 'rejected']), 'La entrega ya no permite revisar tarifas.');
+            Data::assert($r->delivery_quote !== null, 'La solicitud no incluye entrega.');
+            $old = Data::json($r->delivery_quote);
+            $config = $old['configuration']; // Preserve the originally quoted tariff schedule.
+            $new = app(DeliveryFeeService::class)->reviewedQuote($config, $data);
+            Data::assert($new['status'] === 'quoted', 'Completa la ubicación o distancia verificada.');
+            if (($data['fee_override'] ?? null) !== null) {
+                $new['original_fee_cents'] = $new['fee_cents'];
+                $new['fee_cents'] = \App\Services\Commercial\Fixed::parse($data['fee_override']);
+            }
+            $new['reviewed_by'] = $actor->id;
+            $new['reason'] = $data['reason'];
+            Data::update('public_catalog_requests', $id, ['delivery_quote' => $new, 'revision' => $r->revision + 1]);
+            app(AuditService::class)->record($actor->id, 'public_delivery_quote_reviewed', 'public_catalog_request', $id, $new, $old);
+
+            return $this->detail($actor, $id);
+        });
+    }
+
+    private function suspendCurrentForRequest(User $actor, ?string $target = null): void
+    {
+        $service = app(PosDraftService::class);
+        $current = $service->current($actor);
+        if (! $current || $current['uuid'] === $target || $current['status'] === 'confirmed') {
+            return;
+        }
+        Data::assert($current['status'] !== 'payment_pending', 'Recupera el cobro pendiente en el POS antes de abrir otra venta.');
+        if ($current['status'] === 'open') {
+            $service->suspend($actor, $current['uuid']);
+        }
+    }
+
+    public function convert(User $actor, int $id, array $input): array
+    {
+        app(InventoryAccess::class)->authorize($actor, 'sales.record_own');
+        $data = Validator::make($input, ['location_id' => ['required', 'integer']])->setCustomMessages(\App\Support\SpanishValidation::messages())->setAttributeNames(\App\Support\SpanishValidation::attributes())->validate();
+
+        return DB::transaction(function () use ($actor, $id, $data) {
+            $r = DB::table('public_catalog_requests')->where('id', $id)->lockForUpdate()->first();
+            abort_unless($r, 404);
+            Data::assert($r->assigned_to === $actor->id, 'Solo el responsable asignado puede preparar la operación.');
+            if ($r->draft_id) {
+                $draft = Data::get('pos_drafts', $r->draft_id);
+                if ($draft->device_id === null && request()->header('X-POS-Device') && in_array($draft->status, ['open', 'suspended', 'payment_pending'])) {
+                    $this->suspendCurrentForRequest($actor, $draft->uuid);
+                    app(PosDraftService::class)->claim($actor, $draft->uuid);
+                }
+                app(PosDraftService::class)->show($actor, $draft->uuid);
+                $this->suspendCurrentForRequest($actor, $draft->uuid);
+
+                return ['draft_uuid' => $draft->uuid, 'already_prepared' => true];
+            }
+            Data::assert(in_array($r->status, ['confirmed', 'preparing', 'ready', 'authorized_delivery', 'completed']), 'Confirma la revisión antes de preparar la operación.');
+            $customer = json_decode(Crypt::decryptString($r->customer), true, flags: JSON_THROW_ON_ERROR);
+            $service = app(PosDraftService::class);
+            $this->suspendCurrentForRequest($actor);
+            $d = $service->open($actor, ['uuid' => (string) \Illuminate\Support\Str::uuid(), 'location_id' => $data['location_id']]);
+            $items = array_map(fn ($l) => ['line_uuid' => (string) \Illuminate\Support\Str::uuid(), 'product_id' => $l['product_id'], 'presentation_id' => $l['presentation_id'], 'captured_name' => $l['name'], 'presentation_label' => $l['presentation_label'], 'quantity' => $l['quantity'], 'unit_price' => $l['unit_price'], 'price_state' => $l['unit_price'] === null ? 'pending' : 'registered'], Data::json($r->items));
+            $service->save($actor, $d['uuid'], ['request_id' => (string) \Illuminate\Support\Str::uuid(), 'revision' => $d['revision'], 'date' => now(config('mobile.event_timezone'))->toDateString(), 'location_id' => $data['location_id'], 'client_type_id' => app(PosPriceService::class)->defaultClientTypeId(), 'client_name' => $customer['name'], 'client_phone' => $customer['phone'], 'client_address' => $customer['address'] ?? '', 'sale_mode' => collect($items)->contains(fn ($l) => $l['unit_price'] === null) ? 'consignment' : 'cash', 'items' => $items]);
+            $service->suspend($actor, $d['uuid']);
+            $draftId = DB::table('pos_drafts')->where('uuid', $d['uuid'])->value('id');
+            Data::update('public_catalog_requests', $id, ['draft_id' => $draftId, 'status' => in_array($r->status, ['confirmed', 'preparing']) ? 'preparing' : $r->status, 'revision' => $r->revision + 1]);
+            app(AuditService::class)->record($actor->id, 'public_request_prepared', 'public_catalog_request', $id, ['draft_uuid' => $d['uuid']]);
+
+            return ['draft_uuid' => $d['uuid'], 'already_prepared' => false];
+        });
+    }
+}

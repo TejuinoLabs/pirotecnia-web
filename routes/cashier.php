@@ -5,6 +5,19 @@ use Illuminate\Support\Facades\Route;
 
 return function (string $auth, string $prefix = '') {
     Route::middleware([$auth, 'throttle:90,1'])->prefix($prefix.'/cashier')->group(function () {
+        Route::get('public-requests/products', [\App\Http\Controllers\API\PublicRequestController::class, 'products']);
+        Route::put('public-requests/{id}/items', [\App\Http\Controllers\API\PublicRequestController::class, 'items'])->whereNumber('id');
+        Route::get('public-requests/employees', [\App\Http\Controllers\API\PublicRequestController::class, 'employees']);
+        Route::post('public-requests/{id}/read', [\App\Http\Controllers\API\PublicRequestController::class, 'read'])->whereNumber('id');
+        Route::get('public-requests', [\App\Http\Controllers\API\PublicRequestController::class, 'inbox']);
+        Route::get('public-requests/configuration', [\App\Http\Controllers\API\PublicRequestController::class, 'configuration']);
+        Route::put('public-requests/configuration', [\App\Http\Controllers\API\PublicRequestController::class, 'configure']);
+        Route::put('public-products/{product}', [\App\Http\Controllers\API\PublicRequestController::class, 'approveProduct'])->whereNumber('product');
+        Route::get('public-requests/{id}', [\App\Http\Controllers\API\PublicRequestController::class, 'detail'])->whereNumber('id');
+        Route::post('public-requests/{id}/review', [\App\Http\Controllers\API\PublicRequestController::class, 'review'])->whereNumber('id');
+        Route::post('public-requests/{id}/assign', [\App\Http\Controllers\API\PublicRequestController::class, 'assign'])->whereNumber('id');
+        Route::post('public-requests/{id}/delivery', [\App\Http\Controllers\API\PublicRequestController::class, 'delivery'])->whereNumber('id');
+        Route::post('public-requests/{id}/prepare', [\App\Http\Controllers\API\PublicRequestController::class, 'convert'])->whereNumber('id');
         Route::get('customers', [Cashier::class, 'customers']);
         Route::post('customers', [Cashier::class, 'saveCustomer']);
         Route::get('customers/{customer}', [Cashier::class, 'customer'])->whereNumber('customer');
@@ -12,9 +25,16 @@ return function (string $auth, string $prefix = '') {
         Route::put('customers/{customer}', [Cashier::class, 'saveCustomer'])->whereNumber('customer');
         Route::get('season-payments/current', [Cashier::class, 'currentSeasonPayment']);
         Route::post('season-payments', [Cashier::class, 'seasonPayment']);
+        Route::post('consignments/{operation}/prices', [Cashier::class, 'assignPrices'])->whereNumber('operation');
+        Route::get('consignments/{operation}', [Cashier::class, 'consignment'])->whereNumber('operation');
         Route::get('checkouts', [Cashier::class, 'checkouts']);
         Route::get('checkouts/{uuid}', [Cashier::class, 'checkout'])->whereUuid('uuid');
         Route::get('checkouts/{uuid}/receipt.pdf', [Cashier::class, 'checkoutPdf'])->whereUuid('uuid');
+        Route::get('drafts', [Cashier::class, 'drafts']);
+        Route::get('drafts/legacy', [Cashier::class, 'legacyDrafts']);
+        foreach (['suspend', 'resume', 'claim'] as $action) {
+            Route::post('drafts/{uuid}/'.$action, [Cashier::class, 'transitionDraft'])->whereUuid('uuid')->defaults('action', $action);
+        }
         Route::get('drafts/current', [Cashier::class, 'currentDraft']);
         Route::post('drafts', [Cashier::class, 'openDraft']);
         Route::get('drafts/{uuid}', [Cashier::class, 'draft'])->whereUuid('uuid');
@@ -25,6 +45,7 @@ return function (string $auth, string $prefix = '') {
         Route::get('catalog-candidates', [Cashier::class, 'catalogCandidates']);
         Route::post('catalog-capture', [Cashier::class, 'captureCatalog']);
         Route::post('prices', [Cashier::class, 'savePrice']);
+        Route::get('products/{product}/presentations', [Cashier::class, 'presentations'])->whereNumber('product');
         Route::get('context', [Cashier::class, 'context']);
         Route::get('sales', [Cashier::class, 'index']);
         Route::post('sales', [Cashier::class, 'store']);

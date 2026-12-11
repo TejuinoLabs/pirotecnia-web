@@ -71,10 +71,14 @@ class PosDraftPresenter
             }
             $identityIssues = $issues;
             $price = $line->unit_price === null ? null : Fixed::money(Fixed::parse((string) $line->unit_price));
-            $catalog = $offer ? Fixed::money(Fixed::parse($offer['unit_price'])) : null;
+            $catalog = $offer && ! ($offer['requires_price'] ?? false) ? Fixed::money(Fixed::parse($offer['unit_price'])) : null;
             $reference = $line->reference_price === null ? null : Fixed::money(Fixed::parse((string) $line->reference_price));
-            if ($price === null || Fixed::parse($price) <= 0 || $line->price_state === 'pending') {
-                $issues[] = 'Asigna un precio positivo a '.$line->captured_name.'.';
+            if ($price === null || $line->price_state === 'pending') {
+                if ($draft->sale_mode !== 'consignment') {
+                    $issues[] = 'Los artículos sin precio solo admiten consignación.';
+                }
+            } elseif (Fixed::parse($price) === 0 && ! app(InventoryAccess::class)->allows($actor, 'sales.price.override') && ! app(InventoryAccess::class)->allows($actor, 'products.manage')) {
+                $issues[] = 'El precio explícito en cero requiere autorización.';
             } elseif ($catalog !== null) {
                 if ($line->price_state === 'registered' && $price !== $catalog) {
                     $issues[] = 'El precio de '.$line->captured_name.' cambió; revisa la partida.';
@@ -105,8 +109,15 @@ class PosDraftPresenter
             $items[] = $item;
             array_push($blockers, ...$issues);
         }
+        $pendingPrices = count(array_filter($items, fn ($item) => $item['unit_price'] === null));
+        if ($pendingPrices && ! $draft->customer_id && ! trim($draft->client_name)) {
+            $blockers[] = 'Identifica al cliente o responsable de la consignación.';
+        }
         $discounts = \App\Services\Inventory\InventoryData::json($draft->discounts);
         $discountSummary = app(PosDiscountService::class)->calculate($actor, $items, $discounts);
+        if ($pendingPrices && $discounts) {
+            $blockers[] = 'Asigna los precios pendientes antes de autorizar descuentos generales.';
+        }
         $amounts = \App\Services\Inventory\InventoryData::json($draft->mode_amounts);
         $allocations = ['cash' => 0, 'credit' => 0, 'consignment' => 0];
         if ($draft->sale_mode === 'mixed') {
@@ -123,12 +134,13 @@ class PosDraftPresenter
             $blockers[] = 'Agrega al menos un artículo.';
         }
 
-        return ['uuid' => $draft->uuid, 'revision' => (int) $draft->revision, 'status' => $draft->status,
+        return ['device_id' => $draft->device_id, 'created_at' => $draft->created_at, 'last_activity_at' => $draft->last_activity_at, 'uuid' => $draft->uuid, 'revision' => (int) $draft->revision, 'status' => $draft->status,
             'commercial_account_id' => $draft->season_id ? DB::table('commercial_seasons')->where('id', $draft->season_id)->value('account_id') : null,
+            'preserve_cart' => (bool) $draft->preserve_cart,
             'client_type_id' => $draft->client_type_id, 'customer_id' => $draft->customer_id, 'season_id' => $draft->season_id, 'checkout_uuid' => $draft->status === 'confirmed' && DB::table('pos_checkouts')->where('draft_id', $draft->id)->exists() ? $draft->uuid : null, 'location_id' => $allowed ? (int) $draft->location_id : null, 'sale_date' => $draft->sale_date,
             'client_name' => $draft->client_name, 'client_address' => $draft->client_address,
-            'client_phone' => $draft->client_phone, 'client_permit' => $draft->client_permit,
-            'sale_mode' => $draft->sale_mode, 'mode_amounts' => $amounts ?: (object) [], 'allocations' => $allocations, 'discounts' => $discounts ?: (object) [], 'discount_summary' => $discountSummary, 'items' => $items, 'totals' => ['known_total_cents' => $discountSummary['total_cents']], 'blockers' => array_values(array_unique($blockers)),
+            'client_phone' => $draft->client_phone, 'client_email' => $draft->client_email, 'client_permit' => $draft->client_permit,
+            'pricing_status' => $pendingPrices === 0 ? 'valued' : ($pendingPrices === count($items) ? 'pending' : 'partial'), 'pending_prices' => $pendingPrices, 'sale_mode' => $draft->sale_mode, 'mode_amounts' => $amounts ?: (object) [], 'allocations' => $allocations, 'discounts' => $discounts ?: (object) [], 'discount_summary' => $discountSummary, 'items' => $items, 'totals' => ['known_total_cents' => $discountSummary['total_cents']], 'blockers' => array_values(array_unique($blockers)),
             'can_confirm' => ! $blockers && in_array($draft->status, PosDraftService::EDITABLE, true),
             'sale_id' => $draft->sale_id, 'confirmation' => $draft->payment_request ? json_decode(Crypt::decryptString($draft->payment_request), true, flags: JSON_THROW_ON_ERROR) : null];
     }
