@@ -41,7 +41,7 @@ class CashierCustomerService
                 return collect($rows)->map(fn ($l) => ['product_id' => (int) $l['product_id'], 'quantity' => Fixed::parse($this->decimal($l['quantity'], 3), 3), 'unit_price' => Fixed::parse($this->decimal($l['unit_price'])), 'price_tier' => $l['price_tier'] ?? 'unit', 'presentation_id' => isset($l['presentation_id']) ? (int) $l['presentation_id'] : null])->sortBy(fn ($l) => json_encode($l))->values()->all();
             };
             if (isset($data['items'])) {
-                Data::assert($normalize($data['items']) === $normalize(DB::table('operational_sale_items')->where('sale_id', $saleId)->get()->map(fn ($l) => (array) $l)->all()), 'Las partidas e importes confirmados se conservan; solicita una corrección independiente.');
+                Data::assert($normalize($data['items']) === $normalize(app(\App\Services\Inventory\SaleService::class)->items($saleId)->get()->map(fn ($l) => (array) $l)->all()), 'Las partidas e importes confirmados se conservan; solicita una corrección independiente.');
             }
             $receipt = Data::json($record->receipt);
             $old = $receipt['customer'] ?? ['name' => $sale->client_name, 'address' => $sale->client_address ?? '', 'phone' => $sale->client_phone ?? '', 'permit' => ''];

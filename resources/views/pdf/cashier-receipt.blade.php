@@ -51,7 +51,8 @@ body { margin: 0; font-family: 'DejaVu Sans', sans-serif; font-size: 9pt; color:
 </tr>@endforeach
 @for($i = 0; $i < $blankRows; $i++)<tr><td>&nbsp;</td><td></td><td></td><td></td><td></td></tr>@endfor
 </tbody></table>
-<table class="total"><tr><td>@if($totalWeight !== null)Peso total: {{ $totalWeight }} kg · @endif Total MXN</td><td class="amount">${{ number_format($receipt['amount_cents'] / 100, 2, '.', ',') }}</td></tr></table>
-<p class="note">Efectivo: {{ \App\Services\Commercial\Fixed::money($receipt['cash_received_cents'] ?? 0) }} · Transferencia: {{ \App\Services\Commercial\Fixed::money($receipt['transfer_received_cents'] ?? 0) }} · Cambio: {{ \App\Services\Commercial\Fixed::money($receipt['change_cents'] ?? 0) }}@if(!empty($receipt['customer_revision'])) · Cliente actualizado, revisión {{ $receipt['customer_revision'] }}@endif</p>
+<table class="total"><tr><td>@if($totalWeight !== null)Peso total: {{ $totalWeight }} kg · @endif Total MXN</td><td class="amount">${{ number_format(($receipt['total_cents'] ?? $receipt['amount_cents']) / 100, 2, '.', ',') }}</td></tr></table>
+@if(($receipt['payment_recorded'] ?? true) === false)<p class="note">Esta nota no acredita un cobro: los medios de pago no están registrados en esta venta.</p>@else<p class="note">Efectivo: {{ \App\Services\Commercial\Fixed::money($receipt['cash_received_cents'] ?? 0) }} · Transferencia: {{ \App\Services\Commercial\Fixed::money($receipt['transfer_received_cents'] ?? 0) }} · Cambio: {{ \App\Services\Commercial\Fixed::money($receipt['change_cents'] ?? 0) }}@if(!empty($receipt['customer_revision'])) · Cliente actualizado, revisión {{ $receipt['customer_revision'] }}@endif</p>@endif
+@if(isset($historical_revision)||!empty($receipt['sale_revision']))<p class="note">@if(isset($historical_revision))Versión histórica {{ $historical_revision }}. @endif @if(!empty($receipt['sale_revision']))Corrección administrativa, revisión {{ $receipt['sale_revision'] }}. El total de esta nota sustituye el importe de la versión anterior. @endif</p>@endif
 <p class="note">Precio: importe de la partida. Pesos no capturados: campos en blanco.</p>
 </body></html>

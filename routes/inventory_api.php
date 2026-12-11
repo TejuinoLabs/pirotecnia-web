@@ -11,6 +11,8 @@ return function (string $auth, string $prefix = '') {
         Route::post('events/{event}/departure-passes/{pass}/revoke', [\App\Http\Controllers\API\DeparturePassController::class, 'revoke'])->whereNumber(['event', 'pass']);
         Route::get('sales/checkouts', [\App\Http\Controllers\API\SaleController::class, 'checkouts']);
         Route::get('sales/checkouts/{uuid}/receipt.pdf', [\App\Http\Controllers\API\SaleController::class, 'checkoutPdf'])->whereUuid('uuid');
+        Route::get('sales/{id}/editor', [\App\Http\Controllers\API\SaleController::class, 'editor'])->whereNumber('id');
+        Route::put('sales/{id}/correction', [\App\Http\Controllers\API\SaleController::class, 'correct'])->whereNumber('id');
         Route::put('sales/{id}/customer', [\App\Http\Controllers\API\SaleController::class, 'customer'])->whereNumber('id');
         Route::get('sales/{id}/receipt.pdf', [\App\Http\Controllers\API\SaleController::class, 'pdf'])->whereNumber('id');
         foreach ([['get', 'sales', 'index'], ['post', 'sales', 'store'], ['get', 'sales/{id}', 'show'], ['put', 'sales/{id}', 'update'], ['delete', 'sales/{id}', 'destroy']] as [$method, $uri, $action]) {

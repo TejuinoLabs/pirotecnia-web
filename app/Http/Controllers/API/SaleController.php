@@ -24,7 +24,25 @@ class SaleController extends Controller
     {
         app(InventoryAccess::class)->authorize($request->user(), 'sales.view');
 
-        return app(SaleService::class)->show($id);
+        $data = app(SaleService::class)->show($id);
+        $data['can_correct'] = app(InventoryAccess::class)->allows($request->user(), 'sales.manage') && app(\App\Services\Authorization\AuthorizationService::class)->roles($request->user())->whereIn('name', ['root', 'admin'])->isNotEmpty();
+
+        return $data;
+    }
+
+    public function editor(Request $r, int $id)
+    {
+        return response()->json(['data' => app(\App\Services\Cashier\SaleCorrectionService::class)->context($r->user(), $id)])->header('Cache-Control', 'private, no-store');
+    }
+
+    public function correct(Request $r, int $id)
+    {
+        $service = app(\App\Services\Cashier\SaleCorrectionService::class);
+        $service->authorize($r->user());
+        $data = $service->validate($r->all());
+        $result = app(IdempotencyService::class)->run($r->user()->id, $r->header('Idempotency-Key'), 'sale:'.$id.':correction', $data, fn () => $service->save($r->user(), $id, $data));
+
+        return response()->json(['data' => $result])->header('Cache-Control', 'private, no-store');
     }
 
     public function store(Request $request)
