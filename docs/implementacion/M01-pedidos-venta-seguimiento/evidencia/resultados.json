@@ -1,0 +1,9 @@
+{
+  "browser": "Chrome HTTP/CSRF y SQLite aislado",
+  "results": [
+    {
+      "scenario": "Carritos sin persistencia por defecto, check de administrador en ambos, filtros en memoria, edición, POS con venta real y seguimiento privado",
+      "passed": true
+    }
+  ]
+}

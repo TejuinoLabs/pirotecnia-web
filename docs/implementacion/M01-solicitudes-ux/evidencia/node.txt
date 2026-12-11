@@ -1,0 +1,220 @@
+TAP version 13
+# Subtest: cancel returns to the same cart and prefilled search remains editable
+ok 1 - cancel returns to the same cart and prefilled search remains editable
+  ---
+  duration_ms: 3.205334
+  type: 'test'
+  ...
+# Subtest: save adds the exact created presentation with the requested quantity and preserves existing lines
+ok 2 - save adds the exact created presentation with the requested quantity and preserves existing lines
+  ---
+  duration_ms: 4.013875
+  type: 'test'
+  ...
+# Subtest: lost create response retries the identical request and prevents leaving an unresolved capture
+ok 3 - lost create response retries the identical request and prevents leaving an unresolved capture
+  ---
+  duration_ms: 0.508833
+  type: 'test'
+  ...
+# Subtest: catalog lookup failure after creation recovers without creating a second product
+ok 4 - catalog lookup failure after creation recovers without creating a second product
+  ---
+  duration_ms: 0.258958
+  type: 'test'
+  ...
+# Subtest: validation errors allow correcting the input without losing the sale
+ok 5 - validation errors allow correcting the input without losing the sale
+  ---
+  duration_ms: 0.193625
+  type: 'test'
+  ...
+# Subtest: linking a candidate selects its root without automatically creating or selling anything
+ok 6 - linking a candidate selects its root without automatically creating or selling anything
+  ---
+  duration_ms: 0.175917
+  type: 'test'
+  ...
+# Subtest: line and global discounts preserve exact cents across mixed modalities
+ok 7 - line and global discounts preserve exact cents across mixed modalities
+  ---
+  duration_ms: 1.687625
+  type: 'test'
+  ...
+# Subtest: quantity bonus and full bonus retain zero as an explicitly calculated net
+ok 8 - quantity bonus and full bonus retain zero as an explicitly calculated net
+  ---
+  duration_ms: 0.171166
+  type: 'test'
+  ...
+# Subtest: several general discounts apply in order to the whole sale
+ok 9 - several general discounts apply in order to the whole sale
+  ---
+  duration_ms: 0.209541
+  type: 'test'
+  ...
+# Subtest: lost save response retries identical UUID/body and then persists edits made while awaiting response
+ok 10 - lost save response retries identical UUID/body and then persists edits made while awaiting response
+  ---
+  duration_ms: 6.262458
+  type: 'test'
+  ...
+# Subtest: revision conflict preserves the local cart and request for explicit recovery
+ok 11 - revision conflict preserves the local cart and request for explicit recovery
+  ---
+  duration_ms: 0.431083
+  type: 'test'
+  ...
+# Subtest: server restoration keeps pending manual prices and stable presentation identities
+ok 12 - server restoration keeps pending manual prices and stable presentation identities
+  ---
+  duration_ms: 0.420333
+  type: 'test'
+  ...
+# Subtest: a new sale restores the server public default instead of the previous negotiated type
+ok 13 - a new sale restores the server public default instead of the previous negotiated type
+  ---
+  duration_ms: 0.327875
+  type: 'test'
+  ...
+# Subtest: recovering an existing draft keeps its chosen type even when the public default differs
+ok 14 - recovering an existing draft keeps its chosen type even when the public default differs
+  ---
+  duration_ms: 0.300458
+  type: 'test'
+  ...
+# Subtest: browser installation identity is shared across accounts but carts are fetched per authenticated device
+ok 15 - browser installation identity is shared across accounts but carts are fetched per authenticated device
+  ---
+  duration_ms: 0.644875
+  type: 'test'
+  ...
+# Subtest: columns use actual catalog width and density rather than whole viewport
+ok 16 - columns use actual catalog width and density rather than whole viewport
+  ---
+  duration_ms: 0.824667
+  type: 'test'
+  ...
+# Subtest: text enlargement and explicit column caps never force inaccessible narrow cards
+ok 17 - text enlargement and explicit column caps never force inaccessible narrow cards
+  ---
+  duration_ms: 0.224708
+  type: 'test'
+  ...
+# Subtest: density is a validated visual preference and preserves legacy accessibility settings
+ok 18 - density is a validated visual preference and preserves legacy accessibility settings
+  ---
+  duration_ms: 0.328834
+  type: 'test'
+  ...
+# Subtest: POS composes its modules and computes reactive cash and transfer amounts
+ok 19 - POS composes its modules and computes reactive cash and transfer amounts
+  ---
+  duration_ms: 4.998375
+  type: 'test'
+  ...
+# Subtest: current season is automatic for a single responsible and follows the same account across years
+ok 20 - current season is automatic for a single responsible and follows the same account across years
+  ---
+  duration_ms: 0.366417
+  type: 'test'
+  ...
+# Subtest: multiple responsible accounts are never selected arbitrarily
+ok 21 - multiple responsible accounts are never selected arbitrarily
+  ---
+  duration_ms: 0.192042
+  type: 'test'
+  ...
+# Subtest: operation context asks only for the selections that are actually missing
+ok 22 - operation context asks only for the selections that are actually missing
+  ---
+  duration_ms: 0.205459
+  type: 'test'
+  ...
+# Subtest: unknown prices force consignment while known and manual line values remain intact
+ok 23 - unknown prices force consignment while known and manual line values remain intact
+  ---
+  duration_ms: 0.690166
+  type: 'test'
+  ...
+# Subtest: public request inbox uses the existing safe POS exit flow
+ok 24 - public request inbox uses the existing safe POS exit flow
+  ---
+  duration_ms: 0.315041
+  type: 'test'
+  ...
+# Subtest: normal viewport uses visible dimensions without compacting
+ok 25 - normal viewport uses visible dimensions without compacting
+  ---
+  duration_ms: 1.162
+  type: 'test'
+  ...
+# Subtest: Safari keyboard resizes and pans the shell
+ok 26 - Safari keyboard resizes and pans the shell
+  ---
+  duration_ms: 0.205958
+  type: 'test'
+  ...
+# Subtest: keyboard detection also works when layout height shrinks
+ok 27 - keyboard detection also works when layout height shrinks
+  ---
+  duration_ms: 0.113875
+  type: 'test'
+  ...
+# Subtest: numeric and payment keyboards never hide the search header as search mode
+ok 28 - numeric and payment keyboards never hide the search header as search mode
+  ---
+  duration_ms: 0.09375
+  type: 'test'
+  ...
+# Subtest: pinch zoom is not treated as a software keyboard
+ok 29 - pinch zoom is not treated as a software keyboard
+  ---
+  duration_ms: 0.18175
+  type: 'test'
+  ...
+# Subtest: transient zero height does not collapse the workspace
+ok 30 - transient zero height does not collapse the workspace
+  ---
+  duration_ms: 0.107
+  type: 'test'
+  ...
+# Subtest: request errors remain Spanish and never expose server implementation details
+ok 31 - request errors remain Spanish and never expose server implementation details
+  ---
+  duration_ms: 1.5255
+  type: 'test'
+  ...
+# Subtest: out of order employee search cannot replace the current results
+ok 32 - out of order employee search cannot replace the current results
+  ---
+  duration_ms: 0.206458
+  type: 'test'
+  ...
+# Subtest: network error preserves captured review and blocks duplicate mutations
+ok 33 - network error preserves captured review and blocks duplicate mutations
+  ---
+  duration_ms: 0.22175
+  type: 'test'
+  ...
+# Subtest: delivery remains blocked until every explicit authorization is captured
+ok 34 - delivery remains blocked until every explicit authorization is captured
+  ---
+  duration_ms: 0.161584
+  type: 'test'
+  ...
+# Subtest: known amount preserves exact cents and excludes unknown subtotals
+ok 35 - known amount preserves exact cents and excludes unknown subtotals
+  ---
+  duration_ms: 15.017792
+  type: 'test'
+  ...
+1..35
+# tests 35
+# suites 0
+# pass 35
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 108.828958

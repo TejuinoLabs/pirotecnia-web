@@ -1,0 +1,57 @@
+{
+  "browser": "Chrome HTTP real, sesión/CSRF y SQLite aislado",
+  "results": [
+    {
+      "viewport": "escritorio",
+      "width": 1280,
+      "height": 800,
+      "no_overflow": true,
+      "inbox": true,
+      "detail": true,
+      "accessible": true
+    },
+    {
+      "viewport": "ipad-vertical",
+      "width": 768,
+      "height": 1024,
+      "no_overflow": true,
+      "inbox": true,
+      "detail": true,
+      "accessible": true
+    },
+    {
+      "viewport": "ipad-horizontal",
+      "width": 1024,
+      "height": 768,
+      "no_overflow": true,
+      "inbox": true,
+      "detail": true,
+      "accessible": true
+    },
+    {
+      "viewport": "telefono",
+      "width": 390,
+      "height": 844,
+      "no_overflow": true,
+      "inbox": true,
+      "detail": true,
+      "accessible": true
+    },
+    {
+      "scenario": "Búsqueda en español, conflicto de revisión, asignación, checklist, tarifa, preparación suspendida y cierre sin venta ni movimientos",
+      "before": {
+        "movements": 2,
+        "sales": 0,
+        "requests": 3,
+        "checkouts": 0
+      },
+      "after": {
+        "movements": 2,
+        "sales": 0,
+        "requests": 3,
+        "checkouts": 0
+      }
+    }
+  ],
+  "errors": []
+}
