@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     @include('public-site.partials.seo')
     @vite(['resources/css/public-site.css', 'resources/js/public-site.js'])
+    <x-public-favicon/>
 </head>
 <body class="public-site">
     <a class="psr-skip-link" href="#documento">Ir al contenido</a>

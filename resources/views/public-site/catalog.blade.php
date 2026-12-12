@@ -7,6 +7,7 @@
     @php($seo=app(\App\Http\Controllers\Website\WebsitePageController::class)->seo(app(\App\Services\Website\PublicWebsiteService::class)->published(),'/catalogo','Catálogo | Pirotecnia San Rafael'))
     @include('public-site.partials.seo')
     @vite(['resources/css/public-site.css', 'resources/js/public-catalog.js'])
+    <x-public-favicon/>
 </head>
 <body class="public-site request-catalog">
 <a class="web-skip" href="#shop-main">Ir al contenido</a>
