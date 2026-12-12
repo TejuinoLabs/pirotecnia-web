@@ -133,6 +133,16 @@ class AdminEventService
             }
             $allowed = ['confirm' => ['pending'], 'close' => ['confirmed'], 'reopen' => ['closed', 'cancelled'], 'cancel' => ['pending', 'confirmed']];
             MobileContract::conflict(isset($allowed[$action]) && in_array($event->status, $allowed[$action], true), 'Transición de evento no permitida.', 'EVENT_STATE_CONFLICT');
+            if ($action === 'confirm') {
+                $websiteSettings = app(\App\Services\Website\WebsiteSettings::class)->read()['configuration'];
+                if ($websiteSettings['deposit_required_before_confirmation'] === true) {
+                    $summary = app(\App\Http\Controllers\Panel\EventController::class)->customerSummary($id);
+                    $total = \App\Services\Commercial\Fixed::parse($summary['total']);
+                    $advance = \App\Services\Commercial\Fixed::parse($summary['deposit_recorded']);
+                    $required = intdiv($total * $websiteSettings['deposit_percent'] + 99, 100);
+                    MobileContract::conflict($advance >= $required, 'Registra y verifica el anticipo autorizado antes de confirmar.', 'EVENT_DEPOSIT_REQUIRED');
+                }
+            }
             if (in_array($action, ['close', 'cancel'], true)) {
                 MobileContract::conflict(! app(\App\Services\Mobile\MobileMaterialsService::class)->hasPendingCustody($id), 'Falta conciliar entregas o incidencias del inventario.', 'EVENT_CLOSURE_BLOCKED');
             }

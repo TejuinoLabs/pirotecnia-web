@@ -134,6 +134,21 @@ class EventController extends Controller
 
     private function generateContrato($data)
     {
+        return app(PdfQuoteFiller::class)->fill($this->contractPayload($data));
+    }
+
+    public function customerSummary(int $id): array
+    {
+        $event = app(GetEvent::class)->execute($id);
+        abort_unless($event, 404);
+        $data = $this->contractPayload($event);
+
+        return ['event_id' => $id, 'date' => $data['fecha_hora_evento'], 'venue' => $data['lugar_evento'],
+            'total' => number_format((float) $data['total'], 2, '.', ''), 'deposit_recorded' => number_format((float) $data['anticipo'], 2, '.', '')];
+    }
+
+    private function contractPayload($data): array
+    {
         $package_names = $this->formatEventPackageLabel($data->packages);
         if ($package_names === '' && $data->products->isNotEmpty()) {
             $package_names = 'Paquete personalizado';
@@ -167,9 +182,7 @@ class EventController extends Controller
             'discount' => $data->discount,
             'total' => $price - $data->discount + $data->travel_expenses,
         ];
-        $pdf = app(PdfQuoteFiller::class);
-
-        return $pdf->fill($data);
+        return $data;
     }
 
     private function buildContractItems(object $event, float $basePrice): array
