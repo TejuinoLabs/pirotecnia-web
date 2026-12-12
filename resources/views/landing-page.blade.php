@@ -8,7 +8,7 @@
     $faqs = $entries['faqs'] ?? [];
     $legal = $entries['legal'] ?? [];
     $social = $entries['social'] ?? [];
-    $navigation = ['inicio' => 'Inicio', 'nosotros' => 'Nosotros', 'eventos' => 'Eventos', 'galeria' => 'Galería', 'seguridad' => 'Seguridad y responsabilidad', 'preguntas' => 'Preguntas frecuentes', 'contacto' => 'Contacto'];
+    $navigation = ['#inicio' => 'Inicio', '#nosotros' => 'Nosotros', '#servicios' => 'Servicios', '/catalogo' => 'Catálogo', route('website.availability') => 'Disponibilidad', '#galeria' => 'Galería', '#contacto' => 'Contacto', route('website.guest') => 'Consultar mi evento', route('website.portal') => 'Mi cuenta'];
     $phone = $settings['contact_phone'] ?? null;
     $email = $settings['contact_email'] ?? null;
     $phoneDigits = preg_replace('/\D/', '', $phone ?? '');
@@ -22,7 +22,7 @@
 <!DOCTYPE html>
 <html lang="es-MX">
 <head>
-    <meta charset="utf-8">
+    <meta charset="utf-8"><meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     @include('public-site.partials.seo')
     @vite(['resources/css/public-site.css', 'resources/js/public-site.js'])
@@ -32,19 +32,19 @@
     <header class="web-header">
         <div class="web-shell web-header__inner">
             <a class="web-brand" href="#inicio" aria-label="Pirotecnia San Rafael, inicio">
-                <span class="web-brand__small">Pirotecnia</span>
-                <span class="web-brand__name">San Rafael<span aria-hidden="true">✦</span></span>
+                <x-public-logo/>
             </a>
             <nav class="web-desktop-nav" aria-label="Navegación principal">
                 @foreach ($navigation as $anchor => $label)
-                    <a href="#{{ $anchor }}">{{ $label }}</a>
+                    <a href="{{ $anchor }}">{{ $label }}</a>
                 @endforeach
             </nav>
+            <nav class="web-header-shortcuts" aria-label="Accesos rápidos">@if($publicCatalogEnabled ?? false)<a class="web-header-catalog" href="/catalogo">Catálogo</a>@endif<a href="{{ route('website.portal') }}">Mi cuenta</a></nav>
             <details class="web-mobile-nav" data-web-menu>
                 <summary aria-label="Abrir o cerrar navegación"><span>Menú</span><span class="web-menu-lines" aria-hidden="true"></span></summary>
-                <nav aria-label="Navegación móvil">
+                <nav aria-label="Navegación móvil"><a href="{{ route('website.event-request') }}">Solicitar evento</a><a href="{{ route('website.availability') }}">Consultar fechas</a><a href="{{ route('website.portal') }}">Mi cuenta</a>@if($publicCatalogEnabled ?? false)<a href="/catalogo">Catálogo de productos</a>@endif
                     @foreach ($navigation as $anchor => $label)
-                        <a href="#{{ $anchor }}">{{ $label }}</a>
+                        <a href="{{ $anchor }}">{{ $label }}</a>
                     @endforeach
                 </nav>
             </details>
@@ -60,9 +60,10 @@
                     <h1 id="hero-heading">{{ $settings['hero_title'] ?? 'Hay momentos que merecen iluminar el cielo.' }}</h1>
                     <p class="web-hero__intro">{{ $settings['hero_subtitle'] ?? 'La emoción de una celebración, el encuentro de las personas y una noche para recordar. Hablemos de tu próximo evento.' }}</p>
                     <div class="web-actions">
-                        <a class="web-button" href="#contacto">Hablemos de tu evento <span aria-hidden="true">↗</span></a>
-                        <a class="web-text-link" href="#nosotros">Conoce San Rafael <span aria-hidden="true">↓</span></a>
+                        <a class="web-button" href="{{ route('website.event-request') }}">Hablemos de tu evento <span aria-hidden="true">↗</span></a>
+                        @if($publicCatalogEnabled ?? false)<a class="web-text-link" href="/catalogo">Explorar catálogo <span aria-hidden="true">↗</span></a>@else<a class="web-text-link" href="{{ route('website.availability') }}">Consultar fechas <span aria-hidden="true">↗</span></a>@endif
                     </div>
+                    @if($whatsapp)<p class="web-hero-contact"><span>También estamos en WhatsApp</span><a href="{{ $whatsapp }}" target="_blank" rel="noopener">{{ $phoneDisplay }} <span aria-hidden="true">↗</span></a></p>@endif
                 </div>
                 @if ($heroMedia)
                     <figure class="web-hero__media">
@@ -91,11 +92,22 @@
             <div class="web-shell web-hero__foot"><span>Pirotecnia San Rafael</span><a href="#eventos">Descubre las posibilidades <span aria-hidden="true">↓</span></a></div>
         </section>
 
+        <nav class="web-service-access web-shell" aria-label="¿Qué necesitas hoy?">
+            @if($publicCatalogEnabled ?? false)<a href="/catalogo"><span>01 / Productos</span><strong>Explora el catálogo <span aria-hidden="true">↗</span></strong><small>Conoce las presentaciones y la información revisada de nuestros productos.</small></a>@endif
+            <a href="{{ route('website.event-request') }}"><span>02 / Celebraciones</span><strong>Solicita tu evento <span aria-hidden="true">↗</span></strong><small>Cuéntanos la fecha, el lugar y tu idea.</small></a>
+            <a href="{{ route('website.availability') }}"><span>03 / Planeación</span><strong>Consulta una fecha <span aria-hidden="true">↗</span></strong><small>Revisa la disponibilidad publicada.</small></a>
+            <a href="{{ route('website.portal') }}"><span>04 / Mi cuenta</span><strong>Sigue tu evento <span aria-hidden="true">↗</span></strong><small>Consulta tus solicitudes y eventos autorizados.</small></a>
+        </nav>
+
+        <section class="web-section" id="servicios" aria-labelledby="services-heading"><div class="web-shell web-stack"><p class="web-eyebrow web-eyebrow--dark">Servicios profesionales</p><h2 id="services-heading">Una propuesta para tu celebración.</h2><p>Podemos evaluar solicitudes con tres a cuatro días de anticipación. Consulta tu fecha lo antes posible; la anticipación no garantiza disponibilidad. Ofrecemos propuestas preestablecidas y personalizadas sujetas a evaluación.</p><div class="web-service-grid">@foreach($site['entries']['services'] ?? [] as $service)<article class="web-surface"><h3>{{ $service['title'] }}</h3><p>{{ $service['body'] }}</p></article>@endforeach</div><a class="web-button" href="{{ route('website.event-request') }}">Solicitar propuesta profesional</a></div></section>
+        <section class="web-section" aria-labelledby="availability-preview-heading"><div class="web-shell web-stack"><h2 id="availability-preview-heading">Planea tu fecha.</h2><p>Consulta la disponibilidad aproximada de la empresa. Puedes solicitar cualquier fecha futura; el calendario no crea reservas.</p><div class="web-availability-preview">@foreach($availabilityPreview ?? [] as $day)<a class="web-day web-day--{{ $day['state'] }}" href="{{ route('website.event-request',['date'=>$day['date']]) }}"><strong>{{ \Illuminate\Support\Carbon::parse($day['date'])->locale('es')->isoFormat('ddd D MMM') }}</strong><span>{{ $day['label'] }}</span></a>@endforeach</div><a class="web-button" href="{{ route('website.availability') }}">Ver calendario de disponibilidad</a><a class="web-text-link web-text-link--dark" href="{{ route('website.guest') }}">Consultar mi evento con verificación ↗</a></div></section>
         <section class="web-section web-about" id="nosotros" aria-labelledby="about-heading">
             <div class="web-shell web-editorial-grid">
                 <div><p class="web-eyebrow web-eyebrow--dark">Nosotros</p><h2 id="about-heading">{{ $settings['about_title'] ?? 'Cada celebración tiene una historia. La tuya merece su propia luz.' }}</h2></div>
                 <div class="web-editorial-copy">
-                    <p class="web-lead">{{ $settings['about_body'] ?? 'En Pirotecnia San Rafael, la conversación empieza por lo que quieres celebrar. Cuéntanos la ocasión, el lugar y la fecha para revisar tu idea.' }}</p>
+                    <p class="web-lead web-prose-lines">{{ $settings['history'] ?? $settings['about_body'] ?? 'En Pirotecnia San Rafael, la conversación empieza por lo que quieres celebrar. Cuéntanos la ocasión, el lugar y la fecha para revisar tu idea.' }}</p>
+                    @foreach(['mission'=>'Misión','vision'=>'Visión','coverage'=>'Cobertura'] as $field=>$label)@if(!empty($settings[$field]))<h3>{{ $label }}</h3><p>{{ $settings[$field] }}</p>@endif @endforeach
+                    @if(!empty($settings['values']))<h3>Nuestros valores</h3><ul>@foreach(preg_split('/\R/u',$settings['values']) as $value)@if(trim($value)!=='')<li>{{ $value }}</li>@endif @endforeach</ul>@endif
                     <p>La elección de un espectáculo requiere conocer el espacio y las condiciones de cada evento. La propuesta se revisa de manera particular antes de confirmar su realización.</p>
                     <a class="web-text-link web-text-link--dark" href="#seguridad">Seguridad y responsabilidad <span aria-hidden="true">↗</span></a>
                 </div>
@@ -189,12 +201,19 @@
             @if ($phone)<div><h3>Teléfono</h3><a href="tel:+{{ $internationalPhone }}">{{ $phoneDisplay }}</a></div>@endif
             @if ($email)<div><h3>Correo electrónico</h3><a href="mailto:{{ $email }}">{{ $email }}</a></div>@endif
             @if (!empty($settings['contact_address']))<div><h3>Dirección</h3><p>{{ $settings['contact_address'] }}</p></div>@endif
-            @if (!empty($settings['contact_hours']))<div><h3>Horario de atención</h3><p>{{ $settings['contact_hours'] }}</p></div>@endif
+            @if (!empty($settings['contact_hours']) && empty($site['entries']['hours']))<div><h3>Horario de atención</h3><p>{{ $settings['contact_hours'] }}</p></div>@endif
             @if (!$phone && !$email && empty($settings['contact_address']) && empty($settings['contact_hours']))<p class="web-contact__pending">La información de contacto está en actualización.</p>@endif
+            @foreach(($site['entries']['departments'] ?? []) as $department)<div><h3>{{ $department['title'] }}</h3><a href="tel:+{{ ltrim($department['phone'],'+') }}">{{ $department['phone'] }}</a><p><a href="https://wa.me/{{ ltrim($department['phone'],'+') }}" rel="noopener" target="_blank">WhatsApp de {{ $department['title'] }} ↗</a></p></div>@endforeach
+            @foreach(($site['entries']['hours'] ?? []) as $hours)<div><h3>{{ $hours['title'] }}</h3>@if(!empty($hours['month']))<p>{{ \Illuminate\Support\Carbon::create(2000,(int)$hours['month'],1)->locale('es')->translatedFormat('F') }}</p>@endif<p>{{ $hours['opens'] }}–{{ $hours['closes'] }}@if(!empty($hours['opens_second'])) y {{ $hours['opens_second'] }}–{{ $hours['closes_second'] }}@endif</p><p>@foreach(explode(',',$hours['days']) as $day){{ [1=>'Lunes',2=>'Martes',3=>'Miércoles',4=>'Jueves',5=>'Viernes',6=>'Sábado',7=>'Domingo'][(int)$day] }}{{ !$loop->last ? ', ' : '' }}@endforeach</p>@if(!empty($hours['start_date']))<p>Desde {{ $hours['start_date'] }}@if(!empty($hours['end_date'])) hasta {{ $hours['end_date'] }}@endif</p>@endif</div>@endforeach
+            @foreach(($site['entries']['locations'] ?? []) as $location)<div><h3>{{ $location['title'] }}</h3><p>{{ $location['address'] }}</p>@if(($location['parking'] ?? '')==='si')<p>Estacionamiento para visitantes.</p>@endif @if(!empty($location['start_date']))<p>Del {{ $location['start_date'] }} al {{ $location['end_date'] ?? 'fin de vigencia publicado' }}</p>@endif</div>@endforeach
             @if (count($social))<div><h3>Redes sociales</h3><ul class="web-social">@foreach ($social as $network)<li><a href="{{ $network['url'] }}" target="_blank" rel="noopener">{{ $network['title'] }} <span aria-hidden="true">↗</span></a></li>@endforeach</ul></div>@endif
         </div></div></div></section>
+        @if(count($site['entries']['directions'] ?? []))<section class="web-section" aria-labelledby="arrival-heading"><div class="web-shell web-stack"><h2 id="arrival-heading">Cómo llegar correctamente.</h2>@foreach($site['entries']['directions'] as $entry)<article class="web-surface"><h3>{{ $entry['title'] }}</h3><p class="web-prose-lines">{{ $entry['body'] }}</p>@if($entry['media_url'])@if($entry['media_type']==='video')<video controls playsinline preload="none" aria-label="{{ $entry['alt'] }}"><source src="{{ $entry['media_url'] }}"></video>@else<img src="{{ $entry['media_url'] }}" alt="{{ $entry['alt'] }}" loading="lazy" width="{{ $entry['media_width'] }}" height="{{ $entry['media_height'] }}">@endif @endif</article>@endforeach</div></section>@endif
+        @if(count($site['entries']['collaborators'] ?? []))<section class="web-section"><div class="web-shell web-stack"><h2>Colaboraciones autorizadas</h2><p>La colaboración institucional no implica aval gubernamental.</p>@foreach($site['entries']['collaborators'] as $entry)<article><h3>{{ $entry['title'] }}</h3><p>{{ $entry['body'] }}</p>@if($entry['media_url'])<img src="{{ $entry['media_url'] }}" alt="{{ $entry['alt'] }}" loading="lazy" width="{{ $entry['media_width'] }}" height="{{ $entry['media_height'] }}">@endif</article>@endforeach</div></section>@endif
+        @if(count($site['entries']['claims'] ?? []))<section class="web-section"><div class="web-shell web-stack"><h2>Información verificada</h2>@foreach($site['entries']['claims'] as $claim)<article><h3>{{ $claim['title'] }}</h3><p>{{ $claim['body'] }}</p></article>@endforeach</div></section>@endif
     </main>
 
-    <footer class="web-footer"><div class="web-shell"><a class="web-brand" href="#inicio"><span class="web-brand__small">Pirotecnia</span><span class="web-brand__name">San Rafael</span></a><nav aria-label="Información institucional">@if($publicCatalogEnabled ?? false)<a href="/catalogo">Catálogo y solicitudes</a>@endif<a href="#seguridad">Seguridad y responsabilidad</a>@foreach ($legal as $document)<a href="{{ ($document['url'] ?? null) ?: route('website.legal', ['slug' => $document['slug']]) }}">{{ $document['title'] }}</a>@endforeach</nav><p>© {{ now()->year }} Pirotecnia San Rafael</p></div></footer>
+    <footer class="web-footer"><div class="web-shell"><a class="web-brand" href="#inicio"><x-public-logo/></a><nav aria-label="Información institucional"><a href="{{ route('website.event-request') }}">Solicitar evento</a><a href="{{ route('website.availability') }}">Consultar fechas</a><a href="{{ route('website.portal') }}">Mi cuenta</a>@if($publicCatalogEnabled ?? false)<a href="/catalogo">Catálogo de productos</a>@endif<a href="#seguridad">Seguridad y responsabilidad</a>@foreach ($legal as $document)<a href="{{ ($document['url'] ?? null) ?: route('website.legal', ['slug' => $document['slug']]) }}">{{ $document['title'] }}</a>@endforeach</nav><p>© {{ now('America/Mexico_City')->year }} Pirotecnia San Rafael</p></div></footer>
+@include('public-site.partials.analytics')
 </body>
 </html>

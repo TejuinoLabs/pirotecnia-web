@@ -25,6 +25,55 @@ Route::get('/sitemap.xml', [\App\Http\Controllers\Website\WebsitePageController:
 Route::get('/robots.txt', [\App\Http\Controllers\Website\WebsitePageController::class, 'robots'])->name('website.robots');
 Route::get('/sitio/medios/{content}', [\App\Http\Controllers\Website\PublicWebsiteController::class, 'media'])->whereNumber('content')->name('website.media');
 
+Route::get('/eventos/solicitar', [\App\Http\Controllers\Website\WebsitePlatformController::class, 'requestForm'])->name('website.event-request');
+Route::post('/eventos/solicitar', [\App\Http\Controllers\Website\WebsitePlatformController::class, 'submit'])->middleware('throttle:6,1')->name('website.event-request.submit');
+Route::get('/eventos/seguimiento/{token}', [\App\Http\Controllers\Website\WebsitePlatformController::class, 'tracking'])->where('token', '[A-Za-z0-9_-]{80,2048}')->middleware('throttle:60,1')->name('website.event-tracking');
+Route::get('/disponibilidad', [\App\Http\Controllers\Website\WebsitePlatformController::class, 'calendar'])->middleware('throttle:60,1')->name('website.availability');
+Route::middleware(['auth:web','auth.session'])->group(function () {
+    Route::get('/mi-cuenta', [\App\Http\Controllers\Website\WebsiteCustomerController::class, 'index'])->middleware('auth.session')->name('website.portal');
+    Route::get('/mi-cuenta/solicitudes/{id}', [\App\Http\Controllers\Website\WebsiteCustomerController::class, 'requestDetail'])->whereNumber('id')->name('website.customer.request');
+    Route::post('/mi-cuenta/solicitudes/{id}/aceptar', [\App\Http\Controllers\Website\WebsiteCustomerController::class, 'accept'])->whereNumber('id')->middleware('throttle:20,1')->name('website.customer.accept');
+    Route::post('/mi-cuenta/acciones/{type}', [\App\Http\Controllers\Website\WebsiteCustomerController::class, 'action'])->middleware('throttle:20,1')->name('website.customer.action');
+    Route::get('/mi-cuenta/cuentas/{account}', [\App\Http\Controllers\Website\WebsiteCustomerController::class, 'statement'])->whereNumber('account')->name('website.customer.statement');
+    Route::post('/mi-cuenta/perfil', [\App\Http\Controllers\Website\WebsiteCustomerController::class, 'profile'])->name('website.customer.profile');
+    Route::post('/mi-cuenta/sesiones', [\App\Http\Controllers\Website\WebsiteCustomerController::class, 'sessions'])->middleware('throttle:5,1')->name('website.customer.sessions');
+    Route::post('/mi-cuenta/notificaciones/{id}/leida', [\App\Http\Controllers\Website\WebsiteCustomerController::class, 'readNotification'])->whereUuid('id')->name('website.customer.notification.read');
+    Route::get('/mi-cuenta/eventos/{event}', [\App\Http\Controllers\Website\WebsitePlatformController::class, 'event'])->whereNumber('event')->name('website.portal.event');
+    Route::get('/mi-cuenta/eventos/{event}/contrato', [\App\Http\Controllers\Website\WebsitePlatformController::class, 'contract'])->whereNumber('event')->name('website.portal.contract');
+    Route::get('/panel/website', [\App\Http\Controllers\Website\WebsitePlatformAdminController::class, 'index'])->name('website.platform');
+    Route::post('/panel/website/solicitudes/{id}', [\App\Http\Controllers\Website\WebsitePlatformAdminController::class, 'review'])->whereNumber('id')->name('website.platform.review');
+    Route::post('/panel/website/clientes', [\App\Http\Controllers\Website\WebsitePlatformAdminController::class, 'customerAccess'])->name('website.platform.customer');
+    Route::post('/panel/website/eventos', [\App\Http\Controllers\Website\WebsitePlatformAdminController::class, 'eventAccess'])->name('website.platform.event');
+    Route::post('/panel/website/disponibilidad', [\App\Http\Controllers\Website\WebsitePlatformAdminController::class, 'availability'])->name('website.platform.availability');
+    Route::post('/panel/website/solicitudes/{id}/cotizacion', [\App\Http\Controllers\Website\WebsitePlatformAdminController::class,'quotation'])->whereNumber('id')->name('website.platform.quotation');
+    Route::post('/panel/website/acciones/{id}', [\App\Http\Controllers\Website\WebsitePlatformAdminController::class,'reviewAction'])->whereNumber('id')->name('website.platform.action');
+    Route::post('/panel/website/comunidad', [\App\Http\Controllers\Website\WebsitePlatformAdminController::class,'recognition'])->name('website.platform.recognition');
+    Route::post('/panel/website/comunidad/{id}/retirar', [\App\Http\Controllers\Website\WebsitePlatformAdminController::class,'revokeRecognition'])->whereNumber('id')->name('website.platform.recognition.revoke');
+    Route::get('/panel/website/fotos-solicitud/{id}', [\App\Http\Controllers\Website\WebsitePlatformAdminController::class,'media'])->whereNumber('id')->name('website.platform.request-media');
+    Route::post('/panel/website/catalogo/{product}', [\App\Http\Controllers\Website\WebsitePlatformAdminController::class,'catalogPublication'])->whereNumber('product')->name('website.platform.catalog');
+    Route::post('/panel/website/configuration', [\App\Http\Controllers\Website\WebsitePlatformAdminController::class, 'configuration'])->name('website.platform.configuration');
+    Route::post('/panel/website/corporativo', [\App\Http\Controllers\Website\WebsitePlatformAdminController::class, 'seed'])->name('website.platform.seed');
+});
+
+Route::get('/consultar-evento', [\App\Http\Controllers\Website\GuestEventController::class, 'index'])->name('website.guest');
+Route::post('/consultar-evento/codigo', [\App\Http\Controllers\Website\GuestEventController::class, 'send'])->middleware('throttle:6,1')->name('website.guest.send');
+Route::post('/consultar-evento/verificar', [\App\Http\Controllers\Website\GuestEventController::class, 'verify'])->middleware('throttle:10,1')->name('website.guest.verify');
+Route::get('/consultar-evento/mi-solicitud', [\App\Http\Controllers\Website\GuestEventController::class, 'show'])->name('website.guest.show');
+Route::get('/consultar-evento/contrato', [\App\Http\Controllers\Website\GuestEventController::class, 'contract'])->middleware('throttle:30,1')->name('website.guest.contract');
+Route::post('/consultar-evento/aceptar', [\App\Http\Controllers\Website\GuestEventController::class, 'accept'])->middleware('throttle:10,1')->name('website.guest.accept');
+Route::post('/consultar-evento/cerrar', [\App\Http\Controllers\Website\GuestEventController::class, 'logout'])->name('website.guest.logout');
+Route::get('/mi-cuenta/registro', [\App\Http\Controllers\Website\WebsiteIdentityController::class, 'registerForm'])->middleware('guest')->name('website.register');
+Route::post('/mi-cuenta/registro', [\App\Http\Controllers\Website\WebsiteIdentityController::class, 'register'])->middleware(['guest','throttle:5,1'])->name('website.register.submit');
+Route::get('/mi-cuenta/recuperar', [\App\Http\Controllers\Website\WebsiteIdentityController::class, 'forgotForm'])->name('website.password.request');
+Route::post('/mi-cuenta/recuperar', [\App\Http\Controllers\Website\WebsiteIdentityController::class, 'forgot'])->middleware('throttle:5,1')->name('website.password.email');
+Route::get('/mi-cuenta/nueva-contrasena/{token}', [\App\Http\Controllers\Website\WebsiteIdentityController::class, 'resetForm'])->name('website.password.reset');
+Route::post('/mi-cuenta/nueva-contrasena', [\App\Http\Controllers\Website\WebsiteIdentityController::class, 'reset'])->middleware('throttle:5,1')->name('website.password.update');
+Route::middleware(['auth:web','auth.session'])->group(function () {
+    Route::get('/mi-cuenta/verificar-correo', [\App\Http\Controllers\Website\WebsiteIdentityController::class, 'verificationForm'])->name('website.email.notice');
+    Route::post('/mi-cuenta/verificar-correo', [\App\Http\Controllers\Website\WebsiteIdentityController::class, 'verify'])->middleware('throttle:10,1')->name('website.email.verify');
+    Route::post('/mi-cuenta/reenviar-codigo', [\App\Http\Controllers\Website\WebsiteIdentityController::class, 'resend'])->middleware('throttle:5,1')->name('website.email.send');
+});
+
 // Auth
 Route::get('/login', [AuthController::class, 'login'])->name('login');
 Route::post('/login', [AuthController::class, 'loginSubmit'])->name('login.submit');
@@ -279,3 +328,5 @@ Route::middleware('auth')->group(function () {
         return view('panel.inventory.adjustment-requests');
     });
 });
+
+Route::post('/preferencias-analitica', [\App\Http\Controllers\Website\WebsiteAnalyticsController::class,'consent'])->middleware('throttle:30,1');

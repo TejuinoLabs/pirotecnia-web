@@ -1,0 +1,6 @@
+@extends('public-site.platform-layout')
+@section('title','Seguimiento de evento')
+@section('private','1')
+@section('content')
+<div class="web-platform-heading"><p class="web-eyebrow web-eyebrow--dark">Seguimiento privado</p><h1>Tu solicitud de evento.</h1></div><section class="web-surface web-stack"><h2 role="status">{{ \App\Services\Website\WebsitePlatformService::STATUSES[$record->status] ?? 'En atención' }}</h2>@if($eventStatus)<p>Estado del evento: {{ \App\Services\Website\WebsitePlatformService::EVENT_STATUSES[$eventStatus] ?? 'En atención' }}</p>@endif<p>Referencia: EVT-{{ str_pad((string)$record->id, 6, '0', STR_PAD_LEFT) }}</p><p>Fecha solicitada: {{ $record->requested_date->format('d/m/Y') }}</p><p>Actualización: {{ $record->updated_at->timezone('America/Mexico_City')->format('d/m/Y H:i') }}</p><p>Conserva este enlace privado para consultar los avances. La solicitud no confirma contratación ni disponibilidad.</p><a class="web-button" href="{{ route('website.guest',['reference'=>'EVT-'.str_pad((string)$record->id,6,'0',STR_PAD_LEFT)]) }}">Verificar acceso a mi evento</a><a class="web-text-link web-text-link--dark" href="{{ route('website.portal') }}">Entrar a mi cuenta ↗</a></section>
+@endsection

@@ -14,7 +14,7 @@ class AuthController extends Controller
     public function login()
     {
         if (Auth::check()) {
-            return redirect()->route('dashboard');
+            return redirect()->to($this->homePath());
         }
 
         return view('auth.login');
@@ -30,7 +30,7 @@ class AuthController extends Controller
         if (Auth::attempt($request->only('email', 'password'), $request->boolean('remember'))) {
             $request->session()->regenerate();
 
-            return redirect()->intended(route('dashboard'));
+            return redirect()->intended($this->homePath());
         }
 
         throw ValidationException::withMessages([
@@ -38,14 +38,24 @@ class AuthController extends Controller
         ]);
     }
 
+    private function homePath(): string
+    {
+        $user = Auth::user();
+        if ($user && app(\App\Services\Authorization\AuthorizationService::class)->effective($user) === []) {
+            return route('website.portal');
+        }
+
+        return route('dashboard');
+    }
+
     public function register()
     {
-        return redirect()->route('login')->withErrors(['email' => 'Solicita al administrador que cree y autorice tu cuenta.']);
+        return redirect()->route('website.register');
     }
 
     public function registerSubmit(Request $request)
     {
-        return $this->register();
+        return redirect()->route('login')->withErrors(['email'=>'Para una cuenta general utiliza el registro de clientes. Las cuentas comerciales requieren autorización.']);
     }
 
     public function logout(Request $request)

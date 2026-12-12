@@ -47,11 +47,10 @@
                 src="https://lh3.googleusercontent.com/aida-public/AB6AXuC1_B6DWpzfIJ7m-ZYznbf0sMkBsOq0cVY206WQobjxFntd366GZ4cxaWjpzkndAJkeQoH_GFy8Qxk49KRQ3tUZ8pX0nSPeL4MUSKraBF8R7DswUWKlccJ2Ieh8wPCg0u2oLsk4Ng5frTYa8GMY04P4tQVBhnmIkq5nqr936uYow2A2bh_gPDuxVPzZdPZEcii3kpsFuiCEx2haoA-Rppnn5DTyWbX6Xr87tlUj49wVN0UnhurC2I3i45kBGa5J318-Jc10WN6i1Qs" />
             <div class="relative z-20 mt-auto p-12 lg:p-16 flex flex-col gap-4">
                 <h1 class="font-display text-5xl lg:text-6xl font-extrabold tracking-tight text-on-primary leading-tight">
-                    Celestial<br />Conductor<span class="text-secondary">.</span>
+                    Pirotecnia<br />San Rafael<span class="text-secondary">.</span>
                 </h1>
                 <p class="font-body text-lg text-primary-200 max-w-md">
-                    Orchestrating the sky with precision, safety, and unparalleled spectacle. Access the pyrotechnic
-                    command center.
+                    Consulta tus eventos y solicitudes, o accede a tus módulos autorizados.
                 </p>
             </div>
         </section>
@@ -67,7 +66,7 @@
                             style="font-variation-settings: 'FILL' 1;">local_fire_department</span>
                         San Rafael
                     </div>
-                    <p class="mt-2 font-body text-sm text-muted">Acceso al panel</p>
+                    <p class="mt-2 font-body text-sm text-muted">Acceso a tu cuenta</p>
                 </div>
                 <!-- Form Area -->
                 <form action="{{ route('login.submit') }}" class="flex flex-col gap-6" method="POST">
@@ -141,7 +140,7 @@
                         </button>
                     </div>
                     <p role="status" data-login-status></p>
-                </form>
+                </form><nav class="flex flex-wrap gap-4" aria-label="Acceso de clientes"><a href="{{ route('website.register') }}">Crear cuenta de cliente</a><a href="{{ route('website.password.request') }}">Recuperar contraseña</a></nav>
                 <!-- Footer elements inside panel -->
                 <div class="mt-auto border-t border-border pt-8 text-center">
                     <p class="font-body text-xs text-muted opacity-80">

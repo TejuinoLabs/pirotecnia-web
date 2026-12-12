@@ -16,6 +16,7 @@ return [
         ]],
         'events' => ['label' => 'Eventos', 'icon' => 'event', 'items' => [
             ['id' => 'events', 'module' => 'events', 'label' => 'Listado de eventos'],
+            ['id' => 'website-requests', 'label' => 'Solicitudes del sitio', 'icon' => 'contact_mail', 'route' => 'website.platform', 'query' => ['tab' => 'requests'], 'all' => ['events.manage']],
             ['id' => 'packages', 'module' => 'packages', 'label' => 'Paquetes de eventos', 'all' => ['packages.view']],
             ['id' => 'preparations', 'label' => 'Entregas y recepciones', 'icon' => 'local_shipping', 'route' => 'inventory.preparations', 'all' => ['events.prepare']],
         ]],
@@ -49,7 +50,7 @@ return [
     ],
     'settings' => [
         'general' => ['label' => 'General', 'icon' => 'settings', 'items' => [
-            ['id' => 'website', 'label' => 'Sitio web público', 'description' => 'Contenido, medios autorizados y publicación del sitio institucional.', 'icon' => 'language', 'route' => 'settings.website.index', 'all' => ['settings.manage']],
+            ['id' => 'website', 'label' => 'Sitio web público', 'description' => 'Contenido, medios autorizados y publicación del sitio institucional.', 'icon' => 'language', 'route' => 'settings.website.index', 'aliases' => ['/panel/website'], 'all' => ['settings.manage']],
             ['id' => 'setup', 'label' => 'Asistente de configuración inicial', 'description' => 'Asistente existente para preparar el sistema.', 'icon' => 'tune', 'route' => 'settings.setup', 'all' => ['settings.manage', 'system.setup']],
         ]],
         'commercial' => ['label' => 'Comercial', 'icon' => 'storefront', 'items' => [

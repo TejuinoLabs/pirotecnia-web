@@ -43,7 +43,7 @@ class AuthorizationBoundary
         if (in_array($short, ['NotificationController', 'UserController']) && str_contains($class, '\\API\\')) {
             return $next($r);
         }
-        if (in_array($short, ['WebsitePageController', 'PublicWebsiteController', 'PublicCatalogController'])) {
+        if (in_array($short, ['WebsitePageController', 'PublicWebsiteController', 'PublicCatalogController', 'WebsitePlatformController', 'WebsitePlatformAdminController', 'WebsiteIdentityController', 'GuestEventController', 'WebsiteCustomerController', 'WebsiteAnalyticsController'])) {
             // These controllers project explicitly reviewed website content only.
             return $next($r);
         }

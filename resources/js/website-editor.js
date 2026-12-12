@@ -66,7 +66,7 @@ window.websiteEditor = (options) => ({
         const previous=this.needsRights;
         const form=this.$root.querySelector('#website-editor');
         const file=form.querySelector('[name=media]');
-        this.needsRights=['events','testimonials','legal'].includes(options.section)||Boolean(file?.files.length)||Boolean(form.querySelector('.wc-media-preview')&&!form.querySelector('[name=remove_media]')?.checked);
+        this.needsRights=['events','testimonials','legal','claims','collaborators','social','community'].includes(options.section)||Boolean(file?.files.length)||Boolean(form.querySelector('.wc-media-preview')&&!form.querySelector('[name=remove_media]')?.checked);
         if(!previous&&this.needsRights){const panel=this.$root.querySelector('.wc-evidence');if(panel)panel.open=true;}
     },
     saveAndLeave(){

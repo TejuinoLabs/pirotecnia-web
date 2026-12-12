@@ -58,7 +58,7 @@
                 <span class="material-symbols-outlined mr-2 text-sm text-primary-200">search</span>
                 <input
                     class="w-full border-none bg-transparent text-sm text-on-primary placeholder:text-primary-200 focus:ring-0"
-                    name="q" placeholder="Buscar eventos, empleados, productos o ventas..." type="text"
+                    name="q" aria-label="Buscar eventos, empleados, productos o ventas" placeholder="Buscar eventos, empleados, productos o ventas..." type="text"
                     value="{{ request('q') }}" />
                 <button
                     class="hidden rounded-full bg-primary-700 px-3 py-1 text-xs font-semibold text-on-primary transition hover:bg-primary-600 sm:inline-flex"

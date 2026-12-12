@@ -1,0 +1,9 @@
+@extends('public-site.platform-layout')
+@section('title','Mi cuenta')
+@section('private','1')
+@section('content')
+<div class="web-platform-heading"><p class="web-eyebrow web-eyebrow--dark">Tu espacio</p><h1>Hola, {{ auth()->user()->name }}.</h1><p>Consulta tus solicitudes y los eventos que nuestro equipo ha vinculado a tu cuenta.</p><a href="{{ route('logout') }}" class="web-text-link web-text-link--dark">Cerrar sesión</a></div>
+@if(!$client)<p class="web-notice">Tu cuenta aún no está vinculada a un cliente. Solicita a nuestro equipo que verifique el acceso a tus eventos existentes.</p>@endif
+<section class="web-surface web-stack"><h2>Mis solicitudes</h2>@forelse($requests as $record)<article class="web-portal-row"><div><strong>EVT-{{ str_pad((string)$record->id,6,'0',STR_PAD_LEFT) }}</strong><p>{{ $record->requested_date->format('d/m/Y') }} · {{ \App\Services\Website\WebsitePlatformService::STATUSES[$record->status] ?? 'En atención' }}</p></div><a href="{{ app(\App\Services\Website\WebsitePlatformService::class)->trackingUrl($record) }}">Ver estado ↗</a></article>@empty<p>Todavía no hay solicitudes vinculadas a esta cuenta.</p>@endforelse{{ $requests->withQueryString()->links() }}<a class="web-text-link web-text-link--dark" href="{{ route('website.event-request') }}">Solicitar un evento ↗</a></section>
+<section class="web-surface web-stack"><h2>Mis eventos</h2>@forelse($events as $event)<article class="web-portal-row"><p>Evento #{{ $event->id }} · {{ \Illuminate\Support\Carbon::parse($event->event_date, config('mobile.event_timezone', 'America/Mexico_City'))->timezone('America/Mexico_City')->format('d/m/Y H:i') }}</p><a href="{{ route('website.portal.event', $event->id) }}">Consultar evento ↗</a></article>@empty<p>No hay eventos con acceso autorizado para esta cuenta.</p>@endforelse{{ $events->withQueryString()->links() }}</section>
+@endsection

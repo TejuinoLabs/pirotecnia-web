@@ -57,3 +57,13 @@
 @media(min-width:1024px){.website-workspace .wc-actions{left:calc(var(--shell-width) + 16px)}}
 @media(max-width:1199px){.website-workspace{padding-inline:16px}.website-workspace .wc-layout{grid-template-columns:1fr;gap:16px}.website-workspace .wc-navigation{position:static;border:1px solid var(--color-primary-600);border-radius:8px;padding:0}.website-workspace .wc-navigation>summary{display:flex;justify-content:space-between;gap:12px;cursor:pointer;min-height:48px;padding:12px;font-size:13px}.website-workspace .wc-navigation nav{padding:0 8px 8px}.website-workspace .wc-panel,.website-workspace .wc-records{padding:16px}.website-workspace .wc-actions{left:10px;right:10px;bottom:8px;padding:10px}.website-workspace .wc-action-buttons .wc-button{padding:9px 10px;font-size:12px}.website-workspace .wc-header{align-items:start}.website-workspace h1{font-size:22px}.website-workspace .wc-metadata dl{grid-template-columns:1fr;gap:6px}.website-workspace .wc-metadata dd{margin-bottom:8px}}
 @media(prefers-reduced-motion:reduce){.website-workspace *{scroll-behavior:auto!important;transition:none!important}}
+
+/* Operational website tools reuse the editorial workspace and ERP controls. */
+.website-platform-admin{--wc-action-height:0px;display:flex;flex-direction:column;gap:16px}
+.website-platform-admin .wc-form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:14px;align-items:end;margin-block:14px}
+.website-platform-admin .wc-form-grid label{display:flex;flex-direction:column;gap:6px;font-weight:600}
+.website-platform-admin :is(input:not([type=hidden]),select){font:inherit;min-height:44px;padding:10px 12px;border:1px solid var(--color-primary-500);border-radius:8px;background:var(--color-primary-900);color:var(--color-on-primary);width:100%}
+.website-platform-admin .wc-form-grid>p{grid-column:1/-1;color:var(--color-primary-200)}
+.website-platform-admin .wc-button[aria-current=page]{border-color:var(--color-secondary);box-shadow:inset 0 -3px var(--color-secondary)}
+.website-platform-admin .wc-panel{display:grid;gap:12px}
+.website-platform-admin nav{display:flex;flex-wrap:wrap;gap:8px}

@@ -228,3 +228,27 @@ Artisan::command('commercial:start-seasons', function () {
 Artisan::command('catalog:audit-presentations', function () {
     $this->line(json_encode(app(\App\Services\Products\ProductPresentationCatalog::class)->auditReport(), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
 })->purpose('Reporte de presentaciones heredadas, duplicados y equivalencias; solo lectura');
+
+Artisan::command('website:seed-corporate {--actor= : ID de la cuenta autorizada que registra los borradores}', function () {
+    $id = filter_var($this->option('actor'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+    if (! $id) {
+        $this->error('Indica --actor con una cuenta existente autorizada para administrar el sitio.');
+
+        return 1;
+    }
+    $count = app(\App\Services\Website\CorporateWebsiteSeed::class)->run(\App\Models\User::findOrFail($id));
+    $this->info($count.' borradores preparados; no se publicó contenido ni se reemplazaron valores existentes.');
+})->purpose('Preparar contenido corporativo verificado para revisión administrativa');
+
+Artisan::command('website:expire-requests', function () {
+    $this->info(app(\App\Services\Website\WebsiteRequestLifecycle::class)->expire().' solicitudes vencidas; historial conservado.');
+})->purpose('Vencer solicitudes sin actividad, sin afectar cotizaciones aceptadas ni eventos confirmados')->hourly();
+
+Artisan::command('website:maintain', function () {
+    $this->info('Publicaciones: '.app(\App\Services\Website\WebsiteScheduledPublication::class)->run());
+    app(\App\Services\Website\WebsiteNotifications::class)->announcements();
+    $this->info('Actualizaciones de eventos: '.app(\App\Services\Website\WebsiteEventNotices::class)->run());
+    DB::table('website_verifications')->where('expires_at','<=',now())->whereNotNull('delivery')->update(['delivery'=>null,'updated_at'=>now()]);
+    DB::table('website_verifications')->where('expires_at','<',now()->subDay())->delete();
+    DB::table('website_verification_cooldowns')->where('next_allowed_at','<',now()->subDay())->delete();
+})->purpose('Publicaciones aprobadas, notificaciones y limpieza de secretos temporales')->everyMinute()->withoutOverlapping();
