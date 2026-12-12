@@ -30,6 +30,23 @@ class StatementService
     public function statement(int $account, User $actor, array $filters = []): array
     {
         $a = app(CommercialAccess::class)->account($actor, $account);
+
+        return $this->project($account, $a, $filters);
+    }
+
+    /** Read-only portal access never grants capture/reconciliation permissions. */
+    public function customerStatement(int $account, User $customer, array $filters = []): array
+    {
+        abort_unless($customer->status === 'active', 403);
+        $client = app(\App\Services\Website\WebsitePlatformService::class)->clientId($customer);
+        $a = DB::table('commercial_accounts')->where('id', $account)->where('client_id', $client ?? 0)->first();
+        abort_unless($a, 404);
+
+        return $this->project($account, $a, $filters);
+    }
+
+    private function project(int $account, object $a, array $filters): array
+    {
         if (! empty($filters['season'])) {
             $cuts = DB::table('commercial_cuts')->where('account_id', $account)->where('season', $filters['season'])->get(['from_date', 'to_date']);
             Data::assert($cuts->isNotEmpty(), 'No hay cortes para esa temporada.');
