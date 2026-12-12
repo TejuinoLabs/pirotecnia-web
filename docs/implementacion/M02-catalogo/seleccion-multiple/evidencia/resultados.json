@@ -1,0 +1,22 @@
+[
+  {
+    "viewport": "escritorio",
+    "size": "1280x800",
+    "result": "PASS 40 assertions: catalog selection, preferences, server queries, immutable retry, outputs and responsive table; native Enter/Tab/Escape and focus PASS"
+  },
+  {
+    "viewport": "ipad-vertical",
+    "size": "768x1024",
+    "result": "PASS 40 assertions: catalog selection, preferences, server queries, immutable retry, outputs and responsive table; native Enter/Tab/Escape and focus PASS"
+  },
+  {
+    "viewport": "ipad-horizontal",
+    "size": "1024x768",
+    "result": "PASS 40 assertions: catalog selection, preferences, server queries, immutable retry, outputs and responsive table; native Enter/Tab/Escape and focus PASS"
+  },
+  {
+    "viewport": "telefono",
+    "size": "390x844",
+    "result": "PASS 40 assertions: catalog selection, preferences, server queries, immutable retry, outputs and responsive table; native Enter/Tab/Escape and focus PASS"
+  }
+]

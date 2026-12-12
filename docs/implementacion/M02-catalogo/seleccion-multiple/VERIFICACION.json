@@ -1,0 +1,38 @@
+{
+  "date": "2026-12-11",
+  "task": "CAT-47",
+  "php": {
+    "command": "php85 artisan test tests/Feature/Products tests/Feature/Authorization/PublicCatalogRequestTest.php --compact",
+    "passed": 118,
+    "assertions": 1091
+  },
+  "node": {
+    "command": "node --test tests/Browser/product-catalog-table.test.mjs",
+    "passed": 3
+  },
+  "browser": {
+    "fixture": "tests/Browser/product-catalog-table.html",
+    "runner": "tests/Browser/run-inventory-constraints.mjs",
+    "checks_per_viewport": 40,
+    "native_keyboard": true,
+    "text_200_percent": true,
+    "viewports": [
+      "1280x800",
+      "768x1024",
+      "1024x768",
+      "390x844"
+    ],
+    "results": "evidencia/resultados.json"
+  },
+  "build": "PASSED",
+  "production_data_modified": false,
+  "migrations_added": false,
+  "permissions_fix": {
+    "cause": "settings.manage omitido en inventory-config del listado real",
+    "command": "php85 artisan test tests/Feature/Products/ProductAdminCatalogTest.php --compact",
+    "passed": 19,
+    "assertions": 181,
+    "html_bootstrap_verified": true,
+    "effective_denial_verified": true
+  }
+}

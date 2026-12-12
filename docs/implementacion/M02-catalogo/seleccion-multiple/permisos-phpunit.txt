@@ -1,0 +1,23 @@
+PASS  Tests\Feature\Products\ProductAdminCatalogTest
+  ✓ projection filters sort and pagination preserve historical values    1.08s
+  ✓ prices distinguish zero partial and complete using actual types      0.05s
+  ✓ inventory zero unknown and not applicable are distinct               0.04s
+  ✓ bulk category family and activation are atomic audited and idempote… 0.22s
+  ✓ stale bulk selection is rejected before any write                    0.13s
+  ✓ bulk domain guard rolls back other selected products                 0.08s
+  ✓ selection export and labels do not change codes or create reference… 0.05s
+  ✓ revoked permissions apply to reads and every bulk output             0.07s
+  ✓ list queries do not grow per product including private photos        0.09s
+  ✓ physical children are not selected as another commercial product     0.06s
+  ✓ barcode preserves exact value and rejects unsupported codes          0.04s
+  ✓ bulk family removal only removes explicit links and preserves other… 0.06s
+  ✓ summary uses the same canonical scope as table and state filters     0.09s
+  ✓ bulk sales group updates only selection and preserves families cate… 0.07s
+  ✓ bulk sales group rejects invalid stale or unauthorized changes       0.05s
+  ✓ bulk publication is independent from product activation and is idem… 0.09s
+  ✓ publication requires review and settings permission and rolls back…  0.07s
+  ✓ publication preserves existing approvals dates and detects stale se… 0.05s
+  ✓ products page exposes effective publication permission and honors r… 0.06s
+
+  Tests:    19 passed (181 assertions)
+  Duration: 2.65s

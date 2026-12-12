@@ -187,6 +187,24 @@ try {
         await evaluate(`document.activeElement.click();new Promise(r=>setTimeout(r,100))`);
         result+='; native Tab/Escape/focus PASS';
     }
+    if (process.argv[5] === 'catalog-bulk-keyboard') {
+        const evaluate=async expression=>(await command('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true},sessionId)).result.value;
+        const key=async(key,code,number)=>{for(const type of ['keyDown','keyUp'])await command('Input.dispatchKeyEvent',{type,key,code,windowsVirtualKeyCode:number,...(type==='keyDown'&&key==='Enter'?{text:'\r',unmodifiedText:'\r'}:{})},sessionId);await evaluate('new Promise(r=>setTimeout(r,100))');};
+        await evaluate(`document.querySelector('[data-bulk-menu=classification] summary').focus()`);await key('Enter','Enter',13);
+        if(!await evaluate(`document.querySelector('[data-bulk-menu=classification]').open`))throw Error('Enter no abrió Clasificar');
+        await key('Tab','Tab',9);
+        if(!await evaluate(`document.activeElement.dataset.bulkAction==='family'`))throw Error('Tab no alcanzó la primera acción');
+        await key('Enter','Enter',13);
+        if(!await evaluate(`document.querySelector('dialog').open`))throw Error('La acción no abrió la confirmación');
+        await key('Escape','Escape',27);
+        if(!await evaluate(`!document.querySelector('dialog').open&&document.activeElement===document.querySelector('[data-bulk-menu=classification] summary')`))throw Error('Cerrar confirmación no devolvió el foco');
+        await evaluate(`document.querySelector('[data-bulk-menu=publication] summary').focus()`);await key('Enter','Enter',13);
+        await key('Escape','Escape',27);
+        if(!await evaluate(`!document.querySelector('[data-bulk-menu=publication]').open&&document.activeElement===document.querySelector('[data-bulk-menu=publication] summary')`))throw Error('Escape no cerró el grupo público');
+        await key('Enter','Enter',13);
+        if(!await evaluate(`document.documentElement.scrollWidth<=innerWidth+1`))throw Error('Las acciones masivas causan desbordamiento de página');
+        result+='; native Enter/Tab/Escape and focus PASS';
+    }
     if (process.argv[5] === 'catalog-workspace-keyboard') {
         const evaluate=async expression=>(await command('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true},sessionId)).result.value;
         await evaluate(`document.querySelector('.pc-toolbar input[type=search]').focus()`);

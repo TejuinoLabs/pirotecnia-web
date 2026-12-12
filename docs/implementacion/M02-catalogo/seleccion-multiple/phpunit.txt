@@ -1,0 +1,132 @@
+PASS  Tests\Feature\Products\ProductAdminCatalogTest
+  ✓ projection filters sort and pagination preserve historical values    0.97s
+  ✓ prices distinguish zero partial and complete using actual types      0.04s
+  ✓ inventory zero unknown and not applicable are distinct               0.04s
+  ✓ bulk category family and activation are atomic audited and idempote… 0.09s
+  ✓ stale bulk selection is rejected before any write                    0.05s
+  ✓ bulk domain guard rolls back other selected products                 0.10s
+  ✓ selection export and labels do not change codes or create reference… 0.13s
+  ✓ revoked permissions apply to reads and every bulk output             0.08s
+  ✓ list queries do not grow per product including private photos        0.12s
+  ✓ physical children are not selected as another commercial product     0.06s
+  ✓ barcode preserves exact value and rejects unsupported codes          0.03s
+  ✓ bulk family removal only removes explicit links and preserves other… 0.07s
+  ✓ summary uses the same canonical scope as table and state filters     0.10s
+  ✓ bulk sales group updates only selection and preserves families cate… 0.10s
+  ✓ bulk sales group rejects invalid stale or unauthorized changes       0.06s
+  ✓ bulk publication is independent from product activation and is idem… 0.09s
+  ✓ publication requires review and settings permission and rolls back…  0.06s
+  ✓ publication preserves existing approvals dates and detects stale se… 0.05s
+
+   PASS  Tests\Feature\Products\ProductAuthoringTest
+  ✓ publish generates distinct skus for presentations and reuses them o… 0.11s
+  ✓ direct creation generates sku but edits preserve historical referen… 0.05s
+  ✓ empty draft survives reload without catalog stock or price writes    0.03s
+  ✓ publish reuses primary stock and real price types and retries once   0.08s
+  ✓ section edits are atomic scoped and reject stale versions            0.10s
+  ✓ invalid price rolls back entire creation and keeps draft             0.08s
+  ✓ editor pages use dedicated shell and permission checks               0.11s
+  ✓ drafts are private and revision conflicts do not erase capture       0.03s
+  ✓ explicit attribute applicability uses actual roles                   0.04s
+  ✓ multiple presentations keep one catalog identity and edit ownership  0.12s
+  ✓ catalog manager cannot remove document review or use unknown attrib… 0.08s
+  ✓ inactive catalog prices can be prepared without enabling pos sales   0.09s
+  ✓ single creation keeps pending prices and verifies only explicit bas… 0.08s
+  ✓ base verification rejects changed units and respects permissions     0.05s
+  ✓ single presentation regularizes only the original reference without… 0.12s
+  ✓ single to multiple preserves default identity prices and old purcha… 0.15s
+  ✓ missing sku uses existing csv reference without overwriting it       0.07s
+  ✓ preflight reports missing and duplicate presentations without writi… 0.10s
+  ✓ uploaded photograph is associated when saving an existing product a… 0.13s
+  ✓ draft photograph survives orphan cleanup and is refreshed on resume  0.04s
+  ✓ editing presentation does not reenable a reference and legacy html…  0.12s
+
+   PASS  Tests\Feature\Products\ProductCatalogRepairTest
+  ✓ dry run and default command do not modify any record                 0.19s
+  ✓ existing duplicates are consolidated with permanent mapping and ind… 0.36s
+  ✓ repair preserves balances and movements without summing units        0.37s
+  ✓ sales and receipts remain byte for byte unchanged after repair       0.41s
+  ✓ plan changes are detected and apply is atomic                        0.33s
+  ✓ repeated repair is idempotent and reversion preserves ids            0.73s
+  ✓ import after repair is idempotent updates only presentation price a… 0.46s
+  ✓ legacy import must be repaired before reimport and conflicting refs… 0.11s
+  ✓ pos has one card per main and can search and sell the exact referen… 0.49s
+  ✓ export and reimport preserve refs prices and counts                  0.44s
+  ✓ fresh import creates one main per handle even when names match old…  0.13s
+  ✓ missing presentation is not deleted by a partial reimport            0.42s
+  ✓ reservations and event requirements are not reallocated or duplicat… 0.38s
+  ✓ commercial custody ledger payments and stock remain unchanged        0.41s
+  ✓ backup is verifiable and corruption prevents application             0.27s
+  ✓ error mid repair rolls back all catalog changes                      0.35s
+  ✓ editing and disabling one presentation preserves siblings and check… 0.39s
+  ✓ a changed source file or new sale after diagnosis cannot be applied… 0.33s
+  ✓ reversion does not hide or disable the original stock catalog        0.48s
+  ✓ a sale after the reviewed backup invalidates the repair plan         0.41s
+  ✓ export keeps one handle when presentations have different inventory… 0.45s
+  ✓ repair after revert reuses ids and can be reverted again             1.09s
+  ✓ backup only reads the current database schema                        0.22s
+  ✓ admin can add a presentation under the same main and read its histo… 0.39s
+  ✓ an old renamed reference cannot be imported as a new product         0.40s
+  ✓ explicit review of one reference matches its pos option without cha… 0.41s
+  ✓ document review is explicit per presentation and reimport does not…  0.46s
+
+   PASS  Tests\Feature\Products\ProductCatalogSearchTest
+  ✓ name and each reference find the parent without duplicating present… 0.24s
+  ✓ empty query restores catalog and unknown query has empty results     0.08s
+  ✓ search pagination preserves the query                                0.10s
+  ✓ search validates input and preserves authorization                   0.03s
+
+   PASS  Tests\Feature\Products\ProductCsvTest
+  ✓ csv rejects replacement characters and preserves valid spanish       0.07s
+  ✓ preview inherits group data and does not write catalog or stock      0.06s
+  ✓ repeating confirmation and reimport update by ref without duplicate… 0.09s
+  ✓ stock requires explicit choice and blank stock preserves balance     0.14s
+  ✓ explicit zero stock is audited once and stale stock rolls back cata… 0.14s
+  ✓ invalid rows report errors and import nothing                        0.13s
+  ✓ export has exact headers and round trips variants barcodes and weig… 0.10s
+  ✓ export assigns durable identity without changing sku and can reimpo… 0.07s
+  ✓ catalog changes after preview are not overwritten                    0.08s
+  ✓ components resolve forward refs round trip and reject cycles         0.09s
+  ✓ import is owned permission checked and expirable                     0.05s
+  ✓ web page uses original shell and operational endpoints               0.04s
+  ✓ malformed headers and wrong file types do not create a preview       0.04s
+  ✓ multiple component rows round trip without duplicate variants        0.12s
+  ✓ unsafe formula text is exported as literal csv data                  0.06s
+  ✓ export includes the full catalog and location specific physical sto… 0.52s
+  ✓ disabling inventory with physical stock is rejected in preview       0.08s
+  ✓ exported identifiers for recipes without skus resolve existing comp… 0.07s
+  ✓ current permissions and warehouse scope are checked at confirmation  0.07s
+
+   PASS  Tests\Feature\Authorization\PublicCatalogRequestTest
+  ✓ price range uses only public prices and preserves zero and pending   0.09s
+  ✓ price range rejects invalid bounds                                   0.05s
+  ✓ matching price range only displays matching active presentations     0.07s
+  ✓ storefront has right filter drawer and compact pagination            0.06s
+  ✓ catalog is opt in and exposes only public projection                 0.06s
+  ✓ publication is required and regulated products are information only  0.09s
+  ✓ only public price is used even when caller requests another type     0.09s
+  ✓ missing public type does not expose legacy prices                    0.07s
+  ✓ unavailable products or presentations cannot be requested            0.07s
+  ✓ request is idempotent private and does not create financial or stoc… 0.07s
+  ✓ review lock and conversion prepare one suspended draft only          0.14s
+  ✓ only administrator sees public cart retention checkbox               0.07s
+  ✓ existing legacy request draft is claimed only when explicitly opene… 0.15s
+  ✓ customer can track only with private link without personal or inter… 0.10s
+  ✓ employee can change products and quantities without admin checklist  0.08s
+  ✓ replacing a product resolves its public price and keeps original it… 0.08s
+  ✓ item changes require new review and reject other owners and closed…  0.08s
+  ✓ completing request opens unique pos sale and only confirmation regi… 0.22s
+  ✓ workspace inbox search filters unread and customer names are privat… 0.09s
+  ✓ workspace pagination permission and unread are scoped to employee    0.08s
+  ✓ contextual actions checklist and history follow domain transitions   0.08s
+  ✓ assignment search and reassignment reason keep concurrency checks    0.08s
+  ✓ delivery defaults off quotes radius snapshot and rejects outside co… 0.07s
+  ✓ delivery review uses original tariff and requires independent autho… 0.08s
+  ✓ administrator can assign active employee with revision and audit     0.07s
+  ✓ sales permission does not grant public configuration or regulatory…  0.08s
+  ✓ shipping request requires an address and storefront keeps checkout…  0.05s
+  ✓ storefront filters use real families and aliases and hide private o… 0.10s
+  ✓ publication dates and public category visibility never change produ… 0.07s
+
+  Tests:    118 passed (1091 assertions)
+  Duration: 20.12s
