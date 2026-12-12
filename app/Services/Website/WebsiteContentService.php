@@ -22,12 +22,12 @@ class WebsiteContentService
     {
         $fields = array_map(fn ($key) => 'payload.'.$key, match ($section) {
             'general' => ['about_title', 'about_body'], 'hero' => ['hero_title', 'hero_subtitle'],
-            'testimonials' => ['author'], 'legal' => ['slug'], 'social' => ['url'], 'seo' => ['seo_title', 'seo_description'], default => [],
+            'testimonials' => ['author'], 'legal' => ['slug'], 'social' => ['url'], 'seo' => ['seo_title', 'seo_description'], 'departments' => ['phone'], 'hours' => ['days', 'opens', 'closes'], 'locations' => ['address', 'kind'], default => [],
         });
-        if (in_array($section, ['gallery', 'events', 'testimonials', 'faqs', 'legal', 'social'], true)) {
+        if (in_array($section, ['gallery', 'events', 'testimonials', 'faqs', 'legal', 'social', 'departments', 'hours', 'locations', 'claims', 'services', 'collaborators', 'directions', 'community'], true)) {
             $fields[] = 'title';
         }
-        if (in_array($section, ['events', 'testimonials', 'faqs', 'legal'], true)) {
+        if (in_array($section, ['events', 'testimonials', 'faqs', 'legal', 'claims', 'services', 'collaborators', 'directions', 'community'], true)) {
             $fields[] = 'body';
         }
 
@@ -50,18 +50,47 @@ class WebsiteContentService
             'publication_evidence' => ['nullable', 'string', 'max:2000'],
             'rights_confirmed' => ['nullable', 'boolean'],
             'payload' => $fields ? ['nullable', 'array:'.implode(',', $fields)] : ['nullable', 'array', 'max:0'],
-            'media' => [Rule::prohibitedIf(! in_array($section, ['hero', 'gallery', 'events', 'seo'], true)), 'nullable', 'file', 'mimetypes:'.implode(',', PublicWebsiteService::MIMES), 'max:20480'],
+            'media' => [Rule::prohibitedIf(! in_array($section, ['hero', 'gallery', 'events', 'seo', 'services', 'collaborators', 'directions'], true)), 'nullable', 'file', 'mimetypes:'.implode(',', PublicWebsiteService::MIMES), 'max:20480'],
             'remove_media' => ['nullable', 'boolean'],
         ];
         foreach ($fields as $field) {
-            $rules['payload.'.$field] = ['nullable', 'string', 'max:'.(in_array($field, ['about_body', 'contact_hours']) ? '6000' : '1000')];
+            $rules['payload.'.$field] = ['nullable', 'string', 'max:'.(in_array($field, ['about_body', 'history', 'contact_hours']) ? '6000' : '1000')];
         }
         if (isset($rules['payload.url'])) {
             $rules['payload.url'] = ['nullable', 'url:https', 'max:1000'];
         }
+        $rules['payload.sort_order'] = ['nullable', 'integer', 'between:0,100000'];
+        $rules['payload.publish_at'] = ['nullable', 'date'];
+        $rules['payload.publish_until'] = ['nullable', 'date'];
         if ($section === 'contact') {
             $rules['payload.contact_email'] = ['nullable', 'email:rfc', 'max:255'];
             $rules['payload.contact_phone'] = ['nullable', 'regex:/^\+?[0-9]{10,15}$/'];
+        }
+        if ($section === 'services') {
+            $rules['payload.proposal_kind'] = ['nullable', 'in:personalizada,predeterminada,ambas'];
+        }
+        if ($section === 'departments') {
+            $rules['payload.phone'] = ['nullable', 'regex:/^\+?[0-9]{10,15}$/'];
+        }
+        if (in_array($section, ['hours', 'locations'], true)) {
+            $rules['payload.start_date'] = ['nullable', 'date_format:Y-m-d'];
+            $rules['payload.end_date'] = ['nullable', 'date_format:Y-m-d', 'after_or_equal:payload.start_date'];
+        }
+        if ($section === 'hours') {
+            $rules['payload.days'] = ['nullable', 'regex:/^[1-7](?:,[1-7])*$/D'];
+            $rules['payload.month'] = ['nullable', 'integer', 'between:1,12'];
+            foreach (['opens', 'closes', 'opens_second', 'closes_second'] as $time) {
+                $rules['payload.'.$time] = ['nullable', 'date_format:H:i'];
+            }
+            $rules['payload.closes'][] = 'after:payload.opens';
+            $rules['payload.opens_second'][] = 'required_with:payload.closes_second';
+            $rules['payload.opens_second'][] = 'after:payload.closes';
+            $rules['payload.closes_second'][] = 'required_with:payload.opens_second';
+            $rules['payload.closes_second'][] = 'after:payload.opens_second';
+        }
+        if ($section === 'locations') {
+            $rules['payload.kind'] = ['nullable', 'in:matriz,temporal'];
+            $rules['payload.parking'] = ['nullable', 'in:si,no'];
         }
         if ($section === 'events') {
             $rules['payload.date'] = ['nullable', 'date_format:Y-m-d'];
@@ -95,7 +124,7 @@ class WebsiteContentService
 
     public static function requiresEvidence(WebsiteContent $content): bool
     {
-        return (bool) $content->media_path || in_array($content->section, ['events', 'testimonials', 'legal'], true);
+        return (bool) $content->media_path || in_array($content->section, ['events', 'testimonials', 'legal', 'claims', 'collaborators', 'social', 'community'], true);
     }
 
     public function fingerprint(WebsiteContent $content): string
@@ -193,6 +222,9 @@ class WebsiteContentService
                         $content->status = 'draft';
                     }
                 } else {
+                    if (\Illuminate\Support\Facades\Schema::hasTable('website_publication_schedules')) {
+                        DB::table('website_publication_schedules')->where('content_id', $content->id)->delete();
+                    }
                     $content->published_version_id = null;
                     $content->published_at = null;
                     $content->published_slug = null;
@@ -204,7 +236,18 @@ class WebsiteContentService
                 $content->save();
                 $version = $content->versions()->create(['number' => $content->revision, 'action' => $action, 'actor_id' => $actor->id, 'snapshot' => $content->getAttributes(), 'created_at' => now()]);
                 if ($action === 'publish') {
-                    $content->published_version_id = $version->id;
+                    $date = empty($content->payload['publish_at']) ? null : \Illuminate\Support\Carbon::parse($content->payload['publish_at'], config('public-website.timezone'));
+                    if ($date && $date->isFuture()) {
+                        DB::table('website_publication_schedules')->updateOrInsert(['content_id' => $content->id], ['version_id' => $version->id, 'publish_at' => $date->setTimezone(config('app.timezone')), 'expires_at' => empty($content->payload['publish_until']) ? null : \Illuminate\Support\Carbon::parse($content->payload['publish_until'], config('public-website.timezone'))->setTimezone(config('app.timezone')), 'scheduled_by' => $actor->id, 'created_at' => now(), 'updated_at' => now()]);
+                        $content->status = 'scheduled';
+                        $content->published_at = $old['published_at'] ?? null;
+                        $content->published_slug = $old['published_slug'] ?? null;
+                    } else {
+                        $content->published_version_id = $version->id;
+                        if (\Illuminate\Support\Facades\Schema::hasTable('website_publication_schedules')) {
+                            DB::table('website_publication_schedules')->where('content_id', $content->id)->delete();
+                        }
+                    }
                     $content->save();
                 }
                 app(AuditService::class)->record($actor->id, 'website.'.$action, 'website_content', $content->id, $content->toArray(), $old);
@@ -266,6 +309,9 @@ class WebsiteContentService
         }
         if ($content->section === 'contact' && ! collect($payload)->filter(fn ($v) => trim((string) $v) !== '')->count()) {
             $errors['payload.contact_phone'] = 'Configura al menos un dato de contacto verificado.';
+        }
+        if (! empty($payload['publish_until']) && \Illuminate\Support\Carbon::parse($payload['publish_until'], config('public-website.timezone'))->lte(empty($payload['publish_at']) ? now(config('public-website.timezone')) : \Illuminate\Support\Carbon::parse($payload['publish_at'], config('public-website.timezone')))) {
+            $errors['payload.publish_until'] = 'La fecha de retiro debe ser posterior al inicio de publicación.';
         }
         if (self::requiresEvidence($content) && ! trim((string) $content->publication_evidence)) {
             $errors['publication_evidence'] = 'Indica la referencia de la fuente, consentimiento y derechos aplicables a este contenido.';
