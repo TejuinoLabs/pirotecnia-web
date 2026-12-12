@@ -2,12 +2,58 @@
 @section('title','Disponibilidad de fechas')
 @section('content')
 <div class="web-platform-heading"><p class="web-eyebrow web-eyebrow--dark">Planea tu celebración</p><h1>Consulta una fecha.</h1><p>Disponibilidad aproximada para recibir solicitudes. La fecha se confirma después de evaluar las condiciones de tu evento.</p></div>
-<form method="get" class="web-form web-calendar-filter"><label>Mes<input type="month" name="month" value="{{ $month->format('Y-m') }}" required></label><button class="web-button" type="submit">Consultar</button></form>
-<nav class="web-calendar-filter" aria-label="Cambiar mes"><a class="web-text-link web-text-link--dark" href="{{ route('website.availability',['month'=>$month->copy()->subMonth()->format('Y-m')]) }}">← Mes anterior</a><a class="web-text-link web-text-link--dark" href="{{ route('website.availability',['month'=>$month->copy()->addMonth()->format('Y-m')]) }}">Mes siguiente →</a></nav>
-<section aria-label="Calendario de disponibilidad" class="web-calendar-grid">
-@for($day = 1; $day <= $month->daysInMonth; $day++)
-@php($date = $month->copy()->day($day)) @php($record = $availability[$date->toDateString()])
-<article class="web-surface web-calendar-day web-calendar-day--{{ $record['state'] }}"><time datetime="{{ $date->toDateString() }}">{{ $date->locale('es')->translatedFormat('l d') }}</time><p class="web-date-state"><span aria-hidden="true">●</span> {{ $record['label'] }}</p>@if($record['state']!=='gray')<a href="{{ route('website.event-request',['date'=>$date->toDateString()]) }}">Solicitar esta fecha</a>@endif</article>
-@endfor
-</section><p class="web-notice">Puedes solicitar cualquier fecha futura, incluso cuando aparece «Consultar disponibilidad». El color es orientativo; seleccionar una fecha no crea una reserva.</p><a class="web-button" href="{{ route('website.event-request') }}">Solicitar información para mi evento</a>
+@php
+    $offset = $month->dayOfWeekIso - 1;
+    $cells = (int) (ceil(($offset + $month->daysInMonth) / 7) * 7);
+    $weekdays = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
+    $states = ['green' => 'Abierto a solicitudes', 'yellow' => 'Disponibilidad limitada', 'red' => 'Consultar disponibilidad', 'gray' => 'Fecha pasada'];
+@endphp
+<section class="web-month" aria-labelledby="calendar-month">
+    <header class="web-month-toolbar">
+        <nav aria-label="Cambiar mes" class="web-month-nav">
+            <a class="web-month-arrow" aria-label="Mes anterior" rel="prev" href="{{ route('website.availability',['month'=>$month->copy()->subMonth()->format('Y-m')]) }}">←</a>
+            <h2 id="calendar-month">{{ $month->copy()->locale('es')->translatedFormat('F Y') }}</h2>
+            <a class="web-month-arrow" aria-label="Mes siguiente" rel="next" href="{{ route('website.availability',['month'=>$month->copy()->addMonth()->format('Y-m')]) }}">→</a>
+        </nav>
+        <form method="get" class="web-form web-month-picker">
+            <label for="calendar-picker">Ir a un mes<input id="calendar-picker" type="month" name="month" value="{{ $month->format('Y-m') }}" required></label>
+            <button class="web-button" type="submit">Ver mes</button>
+        </form>
+    </header>
+    <table class="web-month-table" aria-labelledby="calendar-month" aria-describedby="calendar-help">
+        <thead><tr>@foreach($weekdays as $weekday)<th scope="col"><abbr title="{{ $weekday }}">{{ mb_substr($weekday, 0, 3) }}</abbr></th>@endforeach</tr></thead>
+        <tbody>
+        @for($cell = 0; $cell < $cells; $cell++)
+            @if($cell % 7 === 0)<tr>@endif
+            @php
+                $day = $cell - $offset + 1;
+            @endphp
+            @if($day < 1 || $day > $month->daysInMonth)
+                <td class="web-month-empty"></td>
+            @else
+                @php
+                    $date = $month->copy()->day($day);
+                    $record = $availability[$date->toDateString()];
+                    $today = $date->isToday();
+                    $label = $date->copy()->locale('es')->translatedFormat('l j \\d\\e F Y').'. '.$record['label'].($today ? '. Hoy' : '');
+                @endphp
+                <td class="web-month-cell web-month-cell--{{ $record['state'] }}{{ $today ? ' web-month-cell--today' : '' }}" data-date="{{ $date->toDateString() }}">
+                    @if($record['state'] !== 'gray')<a class="web-month-date" href="{{ route('website.event-request',['date'=>$date->toDateString()]) }}" aria-label="{{ $label }}. Solicitar esta fecha" @if($today) aria-current="date" @endif>
+                    @else<span class="web-month-date" aria-label="{{ $label }}" @if($today) aria-current="date" @endif>@endif
+                        <time datetime="{{ $date->toDateString() }}">{{ $day }}</time>
+                        <span class="web-month-status" aria-hidden="true"><i></i><span>{{ $record['label'] }}</span></span>
+                    @if($record['state'] !== 'gray')</a>@else</span>@endif
+                </td>
+            @endif
+            @if($cell % 7 === 6)</tr>@endif
+        @endfor
+        </tbody>
+    </table>
+    <ul class="web-month-legend" aria-label="Significado de los estados">
+        @foreach($states as $state => $label)<li class="web-month-cell--{{ $state }}"><span class="web-month-status"><i aria-hidden="true"></i>{{ $label }}</span></li>@endforeach
+        <li><span class="web-month-today-key">Hoy</span></li>
+    </ul>
+</section>
+<p id="calendar-help" class="web-notice">Selecciona un día para solicitar información. Puedes solicitar cualquier fecha futura, incluso cuando aparece «Consultar disponibilidad». El color es orientativo; seleccionar una fecha no crea una reserva.</p>
+<a class="web-button" href="{{ route('website.event-request') }}">Solicitar información para mi evento</a>
 @endsection

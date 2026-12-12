@@ -1,0 +1,158 @@
+[
+  {
+    "viewport": "escritorio",
+    "mode": "claro",
+    "headers": 7,
+    "days": 31,
+    "first": 6,
+    "width": 1280,
+    "scrollWidth": 1280,
+    "rows": [
+      7,
+      7,
+      7,
+      7,
+      7,
+      7
+    ],
+    "logo": true,
+    "transparent_background": true,
+    "month_navigation": true
+  },
+  {
+    "viewport": "escritorio",
+    "mode": "oscuro",
+    "headers": 7,
+    "days": 29,
+    "first": 1,
+    "width": 1280,
+    "scrollWidth": 1280,
+    "rows": [
+      7,
+      7,
+      7,
+      7,
+      7
+    ],
+    "logo": true,
+    "transparent_background": true,
+    "month_navigation": true
+  },
+  {
+    "viewport": "ipad-vertical",
+    "mode": "claro",
+    "headers": 7,
+    "days": 31,
+    "first": 6,
+    "width": 768,
+    "scrollWidth": 768,
+    "rows": [
+      7,
+      7,
+      7,
+      7,
+      7,
+      7
+    ],
+    "logo": true,
+    "transparent_background": true,
+    "month_navigation": true
+  },
+  {
+    "viewport": "ipad-vertical",
+    "mode": "oscuro",
+    "headers": 7,
+    "days": 29,
+    "first": 1,
+    "width": 768,
+    "scrollWidth": 768,
+    "rows": [
+      7,
+      7,
+      7,
+      7,
+      7
+    ],
+    "logo": true,
+    "transparent_background": true,
+    "month_navigation": true
+  },
+  {
+    "viewport": "ipad-horizontal",
+    "mode": "claro",
+    "headers": 7,
+    "days": 31,
+    "first": 6,
+    "width": 1024,
+    "scrollWidth": 1024,
+    "rows": [
+      7,
+      7,
+      7,
+      7,
+      7,
+      7
+    ],
+    "logo": true,
+    "transparent_background": true,
+    "month_navigation": true
+  },
+  {
+    "viewport": "ipad-horizontal",
+    "mode": "oscuro",
+    "headers": 7,
+    "days": 29,
+    "first": 1,
+    "width": 1024,
+    "scrollWidth": 1024,
+    "rows": [
+      7,
+      7,
+      7,
+      7,
+      7
+    ],
+    "logo": true,
+    "transparent_background": true,
+    "month_navigation": true
+  },
+  {
+    "viewport": "telefono",
+    "mode": "claro",
+    "headers": 7,
+    "days": 31,
+    "first": 6,
+    "width": 390,
+    "scrollWidth": 390,
+    "rows": [
+      7,
+      7,
+      7,
+      7,
+      7,
+      7
+    ],
+    "logo": true,
+    "transparent_background": true,
+    "month_navigation": true
+  },
+  {
+    "viewport": "telefono",
+    "mode": "oscuro",
+    "headers": 7,
+    "days": 29,
+    "first": 1,
+    "width": 390,
+    "scrollWidth": 390,
+    "rows": [
+      7,
+      7,
+      7,
+      7,
+      7
+    ],
+    "logo": true,
+    "transparent_background": true,
+    "month_navigation": true
+  }
+]

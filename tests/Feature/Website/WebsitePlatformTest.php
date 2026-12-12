@@ -122,6 +122,26 @@ class WebsitePlatformTest extends TestCase
         $this->get('/disponibilidad?month=incorrecto')->assertRedirect();
     }
 
+    public function test_calendar_aligns_sunday_months_and_leap_days_without_reserving_dates(): void
+    {
+        $this->travelTo(\Carbon\Carbon::parse('2026-12-11 12:00', 'America/Mexico_City'));
+        foreach (['2027-08' => [31, 6, 6], '2028-02' => [29, 1, 5]] as $month => [$days, $offset, $weeks]) {
+            $response = $this->get('/disponibilidad?month='.$month)->assertOk();
+            $dom = new \DOMDocument;
+            @$dom->loadHTML('<?xml encoding="UTF-8">'.$response->getContent());
+            $xpath = new \DOMXPath($dom);
+            $this->assertSame(7, $xpath->query('//table[contains(@class,"web-month-table")]/thead/tr/th')->length);
+            $this->assertSame($weeks, $xpath->query('//table[contains(@class,"web-month-table")]/tbody/tr')->length);
+            $this->assertSame($days, $xpath->query('//td[@data-date]')->length);
+            $this->assertSame($offset, $xpath->query('//td[@data-date="'.$month.'-01"]/preceding-sibling::td')->length);
+            $this->assertSame($days, $xpath->query('//td[@data-date]/a')->length);
+        }
+        $this->get('/disponibilidad?month=2026-12')->assertSee('aria-current="date"', false);
+        $this->get('/disponibilidad?month=2026-11')->assertDontSee('class="web-month-date" href=', false);
+        $this->assertDatabaseCount('inventory_reservations', 0);
+        $this->travelBack();
+    }
+
     public function test_corporate_seed_is_draft_only_repeatable_and_claims_require_evidence(): void
     {
         $seed = app(CorporateWebsiteSeed::class);
