@@ -274,4 +274,76 @@ class ProductAdminCatalogTest extends TestCase
         DB::table('user_permission_denials')->insert(['user_id' => $this->admin->id, 'permission' => 'products.manage']);
         $this->postJson($this->base.'/bulk', $payload)->assertForbidden();
     }
+
+    public function test_bulk_publication_is_independent_from_product_activation_and_is_idempotent(): void
+    {
+        $ids = [$this->product('Primero'), $this->product('Segundo')];
+        $before = DB::table('products')->orderBy('id')->get()->toJson();
+        $body = $this->bulk('publish', $ids, ['authorization_reference' => 'Revisión informativa de temporada', 'publication_confirmed' => true]);
+        $this->postJson($this->base.'/bulk', $body)->assertOk()->assertJsonPath('data.updated', 2);
+        $audits = DB::table('inventory_audits')->count();
+        $this->postJson($this->base.'/bulk', $body)->assertOk();
+        $this->assertSame($audits, DB::table('inventory_audits')->count());
+        $this->assertSame($before, DB::table('products')->orderBy('id')->get()->toJson());
+        foreach ($ids as $id) {
+            $this->assertDatabaseHas('public_catalog_entries', ['product_id' => $id, 'publication_state' => 'published', 'active' => true, 'non_regulated_offering' => false, 'image_approved' => false]);
+        }
+        $this->postJson($this->base.'/bulk', $this->bulk('unpublish', $ids, ['authorization_reference' => 'Retiro informativo de temporada', 'publication_confirmed' => true]))->assertOk();
+        $this->assertSame($before, DB::table('products')->orderBy('id')->get()->toJson());
+        $this->assertDatabaseHas('public_catalog_entries', ['product_id' => $ids[0], 'publication_state' => 'unpublished']);
+        $this->postJson($this->base.'/bulk', $this->bulk('deactivate', $ids))->assertOk();
+        $this->postJson($this->base.'/bulk', $this->bulk('activate', $ids))->assertOk();
+        $this->assertDatabaseHas('public_catalog_entries', ['product_id' => $ids[0], 'publication_state' => 'unpublished']);
+        $this->assertDatabaseCount('inventory_movements', 0);
+    }
+
+    public function test_publication_requires_review_and_settings_permission_and_rolls_back_ineligible_selection(): void
+    {
+        $ids = [$this->product('Elegible'), $this->product('Inactivo', ['active' => false])];
+        $this->postJson($this->base.'/bulk', $this->bulk('publish', [$ids[0]]))->assertUnprocessable()->assertJsonValidationErrors(['authorization_reference', 'publication_confirmed']);
+        $body = $this->bulk('publish', $ids, ['authorization_reference' => 'Revisión administrativa', 'publication_confirmed' => true]);
+        $this->postJson($this->base.'/bulk', $body)->assertUnprocessable();
+        $this->assertDatabaseCount('public_catalog_entries', 0);
+        DB::table('user_permission_denials')->insert(['user_id' => $this->admin->id, 'permission' => 'settings.manage']);
+        $this->postJson($this->base.'/bulk', $body)->assertForbidden();
+        $this->postJson($this->base.'/bulk', $this->bulk('deactivate', [$ids[0]]))->assertOk();
+        $this->assertDatabaseCount('public_catalog_entries', 0);
+    }
+
+    public function test_publication_preserves_existing_approvals_dates_and_detects_stale_selection(): void
+    {
+        $id = $this->product();
+        app(\App\Services\PublicCatalog\PublicCatalogService::class)->approveProduct($this->admin, $id, ['active' => true, 'image_approved' => false, 'publication_state' => 'published', 'non_regulated_offering' => true, 'non_regulated_confirmed' => true, 'public_description' => 'Descripción previamente revisada', 'visible_from' => now()->subDay()->toDateTimeString(), 'visible_until' => now()->addDay()->toDateTimeString(), 'authorization_reference' => 'Autorización previa documentada']);
+        $old = DB::table('public_catalog_entries')->where('product_id', $id)->first();
+        $body = $this->bulk('unpublish', [$id], ['authorization_reference' => 'Retiro de la publicación', 'publication_confirmed' => true]);
+        DB::table('public_catalog_entries')->where('product_id', $id)->update(['public_description' => 'Descripción revisada en otra sesión']);
+        $this->postJson($this->base.'/bulk', $body)->assertConflict();
+        $this->postJson($this->base.'/bulk', $this->bulk('unpublish', [$id], ['authorization_reference' => 'Retiro de la publicación', 'publication_confirmed' => true]))->assertOk();
+        $row = DB::table('public_catalog_entries')->where('product_id', $id)->first();
+        foreach (['image_approved', 'approved_image_url', 'visible_from', 'visible_until', 'non_regulated_offering'] as $field) {
+            $this->assertEquals($old->$field, $row->$field);
+        }
+        $this->assertSame('Descripción revisada en otra sesión', $row->public_description);
+        $this->assertDatabaseHas('products', ['id' => $id, 'active' => true]);
+        $this->assertDatabaseHas('inventory_audits', ['action' => 'public_product_publication_changed', 'entity_id' => $id]);
+    }
+
+    public function test_products_page_exposes_effective_publication_permission_and_honors_revocation(): void
+    {
+        $this->actingAs($this->admin, 'web');
+        $configuration = function ($response): array {
+            $this->assertSame(1, preg_match('~<script[^>]*id="inventory-config"[^>]*>(.*?)</script>~s', $response->getContent(), $matches));
+
+            return json_decode($matches[1], true, flags: JSON_THROW_ON_ERROR);
+        };
+        $response = $this->get('/settings/products')->assertOk();
+        $permissions = $configuration($response)['permissions'];
+        $this->assertContains('products.manage', $permissions);
+        $this->assertContains('settings.manage', $permissions, 'The real page must send the publication permission to the selection toolbar.');
+        DB::table('user_permission_denials')->insert(['user_id' => $this->admin->id, 'permission' => 'settings.manage']);
+        $response = $this->get('/settings/products')->assertOk();
+        $permissions = $configuration($response)['permissions'];
+        $this->assertContains('products.manage', $permissions);
+        $this->assertNotContains('settings.manage', $permissions, 'Do not expose publication actions after an effective denial.');
+    }
 }

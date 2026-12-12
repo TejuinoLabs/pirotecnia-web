@@ -21,7 +21,7 @@ class InventoryPanelView
         if ($event) {
             app(\App\Services\AuthorizationScopes\WarehouseScope::class)->event($request->user(), $event);
         }
-        $permissions = collect(['products.view', 'prices.view', 'products.manage', 'inventory.capture.receive', 'inventory.capture', 'inventory.adjustments.request', 'sales.view', 'sales.manage', 'inventory.view', 'inventory.adjust', 'inventory.dispatch', 'inventory.return', 'inventory.departure.issue', 'inventory.departure.revoke', 'inventory.override_protected', 'purchases.view', 'purchases.create', 'purchases.receive', 'events.view', 'events.manage', 'events.prepare', 'packages.manage', 'rules.manage', 'audit.view', 'mobile.protocol.manage'])->filter(fn ($p) => $access->allows($request->user(), $p))->values()->all();
+        $permissions = collect(['products.view', 'prices.view', 'products.manage', 'settings.manage', 'inventory.capture.receive', 'inventory.capture', 'inventory.adjustments.request', 'sales.view', 'sales.manage', 'inventory.view', 'inventory.adjust', 'inventory.dispatch', 'inventory.return', 'inventory.departure.issue', 'inventory.departure.revoke', 'inventory.override_protected', 'purchases.view', 'purchases.create', 'purchases.receive', 'events.view', 'events.manage', 'events.prepare', 'packages.manage', 'rules.manage', 'audit.view', 'mobile.protocol.manage'])->filter(fn ($p) => $access->allows($request->user(), $p))->values()->all();
         $catalogs = [];
         foreach (['categories', 'effects', 'colors', 'attribute_definitions', 'inventory_locations', 'product_profiles', 'product_roles', 'event_types'] as $table) {
             $catalogs[$table] = DB::table($table)->get(['id', 'name'])->toArray();

@@ -74,6 +74,26 @@ class PublicCatalogService
         return ['product_id' => $product, 'active' => $data['active']];
     }
 
+    /** Change visibility only; preserve prior media, descriptions, dates and commercial authorization. */
+    public function setPublicationState(User $actor, int $product, array $input): void
+    {
+        app(InventoryAccess::class)->authorize($actor,'settings.manage');
+        $data=Validator::make($input,['publication_state'=>['required','in:published,unpublished'],'authorization_reference'=>['required','string','min:5','max:500'],'publication_confirmed'=>['required','accepted']])->validate();
+        DB::transaction(function() use($actor,$product,$data){
+            $p=Product::whereKey($product)->lockForUpdate()->firstOrFail();
+            Data::assert($p->catalog_parent_id===null,'Selecciona productos principales del catálogo.');
+            if($data['publication_state']==='published'){
+                Data::assert($p->active && $p->is_sellable && !$p->tracks_individual_assets,'Solo se pueden publicar productos activos y habilitados para venta.');
+            }
+            $old=DB::table('public_catalog_entries')->where('product_id',$product)->lockForUpdate()->first();
+            $values=['publication_state'=>$data['publication_state'],'authorization_reference'=>$data['authorization_reference'],'approved_by'=>$actor->id,'updated_at'=>now()];
+            if($data['publication_state']==='published'){$values['active']=true;}
+            if($old){DB::table('public_catalog_entries')->where('product_id',$product)->update($values);}
+            else {DB::table('public_catalog_entries')->insert($values+['product_id'=>$product,'active'=>false,'image_approved'=>false,'approved_image_url'=>null,'non_regulated_offering'=>false,'created_at'=>now()]);}
+            app(AuditService::class)->record($actor->id,'public_product_publication_changed','product',$product,$values,(array)$old);
+        });
+    }
+
     public function catalog(array $input): array
     {
         abort_unless($this->settings()['enabled'], 404, 'El catálogo público aún no está habilitado.');

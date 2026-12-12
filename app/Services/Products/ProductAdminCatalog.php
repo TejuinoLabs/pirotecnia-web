@@ -66,6 +66,9 @@ class ProductAdminCatalog
         $page = $q->reorder()->orderBy($sort, $f['direction'] ?? 'asc')->orderBy('products.id')->paginate((int) ($f['per_page'] ?? 30))->withQueryString();
         $roots = $page->getCollection();
         $ids = $roots->pluck('id');
+        $publications = DB::table('public_catalog_entries')->whereIn('product_id', $ids)->get()->keyBy('product_id');
+        $publicCatalog = app(\App\Services\PublicCatalog\PublicCatalogService::class);
+        $publicVisible = $publicCatalog->settings()['enabled'] ? $publicCatalog->publishedEntries()->whereIn('product_id', $ids)->pluck('product_id')->all() : [];
         $families = $this->families($ids);
         $presentations = DB::table('product_presentations')->whereIn('product_id', $ids)->orderBy('id')->get(['id', 'product_id', 'inventory_product_id', 'name', 'sku', 'is_active'])->groupBy('product_id');
         $members = Product::whereIn('id', $ids)->orWhereIn('catalog_parent_id', $ids)->get()->groupBy(fn ($p) => $p->catalog_parent_id ?: $p->id);
@@ -79,10 +82,10 @@ class ProductAdminCatalog
             $context = app(InventoryAvailabilityService::class)->context(productIds: $all->pluck('id'));
         }
 
-        return $page->through(function ($p) use ($families, $presentations, $members, $canStock, $context, $photos, $priceCounts) {
+        return $page->through(function ($p) use ($families, $presentations, $members, $canStock, $context, $photos, $priceCounts, $publications, $publicVisible) {
             $fs = $families[$p->id] ?? collect();
 
-            return ['id' => $p->id, 'name' => $p->admin_name, 'sku' => $p->sku, 'image_url' => $photos[$p->image_url] ?? null, 'sales_group' => $p->sales_group, 'category_id' => $p->category_id, 'category_name' => $p->category_name, 'families' => $fs->values(), 'presentations' => ($presentations[$p->id] ?? collect())->values(), 'presentation_count' => (int) $p->presentation_count, 'price_state' => $p->price_state ?? 'restricted', 'zero_prices' => (int) ($priceCounts[$p->id]->zeros ?? 0), 'price_applicable' => (bool) $p->is_sellable || isset($priceCounts[$p->id]), 'active' => (bool) $p->active, 'version' => $this->version($p, $fs),
+            return ['id' => $p->id, 'name' => $p->admin_name, 'sku' => $p->sku, 'image_url' => $photos[$p->image_url] ?? null, 'sales_group' => $p->sales_group, 'category_id' => $p->category_id, 'category_name' => $p->category_name, 'families' => $fs->values(), 'presentations' => ($presentations[$p->id] ?? collect())->values(), 'presentation_count' => (int) $p->presentation_count, 'price_state' => $p->price_state ?? 'restricted', 'zero_prices' => (int) ($priceCounts[$p->id]->zeros ?? 0), 'price_applicable' => (bool) $p->is_sellable || isset($priceCounts[$p->id]), 'active' => (bool) $p->active, 'publication_state' => $publications[$p->id]->publication_state ?? 'draft', 'public_visible' => in_array($p->id, $publicVisible), 'version' => $this->version($p, $fs, $publications[$p->id] ?? null),
                 'inventory' => $canStock ? ($members[$p->id] ?? collect())->map(function ($s) use ($context) {
                     $stock = app(InventoryAvailabilityService::class)->stock($s, demandProjection: [], context: $context);
 
@@ -96,9 +99,9 @@ class ProductAdminCatalog
         return DB::table('product_family_product as fp')->join('product_families as f', 'f.id', '=', 'fp.family_id')->whereIn('fp.product_id', $ids)->orderBy('f.id')->get(['fp.product_id', 'f.id', 'f.name'])->groupBy('product_id');
     }
 
-    private function version(Product $p, $families): string
+    private function version(Product $p, $families, ?object $publication = null): string
     {
-        return hash('sha256', json_encode([$p->getRawOriginal('updated_at'), (int) $p->category_id, (string) $p->sales_group, (bool) $p->active, $families->pluck('id')->map(fn ($id) => (int) $id)->all()]));
+        return hash('sha256', json_encode([$p->getRawOriginal('updated_at'), (int) $p->category_id, (string) $p->sales_group, (bool) $p->active, $families->pluck('id')->map(fn ($id) => (int) $id)->all(), $publication]));
     }
 
     public function selection(User $actor, array $input): array
@@ -114,16 +117,25 @@ class ProductAdminCatalog
     public function bulk(User $actor, array $input): array
     {
         app(InventoryAccess::class)->authorize($actor, 'products.manage');
-        $v = Validator::make($input, ['request_id' => ['required', 'uuid'], 'action' => ['required', 'in:family,family_remove,category,sales_group,activate,deactivate'], 'product_ids' => ['required', 'array', 'min:1', 'max:200'], 'product_ids.*' => ['integer', 'distinct', 'exists:products,id'], 'versions' => ['required', 'array'], 'versions.*' => ['required', 'string', 'size:64'], 'family_ids' => ['required_if:action,family,family_remove', 'array', 'min:1', 'max:100'], 'family_ids.*' => ['integer', 'distinct', 'exists:product_families,id'], 'sales_group' => ['required_if:action,sales_group', 'in:toy,event,unclassified'], 'category_id' => ['present_if:action,category', 'nullable', 'integer', 'exists:categories,id']])->validate();
+        $v = Validator::make($input, ['request_id' => ['required', 'uuid'], 'action' => ['required', 'in:family,family_remove,category,sales_group,activate,deactivate,publish,unpublish'], 'product_ids' => ['required', 'array', 'min:1', 'max:200'], 'product_ids.*' => ['integer', 'distinct', 'exists:products,id'], 'versions' => ['required', 'array'], 'versions.*' => ['required', 'string', 'size:64'], 'family_ids' => ['required_if:action,family,family_remove', 'array', 'min:1', 'max:100'], 'family_ids.*' => ['integer', 'distinct', 'exists:product_families,id'], 'sales_group' => ['required_if:action,sales_group', 'in:toy,event,unclassified'], 'publication_confirmed' => ['required_if:action,publish,unpublish', 'accepted_if:action,publish,unpublish'], 'authorization_reference' => ['required_if:action,publish,unpublish', 'string', 'min:5', 'max:500'], 'category_id' => ['present_if:action,category', 'nullable', 'integer', 'exists:categories,id']])->validate();
+
+        if (in_array($v['action'], ['publish', 'unpublish'], true)) {
+            app(InventoryAccess::class)->authorize($actor, 'settings.manage');
+        }
 
         return app(IdempotencyService::class)->run($actor->id, $v['request_id'], 'catalog:admin:bulk', $v, function () use ($actor, $v) {
             [$products,$ids] = $this->selection($actor, $v);
             $products = Product::whereIn('id', $ids)->orderBy('id')->lockForUpdate()->get();
+            $publications = DB::table('public_catalog_entries')->whereIn('product_id', $ids)->orderBy('product_id')->lockForUpdate()->get()->keyBy('product_id');
             $families = $this->families($ids);
             foreach ($products as $p) {
-                abort_unless(isset($v['versions'][$p->id]) && hash_equals($this->version($p, $families[$p->id] ?? collect()), (string) $v['versions'][$p->id]), 409, 'La selección cambió. Actualiza la tabla y vuelve a seleccionarla.');
+                abort_unless(isset($v['versions'][$p->id]) && hash_equals($this->version($p, $families[$p->id] ?? collect(), $publications[$p->id] ?? null), (string) $v['versions'][$p->id]), 409, 'La selección cambió. Actualiza la tabla y vuelve a seleccionarla.');
             }
-            if (in_array($v['action'], ['family', 'family_remove'], true)) {
+            if (in_array($v['action'], ['publish', 'unpublish'], true)) {
+                foreach ($products as $product) {
+                    app(\App\Services\PublicCatalog\PublicCatalogService::class)->setPublicationState($actor, $product->id, ['publication_state' => $v['action'] === 'publish' ? 'published' : 'unpublished', 'authorization_reference' => $v['authorization_reference'], 'publication_confirmed' => $v['publication_confirmed']]);
+                }
+            } elseif (in_array($v['action'], ['family', 'family_remove'], true)) {
                 foreach ($v['family_ids'] as $family) {
                     app(ProductSearchCatalog::class)->assign($actor, ['product_ids' => $ids, 'family_id' => $family, 'remove' => $v['action'] === 'family_remove']);
                 }
