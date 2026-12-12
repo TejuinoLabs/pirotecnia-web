@@ -1,0 +1,113 @@
+PASS  Tests\Feature\Website\PublicWebsitePageTest
+  ✓ guest sees institutional site without template claims or operationa… 0.85s
+  ✓ canonical og and structured data use verified identity and fixed or… 0.03s
+  ✓ legacy catalog and legal links remain safe and compatible            0.03s
+  ✓ only explicitly published legal documents are served and indexed     0.03s
+  ✓ seo values are escaped without interpreting markup                   0.03s
+  ✓ robots disallows operational urls and declares canonical sitemap     0.02s
+  ✓ hero video has manual controls and an accessible description         0.03s
+
+   PASS  Tests\Feature\Website\WebsiteCmsTest
+  ✓ incomplete draft needs neither approval nor evidence                 0.06s
+  ✓ validation names each required field and section without cross sect… 0.06s
+  ✓ error summary links inline errors and does not bleed to another sec… 0.06s
+  ✓ draft edit does not change public text and previous approval is inv… 0.04s
+  ✓ explicit approval uses server identity dates and publication is sep… 0.04s
+  ✓ unapproved material change cannot be published even with forged con… 0.04s
+  ✓ media evidence and fresh consent required and public media remains…  0.15s
+  ✓ protected content reports evidence without forcing routine faq to r… 0.15s
+  ✓ restore creates a new draft preserves publication and does not reus… 0.09s
+  ✓ explicit unpublish removes publication but preserves versions and d… 0.06s
+  ✓ optimistic revision and immutable section protect all transitions    0.06s
+  ✓ authorization applies to edit approve publish restore unpublish and… 0.08s
+  ✓ private preview works for incomplete draft without exposing interna… 0.05s
+  ✓ navigation can save incomplete draft and go to next section without… 0.06s
+  ✓ admin history and field validation do not remove upload safety       0.09s
+  ✓ failed approval cleans new upload and keeps previous publication     0.07s
+  ✓ responsive media derivatives stay available during draft and are re… 0.34s
+  ✓ singletons and published legal identifiers remain unique             0.06s
+  ✓ public projection never serializes audit evidence or approval ident… 0.04s
+  ✓ preview without changes is read only and preview with changes keeps… 0.04s
+  ✓ withdrawing contact does not resurrect the default phone             0.05s
+  ✓ camera orientation is applied before exif is removed by webp conver… 0.03s
+  ✓ scheduled publication preserves current snapshot and honors expiry   0.05s
+  ✓ ga4 requires reviewed privacy valid id and disabled enhanced measur… 0.07s
+
+   PASS  Tests\Feature\Website\WebsiteCustomerPlatformTest
+  ✓ otp is secret single use limited and delivered without public ident… 0.07s
+  ✓ otp attempt limit expiration and guest session scope                 0.05s
+  ✓ public registration cannot choose privileges or claim historical cl… 0.04s
+  ✓ calendar uses confirmed events manual overrides and no private reco… 0.05s
+  ✓ quotation acceptance reuses event without confirming or recording p… 0.06s
+  ✓ customer cannot accept another request or stale proposal             0.29s
+  ✓ event notifications are scoped deduplicated and follow canonical tr… 0.05s
+  ✓ changes and evaluations require own event and review                 0.23s
+  ✓ expiration keeps history and never expires confirmed events          0.08s
+  ✓ all customer and admin sections render with explicit permissions     0.16s
+  ✓ private venue photos are authorized and not published                0.06s
+  ✓ recognitions require individual approval service only and preserve…  0.05s
+  ✓ analytics is disabled by default and never injected into private ro… 0.05s
+  ✓ admin cannot forge quotation acceptance or canonical event state     0.05s
+  ✓ password recovery uses existing broker single use and invalidates s… 0.05s
+  ✓ deposit confirmation gate is optional and never records money        0.08s
+  ✓ republishing description invalidates old acceptance even when event… 0.23s
+  ✓ authorized review applies changes and classification through canoni… 0.06s
+  ✓ expired or cancelled request cannot accept a still valid proposal    0.42s
+
+   PASS  Tests\Feature\Website\WebsitePlatformTest
+  ✓ request is idempotent encrypted and does not create business record… 0.25s
+  ✓ request requires consent and rejects past dates and honeypot         0.04s
+  ✓ admin revises request with conflict control without changing event   0.22s
+  ✓ portal requires explicit links and revocation applies immediately    0.06s
+  ✓ public calendar only exposes reviewed availability                   0.05s
+  ✓ corporate seed is draft only repeatable and claims require evidence  0.10s
+  ✓ metrics are aggregate honor privacy headers and admin only           0.06s
+  ✓ existing public content survives additive corporate seeding          0.10s
+  ✓ hours without business days cannot be published                      0.10s
+  ✓ other clients and inactive accounts cannot access an authorized eve… 0.05s
+  ✓ contract reuses existing pdf and explicit event revocation blocks i… 0.06s
+  ✓ admin search keeps selected relationships and accepts html revision  0.06s
+  ✓ seasonal hours override regular days without changing saved values   0.05s
+  ✓ customer login uses portal and preserves admin dashboard             0.05s
+  ✓ public and admin pages render and cms sections are available         0.10s
+  ✓ public pages share one navigation and cross page section links       0.06s
+
+   PASS  Tests\Feature\Website\WebsiteWorkflowMigrationTest
+  ✓ backfill preserves exact legacy publication without inventing appro… 0.04s
+
+   PASS  Tests\Feature\Authorization\PublicCatalogRequestTest
+  ✓ price range uses only public prices and preserves zero and pending   0.09s
+  ✓ price range rejects invalid bounds                                   0.05s
+  ✓ matching price range only displays matching active presentations     0.07s
+  ✓ storefront has right filter drawer and compact pagination            0.06s
+  ✓ catalog is opt in and exposes only public projection                 0.06s
+  ✓ publication is required and regulated products are information only  0.08s
+  ✓ only public price is used even when caller requests another type     0.09s
+  ✓ missing public type does not expose legacy prices                    0.07s
+  ✓ unavailable products or presentations cannot be requested            0.07s
+  ✓ request is idempotent private and does not create financial or stoc… 0.08s
+  ✓ review lock and conversion prepare one suspended draft only          0.14s
+  ✓ only administrator sees public cart retention checkbox               0.06s
+  ✓ existing legacy request draft is claimed only when explicitly opene… 0.15s
+  ✓ customer can track only with private link without personal or inter… 0.09s
+  ✓ employee can change products and quantities without admin checklist  0.08s
+  ✓ replacing a product resolves its public price and keeps original it… 0.09s
+  ✓ item changes require new review and reject other owners and closed…  0.09s
+  ✓ completing request opens unique pos sale and only confirmation regi… 0.24s
+  ✓ workspace inbox search filters unread and customer names are privat… 0.09s
+  ✓ workspace pagination permission and unread are scoped to employee    0.08s
+  ✓ contextual actions checklist and history follow domain transitions   0.08s
+  ✓ assignment search and reassignment reason keep concurrency checks    0.08s
+  ✓ delivery defaults off quotes radius snapshot and rejects outside co… 0.08s
+  ✓ delivery review uses original tariff and requires independent autho… 0.09s
+  ✓ administrator can assign active employee with revision and audit     0.10s
+  ✓ sales permission does not grant public configuration or regulatory…  0.08s
+  ✓ shipping request requires an address and storefront keeps checkout…  0.06s
+  ✓ storefront filters use real families and aliases and hide private o… 0.10s
+  ✓ publication dates and public category visibility never change produ… 0.07s
+
+   PASS  Tests\Feature\ExampleTest
+  ✓ the application returns a successful response                        0.04s
+
+  Tests:    97 passed (942 assertions)
+  Duration: 9.28s

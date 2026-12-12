@@ -239,4 +239,28 @@ class WebsitePlatformTest extends TestCase
             $this->get('/settings/website?section='.$section)->assertOk();
         }
     }
+
+    public function test_public_pages_share_one_navigation_and_cross_page_section_links(): void
+    {
+        app(\App\Services\PublicCatalog\PublicCatalogService::class)->configure($this->admin, ['revision' => 0, 'enabled' => true, 'delivery_enabled' => false, 'authorization_reference' => 'Configuración sintética de navegación', 'distance_method' => 'radius', 'minimum_fee' => '0.00', 'ranges' => []]);
+        $expected = null;
+        foreach (['/', '/catalogo', '/disponibilidad', '/eventos/solicitar', '/consultar-evento', '/mi-cuenta'] as $path) {
+            $response = $this->actingAs($this->customer, 'web')->get($path)->assertOk();
+            $document = new \DOMDocument;
+            @$document->loadHTML('<?xml encoding="utf-8" ?>'.$response->getContent());
+            $xpath = new \DOMXPath($document);
+            $this->assertSame(1, $xpath->query('//header[@data-public-header]')->length);
+            $this->assertSame(1, $xpath->query('//header[@data-public-header]//nav')->length);
+            $links = [];
+            foreach ($xpath->query('//nav[@id="public-navigation"]/a') as $link) {
+                $links[trim($link->textContent)] = $link->getAttribute('href') === '#catalogo' ? '/catalogo' : $link->getAttribute('href');
+            }
+            $expected ??= $links;
+            $this->assertSame($expected, $links);
+            $this->assertSame('/#nosotros', $links['Nosotros']);
+            $this->assertSame('/#galeria', $links['Galería']);
+            $this->assertSame('/eventos/solicitar', $links['Solicitar evento']);
+            $this->assertSame(1, $xpath->query('//nav[@id="public-navigation"]/a[@aria-current="page"]')->length);
+        }
+    }
 }

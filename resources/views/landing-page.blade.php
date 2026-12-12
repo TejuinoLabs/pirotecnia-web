@@ -8,7 +8,6 @@
     $faqs = $entries['faqs'] ?? [];
     $legal = $entries['legal'] ?? [];
     $social = $entries['social'] ?? [];
-    $navigation = ['#inicio' => 'Inicio', '#nosotros' => 'Nosotros', '#servicios' => 'Servicios', '/catalogo' => 'Catálogo', route('website.availability') => 'Disponibilidad', '#galeria' => 'Galería', '#contacto' => 'Contacto', route('website.guest') => 'Consultar mi evento', route('website.portal') => 'Mi cuenta'];
     $phone = $settings['contact_phone'] ?? null;
     $email = $settings['contact_email'] ?? null;
     $phoneDigits = preg_replace('/\D/', '', $phone ?? '');
@@ -29,27 +28,7 @@
 </head>
 <body class="public-site">
     <a class="web-skip" href="#contenido">Saltar al contenido</a>
-    <header class="web-header">
-        <div class="web-shell web-header__inner">
-            <a class="web-brand" href="#inicio" aria-label="Pirotecnia San Rafael, inicio">
-                <x-public-logo/>
-            </a>
-            <nav class="web-desktop-nav" aria-label="Navegación principal">
-                @foreach ($navigation as $anchor => $label)
-                    <a href="{{ $anchor }}">{{ $label }}</a>
-                @endforeach
-            </nav>
-            <nav class="web-header-shortcuts" aria-label="Accesos rápidos">@if($publicCatalogEnabled ?? false)<a class="web-header-catalog" href="/catalogo">Catálogo</a>@endif<a href="{{ route('website.portal') }}">Mi cuenta</a></nav>
-            <details class="web-mobile-nav" data-web-menu>
-                <summary aria-label="Abrir o cerrar navegación"><span>Menú</span><span class="web-menu-lines" aria-hidden="true"></span></summary>
-                <nav aria-label="Navegación móvil"><a href="{{ route('website.event-request') }}">Solicitar evento</a><a href="{{ route('website.availability') }}">Consultar fechas</a><a href="{{ route('website.portal') }}">Mi cuenta</a>@if($publicCatalogEnabled ?? false)<a href="/catalogo">Catálogo de productos</a>@endif
-                    @foreach ($navigation as $anchor => $label)
-                        <a href="{{ $anchor }}">{{ $label }}</a>
-                    @endforeach
-                </nav>
-            </details>
-        </div>
-    </header>
+    <x-public-header :catalog-enabled="$publicCatalogEnabled ?? false"/>
 
     <main id="contenido" tabindex="-1">
         <section class="web-hero" id="inicio" aria-labelledby="hero-heading">

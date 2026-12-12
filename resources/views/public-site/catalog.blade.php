@@ -10,15 +10,7 @@
 </head>
 <body class="public-site request-catalog">
 <a class="web-skip" href="#shop-main">Ir al contenido</a>
-<header class="shop-header">
-    <div class="shop-shell shop-header__inner">
-        <a href="/" class="web-brand" aria-label="Pirotecnia San Rafael, inicio"><x-public-logo/></a>
-        @if($catalog['requests_enabled'])<a class="shop-cart-button" href="#carrito" data-open-cart aria-label="Ver carrito">
-            <svg width="29" height="29" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 3h2l3 12h10l3-9H6M9 20h.01M18 20h.01" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            <span class="shop-sr-only">Mi carrito</span><span class="shop-count" data-cart-count>0</span>
-        </a>@endif
-    </div>
-</header>
+<x-public-header :cart="$catalog['requests_enabled']" :catalog-enabled="true"/>
 <div class="shop-shell">
     <main id="shop-main">
         <section data-shop-panel="catalogo" aria-labelledby="catalog-title"><div data-catalog-browser><span hidden data-public-eligibility="{{ json_encode($catalog['requestable_presentations']) }}"></span>

@@ -86,11 +86,11 @@ try {
         const key = async (key, code, number) => {
             for (const type of ['keyDown','keyUp']) await command('Input.dispatchKeyEvent', {type,key,code,windowsVirtualKeyCode:number,...(key==='Enter'&&type==='keyDown'?{text:'\r'}:{})});
         };
-        await evaluate(`document.querySelector('[data-web-menu] summary').focus()`);
+        await evaluate(`document.querySelector('[data-public-nav-toggle]').focus()`);
         await key('Enter','Enter',13); await delay(80);
-        assert.ok(await evaluate(`document.querySelector('[data-web-menu]').open`), 'Enter abre el menú móvil');
+        assert.ok(await evaluate(`!document.querySelector('[data-public-nav]').hidden`), 'Enter abre el menú móvil');
         await key('Escape','Escape',27);
-        assert.ok(await evaluate(`!document.querySelector('[data-web-menu]').open && document.activeElement.matches('[data-web-menu] summary')`), 'Escape cierra y restaura foco');
+        assert.ok(await evaluate(`document.querySelector('[data-public-nav]').hidden && document.activeElement.matches('[data-public-nav-toggle]')`), 'Escape cierra y restaura foco');
         await evaluate(`document.querySelector('.web-faq-list summary').focus()`);
         await key('Enter','Enter',13); await delay(80);
         assert.ok(await evaluate(`document.querySelector('.web-faq-list details').open`), 'FAQ operable con Enter');

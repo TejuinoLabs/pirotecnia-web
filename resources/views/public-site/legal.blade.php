@@ -8,7 +8,7 @@
 </head>
 <body class="public-site">
     <a class="psr-skip-link" href="#documento">Ir al contenido</a>
-    <header class="psr-legal-header"><a href="{{ url('/') }}">Pirotecnia San Rafael</a></header>
+    <x-public-header/>
     <main id="documento" class="psr-legal-document">
         <p><a href="{{ url('/') }}">← Volver al inicio</a></p>
         <h1>{{ $title }}</h1>

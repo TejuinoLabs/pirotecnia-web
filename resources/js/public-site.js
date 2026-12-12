@@ -1,19 +1,6 @@
+import './public-navigation.js';
 import './public-analytics.js';
 // Progressive enhancement only: core navigation, content and video controls work without JS.
-const menu = document.querySelector('[data-web-menu]');
-menu?.addEventListener('click', (event) => {
-    if (event.target.closest('nav a')) menu.open = false;
-});
-document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && menu?.open) {
-        menu.open = false;
-        menu.querySelector('summary')?.focus();
-    }
-});
-document.addEventListener('click', (event) => {
-    if (menu?.open && !menu.contains(event.target)) menu.open = false;
-});
-
 const filters = document.querySelector('[data-gallery-filters]');
 const galleryItems = [...document.querySelectorAll('[data-gallery-item]')];
 if (filters && galleryItems.length) {

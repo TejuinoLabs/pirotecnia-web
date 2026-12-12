@@ -1,0 +1,242 @@
+[
+  {
+    "viewport": "escritorio",
+    "page": "inicio",
+    "width": 1280,
+    "height": 800,
+    "shared_navigation": true,
+    "overflow": false,
+    "keyboard": false,
+    "cart_preserved": false
+  },
+  {
+    "viewport": "escritorio",
+    "page": "solicitud",
+    "width": 1280,
+    "height": 800,
+    "shared_navigation": true,
+    "overflow": false,
+    "keyboard": false,
+    "cart_preserved": false
+  },
+  {
+    "viewport": "escritorio",
+    "page": "disponibilidad",
+    "width": 1280,
+    "height": 800,
+    "shared_navigation": true,
+    "overflow": false,
+    "keyboard": false,
+    "cart_preserved": false
+  },
+  {
+    "viewport": "escritorio",
+    "page": "seguimiento",
+    "width": 1280,
+    "height": 800,
+    "shared_navigation": true,
+    "overflow": false,
+    "keyboard": false,
+    "cart_preserved": false
+  },
+  {
+    "viewport": "escritorio",
+    "page": "cuenta",
+    "width": 1280,
+    "height": 800,
+    "shared_navigation": true,
+    "overflow": false,
+    "keyboard": false,
+    "cart_preserved": false
+  },
+  {
+    "viewport": "escritorio",
+    "page": "catalogo",
+    "width": 1280,
+    "height": 800,
+    "shared_navigation": true,
+    "overflow": false,
+    "keyboard": false,
+    "cart_preserved": true
+  },
+  {
+    "viewport": "ipad-vertical",
+    "page": "inicio",
+    "width": 768,
+    "height": 1024,
+    "shared_navigation": true,
+    "overflow": false,
+    "keyboard": true,
+    "cart_preserved": false
+  },
+  {
+    "viewport": "ipad-vertical",
+    "page": "solicitud",
+    "width": 768,
+    "height": 1024,
+    "shared_navigation": true,
+    "overflow": false,
+    "keyboard": true,
+    "cart_preserved": false
+  },
+  {
+    "viewport": "ipad-vertical",
+    "page": "disponibilidad",
+    "width": 768,
+    "height": 1024,
+    "shared_navigation": true,
+    "overflow": false,
+    "keyboard": true,
+    "cart_preserved": false
+  },
+  {
+    "viewport": "ipad-vertical",
+    "page": "seguimiento",
+    "width": 768,
+    "height": 1024,
+    "shared_navigation": true,
+    "overflow": false,
+    "keyboard": true,
+    "cart_preserved": false
+  },
+  {
+    "viewport": "ipad-vertical",
+    "page": "cuenta",
+    "width": 768,
+    "height": 1024,
+    "shared_navigation": true,
+    "overflow": false,
+    "keyboard": true,
+    "cart_preserved": false
+  },
+  {
+    "viewport": "ipad-vertical",
+    "page": "catalogo",
+    "width": 768,
+    "height": 1024,
+    "shared_navigation": true,
+    "overflow": false,
+    "keyboard": true,
+    "cart_preserved": true
+  },
+  {
+    "viewport": "ipad-horizontal",
+    "page": "inicio",
+    "width": 1024,
+    "height": 768,
+    "shared_navigation": true,
+    "overflow": false,
+    "keyboard": true,
+    "cart_preserved": false
+  },
+  {
+    "viewport": "ipad-horizontal",
+    "page": "solicitud",
+    "width": 1024,
+    "height": 768,
+    "shared_navigation": true,
+    "overflow": false,
+    "keyboard": true,
+    "cart_preserved": false
+  },
+  {
+    "viewport": "ipad-horizontal",
+    "page": "disponibilidad",
+    "width": 1024,
+    "height": 768,
+    "shared_navigation": true,
+    "overflow": false,
+    "keyboard": true,
+    "cart_preserved": false
+  },
+  {
+    "viewport": "ipad-horizontal",
+    "page": "seguimiento",
+    "width": 1024,
+    "height": 768,
+    "shared_navigation": true,
+    "overflow": false,
+    "keyboard": true,
+    "cart_preserved": false
+  },
+  {
+    "viewport": "ipad-horizontal",
+    "page": "cuenta",
+    "width": 1024,
+    "height": 768,
+    "shared_navigation": true,
+    "overflow": false,
+    "keyboard": true,
+    "cart_preserved": false
+  },
+  {
+    "viewport": "ipad-horizontal",
+    "page": "catalogo",
+    "width": 1024,
+    "height": 768,
+    "shared_navigation": true,
+    "overflow": false,
+    "keyboard": true,
+    "cart_preserved": true
+  },
+  {
+    "viewport": "telefono",
+    "page": "inicio",
+    "width": 390,
+    "height": 844,
+    "shared_navigation": true,
+    "overflow": false,
+    "keyboard": true,
+    "cart_preserved": false
+  },
+  {
+    "viewport": "telefono",
+    "page": "solicitud",
+    "width": 390,
+    "height": 844,
+    "shared_navigation": true,
+    "overflow": false,
+    "keyboard": true,
+    "cart_preserved": false
+  },
+  {
+    "viewport": "telefono",
+    "page": "disponibilidad",
+    "width": 390,
+    "height": 844,
+    "shared_navigation": true,
+    "overflow": false,
+    "keyboard": true,
+    "cart_preserved": false
+  },
+  {
+    "viewport": "telefono",
+    "page": "seguimiento",
+    "width": 390,
+    "height": 844,
+    "shared_navigation": true,
+    "overflow": false,
+    "keyboard": true,
+    "cart_preserved": false
+  },
+  {
+    "viewport": "telefono",
+    "page": "cuenta",
+    "width": 390,
+    "height": 844,
+    "shared_navigation": true,
+    "overflow": false,
+    "keyboard": true,
+    "cart_preserved": false
+  },
+  {
+    "viewport": "telefono",
+    "page": "catalogo",
+    "width": 390,
+    "height": 844,
+    "shared_navigation": true,
+    "overflow": false,
+    "keyboard": true,
+    "cart_preserved": true
+  }
+]

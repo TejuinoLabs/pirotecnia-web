@@ -1,0 +1,35 @@
+{
+  "date": "2026-12-11",
+  "task": "PUB-30",
+  "php": {
+    "tests_passed": 97,
+    "assertions": 942,
+    "output": "phpunit.txt"
+  },
+  "browser": {
+    "pages": [
+      "inicio",
+      "solicitud",
+      "disponibilidad",
+      "seguimiento",
+      "cuenta",
+      "catalogo"
+    ],
+    "viewports": [
+      "1280x800",
+      "768x1024",
+      "1024x768",
+      "390x844"
+    ],
+    "navigation_checks": 24,
+    "results": "evidencia/resultados.json",
+    "cart_screenshots": 21,
+    "cart_results": "carrito/resultados.json",
+    "native_keyboard": true,
+    "in_memory_cart_preserved": true
+  },
+  "build": "PASSED",
+  "blade_compilation": "PASSED",
+  "database": "Solo fixtures SQLite sintéticos; sin cambios a datos operativos",
+  "migrations_added": false
+}

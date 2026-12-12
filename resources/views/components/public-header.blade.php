@@ -1,0 +1,29 @@
+@props(['cart' => false, 'catalogEnabled' => null])
+@php
+    $catalogEnabled ??= \Illuminate\Support\Facades\Schema::hasTable('public_catalog_settings') && app(\App\Services\PublicCatalog\PublicCatalogService::class)->settings()['enabled'];
+    $path = '/'.trim(request()->path(), '/');
+    $links = [
+        ['/', 'Inicio'], ['/#nosotros', 'Nosotros'], ['/#servicios', 'Servicios'],
+        ...($catalogEnabled ? [['/catalogo', 'Catálogo']] : []),
+        ['/disponibilidad', 'Disponibilidad'], ['/#galeria', 'Galería'], ['/#contacto', 'Contacto'],
+        ['/consultar-evento', 'Mi evento'], ['/mi-cuenta', 'Mi cuenta'], ['/eventos/solicitar', 'Solicitar evento'],
+    ];
+@endphp
+<header class="web-header web-public-header" data-public-header>
+    <div class="web-shell web-header__inner web-public-header__inner">
+        <a class="web-brand" href="/" aria-label="Pirotecnia San Rafael, inicio"><x-public-logo/></a>
+        <button class="web-public-nav-toggle" type="button" data-public-nav-toggle aria-expanded="false" aria-controls="public-navigation" hidden>Menú <span aria-hidden="true">☰</span></button>
+        <nav id="public-navigation" class="web-public-nav" aria-label="Navegación principal" data-public-nav>
+            @foreach($links as [$href, $label])
+                @php($active = $href === $path || ($href === '/mi-cuenta' && str_starts_with($path, '/mi-cuenta/')) || ($href === '/consultar-evento' && str_starts_with($path, '/consultar-evento/')))
+                <a href="{{ $href === '/catalogo' && $path === '/catalogo' ? '#catalogo' : $href }}" @if($active) aria-current="page" @endif @class(['web-public-nav__cta' => $href === '/eventos/solicitar'])>{{ $label }}</a>
+            @endforeach
+        </nav>
+        @if($cart)
+            <a class="shop-cart-button web-public-cart" href="#carrito" data-open-cart aria-label="Ver carrito">
+                <svg width="29" height="29" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 3h2l3 12h10l3-9H6M9 20h.01M18 20h.01" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                <span class="shop-sr-only">Mi carrito</span><span class="shop-count" data-cart-count>0</span>
+            </a>
+        @endif
+    </div>
+</header>
