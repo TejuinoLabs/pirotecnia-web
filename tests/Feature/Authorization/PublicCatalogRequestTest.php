@@ -501,11 +501,12 @@ class PublicCatalogRequestTest extends TestCase
         $private = Product::findOrFail($this->product)->replicate();
         $private->forceFill(['name' => 'No publicado', 'catalog_name' => 'No publicado', 'catalog_handle' => 'private-filter', 'sku' => 'PRIVATE-FILTER', 'active' => false])->save();
         Data::insert('inventory_product_aliases', ['product_id' => $private->id, 'alias' => 'Nombre interno privado', 'normalized' => 'nombre interno privado', 'kind' => 'alias', 'active' => true, 'created_by' => $this->admin->id]);
-        $this->getJson('/catalogo/datos')->assertOk()->assertJsonPath('data.products.total', 2)->assertJsonPath('data.filters.types.0.name', 'Luces de celebración')->assertJsonPath('data.filters.names.0.alias', 'Nombre conocido')->assertDontSee('Nombre interno privado');
-        foreach (['tipo='.$family, 'nombre='.$alias, 'tipo='.$family.'&nombre='.$alias, 'nombre=tipo:'.$family.':0', 'q=Nombre%20conocido'] as $filter) {
+        $this->getJson('/catalogo/datos')->assertOk()->assertJsonPath('data.products.total', 2)->assertJsonPath('data.filters.types.0.name', 'Luces de celebración')->assertJsonMissingPath('data.filters.names')->assertDontSee('Nombre interno privado');
+        foreach (['tipo='.$family, 'tipo='.$family.'&nombre='.$alias, 'q=Nombre%20conocido'] as $filter) {
             $this->getJson('/catalogo/datos?'.$filter)->assertOk()->assertJsonPath('data.products.total', 1)->assertJsonPath('data.products.data.0.id', $this->product);
         }
-        $this->get('/catalogo?tipo='.$family.'&nombre='.$alias)->assertOk()->assertSee('Tipo de producto')->assertSee('Otros nombres')->assertDontSee('Pasos de tu solicitud')->assertDontSee('data-step-link', false)->assertSee('Limpiar filtros');
+        $this->getJson('/catalogo/datos?nombre='.$alias)->assertOk()->assertJsonPath('data.products.total', 2);
+        $this->get('/catalogo?tipo='.$family.'&nombre='.$alias)->assertOk()->assertSee('Tipo de producto')->assertDontSee('Otros nombres')->assertDontSee('name="nombre"', false)->assertDontSee('Pasos de tu solicitud')->assertDontSee('data-step-link', false)->assertSee('Limpiar filtros');
     }
     public function test_publication_dates_and_public_category_visibility_never_change_product_data(): void
     {
