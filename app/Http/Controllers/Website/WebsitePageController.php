@@ -11,8 +11,9 @@ class WebsitePageController extends Controller
     public function index(PublicWebsiteService $website): Response
     {
         $site = $website->published();
+        app(\App\Services\Website\WebsitePlatformService::class)->pageView(request(), 'home');
 
-        return response()->view('landing-page', ['site' => $site, 'seo' => $this->seo($site), 'publicCatalogEnabled' => \Illuminate\Support\Facades\Schema::hasTable('public_catalog_settings') && app(\App\Services\PublicCatalog\PublicCatalogService::class)->settings()['enabled']])
+        return response()->view('landing-page', ['site' => $site, 'availabilityPreview' => \Illuminate\Support\Facades\Schema::hasTable('events') ? app(\App\Services\Website\PublicAvailability::class)->between(now(config('public-website.timezone'))->startOfDay(), now(config('public-website.timezone'))->addDays(6)->endOfDay()) : [], 'seo' => $this->seo($site), 'publicCatalogEnabled' => \Illuminate\Support\Facades\Schema::hasTable('public_catalog_settings') && app(\App\Services\PublicCatalog\PublicCatalogService::class)->settings()['enabled']])
             ->header('Referrer-Policy', 'strict-origin-when-cross-origin')
             ->header('X-Content-Type-Options', 'nosniff');
     }
@@ -40,7 +41,11 @@ class WebsitePageController extends Controller
 
     public function sitemap(PublicWebsiteService $website): Response
     {
-        $urls = [rtrim(config('public-website.canonical_url'), '/').'/'];
+        $base = rtrim(config('public-website.canonical_url'), '/');
+        $urls = [$base.'/', $base.'/disponibilidad', $base.'/eventos/solicitar'];
+        if (app(\App\Services\PublicCatalog\PublicCatalogService::class)->settings()['enabled']) {
+            $urls[] = $base.'/catalogo';
+        }
         foreach ($website->published()['entries']['legal'] as $document) {
             $urls[] = rtrim(config('public-website.canonical_url'), '/').'/legal/'.$document['slug'];
         }
@@ -50,11 +55,11 @@ class WebsitePageController extends Controller
 
     public function robots(): Response
     {
-        return response("User-agent: *\nAllow: /\nDisallow: /panel/\nDisallow: /settings\nDisallow: /api/\nDisallow: /inventory\nDisallow: /commercial\nDisallow: /cashier\nDisallow: /authorization\nDisallow: /workspace\nDisallow: /login\nDisallow: /register\nDisallow: /contratos/\nDisallow: /eventDetails\nDisallow: /documentos/\nSitemap: ".rtrim(config('public-website.canonical_url'), '/')."/sitemap.xml\n")
+        return response("User-agent: *\nAllow: /\nDisallow: /panel/\nDisallow: /settings\nDisallow: /api/\nDisallow: /inventory\nDisallow: /commercial\nDisallow: /cashier\nDisallow: /authorization\nDisallow: /workspace\nDisallow: /mi-cuenta\nDisallow: /eventos/seguimiento/\nDisallow: /consultar-evento\nDisallow: /login\nDisallow: /register\nDisallow: /contratos/\nDisallow: /eventDetails\nDisallow: /documentos/\nSitemap: ".rtrim(config('public-website.canonical_url'), '/')."/sitemap.xml\n")
             ->header('Content-Type', 'text/plain; charset=UTF-8');
     }
 
-    private function seo(array $site, string $path = '/', ?string $title = null): array
+    public function seo(array $site, string $path = '/', ?string $title = null): array
     {
         $settings = $site['settings'];
         $canonical = rtrim(config('public-website.canonical_url'), '/');
