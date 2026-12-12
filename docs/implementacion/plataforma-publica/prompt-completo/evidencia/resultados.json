@@ -1,0 +1,1906 @@
+[
+  {
+    "viewport": "escritorio",
+    "page": "inicio",
+    "title": "Pirotecnia San Rafael | Luz para tus grandes momentos",
+    "width": 1280,
+    "scrollWidth": 1280,
+    "h1": 1,
+    "fields": [],
+    "keyboard": true
+  },
+  {
+    "viewport": "escritorio",
+    "page": "solicitar",
+    "title": "Solicita tu evento | Pirotecnia San Rafael",
+    "width": 1280,
+    "scrollWidth": 1280,
+    "h1": 1,
+    "fields": [
+      {
+        "name": "name",
+        "label": 1,
+        "height": 48.390625
+      },
+      {
+        "name": "phone",
+        "label": 1,
+        "height": 48.390625
+      },
+      {
+        "name": "email",
+        "label": 1,
+        "height": 49.390625
+      },
+      {
+        "name": "requested_date",
+        "label": 1,
+        "height": 50.390625
+      },
+      {
+        "name": "municipality",
+        "label": 1,
+        "height": 48.390625
+      },
+      {
+        "name": "occasion",
+        "label": 1,
+        "height": 48.390625
+      },
+      {
+        "name": "state",
+        "label": 1,
+        "height": 48.390625
+      },
+      {
+        "name": "alternative_date",
+        "label": 1,
+        "height": 50.390625
+      },
+      {
+        "name": "estimated_time",
+        "label": 1,
+        "height": 50.390625
+      },
+      {
+        "name": "venue_name",
+        "label": 1,
+        "height": 48.390625
+      },
+      {
+        "name": "guests",
+        "label": 1,
+        "height": 48.390625
+      },
+      {
+        "name": "budget",
+        "label": 1,
+        "height": 63.390625
+      },
+      {
+        "name": "venue_photos[]",
+        "label": 1,
+        "height": 48.390625
+      },
+      {
+        "name": "notes",
+        "label": 1,
+        "height": 127.5625
+      },
+      {
+        "name": "company_url",
+        "label": 1,
+        "height": 48
+      },
+      {
+        "name": "consent",
+        "label": 1,
+        "height": 24
+      }
+    ],
+    "keyboard": true
+  },
+  {
+    "viewport": "escritorio",
+    "page": "fechas",
+    "title": "Disponibilidad de fechas | Pirotecnia San Rafael",
+    "width": 1280,
+    "scrollWidth": 1280,
+    "h1": 1,
+    "fields": [
+      {
+        "name": "month",
+        "label": 1,
+        "height": 50.390625
+      }
+    ],
+    "keyboard": true
+  },
+  {
+    "viewport": "escritorio",
+    "page": "portal",
+    "title": "Inicio | Pirotecnia San Rafael",
+    "width": 1280,
+    "scrollWidth": 1280,
+    "h1": 1,
+    "fields": [],
+    "keyboard": true
+  },
+  {
+    "viewport": "escritorio",
+    "page": "evento",
+    "title": "Mi evento | Pirotecnia San Rafael",
+    "width": 1280,
+    "scrollWidth": 1280,
+    "h1": 1,
+    "fields": [
+      {
+        "name": "event_date",
+        "label": 1,
+        "height": 21.328125
+      },
+      {
+        "name": "event_address",
+        "label": 1,
+        "height": 36
+      },
+      {
+        "name": "reason",
+        "label": 1,
+        "height": 36
+      }
+    ],
+    "keyboard": true
+  },
+  {
+    "viewport": "escritorio",
+    "page": "administracion",
+    "title": "",
+    "width": 1280,
+    "scrollWidth": 1280,
+    "h1": 1,
+    "fields": [
+      {
+        "name": "q",
+        "label": true,
+        "height": 20
+      },
+      {
+        "name": "q",
+        "label": 1,
+        "height": 44
+      },
+      {
+        "name": "user_id",
+        "label": 1,
+        "height": 44
+      },
+      {
+        "name": "client_id",
+        "label": 1,
+        "height": 44
+      },
+      {
+        "name": "client_id",
+        "label": 1,
+        "height": 44
+      },
+      {
+        "name": "event_id",
+        "label": 1,
+        "height": 44
+      }
+    ],
+    "keyboard": true
+  },
+  {
+    "viewport": "escritorio",
+    "page": "permisos",
+    "title": "",
+    "width": 1280,
+    "scrollWidth": 1280,
+    "h1": 1,
+    "fields": [
+      {
+        "name": "q",
+        "label": true,
+        "height": 20
+      },
+      {
+        "name": "title",
+        "label": 1,
+        "height": 45
+      },
+      {
+        "name": "body",
+        "label": 1,
+        "height": 129
+      },
+      {
+        "name": "payload[sort_order]",
+        "label": 1,
+        "height": 45
+      },
+      {
+        "name": "payload[publish_at]",
+        "label": 1,
+        "height": 45
+      },
+      {
+        "name": "payload[publish_until]",
+        "label": 1,
+        "height": 45
+      },
+      {
+        "name": "publication_evidence",
+        "label": 1,
+        "height": 87
+      },
+      {
+        "name": "rights_confirmed",
+        "label": 1,
+        "height": 20
+      }
+    ],
+    "keyboard": true
+  },
+  {
+    "viewport": "escritorio",
+    "page": "registro",
+    "title": "Crea tu cuenta | Pirotecnia San Rafael",
+    "width": 1280,
+    "scrollWidth": 1280,
+    "h1": 1,
+    "fields": [
+      {
+        "name": "name",
+        "label": 1,
+        "height": 48.390625
+      },
+      {
+        "name": "email",
+        "label": 1,
+        "height": 48.390625
+      },
+      {
+        "name": "phone",
+        "label": 1,
+        "height": 48.390625
+      },
+      {
+        "name": "password",
+        "label": 1,
+        "height": 48.390625
+      },
+      {
+        "name": "password_confirmation",
+        "label": 1,
+        "height": 48.390625
+      },
+      {
+        "name": "consent",
+        "label": 1,
+        "height": 24
+      }
+    ],
+    "keyboard": true
+  },
+  {
+    "viewport": "escritorio",
+    "page": "recuperar",
+    "title": "Recupera tu cuenta | Pirotecnia San Rafael",
+    "width": 1280,
+    "scrollWidth": 1280,
+    "h1": 1,
+    "fields": [
+      {
+        "name": "email",
+        "label": 1,
+        "height": 48.390625
+      }
+    ],
+    "keyboard": true
+  },
+  {
+    "viewport": "escritorio",
+    "page": "verificar-evento",
+    "title": "Consultar mi evento | Pirotecnia San Rafael",
+    "width": 1280,
+    "scrollWidth": 1280,
+    "h1": 1,
+    "fields": [
+      {
+        "name": "reference",
+        "label": 1,
+        "height": 48.390625
+      },
+      {
+        "name": "email",
+        "label": 1,
+        "height": 48.390625
+      }
+    ],
+    "keyboard": true
+  },
+  {
+    "viewport": "escritorio",
+    "page": "perfil",
+    "title": "Mi perfil | Pirotecnia San Rafael",
+    "width": 1280,
+    "scrollWidth": 1280,
+    "h1": 1,
+    "fields": [
+      {
+        "name": "name",
+        "label": 1,
+        "height": 48.390625
+      },
+      {
+        "name": "phone",
+        "label": 1,
+        "height": 48.390625
+      },
+      {
+        "name": "push",
+        "label": 1,
+        "height": 48
+      },
+      {
+        "name": "marketing_notifications",
+        "label": 1,
+        "height": 48
+      },
+      {
+        "name": "client_type_id",
+        "label": 1,
+        "height": 48
+      },
+      {
+        "name": "reason",
+        "label": 1,
+        "height": 101.171875
+      },
+      {
+        "name": "password",
+        "label": 1,
+        "height": 48.390625
+      }
+    ],
+    "keyboard": true
+  },
+  {
+    "viewport": "escritorio",
+    "page": "estado-cuenta",
+    "title": "Estado de cuenta | Pirotecnia San Rafael",
+    "width": 1280,
+    "scrollWidth": 1280,
+    "h1": 1,
+    "fields": [],
+    "keyboard": true
+  },
+  {
+    "viewport": "escritorio",
+    "page": "comunidad",
+    "title": "Comunidad San Rafael | Pirotecnia San Rafael",
+    "width": 1280,
+    "scrollWidth": 1280,
+    "h1": 1,
+    "fields": [],
+    "keyboard": true
+  },
+  {
+    "viewport": "escritorio",
+    "page": "configuracion",
+    "title": "",
+    "width": 1280,
+    "scrollWidth": 1280,
+    "h1": 1,
+    "fields": [
+      {
+        "name": "q",
+        "label": true,
+        "height": 20
+      },
+      {
+        "name": "limited_from",
+        "label": 1,
+        "height": 44
+      },
+      {
+        "name": "consult_from",
+        "label": 1,
+        "height": 44
+      },
+      {
+        "name": "request_expiration_days",
+        "label": 1,
+        "height": 44
+      },
+      {
+        "name": "deposit_percent",
+        "label": 1,
+        "height": 44
+      },
+      {
+        "name": "deposit_required_before_confirmation",
+        "label": 1,
+        "height": 44
+      },
+      {
+        "name": "hidden_family_ids[]",
+        "label": 1,
+        "height": 112
+      },
+      {
+        "name": "recognition_levels_text",
+        "label": 1,
+        "height": 42
+      },
+      {
+        "name": "ga4_measurement_id",
+        "label": 1,
+        "height": 44
+      },
+      {
+        "name": "analytics_privacy_approved",
+        "label": 1,
+        "height": 44
+      },
+      {
+        "name": "analytics_enhanced_measurement_disabled",
+        "label": 1,
+        "height": 44
+      }
+    ],
+    "keyboard": true
+  },
+  {
+    "viewport": "escritorio",
+    "page": "publicacion",
+    "title": "",
+    "width": 1280,
+    "scrollWidth": 1280,
+    "h1": 1,
+    "fields": [
+      {
+        "name": "q",
+        "label": true,
+        "height": 20
+      },
+      {
+        "name": "q",
+        "label": 1,
+        "height": 44
+      }
+    ],
+    "keyboard": true
+  },
+  {
+    "viewport": "ipad-vertical",
+    "page": "inicio",
+    "title": "Pirotecnia San Rafael | Luz para tus grandes momentos",
+    "width": 768,
+    "scrollWidth": 768,
+    "h1": 1,
+    "fields": [],
+    "keyboard": true
+  },
+  {
+    "viewport": "ipad-vertical",
+    "page": "solicitar",
+    "title": "Solicita tu evento | Pirotecnia San Rafael",
+    "width": 768,
+    "scrollWidth": 768,
+    "h1": 1,
+    "fields": [
+      {
+        "name": "name",
+        "label": 1,
+        "height": 48.390625
+      },
+      {
+        "name": "phone",
+        "label": 1,
+        "height": 48.390625
+      },
+      {
+        "name": "email",
+        "label": 1,
+        "height": 49.390625
+      },
+      {
+        "name": "requested_date",
+        "label": 1,
+        "height": 50.390625
+      },
+      {
+        "name": "municipality",
+        "label": 1,
+        "height": 48.390625
+      },
+      {
+        "name": "occasion",
+        "label": 1,
+        "height": 48.390625
+      },
+      {
+        "name": "state",
+        "label": 1,
+        "height": 48.390625
+      },
+      {
+        "name": "alternative_date",
+        "label": 1,
+        "height": 50.390625
+      },
+      {
+        "name": "estimated_time",
+        "label": 1,
+        "height": 50.390625
+      },
+      {
+        "name": "venue_name",
+        "label": 1,
+        "height": 48.390625
+      },
+      {
+        "name": "guests",
+        "label": 1,
+        "height": 48.390625
+      },
+      {
+        "name": "budget",
+        "label": 1,
+        "height": 74.375
+      },
+      {
+        "name": "venue_photos[]",
+        "label": 1,
+        "height": 48.390625
+      },
+      {
+        "name": "notes",
+        "label": 1,
+        "height": 127.5625
+      },
+      {
+        "name": "company_url",
+        "label": 1,
+        "height": 48
+      },
+      {
+        "name": "consent",
+        "label": 1,
+        "height": 24
+      }
+    ],
+    "keyboard": true
+  },
+  {
+    "viewport": "ipad-vertical",
+    "page": "fechas",
+    "title": "Disponibilidad de fechas | Pirotecnia San Rafael",
+    "width": 768,
+    "scrollWidth": 768,
+    "h1": 1,
+    "fields": [
+      {
+        "name": "month",
+        "label": 1,
+        "height": 50.390625
+      }
+    ],
+    "keyboard": true
+  },
+  {
+    "viewport": "ipad-vertical",
+    "page": "portal",
+    "title": "Inicio | Pirotecnia San Rafael",
+    "width": 768,
+    "scrollWidth": 768,
+    "h1": 1,
+    "fields": [],
+    "keyboard": true
+  },
+  {
+    "viewport": "ipad-vertical",
+    "page": "evento",
+    "title": "Mi evento | Pirotecnia San Rafael",
+    "width": 768,
+    "scrollWidth": 768,
+    "h1": 1,
+    "fields": [
+      {
+        "name": "event_date",
+        "label": 1,
+        "height": 21.328125
+      },
+      {
+        "name": "event_address",
+        "label": 1,
+        "height": 36
+      },
+      {
+        "name": "reason",
+        "label": 1,
+        "height": 36
+      }
+    ],
+    "keyboard": true
+  },
+  {
+    "viewport": "ipad-vertical",
+    "page": "administracion",
+    "title": "",
+    "width": 768,
+    "scrollWidth": 768,
+    "h1": 1,
+    "fields": [
+      {
+        "name": "q",
+        "label": true,
+        "height": 20
+      },
+      {
+        "name": "q",
+        "label": 1,
+        "height": 44
+      },
+      {
+        "name": "user_id",
+        "label": 1,
+        "height": 44
+      },
+      {
+        "name": "client_id",
+        "label": 1,
+        "height": 44
+      },
+      {
+        "name": "client_id",
+        "label": 1,
+        "height": 44
+      },
+      {
+        "name": "event_id",
+        "label": 1,
+        "height": 44
+      }
+    ],
+    "keyboard": true
+  },
+  {
+    "viewport": "ipad-vertical",
+    "page": "permisos",
+    "title": "",
+    "width": 768,
+    "scrollWidth": 768,
+    "h1": 1,
+    "fields": [
+      {
+        "name": "q",
+        "label": true,
+        "height": 20
+      },
+      {
+        "name": "title",
+        "label": 1,
+        "height": 45
+      },
+      {
+        "name": "body",
+        "label": 1,
+        "height": 129
+      },
+      {
+        "name": "payload[sort_order]",
+        "label": 1,
+        "height": 45
+      },
+      {
+        "name": "payload[publish_at]",
+        "label": 1,
+        "height": 45
+      },
+      {
+        "name": "payload[publish_until]",
+        "label": 1,
+        "height": 45
+      },
+      {
+        "name": "publication_evidence",
+        "label": 1,
+        "height": 87
+      },
+      {
+        "name": "rights_confirmed",
+        "label": 1,
+        "height": 20
+      }
+    ],
+    "keyboard": true
+  },
+  {
+    "viewport": "ipad-vertical",
+    "page": "registro",
+    "title": "Crea tu cuenta | Pirotecnia San Rafael",
+    "width": 768,
+    "scrollWidth": 768,
+    "h1": 1,
+    "fields": [
+      {
+        "name": "name",
+        "label": 1,
+        "height": 48.390625
+      },
+      {
+        "name": "email",
+        "label": 1,
+        "height": 48.390625
+      },
+      {
+        "name": "phone",
+        "label": 1,
+        "height": 48.390625
+      },
+      {
+        "name": "password",
+        "label": 1,
+        "height": 48.390625
+      },
+      {
+        "name": "password_confirmation",
+        "label": 1,
+        "height": 48.390625
+      },
+      {
+        "name": "consent",
+        "label": 1,
+        "height": 24
+      }
+    ],
+    "keyboard": true
+  },
+  {
+    "viewport": "ipad-vertical",
+    "page": "recuperar",
+    "title": "Recupera tu cuenta | Pirotecnia San Rafael",
+    "width": 768,
+    "scrollWidth": 768,
+    "h1": 1,
+    "fields": [
+      {
+        "name": "email",
+        "label": 1,
+        "height": 48.390625
+      }
+    ],
+    "keyboard": true
+  },
+  {
+    "viewport": "ipad-vertical",
+    "page": "verificar-evento",
+    "title": "Consultar mi evento | Pirotecnia San Rafael",
+    "width": 768,
+    "scrollWidth": 768,
+    "h1": 1,
+    "fields": [
+      {
+        "name": "reference",
+        "label": 1,
+        "height": 48.390625
+      },
+      {
+        "name": "email",
+        "label": 1,
+        "height": 48.390625
+      }
+    ],
+    "keyboard": true
+  },
+  {
+    "viewport": "ipad-vertical",
+    "page": "perfil",
+    "title": "Mi perfil | Pirotecnia San Rafael",
+    "width": 768,
+    "scrollWidth": 768,
+    "h1": 1,
+    "fields": [
+      {
+        "name": "name",
+        "label": 1,
+        "height": 48.390625
+      },
+      {
+        "name": "phone",
+        "label": 1,
+        "height": 48.390625
+      },
+      {
+        "name": "push",
+        "label": 1,
+        "height": 48
+      },
+      {
+        "name": "marketing_notifications",
+        "label": 1,
+        "height": 48
+      },
+      {
+        "name": "client_type_id",
+        "label": 1,
+        "height": 48
+      },
+      {
+        "name": "reason",
+        "label": 1,
+        "height": 101.171875
+      },
+      {
+        "name": "password",
+        "label": 1,
+        "height": 48.390625
+      }
+    ],
+    "keyboard": true
+  },
+  {
+    "viewport": "ipad-vertical",
+    "page": "estado-cuenta",
+    "title": "Estado de cuenta | Pirotecnia San Rafael",
+    "width": 768,
+    "scrollWidth": 768,
+    "h1": 1,
+    "fields": [],
+    "keyboard": true
+  },
+  {
+    "viewport": "ipad-vertical",
+    "page": "comunidad",
+    "title": "Comunidad San Rafael | Pirotecnia San Rafael",
+    "width": 768,
+    "scrollWidth": 768,
+    "h1": 1,
+    "fields": [],
+    "keyboard": true
+  },
+  {
+    "viewport": "ipad-vertical",
+    "page": "configuracion",
+    "title": "",
+    "width": 768,
+    "scrollWidth": 768,
+    "h1": 1,
+    "fields": [
+      {
+        "name": "q",
+        "label": true,
+        "height": 20
+      },
+      {
+        "name": "limited_from",
+        "label": 1,
+        "height": 44
+      },
+      {
+        "name": "consult_from",
+        "label": 1,
+        "height": 44
+      },
+      {
+        "name": "request_expiration_days",
+        "label": 1,
+        "height": 44
+      },
+      {
+        "name": "deposit_percent",
+        "label": 1,
+        "height": 44
+      },
+      {
+        "name": "deposit_required_before_confirmation",
+        "label": 1,
+        "height": 44
+      },
+      {
+        "name": "hidden_family_ids[]",
+        "label": 1,
+        "height": 112
+      },
+      {
+        "name": "recognition_levels_text",
+        "label": 1,
+        "height": 42
+      },
+      {
+        "name": "ga4_measurement_id",
+        "label": 1,
+        "height": 44
+      },
+      {
+        "name": "analytics_privacy_approved",
+        "label": 1,
+        "height": 44
+      },
+      {
+        "name": "analytics_enhanced_measurement_disabled",
+        "label": 1,
+        "height": 44
+      }
+    ],
+    "keyboard": true
+  },
+  {
+    "viewport": "ipad-vertical",
+    "page": "publicacion",
+    "title": "",
+    "width": 768,
+    "scrollWidth": 768,
+    "h1": 1,
+    "fields": [
+      {
+        "name": "q",
+        "label": true,
+        "height": 20
+      },
+      {
+        "name": "q",
+        "label": 1,
+        "height": 44
+      }
+    ],
+    "keyboard": true
+  },
+  {
+    "viewport": "ipad-horizontal",
+    "page": "inicio",
+    "title": "Pirotecnia San Rafael | Luz para tus grandes momentos",
+    "width": 1024,
+    "scrollWidth": 1024,
+    "h1": 1,
+    "fields": [],
+    "keyboard": true
+  },
+  {
+    "viewport": "ipad-horizontal",
+    "page": "solicitar",
+    "title": "Solicita tu evento | Pirotecnia San Rafael",
+    "width": 1024,
+    "scrollWidth": 1024,
+    "h1": 1,
+    "fields": [
+      {
+        "name": "name",
+        "label": 1,
+        "height": 48.390625
+      },
+      {
+        "name": "phone",
+        "label": 1,
+        "height": 48.390625
+      },
+      {
+        "name": "email",
+        "label": 1,
+        "height": 49.390625
+      },
+      {
+        "name": "requested_date",
+        "label": 1,
+        "height": 50.390625
+      },
+      {
+        "name": "municipality",
+        "label": 1,
+        "height": 48.390625
+      },
+      {
+        "name": "occasion",
+        "label": 1,
+        "height": 48.390625
+      },
+      {
+        "name": "state",
+        "label": 1,
+        "height": 48.390625
+      },
+      {
+        "name": "alternative_date",
+        "label": 1,
+        "height": 50.390625
+      },
+      {
+        "name": "estimated_time",
+        "label": 1,
+        "height": 50.390625
+      },
+      {
+        "name": "venue_name",
+        "label": 1,
+        "height": 48.390625
+      },
+      {
+        "name": "guests",
+        "label": 1,
+        "height": 48.390625
+      },
+      {
+        "name": "budget",
+        "label": 1,
+        "height": 74.375
+      },
+      {
+        "name": "venue_photos[]",
+        "label": 1,
+        "height": 48.390625
+      },
+      {
+        "name": "notes",
+        "label": 1,
+        "height": 127.5625
+      },
+      {
+        "name": "company_url",
+        "label": 1,
+        "height": 48
+      },
+      {
+        "name": "consent",
+        "label": 1,
+        "height": 24
+      }
+    ],
+    "keyboard": true
+  },
+  {
+    "viewport": "ipad-horizontal",
+    "page": "fechas",
+    "title": "Disponibilidad de fechas | Pirotecnia San Rafael",
+    "width": 1024,
+    "scrollWidth": 1024,
+    "h1": 1,
+    "fields": [
+      {
+        "name": "month",
+        "label": 1,
+        "height": 50.390625
+      }
+    ],
+    "keyboard": true
+  },
+  {
+    "viewport": "ipad-horizontal",
+    "page": "portal",
+    "title": "Inicio | Pirotecnia San Rafael",
+    "width": 1024,
+    "scrollWidth": 1024,
+    "h1": 1,
+    "fields": [],
+    "keyboard": true
+  },
+  {
+    "viewport": "ipad-horizontal",
+    "page": "evento",
+    "title": "Mi evento | Pirotecnia San Rafael",
+    "width": 1024,
+    "scrollWidth": 1024,
+    "h1": 1,
+    "fields": [
+      {
+        "name": "event_date",
+        "label": 1,
+        "height": 21.328125
+      },
+      {
+        "name": "event_address",
+        "label": 1,
+        "height": 36
+      },
+      {
+        "name": "reason",
+        "label": 1,
+        "height": 36
+      }
+    ],
+    "keyboard": true
+  },
+  {
+    "viewport": "ipad-horizontal",
+    "page": "administracion",
+    "title": "",
+    "width": 1024,
+    "scrollWidth": 1024,
+    "h1": 1,
+    "fields": [
+      {
+        "name": "q",
+        "label": true,
+        "height": 20
+      },
+      {
+        "name": "q",
+        "label": 1,
+        "height": 44
+      },
+      {
+        "name": "user_id",
+        "label": 1,
+        "height": 44
+      },
+      {
+        "name": "client_id",
+        "label": 1,
+        "height": 44
+      },
+      {
+        "name": "client_id",
+        "label": 1,
+        "height": 44
+      },
+      {
+        "name": "event_id",
+        "label": 1,
+        "height": 44
+      }
+    ],
+    "keyboard": true
+  },
+  {
+    "viewport": "ipad-horizontal",
+    "page": "permisos",
+    "title": "",
+    "width": 1024,
+    "scrollWidth": 1024,
+    "h1": 1,
+    "fields": [
+      {
+        "name": "q",
+        "label": true,
+        "height": 20
+      },
+      {
+        "name": "title",
+        "label": 1,
+        "height": 45
+      },
+      {
+        "name": "body",
+        "label": 1,
+        "height": 129
+      },
+      {
+        "name": "payload[sort_order]",
+        "label": 1,
+        "height": 45
+      },
+      {
+        "name": "payload[publish_at]",
+        "label": 1,
+        "height": 45
+      },
+      {
+        "name": "payload[publish_until]",
+        "label": 1,
+        "height": 45
+      },
+      {
+        "name": "publication_evidence",
+        "label": 1,
+        "height": 87
+      },
+      {
+        "name": "rights_confirmed",
+        "label": 1,
+        "height": 20
+      }
+    ],
+    "keyboard": true
+  },
+  {
+    "viewport": "ipad-horizontal",
+    "page": "registro",
+    "title": "Crea tu cuenta | Pirotecnia San Rafael",
+    "width": 1024,
+    "scrollWidth": 1024,
+    "h1": 1,
+    "fields": [
+      {
+        "name": "name",
+        "label": 1,
+        "height": 48.390625
+      },
+      {
+        "name": "email",
+        "label": 1,
+        "height": 48.390625
+      },
+      {
+        "name": "phone",
+        "label": 1,
+        "height": 48.390625
+      },
+      {
+        "name": "password",
+        "label": 1,
+        "height": 48.390625
+      },
+      {
+        "name": "password_confirmation",
+        "label": 1,
+        "height": 48.390625
+      },
+      {
+        "name": "consent",
+        "label": 1,
+        "height": 24
+      }
+    ],
+    "keyboard": true
+  },
+  {
+    "viewport": "ipad-horizontal",
+    "page": "recuperar",
+    "title": "Recupera tu cuenta | Pirotecnia San Rafael",
+    "width": 1024,
+    "scrollWidth": 1024,
+    "h1": 1,
+    "fields": [
+      {
+        "name": "email",
+        "label": 1,
+        "height": 48.390625
+      }
+    ],
+    "keyboard": true
+  },
+  {
+    "viewport": "ipad-horizontal",
+    "page": "verificar-evento",
+    "title": "Consultar mi evento | Pirotecnia San Rafael",
+    "width": 1024,
+    "scrollWidth": 1024,
+    "h1": 1,
+    "fields": [
+      {
+        "name": "reference",
+        "label": 1,
+        "height": 48.390625
+      },
+      {
+        "name": "email",
+        "label": 1,
+        "height": 48.390625
+      }
+    ],
+    "keyboard": true
+  },
+  {
+    "viewport": "ipad-horizontal",
+    "page": "perfil",
+    "title": "Mi perfil | Pirotecnia San Rafael",
+    "width": 1024,
+    "scrollWidth": 1024,
+    "h1": 1,
+    "fields": [
+      {
+        "name": "name",
+        "label": 1,
+        "height": 48.390625
+      },
+      {
+        "name": "phone",
+        "label": 1,
+        "height": 48.390625
+      },
+      {
+        "name": "push",
+        "label": 1,
+        "height": 48
+      },
+      {
+        "name": "marketing_notifications",
+        "label": 1,
+        "height": 48
+      },
+      {
+        "name": "client_type_id",
+        "label": 1,
+        "height": 48
+      },
+      {
+        "name": "reason",
+        "label": 1,
+        "height": 101.171875
+      },
+      {
+        "name": "password",
+        "label": 1,
+        "height": 48.390625
+      }
+    ],
+    "keyboard": true
+  },
+  {
+    "viewport": "ipad-horizontal",
+    "page": "estado-cuenta",
+    "title": "Estado de cuenta | Pirotecnia San Rafael",
+    "width": 1024,
+    "scrollWidth": 1024,
+    "h1": 1,
+    "fields": [],
+    "keyboard": true
+  },
+  {
+    "viewport": "ipad-horizontal",
+    "page": "comunidad",
+    "title": "Comunidad San Rafael | Pirotecnia San Rafael",
+    "width": 1024,
+    "scrollWidth": 1024,
+    "h1": 1,
+    "fields": [],
+    "keyboard": true
+  },
+  {
+    "viewport": "ipad-horizontal",
+    "page": "configuracion",
+    "title": "",
+    "width": 1024,
+    "scrollWidth": 1024,
+    "h1": 1,
+    "fields": [
+      {
+        "name": "q",
+        "label": true,
+        "height": 20
+      },
+      {
+        "name": "limited_from",
+        "label": 1,
+        "height": 44
+      },
+      {
+        "name": "consult_from",
+        "label": 1,
+        "height": 44
+      },
+      {
+        "name": "request_expiration_days",
+        "label": 1,
+        "height": 44
+      },
+      {
+        "name": "deposit_percent",
+        "label": 1,
+        "height": 44
+      },
+      {
+        "name": "deposit_required_before_confirmation",
+        "label": 1,
+        "height": 44
+      },
+      {
+        "name": "hidden_family_ids[]",
+        "label": 1,
+        "height": 112
+      },
+      {
+        "name": "recognition_levels_text",
+        "label": 1,
+        "height": 42
+      },
+      {
+        "name": "ga4_measurement_id",
+        "label": 1,
+        "height": 44
+      },
+      {
+        "name": "analytics_privacy_approved",
+        "label": 1,
+        "height": 44
+      },
+      {
+        "name": "analytics_enhanced_measurement_disabled",
+        "label": 1,
+        "height": 44
+      }
+    ],
+    "keyboard": true
+  },
+  {
+    "viewport": "ipad-horizontal",
+    "page": "publicacion",
+    "title": "",
+    "width": 1024,
+    "scrollWidth": 1024,
+    "h1": 1,
+    "fields": [
+      {
+        "name": "q",
+        "label": true,
+        "height": 20
+      },
+      {
+        "name": "q",
+        "label": 1,
+        "height": 44
+      }
+    ],
+    "keyboard": true
+  },
+  {
+    "viewport": "telefono",
+    "page": "inicio",
+    "title": "Pirotecnia San Rafael | Luz para tus grandes momentos",
+    "width": 390,
+    "scrollWidth": 390,
+    "h1": 1,
+    "fields": [],
+    "keyboard": true
+  },
+  {
+    "viewport": "telefono",
+    "page": "solicitar",
+    "title": "Solicita tu evento | Pirotecnia San Rafael",
+    "width": 390,
+    "scrollWidth": 390,
+    "h1": 1,
+    "fields": [
+      {
+        "name": "name",
+        "label": 1,
+        "height": 48.390625
+      },
+      {
+        "name": "phone",
+        "label": 1,
+        "height": 48.390625
+      },
+      {
+        "name": "email",
+        "label": 1,
+        "height": 48.390625
+      },
+      {
+        "name": "requested_date",
+        "label": 1,
+        "height": 50.390625
+      },
+      {
+        "name": "municipality",
+        "label": 1,
+        "height": 48.390625
+      },
+      {
+        "name": "occasion",
+        "label": 1,
+        "height": 48.390625
+      },
+      {
+        "name": "state",
+        "label": 1,
+        "height": 48.390625
+      },
+      {
+        "name": "alternative_date",
+        "label": 1,
+        "height": 50.390625
+      },
+      {
+        "name": "estimated_time",
+        "label": 1,
+        "height": 50.390625
+      },
+      {
+        "name": "venue_name",
+        "label": 1,
+        "height": 48.390625
+      },
+      {
+        "name": "guests",
+        "label": 1,
+        "height": 48.390625
+      },
+      {
+        "name": "budget",
+        "label": 1,
+        "height": 48.390625
+      },
+      {
+        "name": "venue_photos[]",
+        "label": 1,
+        "height": 48.390625
+      },
+      {
+        "name": "notes",
+        "label": 1,
+        "height": 127.5625
+      },
+      {
+        "name": "company_url",
+        "label": 1,
+        "height": 48
+      },
+      {
+        "name": "consent",
+        "label": 1,
+        "height": 24
+      }
+    ],
+    "keyboard": true
+  },
+  {
+    "viewport": "telefono",
+    "page": "fechas",
+    "title": "Disponibilidad de fechas | Pirotecnia San Rafael",
+    "width": 390,
+    "scrollWidth": 390,
+    "h1": 1,
+    "fields": [
+      {
+        "name": "month",
+        "label": 1,
+        "height": 50.390625
+      }
+    ],
+    "keyboard": true
+  },
+  {
+    "viewport": "telefono",
+    "page": "portal",
+    "title": "Inicio | Pirotecnia San Rafael",
+    "width": 390,
+    "scrollWidth": 390,
+    "h1": 1,
+    "fields": [],
+    "keyboard": true
+  },
+  {
+    "viewport": "telefono",
+    "page": "evento",
+    "title": "Mi evento | Pirotecnia San Rafael",
+    "width": 390,
+    "scrollWidth": 390,
+    "h1": 1,
+    "fields": [
+      {
+        "name": "event_date",
+        "label": 1,
+        "height": 21.328125
+      },
+      {
+        "name": "event_address",
+        "label": 1,
+        "height": 36
+      },
+      {
+        "name": "reason",
+        "label": 1,
+        "height": 36
+      }
+    ],
+    "keyboard": true
+  },
+  {
+    "viewport": "telefono",
+    "page": "administracion",
+    "title": "",
+    "width": 390,
+    "scrollWidth": 390,
+    "h1": 1,
+    "fields": [
+      {
+        "name": "q",
+        "label": true,
+        "height": 20
+      },
+      {
+        "name": "q",
+        "label": 1,
+        "height": 44
+      },
+      {
+        "name": "user_id",
+        "label": 1,
+        "height": 44
+      },
+      {
+        "name": "client_id",
+        "label": 1,
+        "height": 44
+      },
+      {
+        "name": "client_id",
+        "label": 1,
+        "height": 44
+      },
+      {
+        "name": "event_id",
+        "label": 1,
+        "height": 44
+      }
+    ],
+    "keyboard": true
+  },
+  {
+    "viewport": "telefono",
+    "page": "permisos",
+    "title": "",
+    "width": 390,
+    "scrollWidth": 390,
+    "h1": 1,
+    "fields": [
+      {
+        "name": "q",
+        "label": true,
+        "height": 20
+      },
+      {
+        "name": "title",
+        "label": 1,
+        "height": 45
+      },
+      {
+        "name": "body",
+        "label": 1,
+        "height": 129
+      },
+      {
+        "name": "payload[sort_order]",
+        "label": 1,
+        "height": 45
+      },
+      {
+        "name": "payload[publish_at]",
+        "label": 1,
+        "height": 45
+      },
+      {
+        "name": "payload[publish_until]",
+        "label": 1,
+        "height": 45
+      },
+      {
+        "name": "publication_evidence",
+        "label": 1,
+        "height": 87
+      },
+      {
+        "name": "rights_confirmed",
+        "label": 1,
+        "height": 20
+      }
+    ],
+    "keyboard": true
+  },
+  {
+    "viewport": "telefono",
+    "page": "registro",
+    "title": "Crea tu cuenta | Pirotecnia San Rafael",
+    "width": 390,
+    "scrollWidth": 390,
+    "h1": 1,
+    "fields": [
+      {
+        "name": "name",
+        "label": 1,
+        "height": 48.390625
+      },
+      {
+        "name": "email",
+        "label": 1,
+        "height": 48.390625
+      },
+      {
+        "name": "phone",
+        "label": 1,
+        "height": 48.390625
+      },
+      {
+        "name": "password",
+        "label": 1,
+        "height": 48.390625
+      },
+      {
+        "name": "password_confirmation",
+        "label": 1,
+        "height": 48.390625
+      },
+      {
+        "name": "consent",
+        "label": 1,
+        "height": 24
+      }
+    ],
+    "keyboard": true
+  },
+  {
+    "viewport": "telefono",
+    "page": "recuperar",
+    "title": "Recupera tu cuenta | Pirotecnia San Rafael",
+    "width": 390,
+    "scrollWidth": 390,
+    "h1": 1,
+    "fields": [
+      {
+        "name": "email",
+        "label": 1,
+        "height": 48.390625
+      }
+    ],
+    "keyboard": true
+  },
+  {
+    "viewport": "telefono",
+    "page": "verificar-evento",
+    "title": "Consultar mi evento | Pirotecnia San Rafael",
+    "width": 390,
+    "scrollWidth": 390,
+    "h1": 1,
+    "fields": [
+      {
+        "name": "reference",
+        "label": 1,
+        "height": 48.390625
+      },
+      {
+        "name": "email",
+        "label": 1,
+        "height": 48.390625
+      }
+    ],
+    "keyboard": true
+  },
+  {
+    "viewport": "telefono",
+    "page": "perfil",
+    "title": "Mi perfil | Pirotecnia San Rafael",
+    "width": 390,
+    "scrollWidth": 390,
+    "h1": 1,
+    "fields": [
+      {
+        "name": "name",
+        "label": 1,
+        "height": 48.390625
+      },
+      {
+        "name": "phone",
+        "label": 1,
+        "height": 48.390625
+      },
+      {
+        "name": "push",
+        "label": 1,
+        "height": 48
+      },
+      {
+        "name": "marketing_notifications",
+        "label": 1,
+        "height": 48
+      },
+      {
+        "name": "client_type_id",
+        "label": 1,
+        "height": 48
+      },
+      {
+        "name": "reason",
+        "label": 1,
+        "height": 101.171875
+      },
+      {
+        "name": "password",
+        "label": 1,
+        "height": 48.390625
+      }
+    ],
+    "keyboard": true
+  },
+  {
+    "viewport": "telefono",
+    "page": "estado-cuenta",
+    "title": "Estado de cuenta | Pirotecnia San Rafael",
+    "width": 390,
+    "scrollWidth": 390,
+    "h1": 1,
+    "fields": [],
+    "keyboard": true
+  },
+  {
+    "viewport": "telefono",
+    "page": "comunidad",
+    "title": "Comunidad San Rafael | Pirotecnia San Rafael",
+    "width": 390,
+    "scrollWidth": 390,
+    "h1": 1,
+    "fields": [],
+    "keyboard": true
+  },
+  {
+    "viewport": "telefono",
+    "page": "configuracion",
+    "title": "",
+    "width": 390,
+    "scrollWidth": 390,
+    "h1": 1,
+    "fields": [
+      {
+        "name": "q",
+        "label": true,
+        "height": 20
+      },
+      {
+        "name": "limited_from",
+        "label": 1,
+        "height": 44
+      },
+      {
+        "name": "consult_from",
+        "label": 1,
+        "height": 44
+      },
+      {
+        "name": "request_expiration_days",
+        "label": 1,
+        "height": 44
+      },
+      {
+        "name": "deposit_percent",
+        "label": 1,
+        "height": 44
+      },
+      {
+        "name": "deposit_required_before_confirmation",
+        "label": 1,
+        "height": 44
+      },
+      {
+        "name": "hidden_family_ids[]",
+        "label": 1,
+        "height": 112
+      },
+      {
+        "name": "recognition_levels_text",
+        "label": 1,
+        "height": 42
+      },
+      {
+        "name": "ga4_measurement_id",
+        "label": 1,
+        "height": 44
+      },
+      {
+        "name": "analytics_privacy_approved",
+        "label": 1,
+        "height": 44
+      },
+      {
+        "name": "analytics_enhanced_measurement_disabled",
+        "label": 1,
+        "height": 44
+      }
+    ],
+    "keyboard": true
+  },
+  {
+    "viewport": "telefono",
+    "page": "publicacion",
+    "title": "",
+    "width": 390,
+    "scrollWidth": 390,
+    "h1": 1,
+    "fields": [
+      {
+        "name": "q",
+        "label": true,
+        "height": 20
+      },
+      {
+        "name": "q",
+        "label": 1,
+        "height": 44
+      }
+    ],
+    "keyboard": true
+  }
+]

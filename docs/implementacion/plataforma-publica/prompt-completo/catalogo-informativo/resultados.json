@@ -1,0 +1,34 @@
+[
+  {
+    "viewport": "escritorio",
+    "width": 1280,
+    "height": 800,
+    "informational": true,
+    "no_cart": true,
+    "filters_keyboard": true
+  },
+  {
+    "viewport": "ipad-vertical",
+    "width": 768,
+    "height": 1024,
+    "informational": true,
+    "no_cart": true,
+    "filters_keyboard": true
+  },
+  {
+    "viewport": "ipad-horizontal",
+    "width": 1024,
+    "height": 768,
+    "informational": true,
+    "no_cart": true,
+    "filters_keyboard": true
+  },
+  {
+    "viewport": "telefono",
+    "width": 390,
+    "height": 844,
+    "informational": true,
+    "no_cart": true,
+    "filters_keyboard": true
+  }
+]

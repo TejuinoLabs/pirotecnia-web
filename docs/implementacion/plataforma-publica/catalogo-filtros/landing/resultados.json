@@ -1,0 +1,75 @@
+{
+  "url": "http://127.0.0.1:8799/",
+  "mode": "after",
+  "browser": "Chrome headless; viewports emulados, no dispositivos físicos",
+  "results": [
+    {
+      "viewport": "escritorio",
+      "width": 1280,
+      "scrollWidth": 1280,
+      "headings": 1,
+      "title": "Pirotecnia San Rafael | Luz para tus grandes momentos",
+      "canonical": "https://pirotecniasanrafael.com/",
+      "images": []
+    },
+    {
+      "viewport": "iphone",
+      "width": 390,
+      "scrollWidth": 390,
+      "headings": 1,
+      "title": "Pirotecnia San Rafael | Luz para tus grandes momentos",
+      "canonical": "https://pirotecniasanrafael.com/",
+      "images": []
+    },
+    {
+      "viewport": "android",
+      "width": 412,
+      "scrollWidth": 412,
+      "headings": 1,
+      "title": "Pirotecnia San Rafael | Luz para tus grandes momentos",
+      "canonical": "https://pirotecniasanrafael.com/",
+      "images": []
+    },
+    {
+      "viewport": "ipad-vertical",
+      "width": 768,
+      "scrollWidth": 768,
+      "headings": 1,
+      "title": "Pirotecnia San Rafael | Luz para tus grandes momentos",
+      "canonical": "https://pirotecniasanrafael.com/",
+      "images": []
+    },
+    {
+      "viewport": "ipad-horizontal",
+      "width": 1024,
+      "scrollWidth": 1024,
+      "headings": 1,
+      "title": "Pirotecnia San Rafael | Luz para tus grandes momentos",
+      "canonical": "https://pirotecniasanrafael.com/",
+      "images": []
+    },
+    {
+      "resources": [
+        {
+          "url": "http://127.0.0.1:8799/build/assets/public-site-D7OmBI3t.css",
+          "bytes": 47361
+        },
+        {
+          "url": "http://127.0.0.1:8799/build/assets/public-site-Dd8iF5Ss.js",
+          "bytes": 1267
+        },
+        {
+          "url": "http://127.0.0.1:8799/favicon.ico",
+          "bytes": 0
+        }
+      ]
+    },
+    {
+      "reflow_320px": true
+    },
+    {
+      "keyboard": "Tab alcanza el enlace de salto",
+      "reduced_motion": true
+    }
+  ]
+}

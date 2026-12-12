@@ -1,0 +1,109 @@
+{
+  "date": "2026-12-11",
+  "timezone": "America/Mexico_City",
+  "source": "# Pirotecnia San Rafael — Public Website.md",
+  "implementation_status": "IMPLEMENTADO_Y_VERIFICADO_LOCALMENTE",
+  "operational_status": "PENDIENTE_CONFIGURACION_REVISION_EDITORIAL_Y_DESPLIEGUE",
+  "php": {
+    "runtime": "PHP 8.5.10",
+    "framework_test_runner": "PHPUnit 13.0.5",
+    "command": "php85 -d memory_limit=768M vendor/bin/phpunit --no-progress",
+    "tests_passed": 616,
+    "assertions": 6318,
+    "failures": 0,
+    "memory_mb": 199.5,
+    "output": "phpunit.txt",
+    "note": "La suite completa requiere más de 128 MB; la ejecución directa evita el límite del subproceso artisan test.",
+    "follow_up_public_copy": {
+      "tests_passed": 7,
+      "assertions": 71,
+      "failures": 0,
+      "output": "paginas-publicas.txt"
+    }
+  },
+  "visual": {
+    "engine": "Chrome headless sobre Laravel HTTP real con SQLite y cuentas sintéticas",
+    "viewports": {
+      "escritorio": [
+        1280,
+        800
+      ],
+      "ipad_vertical": [
+        768,
+        1024
+      ],
+      "ipad_horizontal": [
+        1024,
+        768
+      ],
+      "telefono": [
+        390,
+        844
+      ]
+    },
+    "portal_and_website_checks": 60,
+    "website_results": "evidencia/resultados.json",
+    "eligible_non_regulated_cart_screenshots": 21,
+    "eligible_non_regulated_results": "catalogo-no-regulado/resultados.json",
+    "pagination_checks": 4,
+    "pagination_products": 27,
+    "pagination_preserves_eligible_cart": true,
+    "regulated_informational_checks": 4,
+    "regulated_informational_results": "catalogo-informativo/resultados.json",
+    "screenshots_total": 89,
+    "assertions": [
+      "Sin desbordamiento de página en cuatro tamaños",
+      "Encabezado principal único",
+      "Controles visibles con etiqueta",
+      "Navegación por teclado",
+      "Diálogo de filtros y retorno de foco",
+      "Regulados sin carrito ni formulario de adquisición",
+      "Recuperación de errores de red e idempotencia para ofertas no reguladas",
+      "Paginación compacta que conserva selección elegible"
+    ],
+    "manual_image_inspection": [
+      "evidencia/escritorio-inicio.png",
+      "evidencia/telefono-perfil.png",
+      "evidencia/ipad-horizontal-solicitar.png",
+      "catalogo-informativo/telefono-informativo.png"
+    ]
+  },
+  "build": {
+    "npm_run_build": "PASSED",
+    "blade_view_cache": "PASSED",
+    "javascript_syntax": "PASSED",
+    "git_diff_check": "PASSED",
+    "warning": "Advertencia Vite de tamaño del bundle administrativo compartido; no se afirma una medición de rendimiento productivo."
+  },
+  "database": {
+    "audited_host": "127.0.0.1/localhost verificado",
+    "applied_locally": [
+      "2026_12_29_000001_extend_customer_website_platform",
+      "2026_12_30_000001_create_website_event_notice_states"
+    ],
+    "business_data_seeded": false,
+    "automatic_publication": false,
+    "production_deployment": false
+  },
+  "regression_expectation_updates": [
+    {
+      "test": "CommerceInventoryTest",
+      "reason": "La página dedicada panel.sales.editor ya existía en HEAD para la edición administrativa; no se cambió el controlador de ventas."
+    },
+    {
+      "test": "EventCancellationTest",
+      "reason": "El listado ya excluía cancelados en HEAD; ahora se comprueba su exclusión y se conservan las verificaciones de detalle, inventario y auditoría."
+    }
+  ],
+  "pending": [
+    "Medios propios y derechos/evidencias editoriales",
+    "Correo institucional y días de atención",
+    "Decisión sobre anticipo obligatorio y criterios operativos de Comunidad",
+    "Transporte SMTP, worker de colas y pruebas de entrega reales",
+    "Entrega Firebase en dispositivos reales",
+    "Propiedad GA4, aviso y aprobación de privacidad",
+    "Dispositivos físicos, lector de pantalla y rendimiento en despliegue",
+    "Despliegue y aceptación operativa"
+  ],
+  "business_integrity": "Sin recalcular importes históricos, duplicar entidades canónicas ni cambiar clasificaciones/modos comerciales por la interfaz pública."
+}

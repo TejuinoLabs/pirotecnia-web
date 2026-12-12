@@ -1,0 +1,73 @@
+{
+  "date": "2026-12-11",
+  "timezone": "America/Mexico_City",
+  "technical_status": "IMPLEMENTADO_Y_VERIFICADO_LOCALMENTE",
+  "publication_status": "PENDIENTE_REVISION_EDITORIAL_Y_DESPLIEGUE",
+  "php": {
+    "tests_passed": 75,
+    "assertions": 888,
+    "suites": [
+      "Website",
+      "PanelNavigationTest",
+      "PublicCatalogRequestTest"
+    ]
+  },
+  "visual": {
+    "engine": "Chrome headless",
+    "scenarios_passed": 28,
+    "viewports": [
+      "1280x800",
+      "768x1024",
+      "1024x768",
+      "390x844"
+    ],
+    "screens": [
+      "inicio",
+      "solicitar",
+      "fechas",
+      "portal",
+      "evento",
+      "administracion",
+      "permisos"
+    ],
+    "horizontal_page_overflow": false,
+    "checks": [
+      "encabezado único",
+      "etiquetas de controles",
+      "navegación por teclado",
+      "confirmación documental visible en CMS"
+    ],
+    "synthetic_data": true,
+    "physical_devices_tested": false
+  },
+  "checks": [
+    "Vite build",
+    "Pint",
+    "Blade view:cache",
+    "node --check",
+    "git diff --check"
+  ],
+  "schema": {
+    "environment": "local",
+    "driver": "mysql",
+    "migration_found_applied": "2026_12_28_000001_create_website_platform",
+    "existing_counts_observed": {
+      "events": 486,
+      "sales": 5,
+      "clients": 0,
+      "website_contents": 1
+    },
+    "historical_data_modified_by_implementation": false,
+    "production_deployed": false
+  },
+  "pending": [
+    "confirmar enlace Instagram /pir0",
+    "configurar días de atención reales",
+    "confirmar correo institucional si se publicará",
+    "verificar vigencia documental de permiso y certificaciones",
+    "preparar y aprobar borradores en CMS con una cuenta real autorizada",
+    "aceptación operativa y despliegue autorizado"
+  ],
+  "historical_evidence": true,
+  "superseded_by": "prompt-completo/VERIFICACION.json"
+}

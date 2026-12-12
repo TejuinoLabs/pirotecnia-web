@@ -1,0 +1,24 @@
+
+   PASS  Tests\Feature\Website\WebsiteCustomerPlatformTest
+  ✓ otp is secret single use limited and delivered without public ident… 0.85s
+  ✓ otp attempt limit expiration and guest session scope                 0.06s
+  ✓ public registration cannot choose privileges or claim historical cl… 0.08s
+  ✓ calendar uses confirmed events manual overrides and no private reco… 0.05s
+  ✓ quotation acceptance reuses event without confirming or recording p… 0.07s
+  ✓ customer cannot accept another request or stale proposal             0.25s
+  ✓ event notifications are scoped deduplicated and follow canonical tr… 0.04s
+  ✓ changes and evaluations require own event and review                 0.42s
+  ✓ expiration keeps history and never expires confirmed events          0.06s
+  ✓ all customer and admin sections render with explicit permissions     0.19s
+  ✓ private venue photos are authorized and not published                0.09s
+  ✓ recognitions require individual approval service only and preserve…  0.05s
+  ✓ analytics is disabled by default and never injected into private ro… 0.05s
+  ✓ admin cannot forge quotation acceptance or canonical event state     0.04s
+  ✓ password recovery uses existing broker single use and invalidates s… 0.05s
+  ✓ deposit confirmation gate is optional and never records money        0.05s
+  ✓ republishing description invalidates old acceptance even when event… 0.22s
+  ✓ authorized review applies changes and classification through canoni… 0.06s
+  ✓ expired or cancelled request cannot accept a still valid proposal    0.37s
+
+  Tests:    19 passed (152 assertions)
+  Duration: 3.22s

@@ -1,0 +1,27 @@
+{
+  "date": "2026-12-11",
+  "status": "IMPLEMENTADO_Y_VERIFICADO_LOCALMENTE",
+  "php": {
+    "passed": 79,
+    "assertions": 919
+  },
+  "chrome": {
+    "storefront_viewports": 4,
+    "storefront_screenshots": 21,
+    "pagination_viewports": 4,
+    "landing_viewports": 5,
+    "reflow_320px": true,
+    "cart_preserved_on_filters_and_pagination": true,
+    "native_dialog_escape_and_focus": true,
+    "synthetic_data_only": true
+  },
+  "checks": [
+    "Pint",
+    "Blade",
+    "Vite",
+    "JS syntax",
+    "git diff --check"
+  ],
+  "historical_prices_or_inventory_changed": false,
+  "migration_added_for_this_ui_adjustment": false
+}

@@ -1,0 +1,12 @@
+
+   PASS  Tests\Feature\Website\PublicWebsitePageTest
+  ✓ guest sees institutional site without template claims or operationa… 0.79s
+  ✓ canonical og and structured data use verified identity and fixed or… 0.03s
+  ✓ legacy catalog and legal links remain safe and compatible            0.03s
+  ✓ only explicitly published legal documents are served and indexed     0.03s
+  ✓ seo values are escaped without interpreting markup                   0.03s
+  ✓ robots disallows operational urls and declares canonical sitemap     0.02s
+  ✓ hero video has manual controls and an accessible description         0.03s
+
+  Tests:    7 passed (71 assertions)
+  Duration: 1.14s
