@@ -45,12 +45,59 @@ class PublicCatalogRequestTest extends TestCase
     private function configure(bool $delivery = false): void
     {
         app(PublicCatalogService::class)->configure($this->admin, ['revision' => 0, 'enabled' => true, 'delivery_enabled' => $delivery, 'authorization_reference' => 'Revisión autorizada en prueba', 'origin_latitude' => 19.24, 'origin_longitude' => -103.72, 'max_km' => 20, 'minimum_fee' => '50.00', 'distance_method' => 'radius', 'ranges' => [['up_to_km' => 10, 'fee' => '80.00'], ['up_to_km' => 20, 'fee' => '120.00']]]);
-        app(PublicCatalogService::class)->approveProduct($this->admin, $this->product, ['active' => true, 'image_approved' => false, 'authorization_reference' => 'Artículo revisado para solicitud']);
+        app(PublicCatalogService::class)->approveProduct($this->admin, $this->product, ['active' => true, 'image_approved' => false, 'publication_state'=>'published', 'non_regulated_offering'=>true, 'non_regulated_confirmed'=>true, 'authorization_reference' => 'Artículo revisado para solicitud']);
     }
 
     private function body(): array
     {
         return ['request_id' => (string) Str::uuid(), 'name' => 'Solicitante de prueba', 'phone' => '3125551234', 'email' => 'solicitud@example.test', 'address' => 'Dirección de prueba', 'privacy_consent' => true, 'delivery' => false, 'items' => [['presentation_id' => $this->presentation, 'quantity' => 2]]];
+    }
+
+    public function test_price_range_uses_only_public_prices_and_preserves_zero_and_pending(): void
+    {
+        $this->configure();
+        $this->getJson('/catalogo/datos?min_price=10&max_price=10')->assertOk()->assertJsonPath('data.products.total', 1);
+        $this->getJson('/catalogo/datos?min_price=10.01')->assertOk()->assertJsonPath('data.products.total', 0);
+        $this->getJson('/catalogo/datos?max_price=9.99')->assertOk()->assertJsonPath('data.products.total', 0);
+        $price = DB::table('price_list_items')->where('product_presentetion_id', $this->presentation)->first();
+        $other = Data::insert('client_types', ['name' => 'Otro tipo privado', 'description' => 'No público']);
+        Data::insert('price_list_items', ['price_list_id' => $price->price_list_id, 'product_presentetion_id' => $this->presentation, 'client_type_id' => $other, 'price' => 10000, 'currency' => 'MXN']);
+        $this->getJson('/catalogo/datos?min_price=100&max_price=100')->assertOk()->assertJsonPath('data.products.total', 0);
+        DB::table('price_list_items')->where('id', $price->id)->update(['price' => 0]);
+        $this->getJson('/catalogo/datos?min_price=0&max_price=0')->assertOk()->assertJsonPath('data.products.data.0.presentations.0.price', '0.00');
+        DB::table('price_list_items')->where('id', $price->id)->delete();
+        $this->getJson('/catalogo/datos?min_price=0')->assertOk()->assertJsonPath('data.products.total', 0);
+        $this->getJson('/catalogo/datos')->assertOk()->assertJsonPath('data.products.data.0.presentations.0.price', null);
+    }
+
+    public function test_price_range_rejects_invalid_bounds(): void
+    {
+        $this->configure();
+        foreach (['min_price=-1', 'max_price=10.001', 'min_price=20&max_price=10'] as $query) {
+            $this->getJson('/catalogo/datos?'.$query)->assertUnprocessable();
+        }
+    }
+
+    public function test_matching_price_range_only_displays_matching_active_presentations(): void
+    {
+        $this->configure();
+        $price = DB::table('price_list_items')->where('product_presentetion_id', $this->presentation)->first();
+        $result = app(\App\Services\Products\ProductPresentationCatalog::class)->save($this->admin, $this->product, ['sku' => 'PUB-BOX', 'name' => 'Caja grande', 'unit' => 'caja', 'is_active' => true]);
+        $presentation = collect($result['presentations'])->firstWhere('sku', 'PUB-BOX');
+        Data::insert('price_list_items', ['price_list_id' => $price->price_list_id, 'product_presentetion_id' => $presentation['id'], 'client_type_id' => $price->client_type_id, 'price' => 10000, 'currency' => 'MXN']);
+        $this->getJson('/catalogo/datos?min_price=100&max_price=100')->assertOk()->assertJsonPath('data.products.total', 1)->assertJsonCount(1, 'data.products.data.0.presentations')->assertJsonPath('data.products.data.0.presentations.0.id', $presentation['id']);
+        DB::table('product_presentations')->where('id', $presentation['id'])->update(['is_active' => false]);
+        $this->getJson('/catalogo/datos?min_price=100')->assertOk()->assertJsonPath('data.products.total', 0);
+    }
+
+    public function test_storefront_has_right_filter_drawer_and_compact_pagination(): void
+    {
+        $this->configure();
+        $this->get('/catalogo')->assertOk()->assertSee('data-filter-drawer', false)->assertSee('Tipo de producto')->assertSee('Precio público (MXN)')->assertDontSee('>Familia<', false);
+        $html = view('public-site.partials.pagination', ['paginator' => new \Illuminate\Pagination\LengthAwarePaginator([], 50, 24, 2, ['path' => '/catalogo'])])->render();
+        $this->assertStringContainsString('Página 2 de 3', $html);
+        $this->assertStringContainsString('rel="next"', $html);
+        $this->assertStringNotContainsString('<svg', $html);
     }
 
     public function test_catalog_is_opt_in_and_exposes_only_public_projection(): void
@@ -62,25 +109,22 @@ class PublicCatalogRequestTest extends TestCase
         foreach (['purchase_price', 'inventory_pack_size', 'origin_latitude', 'client_type_id', 'Almacén privado'] as $private) {
             $this->assertStringNotContainsString($private, $r->getContent());
         }
-        $this->get('/catalogo')->assertOk()->assertSee('Catálogo y solicitudes')->assertSee('noindex,follow', false);
+        $this->get('/catalogo')->assertOk()->assertSee('Catálogo de productos')->assertSee('index, follow', false);
     }
 
-    public function test_pos_products_are_public_and_requestable_without_individual_publication(): void
+    public function test_publication_is_required_and_regulated_products_are_information_only(): void
     {
         $this->configure();
         DB::table('public_catalog_entries')->delete();
-        $this->getJson('/catalogo/datos')->assertOk()
-            ->assertJsonPath('data.products.total', 1)
-            ->assertJsonPath('data.products.data.0.id', $this->product)
-            ->assertJsonPath('data.products.data.0.image_url', null)
-            ->assertJsonPath('data.products.data.0.presentations.0.price', '10.00');
-        $this->postJson('/catalogo/solicitudes', $this->body())->assertCreated();
-        $items = Data::json(DB::table('public_catalog_requests')->value('items'));
-        $this->assertSame('10.00', $items[0]['unit_price']);
-        $this->assertDatabaseCount('public_catalog_entries', 0);
-        $this->assertDatabaseCount('sales', 0);
-        $this->assertDatabaseCount('inventory_movements', 0);
-        $this->get('/catalogo/productos/'.$this->product.'/imagen')->assertNotFound();
+        $this->getJson('/catalogo/datos')->assertOk()->assertJsonPath('data.products.total',0);
+        $this->postJson('/catalogo/solicitudes',$this->body())->assertUnprocessable();
+        app(PublicCatalogService::class)->approveProduct($this->admin,$this->product,['active'=>true,'image_approved'=>false,'authorization_reference'=>'Revisión informativa documentada','publication_state'=>'published']);
+        $this->getJson('/catalogo/datos')->assertOk()->assertJsonPath('data.products.total',1)->assertJsonPath('data.products.data.0.can_request',false)->assertJsonPath('data.requests_enabled',false);
+        $this->get('/catalogo')->assertOk()->assertDontSee('data-public-add',false)->assertDontSee('data-public-request',false)->assertSee('Catálogo informativo');
+        $this->postJson('/catalogo/solicitudes',$this->body())->assertUnprocessable();
+        $this->assertDatabaseCount('public_catalog_requests',0);
+        $this->assertDatabaseCount('sales',0);
+        $this->assertDatabaseCount('inventory_movements',0);
     }
 
     public function test_only_public_price_is_used_even_when_caller_requests_another_type(): void
@@ -450,7 +494,7 @@ class PublicCatalogRequestTest extends TestCase
         $this->configure();
         $second = Product::findOrFail($this->product)->replicate();
         $second->forceFill(['name' => 'Otro producto público', 'catalog_name' => 'Otro producto público', 'catalog_handle' => 'public-second', 'sku' => 'PUBLIC-SECOND'])->save();
-        app(PublicCatalogService::class)->approveProduct($this->admin, $second->id, ['active' => true, 'image_approved' => false, 'authorization_reference' => 'Autorización de prueba']);
+        app(PublicCatalogService::class)->approveProduct($this->admin, $second->id, ['active' => true, 'image_approved' => false, 'publication_state'=>'published', 'non_regulated_offering'=>true, 'non_regulated_confirmed'=>true, 'authorization_reference' => 'Autorización de prueba']);
         $family = Data::insert('product_families', ['name' => 'Luces de celebración', 'normalized' => 'luces de celebracion', 'aliases' => ['Otras luces'], 'active' => true, 'created_by' => $this->admin->id, 'updated_by' => $this->admin->id]);
         Data::insert('product_family_product', ['product_id' => $this->product, 'family_id' => $family, 'created_by' => $this->admin->id]);
         $alias = Data::insert('inventory_product_aliases', ['product_id' => $this->product, 'alias' => 'Nombre conocido', 'normalized' => 'nombre conocido', 'kind' => 'alias', 'active' => true, 'created_by' => $this->admin->id]);
@@ -461,6 +505,28 @@ class PublicCatalogRequestTest extends TestCase
         foreach (['tipo='.$family, 'nombre='.$alias, 'tipo='.$family.'&nombre='.$alias, 'nombre=tipo:'.$family.':0', 'q=Nombre%20conocido'] as $filter) {
             $this->getJson('/catalogo/datos?'.$filter)->assertOk()->assertJsonPath('data.products.total', 1)->assertJsonPath('data.products.data.0.id', $this->product);
         }
-        $this->get('/catalogo?tipo='.$family.'&nombre='.$alias)->assertOk()->assertSee('Tipo de producto')->assertSee('Nombre popular')->assertDontSee('Pasos de tu solicitud')->assertDontSee('data-step-link', false)->assertSee('Limpiar filtros');
+        $this->get('/catalogo?tipo='.$family.'&nombre='.$alias)->assertOk()->assertSee('Tipo de producto')->assertSee('Otros nombres')->assertDontSee('Pasos de tu solicitud')->assertDontSee('data-step-link', false)->assertSee('Limpiar filtros');
     }
+    public function test_publication_dates_and_public_category_visibility_never_change_product_data(): void
+    {
+        $this->configure();
+        $original=Product::findOrFail($this->product)->getAttributes();
+        DB::table('public_catalog_entries')->where('product_id',$this->product)->update(['visible_from'=>now()->addDay()]);
+        $this->getJson('/catalogo/datos')->assertOk()->assertJsonPath('data.products.total',0);
+        $this->postJson('/catalogo/solicitudes',$this->body())->assertUnprocessable();
+        DB::table('public_catalog_entries')->where('product_id',$this->product)->update(['visible_from'=>null,'visible_until'=>now()->subMinute()]);
+        $this->getJson('/catalogo/datos')->assertOk()->assertJsonPath('data.products.total',0);
+        DB::table('public_catalog_entries')->where('product_id',$this->product)->update(['visible_until'=>null]);
+        $family=DB::table('product_families')->insertGetId(['name'=>'Tipo oculto','normalized'=>'tipo oculto','active'=>true,'aliases'=>'[]','created_by'=>$this->admin->id,'updated_by'=>$this->admin->id]);
+        DB::table('product_family_product')->insert(['product_id'=>$this->product,'family_id'=>$family,'created_by'=>$this->admin->id]);
+        $settings=app(\App\Services\Website\WebsiteSettings::class);
+        $settings->save($this->admin,\App\Services\Website\WebsiteSettings::DEFAULTS+['revision'=>0]);
+        $data=$settings->read()['configuration'];$data['hidden_family_ids']=[$family];
+        $settings->save($this->admin,$data+['revision'=>1]);
+        $this->getJson('/catalogo/datos')->assertOk()->assertJsonPath('data.products.total',0);
+        $this->postJson('/catalogo/solicitudes',$this->body())->assertUnprocessable();
+        $this->assertSame($original,Product::findOrFail($this->product)->getAttributes());
+        $this->assertDatabaseHas('product_families',['id'=>$family,'active'=>true]);
+    }
+
 }

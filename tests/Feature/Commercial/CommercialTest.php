@@ -562,4 +562,25 @@ class CommercialTest extends TestCase
         $this->getJson('/api/cashier/context')->assertForbidden();
         $this->assertDatabaseCount('commercial_operations', 0);
     }
+    public function test_customer_portal_reads_canonical_balances_without_internal_reconciliation_or_capture_rights(): void
+    {
+        $delivery=$this->delivery();
+        $this->sale($delivery['lines'][0]['id'],'180');
+        $this->payment('12000.00');
+        $expected=$this->statement();
+        $client=DB::table('clients')->insertGetId(['name'=>'Cliente del portal','phone'=>'3125550000','active'=>true]);
+        DB::table('commercial_accounts')->where('id',$this->account)->update(['client_id'=>$client]);
+        app(\App\Services\Website\WebsitePlatformService::class)->setCustomerAccess($this->admin,['user_id'=>$this->member->id,'client_id'=>$client]);
+        $before=DB::table('commercial_ledger')->count();
+        $read=app(\App\Services\Website\WebsiteCustomerRead::class)->account($this->member,$this->account);
+        $this->assertSame($expected['balance_cents'],$read['totals']['balance_cents']);
+        $this->assertSame($expected['paid_cents'],$read['totals']['paid_cents']);
+        $this->assertArrayNotHasKey('reconciliation',$read);
+        $this->assertArrayNotHasKey('location_id',$read['account']);
+        $this->assertSame($before,DB::table('commercial_ledger')->count());
+        $this->actingAs($this->member,'web')->get('/mi-cuenta/cuentas/'.$this->account)->assertOk()->assertSee('Estado de cuenta de solo lectura')->assertDontSee('Descargar recibo');
+        app(\App\Services\Website\WebsitePlatformService::class)->setCustomerAccess($this->admin,['user_id'=>$this->member->id,'client_id'=>null]);
+        $this->get('/mi-cuenta/cuentas/'.$this->account)->assertNotFound();
+    }
+
 }

@@ -79,7 +79,7 @@ class PublicWebsitePageTest extends TestCase
         $response = $this->get('/sitemap.xml')->assertOk()->assertHeader('Content-Type', 'application/xml; charset=UTF-8');
         $xml = simplexml_load_string($response->getContent());
         $this->assertNotFalse($xml);
-        $this->assertCount(2, $xml->url);
+        $this->assertCount(4, $xml->url);
         $response->assertSee('/legal/privacy_policy')->assertDontSee('draft-secret')->assertDontSee('/panel/');
     }
 

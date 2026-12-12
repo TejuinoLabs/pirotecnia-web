@@ -315,4 +315,37 @@ class WebsiteCmsTest extends TestCase
             @unlink($path);
         }
     }
+
+    public function test_scheduled_publication_preserves_current_snapshot_and_honors_expiry(): void
+    {
+        $content = $this->publish(app(WebsiteContentService::class)->save($this->admin, $this->data()));
+        $previous = $content->published_version_id;
+        $content = $this->operation($content, 'draft', ['title' => 'Pregunta programada', 'payload' => ['publish_at' => now('America/Mexico_City')->addHours(2)->toDateTimeString(), 'publish_until' => now('America/Mexico_City')->addHours(4)->toDateTimeString()]]);
+        $content = $this->publish($content);
+        $this->assertSame($previous, $content->fresh()->published_version_id);
+        $this->assertDatabaseCount('website_publication_schedules', 1);
+        $this->assertSame(0, app(\App\Services\Website\WebsiteScheduledPublication::class)->run());
+        $this->travel(3)->hours();
+        $this->assertSame(1, app(\App\Services\Website\WebsiteScheduledPublication::class)->run());
+        $this->assertSame('Pregunta programada', app(PublicWebsiteService::class)->published()['entries']['faqs'][0]['title']);
+        $this->travel(2)->hours();
+        $this->assertSame([], app(PublicWebsiteService::class)->published()['entries']['faqs']);
+    }
+
+    public function test_ga4_requires_reviewed_privacy_valid_id_and_disabled_enhanced_measurement(): void
+    {
+        $settings = app(\App\Services\Website\WebsiteSettings::class);
+        $data = \App\Services\Website\WebsiteSettings::DEFAULTS;
+        $data['ga4_measurement_id'] = 'G-ABCDEF1234';
+        $data['analytics_privacy_approved'] = true;
+        $settings->save($this->admin, $data + ['revision' => 0]);
+        $this->assertNull($settings->ga4());
+        $this->publish(app(WebsiteContentService::class)->save($this->admin, $this->data(['section' => 'legal', 'title' => 'Aviso de privacidad', 'body' => 'Aviso revisado para la prueba', 'publication_evidence' => 'Fuente y revisión administrativa', 'payload' => ['slug' => 'privacy_policy']])));
+        $data['analytics_enhanced_measurement_disabled'] = true;
+        $settings->save($this->admin, $data + ['revision' => 1]);
+        $this->assertSame('G-ABCDEF1234', $settings->ga4());
+        $this->get('/?email=privado@example.test&reference=EVT-1')->assertOk()->assertSee('data-public-analytics', false)->assertDontSee('privado@example.test')->assertDontSee('reference=EVT-1')->assertSee('data-location="'.rtrim(config('public-website.canonical_url'), '/').'/'.'"', false);
+        $this->withHeader('DNT', '1')->get('/')->assertOk()->assertDontSee('data-public-analytics', false);
+        $this->withHeader('DNT', '0')->actingAs($this->admin)->get('/mi-cuenta')->assertOk()->assertDontSee('data-public-analytics', false);
+    }
 }

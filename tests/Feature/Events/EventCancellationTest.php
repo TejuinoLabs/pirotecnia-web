@@ -70,7 +70,7 @@ class EventCancellationTest extends TestCase
         $this->assertSame($this->admin->id, $audit->actor_id);
         $this->assertSame('El cliente canceló', json_decode($audit->new_values, true)['reason']);
         $this->get(route('events.show', $event))->assertOk()->assertSee('Evento cancelado')->assertDontSee('Confirmar cancelación')->assertDontSee('Enviar recordatorio');
-        $this->get(route('events.index'))->assertOk()->assertSee('Cancelado')->assertDontSee('Eliminar evento');
+        $this->get(route('events.index'))->assertOk()->assertDontSee('Cliente cancelado de prueba')->assertViewHas('events', fn ($rows) => !$rows->contains('id', $event->id))->assertDontSee('Eliminar evento');
         $this->get(route('dashboard'))->assertOk()->assertViewHas('upcomingEvents', fn ($rows) => !collect($rows)->contains('client', 'Cliente cancelado de prueba'));
         Livewire::test(EventCalendar::class)->assertSet('events', fn ($events) => !collect($events)->contains('url', route('events.show', $event)));
     }
