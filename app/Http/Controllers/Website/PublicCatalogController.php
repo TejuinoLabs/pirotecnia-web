@@ -16,6 +16,8 @@ class PublicCatalogController extends Controller
             return redirect('/#eventos', 301);
         }
 
+        app(\App\Services\Website\WebsitePlatformService::class)->pageView($r, 'catalog');
+
         return response()->view('public-site.catalog', ['catalog' => $service->catalog($r->all())])->header('Cache-Control', 'no-store');
     }
 
@@ -39,7 +41,7 @@ class PublicCatalogController extends Controller
     public function image(int $product, PublicCatalogService $service)
     {
         abort_unless($service->settings()['enabled'], 404);
-        $entry = DB::table('public_catalog_entries')->where('product_id', $product)->where('active', true)->where('image_approved', true)->first();
+        $entry = $service->publishedEntries()->where('product_id', $product)->where('active', true)->where('image_approved', true)->first();
         $p = \App\Models\Product::find($product);
         abort_unless($entry && $p?->active && $p->is_sellable && ! $p->tracks_individual_assets && $p->image_url === $entry->approved_image_url, 404);
         // Only vetted uploaded images, never arbitrary external URLs or sensitive filesystem paths.

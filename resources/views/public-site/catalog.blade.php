@@ -1,37 +1,47 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="es-MX">
 <head>
     <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>Catálogo y solicitudes — Pirotecnia San Rafael</title>
-    <meta name="robots" content="noindex,follow">
+    <title>Catálogo de productos — Pirotecnia San Rafael</title>
+    @php($seo=app(\App\Http\Controllers\Website\WebsitePageController::class)->seo(app(\App\Services\Website\PublicWebsiteService::class)->published(),'/catalogo','Catálogo | Pirotecnia San Rafael'))
+    @include('public-site.partials.seo')
     @vite(['resources/css/public-site.css', 'resources/js/public-catalog.js'])
 </head>
 <body class="public-site request-catalog">
 <a class="web-skip" href="#shop-main">Ir al contenido</a>
 <header class="shop-header">
     <div class="shop-shell shop-header__inner">
-        <a href="/" class="web-brand" aria-label="Pirotecnia San Rafael, inicio"><span class="web-brand__small">Pirotecnia</span><span class="web-brand__name">San Rafael<span aria-hidden="true">✦</span></span></a>
-        <a class="shop-cart-button" href="#carrito" data-open-cart aria-label="Ver carrito">
+        <a href="/" class="web-brand" aria-label="Pirotecnia San Rafael, inicio"><x-public-logo/></a>
+        @if($catalog['requests_enabled'])<a class="shop-cart-button" href="#carrito" data-open-cart aria-label="Ver carrito">
             <svg width="29" height="29" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 3h2l3 12h10l3-9H6M9 20h.01M18 20h.01" stroke-linecap="round" stroke-linejoin="round"/></svg>
             <span class="shop-sr-only">Mi carrito</span><span class="shop-count" data-cart-count>0</span>
-        </a>
+        </a>@endif
     </div>
 </header>
 <div class="shop-shell">
     <main id="shop-main">
-        <section data-shop-panel="catalogo" aria-labelledby="catalog-title"><div data-catalog-browser>
-            <div class="shop-page-heading"><div><p class="shop-eyebrow">Elige para tu celebración</p><h1 id="catalog-title" tabindex="-1">Catálogo y solicitudes</h1><p>Agrega tus productos al carrito. Después completa tus datos y envíanos tu solicitud.</p></div><span class="shop-note">Sin pago en línea</span></div>
-            <form method="get" class="shop-toolbar" role="search">
-                <div class="shop-search"><label for="catalog-search" class="shop-sr-only">Buscar productos</label><input id="catalog-search" type="search" name="q" value="{{ request('q') }}" maxlength="100" placeholder="Busca por nombre o como lo conoces"><button class="shop-button" type="submit">Buscar</button></div>
-                <label>Tipo de producto<select name="tipo" data-catalog-filter @disabled($catalog['filters']['types']->isEmpty())><option value="">{{ $catalog['filters']['types']->isEmpty() ? 'Sin tipos configurados' : 'Todos los productos' }}</option>@foreach($catalog['filters']['types'] as $type)<option value="{{ $type->id }}" @selected((string)request('tipo') === (string)$type->id)>{{ $type->name }}</option>@endforeach</select></label>
-                <label>Nombre popular<select name="nombre" data-catalog-filter @disabled($catalog['filters']['names']->isEmpty())><option value="">{{ $catalog['filters']['names']->isEmpty() ? 'Sin nombres adicionales' : 'Todos los nombres' }}</option>@foreach($catalog['filters']['names'] as $name)<option value="{{ $name->id }}" @selected((string)request('nombre') === (string)$name->id)>{{ $name->alias }}</option>@endforeach</select></label>
-            </form>
+        <section data-shop-panel="catalogo" aria-labelledby="catalog-title"><div data-catalog-browser><span hidden data-public-eligibility="{{ json_encode($catalog['requestable_presentations']) }}"></span>
+            <div class="shop-page-heading"><div><p class="shop-eyebrow">Conoce nuestros productos</p><h1 id="catalog-title" tabindex="-1">Catálogo de productos</h1><p>Consulta las presentaciones y la información revisada de nuestros productos.</p></div><span class="shop-note">Catálogo informativo</span></div>
+            <div class="shop-toolbar shop-toolbar--drawer">
+                <form method="get" class="shop-search" role="search" data-catalog-search><label for="catalog-search" class="shop-sr-only">Buscar productos</label><input id="catalog-search" type="search" name="q" value="{{ request('q') }}" maxlength="100" placeholder="Busca por nombre o como lo conoces">@foreach(['tipo','nombre','min_price','max_price'] as $filter)@if(request()->filled($filter))<input type="hidden" name="{{ $filter }}" value="{{ request($filter) }}">@endif @endforeach<button class="shop-button" type="submit">Buscar</button></form>
+                <button type="button" class="shop-filter-toggle" data-open-filters aria-controls="catalog-filters" aria-haspopup="dialog"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 7h16M4 17h16M8 4v6m8 4v6" stroke-linecap="round"/></svg>Filtros @if(collect(request()->only('tipo','nombre','min_price','max_price'))->filter(fn($v)=>$v!==null&&$v!=='')->isNotEmpty())<span class="shop-filter-count">{{ collect(request()->only('tipo','nombre','min_price','max_price'))->filter(fn($v)=>$v!==null&&$v!=='')->count() }}</span>@endif</button>
+            </div>
+            <dialog id="catalog-filters" class="shop-filter-drawer" aria-labelledby="catalog-filters-title" data-filter-drawer>
+                <header><div><p class="shop-eyebrow">Encuentra lo que buscas</p><h2 id="catalog-filters-title">Filtros</h2></div><button type="button" data-close-filters aria-label="Cerrar filtros">×</button></header>
+                <form method="get" data-catalog-filters><input type="hidden" name="q" value="{{ request('q') }}">
+                    <div class="shop-filter-fields"><fieldset><legend>Precio público (MXN)</legend><div class="shop-price-range"><label>Desde<input name="min_price" type="number" inputmode="decimal" step="0.01" min="0" max="999999999.99" placeholder="Sin mínimo" value="{{ request('min_price') }}"></label><label>Hasta<input name="max_price" type="number" inputmode="decimal" step="0.01" min="0" max="999999999.99" placeholder="Sin máximo" value="{{ request('max_price') }}"></label></div><p>Al indicar un rango se muestran las presentaciones con precio público registrado.</p></fieldset>
+                    <label>Tipo de producto<select name="tipo" @disabled($catalog['filters']['types']->isEmpty())><option value="">{{ $catalog['filters']['types']->isEmpty() ? 'Sin tipos configurados' : 'Todos los productos' }}</option>@foreach($catalog['filters']['types'] as $type)<option value="{{ $type->id }}" @selected((string)request('tipo') === (string)$type->id)>{{ $type->name }}</option>@endforeach</select></label>
+                    <details><summary>Otros nombres</summary><label>Como lo conoces<select name="nombre" @disabled($catalog['filters']['names']->isEmpty())><option value="">Todos los nombres</option>@foreach($catalog['filters']['names'] as $name)<option value="{{ $name->id }}" @selected((string)request('nombre') === (string)$name->id)>{{ $name->alias }}</option>@endforeach</select></label></details></div>
+                    <footer><a href="/catalogo" class="shop-text-link">Limpiar filtros</a><button class="shop-button" type="submit">Aplicar filtros</button></footer>
+                </form>
+            </dialog>
             <div class="shop-result-bar"><p>{{ $catalog['products']->total() }} {{ $catalog['products']->total() === 1 ? 'producto' : 'productos' }}</p><div class="shop-active-filters" aria-label="Filtros activos">
                 @if(request('q'))<a href="{{ '/catalogo?'.http_build_query(request()->except('q', 'page')) }}" aria-label="Quitar búsqueda {{ request('q') }}">{{ request('q') }} <span aria-hidden="true">×</span></a>@endif
                 @if(request('tipo') && ($selectedType = $catalog['filters']['types']->firstWhere('id', request('tipo'))))<a href="{{ '/catalogo?'.http_build_query(request()->except('tipo', 'page')) }}" aria-label="Quitar filtro {{ $selectedType->name }}">{{ $selectedType->name }} <span aria-hidden="true">×</span></a>@endif
                 @if(request('nombre') && ($selectedName = $catalog['filters']['names']->firstWhere('id', request('nombre'))))<a href="{{ '/catalogo?'.http_build_query(request()->except('nombre', 'page')) }}" aria-label="Quitar filtro {{ $selectedName->alias }}">{{ $selectedName->alias }} <span aria-hidden="true">×</span></a>@endif
-                @if(request()->filled('q') || request()->filled('tipo') || request()->filled('nombre'))<a class="shop-clear-filters" href="/catalogo">Limpiar filtros</a>@endif
+                @foreach(['min_price'=>'Desde','max_price'=>'Hasta'] as $filter=>$label)@if(request()->filled($filter))<a href="{{ '/catalogo?'.http_build_query(request()->except($filter,'page')) }}" aria-label="Quitar precio {{ $label }}">{{ $label }} ${{ request($filter) }} <span aria-hidden="true">×</span></a>@endif @endforeach
+                @if(request()->filled('q') || request()->filled('tipo') || request()->filled('nombre') || request()->filled('min_price') || request()->filled('max_price'))<a class="shop-clear-filters" href="/catalogo">Limpiar filtros</a>@endif
             </div></div>
             <div class="shop-products">
                 @forelse($catalog['products'] as $product)
@@ -46,15 +56,15 @@
                         <p class="shop-product__price" data-product-price>@if($product['presentations']->first()){{ $product['presentations']->first()['price'] === null ? 'Precio por confirmar' : '$'.$product['presentations']->first()['price'].' MXN' }}@else
                             Sin presentaciones disponibles
                         @endif</p>
-                        <button class="shop-button shop-button--wide" type="button" data-public-add @disabled($product['presentations']->isEmpty())>Agregar al carrito <span aria-hidden="true">＋</span></button>
+                        @if($product['can_request'])<button class="shop-button shop-button--wide" type="button" data-public-add @disabled($product['presentations']->isEmpty())>Agregar al carrito <span aria-hidden="true">＋</span></button>@else<p class="shop-field-help">Información de referencia. Este artículo no admite pedidos desde el sitio.</p>@endif
                     </div>
                 </article>
                 @empty<div class="shop-empty"><h2>No encontramos productos</h2><p>Prueba con otro nombre o consulta el catálogo completo.</p><a class="shop-button" href="/catalogo">Ver todos los productos</a></div>@endforelse
             </div>
-            <div class="shop-pagination">{{ $catalog['products']->withQueryString()->links() }}</div>
-            <p class="shop-disclaimer">La disponibilidad y las condiciones de envío se confirman al revisar tu solicitud.</p></div>
+            <div class="shop-pagination">{{ $catalog['products']->withQueryString()->links('public-site.partials.pagination') }}</div>
+            <p class="shop-disclaimer">La información publicada no sustituye la revisión de seguridad ni las autorizaciones aplicables.</p></div>
         </section>
-        <section data-shop-panel="carrito" aria-labelledby="cart-title" hidden>
+        @if($catalog['requests_enabled'])<section data-shop-panel="carrito" aria-labelledby="cart-title" hidden>
             <div class="shop-page-heading"><div><p class="shop-eyebrow">Tu selección</p><h1 id="cart-title" tabindex="-1">Mi carrito</h1><p>Revisa las presentaciones y cantidades antes de continuar.</p></div><a href="#catalogo" class="shop-text-link">← Seguir eligiendo productos</a></div>
             @can('settings.manage')<label class="shop-retention"><input type="checkbox" data-keep-public-cart="{{ auth()->id() }}">Guardar este carrito para continuar después (administrador)</label>@endcan<div class="shop-checkout-layout"><div data-request-cart></div><aside class="shop-summary" data-cart-summary aria-label="Resumen del carrito"><h2>Resumen de tu solicitud</h2><div data-public-summary aria-live="polite"></div><p>Los precios pendientes se confirmarán al revisar tu solicitud.</p><a href="#datos" class="shop-button shop-button--wide" data-checkout-link>Continuar con mis datos <span aria-hidden="true">→</span></a><p class="shop-summary__footnote">Todavía no se confirma una venta ni se realiza ningún cobro.</p></aside></div>
         </section>
@@ -75,10 +85,12 @@
             </div>
         </section>
         <section data-shop-panel="confirmacion" class="shop-success" aria-labelledby="success-title" hidden><span class="shop-success__icon" aria-hidden="true">✓</span><p class="shop-eyebrow">Recibimos tu selección</p><h1 id="success-title" tabindex="-1">¡Solicitud enviada!</h1><p>Conserva tu referencia. Nuestro equipo revisará los productos y se pondrá en contacto contigo para coordinar los siguientes pasos.</p><p class="shop-reference" data-request-reference></p><p data-request-result role="status"></p><a class="shop-button" data-tracking-link hidden>Consultar estado de mi pedido</a><a href="#catalogo" class="shop-button">Volver al catálogo</a></section>
+        @endif
     </main>
     <footer class="shop-footer"><span>Pirotecnia San Rafael</span><a href="/">Visitar sitio principal</a></footer>
 </div>
 <div class="shop-toast" data-cart-feedback role="status" hidden></div>
-<div class="shop-cart-dock" data-cart-dock hidden><span><strong data-cart-dock-count></strong><small data-cart-dock-total></small></span><a href="#carrito" class="shop-cart-dock__link" data-dock-cart-link>Ver carrito <span aria-hidden="true">→</span></a><a href="#datos" class="shop-button" data-dock-checkout-link hidden aria-label="Continuar con mis datos">Continuar →</a></div>
-<noscript><p class="shop-shell">Activa JavaScript en tu navegador para seleccionar productos y enviar tu solicitud.</p></noscript>
+@if($catalog['requests_enabled'])<div class="shop-cart-dock" data-cart-dock hidden><span><strong data-cart-dock-count></strong><small data-cart-dock-total></small></span><a href="#carrito" class="shop-cart-dock__link" data-dock-cart-link>Ver carrito <span aria-hidden="true">→</span></a><a href="#datos" class="shop-button" data-dock-checkout-link hidden aria-label="Continuar con mis datos">Continuar →</a></div>
+@endif<noscript><p class="shop-shell">El catálogo y sus filtros también se pueden consultar sin JavaScript.</p></noscript>
+@include('public-site.partials.analytics')
 </body></html>
