@@ -1,5 +1,7 @@
 <?php
 
+$fixtureDatabase = getenv('PSR_FIXTURE_DB') ?: '/private/tmp/psr-pos-improvements.sqlite';
+
 // Loopback test router with explicit synthetic authentication. NEVER deploy this fixture.
 if (! in_array($_SERVER['REMOTE_ADDR'] ?? '', ['127.0.0.1', '::1'], true)) {
     http_response_code(403);
@@ -10,7 +12,7 @@ $path = realpath($root.'/public/'.ltrim(parse_url($_SERVER['REQUEST_URI'], PHP_U
 if ($path && str_starts_with($path, $root.'/public/') && is_file($path) && pathinfo($path, PATHINFO_EXTENSION) !== 'php') {
     return false;
 }
-foreach (['APP_ENV' => 'testing', 'APP_URL' => 'http://127.0.0.1:8797', 'DB_CONNECTION' => 'sqlite', 'DB_DATABASE' => '/private/tmp/psr-pos-improvements.sqlite', 'SESSION_DRIVER' => 'array', 'CACHE_STORE' => 'array', 'QUEUE_CONNECTION' => 'sync', 'MAIL_MAILER' => 'array'] as $key => $value) {
+foreach (['APP_ENV' => 'testing', 'APP_URL' => 'http://127.0.0.1:8797', 'DB_CONNECTION' => 'sqlite', 'DB_DATABASE' => $fixtureDatabase, 'SESSION_DRIVER' => 'array', 'CACHE_STORE' => 'array', 'QUEUE_CONNECTION' => 'sync', 'MAIL_MAILER' => 'array'] as $key => $value) {
     $_ENV[$key] = $_SERVER[$key] = $value;
     putenv($key.'='.$value);
 }
@@ -20,7 +22,7 @@ $request = Illuminate\Http\Request::capture();
 $app->instance('request', $request);
 $kernel = $app->make(Illuminate\Contracts\Http\Kernel::class);
 $kernel->bootstrap();
-config(['database.default' => 'sqlite', 'database.connections.sqlite.database' => '/private/tmp/psr-pos-improvements.sqlite', 'app.url' => 'http://127.0.0.1:8797']);
+config(['database.default' => 'sqlite', 'database.connections.sqlite.database' => $fixtureDatabase, 'app.url' => 'http://127.0.0.1:8797']);
 if (! is_dir('/private/tmp/psr-pos-test-sessions')) {
     mkdir('/private/tmp/psr-pos-test-sessions', 0700, true);
 }

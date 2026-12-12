@@ -1,18 +1,20 @@
 <?php
 
+$fixtureDatabase = getenv('PSR_FIXTURE_DB') ?: '/private/tmp/psr-pos-improvements.sqlite';
+
 // Disposable integration fixture, never the operational database. Synthetic records are test-only.
-foreach (['APP_ENV' => 'testing', 'DB_CONNECTION' => 'sqlite', 'DB_DATABASE' => '/private/tmp/psr-pos-improvements.sqlite', 'SESSION_DRIVER' => 'array', 'CACHE_STORE' => 'array', 'QUEUE_CONNECTION' => 'sync', 'MAIL_MAILER' => 'array'] as $key => $value) {
+foreach (['APP_ENV' => 'testing', 'DB_CONNECTION' => 'sqlite', 'DB_DATABASE' => $fixtureDatabase, 'SESSION_DRIVER' => 'array', 'CACHE_STORE' => 'array', 'QUEUE_CONNECTION' => 'sync', 'MAIL_MAILER' => 'array'] as $key => $value) {
     $_ENV[$key] = $_SERVER[$key] = $value;
     putenv($key.'='.$value);
 }
 require dirname(__DIR__, 2).'/vendor/autoload.php';
 $app = require dirname(__DIR__, 2).'/bootstrap/app.php';
 $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
-config(['database.default' => 'sqlite', 'database.connections.sqlite.database' => '/private/tmp/psr-pos-improvements.sqlite']);
-if (file_exists('/private/tmp/psr-pos-improvements.sqlite')) {
+config(['database.default' => 'sqlite', 'database.connections.sqlite.database' => $fixtureDatabase]);
+if (file_exists($fixtureDatabase)) {
     throw new RuntimeException('Retira únicamente la base desechable de esta prueba antes de volver a sembrar.');
 }
-touch('/private/tmp/psr-pos-improvements.sqlite');
+touch($fixtureDatabase);
 Illuminate\Support\Facades\DB::purge();
 Illuminate\Support\Facades\Artisan::call('migrate', ['--force' => true]);
 App\Models\Role::create(['id' => 1, 'name' => 'admin', 'description' => 'Prueba']);
@@ -32,7 +34,7 @@ foreach (['Artículo con precio', 'Artículo sin precio'] as $index => $name) {
         App\Services\Inventory\InventoryData::insert('price_list_items', ['price_list_id' => $list, 'product_presentetion_id' => $presentation, 'client_type_id' => $type, 'price' => 1000, 'currency' => 'MXN']);
     }
     app(App\Services\Inventory\InventoryMovementService::class)->record($p->id, 20, null, $location, 'adjustment_in', $user->id, 'Saldo sintético de prueba');
-    app(App\Services\PublicCatalog\PublicCatalogService::class)->approveProduct($user, $p->id, ['active' => true, 'image_approved' => false, 'authorization_reference' => 'Autorización exclusivamente sintética de prueba']);
+    app(App\Services\PublicCatalog\PublicCatalogService::class)->approveProduct($user, $p->id, ['active' => true, 'image_approved' => false, 'publication_state'=>'published', 'non_regulated_offering'=>true, 'non_regulated_confirmed'=>true, 'authorization_reference' => 'Autorización exclusivamente sintética de prueba']);
     $family = App\Services\Inventory\InventoryData::insert('product_families', ['name' => $index === 0 ? 'Luces' : 'Efectos', 'normalized' => $index === 0 ? 'luces' : 'efectos', 'aliases' => [], 'active' => true, 'created_by' => $user->id, 'updated_by' => $user->id]);
     App\Services\Inventory\InventoryData::insert('product_family_product', ['product_id' => $p->id, 'family_id' => $family, 'created_by' => $user->id]);
     App\Services\Inventory\InventoryData::insert('inventory_product_aliases', ['product_id' => $p->id, 'alias' => $index === 0 ? 'Luz de fiesta' : 'Destello', 'normalized' => $index === 0 ? 'luz de fiesta' : 'destello', 'kind' => 'alias', 'active' => true, 'created_by' => $user->id]);
