@@ -131,6 +131,9 @@ class AdminEventService
                     return $this->show($id);
                 }
             }
+            if ($action === 'confirm' && $event->status === 'confirmed') {
+                return $this->show($id);
+            }
             $allowed = ['confirm' => ['pending'], 'close' => ['confirmed'], 'reopen' => ['closed', 'cancelled'], 'cancel' => ['pending', 'confirmed']];
             MobileContract::conflict(isset($allowed[$action]) && in_array($event->status, $allowed[$action], true), 'Transición de evento no permitida.', 'EVENT_STATE_CONFLICT');
             if ($action === 'confirm') {

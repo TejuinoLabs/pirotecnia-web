@@ -40,8 +40,9 @@ class RequirementAllocationService
     private function validateCandidate(object $event, object $requirement, int $location, int $productId, float $quantity, User $actor, ?string $reason, ?int $ignoreAllocation = null): void
     {
         $candidate = collect(app(ProductMatcherService::class)->candidates($event, $requirement, $location, true, $ignoreAllocation))->firstWhere('product_id', $productId);
-        InventoryData::assert($candidate && $candidate['compatible'], 'Producto no compatible.', 'PRODUCT_NOT_COMPATIBLE');
-        InventoryData::assert($quantity > 0 && $quantity <= $candidate['physical_stock'] - $candidate['reserved_stock'], 'Stock insuficiente.', 'INVENTORY_STOCK_INSUFFICIENT');
+        InventoryData::assert($candidate && $candidate['compatible'], 'Requerimiento #'.$requirement->id.': el producto no cumple las características o reglas obligatorias. Revisa el producto solicitado; una sustitución requiere autorización.', 'PRODUCT_NOT_COMPATIBLE');
+        InventoryData::assert($candidate['physical_stock_known'] && ! $candidate['needs_reconciliation'], 'Requerimiento #'.$requirement->id.': las existencias no están verificadas. Revisa el registro o la conciliación del producto en el almacén seleccionado.', 'INVENTORY_NOT_VERIFIED');
+        InventoryData::assert($quantity > 0 && $quantity <= $candidate['physical_stock'] - $candidate['reserved_stock'], 'Requerimiento #'.$requirement->id.': no hay unidades libres suficientes en este almacén. Revisa reservas y existencias o reduce la cantidad.', 'INVENTORY_STOCK_INSUFFICIENT');
         if ($quantity > $candidate['available_stock']) {
             InventoryData::assert(app(InventoryAccess::class)->allows($actor, 'inventory.override_protected') && filled($reason), 'Producto protegido: requiere permiso y motivo.', 'ALLOCATION_OVERRIDE_REQUIRED');
             foreach ($candidate['protection']['rules'] as $ruleId) {

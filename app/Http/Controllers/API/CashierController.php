@@ -157,6 +157,11 @@ class CashierController extends Controller
         return ['data' => ['options' => $options]];
     }
 
+    public function resolveBarcode(Request $request)
+    {
+        return response()->json(['data' => app(\App\Services\Cashier\PosBarcodeResolver::class)->resolve($request->user(), $request->all())])->header('Cache-Control', 'private, no-store');
+    }
+
     public function context(Request $request)
     {
         $context = app(\App\Services\Cashier\PosPriceService::class)->context($this->cashier->context($request->user(), $request->all()), $request->filled('client_type_id') ? (int) $request->input('client_type_id') : null);

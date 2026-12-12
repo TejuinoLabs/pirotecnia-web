@@ -1,0 +1,44 @@
+[
+  {
+    "spanish_errors": true,
+    "field_errors": true,
+    "errors_clear": true,
+    "invalid_combination": true,
+    "last_valid_preview": true,
+    "blocked_outputs": true
+  },
+  {
+    "restore_defaults": true,
+    "preserved_template_id": true,
+    "no_accidental_overwrite": true,
+    "explicit_update": true
+  },
+  {
+    "viewport": "escritorio",
+    "no_overflow": true,
+    "fullscreen": true,
+    "physical_viewbox": "297 × 210 mm"
+  },
+  {
+    "viewport": "ipad-vertical",
+    "no_overflow": true,
+    "fullscreen": true,
+    "physical_viewbox": "297 × 210 mm"
+  },
+  {
+    "viewport": "ipad-horizontal",
+    "no_overflow": true,
+    "fullscreen": true,
+    "physical_viewbox": "297 × 210 mm"
+  },
+  {
+    "viewport": "telefono",
+    "no_overflow": true,
+    "fullscreen": true,
+    "physical_viewbox": "297 × 210 mm"
+  },
+  {
+    "invalid_identifiers_unselectable": true,
+    "accessible_targets": true
+  }
+]

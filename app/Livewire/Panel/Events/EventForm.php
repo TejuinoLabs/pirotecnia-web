@@ -23,6 +23,12 @@ class EventForm extends Component
         app(\App\Services\Inventory\InventoryAccess::class)->authorize(auth()->user(), 'events.manage');
     }
 
+    #[\Livewire\Attributes\Locked]
+    public ?int $websiteRequestId = null;
+
+    #[\Livewire\Attributes\Locked]
+    public ?int $websiteRequestRevision = null;
+
     public $event;
 
     public $packages;
@@ -223,7 +229,7 @@ class EventForm extends Component
         }
     }
 
-    public function mount($event = null)
+    public function mount($event = null, ?int $websiteRequestId = null)
     {
         $this->packages = Package::all();
         $this->eventTypes = EventType::all();
@@ -239,6 +245,17 @@ class EventForm extends Component
         }
 
         $this->date = Carbon::now()->format('Y-m-d');
+        if ($websiteRequestId) {
+            $source = app(\App\Services\Website\WebsiteEventApproval::class)->prepare(auth()->user(), $websiteRequestId);
+            $this->websiteRequestId = $source->id;
+            $this->websiteRequestRevision = $source->revision;
+            $this->client_name = $source->contact['name'] ?? '';
+            $this->phone = $source->contact['phone'] ?? '';
+            $this->event_date = $source->requested_date->format('Y-m-d');
+            $this->event_time = $source->details['estimated_time'] ?? '';
+            $this->event_address = $source->details['venue_name'] ?? '';
+            $this->notes = $source->details['notes'] ?? '';
+        }
     }
 
     #[On('packageCreated')]
@@ -716,16 +733,35 @@ class EventForm extends Component
         // Coverage is advisory; a contract does not require physical stock now.
         $this->validateStock();
 
-        $event = app(\App\Services\Inventory\InventoryTransaction::class)->run(function () {
-            $event = $this->saveEvent();
-            $this->saveProductsInEvent($event);
-            $this->syncEventEquipments($event);
-            $this->snapshotOperationalRequirements($event);
-
-            return $event;
-        });
+        $event = $this->persistConfirmedEvent();
 
         return redirect()->route('events.show', $event->id);
+    }
+
+    private function persistConfirmedEvent(): Event
+    {
+        try {
+            return app(\App\Services\Inventory\InventoryTransaction::class)->run(function () {
+                $create = function () {
+                    $event = $this->saveEvent();
+                    $this->saveProductsInEvent($event);
+                    $this->syncEventEquipments($event);
+                    $this->snapshotOperationalRequirements($event);
+                    if (! $this->isEditMode) {
+                        app(\App\Services\Admin\AdminEventService::class)->transition($event->id, 'confirm', 'Contratación confirmada desde el panel.', auth()->id());
+                        $event->refresh();
+                    }
+
+                    return $event;
+                };
+
+                return $this->websiteRequestId
+                    ? app(\App\Services\Website\WebsiteEventApproval::class)->approve(auth()->user(), $this->websiteRequestId, $this->websiteRequestRevision, $create)
+                    : $create();
+            });
+        } catch (\App\Services\Inventory\InventoryException $error) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['event_confirmation' => $error->getMessage()]);
+        }
     }
 
     private function snapshotOperationalRequirements(Event $event): void
@@ -769,14 +805,7 @@ class EventForm extends Component
             return null;
         }
 
-        $event = app(\App\Services\Inventory\InventoryTransaction::class)->run(function () {
-            $event = $this->saveEvent();
-            $this->saveProductsInEvent($event);
-            $this->syncEventEquipments($event);
-            $this->snapshotOperationalRequirements($event);
-
-            return $event;
-        });
+        $event = $this->persistConfirmedEvent();
         $this->showAlert = false;
 
         return redirect()->route('events.show', $event->id);

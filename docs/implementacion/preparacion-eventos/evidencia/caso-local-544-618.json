@@ -1,0 +1,21 @@
+{
+    "event": {
+        "id": 544,
+        "status": "pending",
+        "logistics_status": "preparing",
+        "inventory_location_id": null,
+        "inventory_automation": 0
+    },
+    "requirement": {
+        "id": 618,
+        "event_id": 544,
+        "requirement_type": "specific_product",
+        "product_id": 110,
+        "allow_substitution": 0,
+        "quantity_required": "1.000",
+        "quantity_allocated": "0.000",
+        "status": "pending"
+    },
+    "allocations": [],
+    "balances": []
+}

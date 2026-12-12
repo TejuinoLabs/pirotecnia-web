@@ -1,0 +1,29 @@
+{
+  "date": "2026-12-12",
+  "environment": "local synthetic browser fixtures and isolated automated test databases",
+  "full_suite": {
+    "tests": 674,
+    "assertions": 7461,
+    "passed": true
+  },
+  "focused_suite": {
+    "tests": 57,
+    "assertions": 440,
+    "passed": true
+  },
+  "browser": {
+    "viewports": 4,
+    "themes": 2,
+    "inventory_return": true,
+    "inline_count": true,
+    "count_does_not_confirm_preparation": true,
+    "explicit_physical_confirmation": true,
+    "state": "ready",
+    "confirmed_requirements": 4,
+    "dispatches_created": 0,
+    "keyboard": true,
+    "accessible_targets": true
+  },
+  "migration": "none",
+  "production": "not modified"
+}

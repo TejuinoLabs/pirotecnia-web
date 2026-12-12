@@ -15,7 +15,7 @@ class ProductSearchController extends Controller
 {
     public function options(Request $r)
     {
-        abort_unless(collect(['products.view', 'inventory.view', 'purchases.create', 'purchases.view', 'events.manage', 'packages.manage', 'sales.manage'])->contains(fn ($permission) => app(InventoryAccess::class)->allows($r->user(), $permission)), 403);
+        abort_unless(collect(['products.view', 'inventory.view', 'purchases.create', 'purchases.view', 'events.manage', 'events.prepare', 'packages.manage', 'sales.manage'])->contains(fn ($permission) => app(InventoryAccess::class)->allows($r->user(), $permission)), 403);
         $r->validate(['q' => ['nullable', 'string', 'max:255'], 'page' => ['nullable', 'integer', 'min:1']]);
 
         return app(ProductSearch::class)->apply(Product::where('active', true), $r->input('q'))->orderBy('name')->paginate(30, ['id', 'name', 'caliber', 'sku', 'unit', 'active']);

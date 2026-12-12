@@ -36,6 +36,7 @@ return [
             ['id' => 'prices', 'label' => 'Presentaciones y precios', 'icon' => 'price_change', 'route' => 'settings.products.price-matrix', 'all' => ['products.manage', 'prices.view', 'platform.admin']],
             ['id' => 'families', 'label' => 'Familias', 'icon' => 'account_tree', 'route' => 'settings.products.index', 'query' => ['catalog_section' => 'families'], 'all' => ['products.view', 'products.manage', 'platform.admin']],
             ['id' => 'terms', 'label' => 'Términos de búsqueda', 'icon' => 'manage_search', 'route' => 'settings.products.index', 'query' => ['catalog_section' => 'terms'], 'all' => ['products.view', 'products.manage', 'platform.admin']],
+            ['id' => 'labels', 'label' => 'Etiquetas y códigos de barras', 'icon' => 'barcode_scanner', 'route' => 'products.labels', 'all' => ['products.manage']],
             ['id' => 'transfer', 'label' => 'Importar y exportar', 'icon' => 'import_export', 'route' => 'settings.products.index', 'query' => ['catalog_section' => 'transfer'], 'aliases' => ['/settings/products/import'], 'all' => ['products.view', 'products.manage']],
         ]],
         'staff' => ['label' => 'Personal', 'icon' => 'groups', 'items' => [

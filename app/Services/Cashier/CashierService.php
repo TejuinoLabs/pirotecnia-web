@@ -42,7 +42,7 @@ class CashierService
         return is_float($value) ? number_format($value, $scale, '.', '') : (string) $value;
     }
 
-    public function context(User $actor, array $input = []): array
+    public function context(User $actor, array $input = [], ?int $exactRoot = null): array
     {
         $this->permit($actor, 'sales.record_own');
         $this->permit($actor, 'prices.view');
@@ -53,10 +53,10 @@ class CashierService
             $this->location($actor, $location);
         }
         if (app(\App\Services\Products\ProductCatalogGrouping::class)->ready()) {
-            return app(\App\Services\Products\ProductPresentationCatalog::class)->cashier($actor, $f, $locations, $location);
+            return app(\App\Services\Products\ProductPresentationCatalog::class)->cashier($actor, $f, $locations, $location, $exactRoot);
         }
         // Browse the catalog before choosing a location; choosing one is required to sell.
-        $query = Product::where('active', true)
+        $query = Product::where('active', true)->when($exactRoot, fn ($q) => $q->whereKey($exactRoot))
             ->when($f['category_id'] ?? null, fn ($q, $id) => $q->where('category_id', $id))
             ->when(($f['group'] ?? 'all') !== 'all', fn ($q) => $q->where('sales_group', $f['group']));
         $query = app(\App\Services\Products\ProductSearch::class)->apply($query, $f['q'] ?? '', false, ! empty($f['record_miss']));

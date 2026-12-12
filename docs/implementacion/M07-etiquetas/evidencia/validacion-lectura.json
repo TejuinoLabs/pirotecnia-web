@@ -1,0 +1,58 @@
+[
+  {
+    "mode": "external",
+    "dpi": 203,
+    "decoded": 60,
+    "pages": 2,
+    "exact_codes": true
+  },
+  {
+    "mode": "external",
+    "dpi": 300,
+    "decoded": 60,
+    "pages": 2,
+    "exact_codes": true
+  },
+  {
+    "mode": "internal",
+    "dpi": 203,
+    "decoded": 60,
+    "pages": 2,
+    "exact_codes": true
+  },
+  {
+    "mode": "internal",
+    "dpi": 300,
+    "decoded": 60,
+    "pages": 2,
+    "exact_codes": true
+  },
+  {
+    "mode": "barcode",
+    "dpi": 203,
+    "decoded": 60,
+    "pages": 1,
+    "exact_codes": true
+  },
+  {
+    "mode": "barcode",
+    "dpi": 300,
+    "decoded": 60,
+    "pages": 1,
+    "exact_codes": true
+  },
+  {
+    "mode": "thermal",
+    "dpi": 203,
+    "decoded": 6,
+    "pages": 6,
+    "exact_codes": true
+  },
+  {
+    "mode": "thermal",
+    "dpi": 300,
+    "decoded": 6,
+    "pages": 6,
+    "exact_codes": true
+  }
+]

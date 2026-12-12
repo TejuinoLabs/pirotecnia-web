@@ -124,8 +124,7 @@
                                     @input="queueSearch()" @keydown.enter.prevent="search(true)"
                                     :disabled="busy || pending !== null || priceDraft !== null"><button class="search-clear"
                                     @click="clearSearch()" :disabled="busy"
-                                    aria-label="Limpiar búsqueda">×</button></label><button @click="$refs.searchInput.focus()"
-                                aria-label="Leer código de barras o QR">▥</button><button @click="openFilters()"
+                                    aria-label="Limpiar búsqueda">×</button></label><button type="button" class="scanner-launch primary" @click="openScanner()" :disabled="locked || !canRecord" aria-haspopup="dialog" aria-label="Escanear código con la cámara"><span aria-hidden="true">▥</span><span>Escanear</span></button><button @click="openFilters()"
                                 aria-haspopup="dialog"
                                 :aria-label="'Filtros del catálogo, ' + activeFilterCount + ' activos'">☷<span
                                     class="desktop-label">Filtros</span><span :hidden="!activeFilterCount"
@@ -337,6 +336,7 @@
                 </template>
         </section>@endcan
 
+        @include('panel.cashier.partials.scanner')
         <dialog x-ref="captureDialog" @cancel.prevent="closeCapture()" aria-labelledby="capture-title">
             <form @submit.prevent="saveCapture()">
                 <h2 id="capture-title" x-text="captureDraft?.product_id?'Agregar presentación':'Agregar producto'"></h2>

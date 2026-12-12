@@ -1,0 +1,28 @@
+{
+  "summary": {
+    "total": 1,
+    "confirmed": 0,
+    "pending": 1,
+    "issues": 1,
+    "percent": 0
+  },
+  "requirement_618": {
+    "id": 618,
+    "required": 1,
+    "covered": 0,
+    "verified": 0,
+    "missing": 1,
+    "status": "review",
+    "inventory": {
+      "code": "unknown",
+      "label": "Sin registro de existencias",
+      "verified": false,
+      "physical": null,
+      "available": null,
+      "reserved": 0,
+      "protected": 0,
+      "warehouse_id": 3
+    }
+  },
+  "can_complete": false
+}

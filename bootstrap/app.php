@@ -12,6 +12,7 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware) {
+        $middleware->trimStrings(except: ['scan_code']);
         $middleware->appendToPriorityList(\Illuminate\Auth\Middleware\Authenticate::class, \App\Http\Middleware\AuthorizationBoundary::class);
         $middleware->appendToGroup('api', \App\Http\Middleware\AuthorizationBoundary::class);
         $middleware->appendToGroup('web', \App\Http\Middleware\AuthorizationBoundary::class);

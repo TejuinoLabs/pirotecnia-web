@@ -38,6 +38,11 @@ class CreateEvent
                     $event->lowInventoryProducts = $lowInventory;
                 }
 
+                if (auth()->id()) {
+                    app(\App\Services\Admin\AdminEventService::class)->transition($event->id, 'confirm', 'Contratación confirmada desde captura administrativa.', auth()->id());
+                    $event->status = 'confirmed';
+                }
+
                 return $event;
             });
         } catch (\Exception $e) {

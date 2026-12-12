@@ -1,0 +1,16 @@
+{
+  "paper_width": 297,
+  "paper_height": 210,
+  "available_width": 285,
+  "available_height": 198,
+  "columns": 4,
+  "rows": 9,
+  "guide_height": 0,
+  "cell_height": 20,
+  "labels_per_page": 36,
+  "pages": 1,
+  "total_labels": 3,
+  "unused_width": 56,
+  "unused_height": 2,
+  "unused_area_mm2": 53130
+}

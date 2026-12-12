@@ -1,3 +1,4 @@
+import {preparationWorkspace} from './event-preparation.js';
 import {inventoryWorkspace, stockCell} from './inventory-workspace.js';
 import { catalogAdministration } from './catalog-administration.js';
 import { productCatalogTable } from './product-catalog-table.js';
@@ -41,7 +42,7 @@ if (root) {
             : 'inline-flex items-center justify-center gap-2 rounded-lg border border-primary-600/50 px-4 py-2 text-sm font-semibold text-primary-200 transition-colors hover:bg-primary-700/70 hover:text-secondary disabled:opacity-50');
         if(compactInventory)b.className='pc-button';
         b.type = 'button';
-        if (!isSettings && !compactInventory) { b.style.minHeight = '64px'; b.style.fontSize = '1.125rem'; }
+        if (!isSettings && !compactInventory && section!=='preparation') { b.style.minHeight = '64px'; b.style.fontSize = '1.125rem'; }
         if (isSettings) {
             const icon = isPrimary ? 'add_circle' : ({ Detalle: 'visibility', Editar: 'edit', Desactivar: 'block', 'Importar saldo inicial': 'move_to_inbox', Anterior: 'chevron_left', Siguiente: 'chevron_right' }[label]);
             if (icon) { const symbol = el('span', icon, 'material-symbols-outlined text-[20px]'); symbol.setAttribute('aria-hidden', 'true'); b.prepend(symbol); }
@@ -60,7 +61,7 @@ if (root) {
         const multipart = payload instanceof FormData;
         const response = await fetch(`${base}/${path}`, { method, credentials: 'same-origin', headers: { Accept: 'application/json', ...(!multipart ? { 'Content-Type': 'application/json' } : {}), 'X-CSRF-TOKEN': document.getElementById('inventory-csrf').value, ...(key ? { 'Idempotency-Key': key } : {}) }, ...(payload === undefined ? {} : { body: multipart ? payload : JSON.stringify(payload) }) });
         const data = await response.json().catch(() => ({}));
-        if (!response.ok) { const error = new Error([data.message || 'No fue posible completar la operación.', ...Object.values(data.errors || {}).flat()].join(' ')); error.status = response.status; error.definiteValidation = data.code === 'INVENTORY_COUNT_CONFLICT'; throw error; }
+        if (!response.ok) { const error = new Error(section==='preparation' && response.status>=500 ? 'No se pudo completar la operación. Intenta de nuevo; si continúa, solicita revisión al administrador.' : [data.message || 'No fue posible completar la operación.', ...Object.values(data.errors || {}).flat()].join(' ')); error.status = response.status; error.definiteValidation = data.code === 'INVENTORY_COUNT_CONFLICT'; throw error; }
         return data;
     }
     function field(name, label, type = 'text', extra = {}) { return { name, label, type, ...extra }; }
@@ -103,13 +104,13 @@ if (root) {
                     for(const product of data.data){const old=config.catalogs.products.find(p=>p.id===product.id);if(!old)config.catalogs.products.push(product);}
                     return data.data;
                 },
-                createProduct: async details => {
+                createProduct: spec.createProduct ? async details => {
                     const product = await spec.createProduct(details, values);
                     const catalogProduct = { ...product, name: product.display_name || product.name };
                     const index = config.catalogs.products.findIndex(item => Number(item.id) === Number(product.id));
                     if (index >= 0) config.catalogs.products[index] = catalogProduct; else config.catalogs.products.push(catalogProduct);
                     return catalogProduct;
-                },
+                } : undefined,
             }) };
         }
         const wrapper = el('label', null, 'block space-y-2'); wrapper.append(el('span', spec.label, isSettings||compactInventory?'text-sm text-primary-200':'text-lg text-primary-200'));
@@ -133,7 +134,7 @@ if (root) {
         else if (spec.type === 'checkbox') input.checked = Boolean(current);
         else if (current != null) input.value = spec.type === 'json' ? (typeof current === 'string' ? current : JSON.stringify(current, null, 2)) : spec.type === 'number' ? formatInventoryQuantity(current) : current;
         input.className = spec.type === 'checkbox' ? 'ml-3 h-5 w-5 rounded border-primary-600 text-secondary focus:ring-secondary' : 'w-full rounded-xl border border-primary-600/50 bg-primary-700/70 px-4 py-3 text-sm text-on-primary outline-none transition focus:border-secondary focus:ring-1 focus:ring-secondary/30';
-        if(!isSettings && !compactInventory && spec.type!=='checkbox'){input.style.minHeight='64px';input.style.fontSize='1.125rem';}
+        if(!isSettings && !compactInventory && section!=='preparation' && spec.type!=='checkbox'){input.style.minHeight='64px';input.style.fontSize='1.125rem';}
         wrapper.append(input); return { wrapper, input, spec };
     }
     function readFields(items) {
@@ -189,7 +190,7 @@ if (root) {
         let key = crypto.randomUUID(), pending = null;
         const warn = e => { if (pending) { e.preventDefault(); e.returnValue = ''; } }; window.addEventListener('beforeunload', warn);
         dialog.addEventListener('cancel', e => { if (pending) e.preventDefault(); });
-        f.addEventListener('submit', async e => { e.preventDefault(); save.disabled = true; try { pending ??= JSON.parse(JSON.stringify([readFields(fields), collectRows()])); dialog.dataset.pending = 'true'; f.querySelectorAll('input,select,textarea,button:not([type=submit])').forEach(input=>input.disabled=true); const result = await submit(pending[0], pending[1], key); pending = null; dialog.dataset.pending = '';  window.removeEventListener('beforeunload', warn); dialog.close(); msg('Operación guardada.'); if (result?.affected_events?.length) { msg('Conteo registrado. Eventos afectados: ' + result.affected_events.map(e => `#${e.event_id}: ${e.missing} unidades faltantes`).join(' · ')); await load(); return; } const record = result?.sale || result?.purchase; if (root.dataset.area === 'commerce' && record?.id) window.location.assign(`/panel/${section}/${record.id}`); else window.location.reload(); } catch (error) { if (error.status === 422 || error.definiteValidation) { pending = null; dialog.dataset.pending = ''; key = crypto.randomUUID(); f.querySelectorAll('input,select,textarea,button').forEach(input=>input.disabled=false); if(error.definiteValidation)f.dispatchEvent(new Event('inventory:validation')); } errors.textContent = error.message + (pending ? ' Vuelve a guardar para consultar o completar exactamente la misma operación.' : ''); } finally { save.disabled = Boolean(f.dataset.refreshing); } });
+        f.addEventListener('submit', async e => { e.preventDefault(); save.disabled = true; try { pending ??= JSON.parse(JSON.stringify([readFields(fields), collectRows()])); dialog.dataset.pending = 'true'; f.querySelectorAll('input,select,textarea,button:not([type=submit])').forEach(input=>input.disabled=true); const result = await submit(pending[0], pending[1], key); pending = null; dialog.dataset.pending = '';  window.removeEventListener('beforeunload', warn); dialog.close(); msg('Operación guardada.'); if(section==='preparation'){const scrollPosition=window.scrollY;await load();window.scrollTo({top:scrollPosition});msg('Guardado. Continúa en la preparación del evento #'+eventId+'.');return;} if (result?.affected_events?.length) { msg('Conteo registrado. Eventos afectados: ' + result.affected_events.map(e => `#${e.event_id}: ${e.missing} unidades faltantes`).join(' · ')); await load(); return; } const record = result?.sale || result?.purchase; if (root.dataset.area === 'commerce' && record?.id) window.location.assign(`/panel/${section}/${record.id}`); else window.location.reload(); } catch (error) { if (error.status === 422 || error.definiteValidation) { pending = null; dialog.dataset.pending = ''; key = crypto.randomUUID(); f.querySelectorAll('input,select,textarea,button').forEach(input=>input.disabled=false); if(error.definiteValidation)f.dispatchEvent(new Event('inventory:validation')); } errors.textContent = error.message + (pending ? ' Vuelve a guardar para consultar o completar exactamente la misma operación.' : ''); } finally { save.disabled = Boolean(f.dataset.refreshing); } });
         if(section === 'products' && label === 'Editar artículo' && values.id && permissions.has('products.manage')) {
             const details = el('details'); details.append(el('summary','Nombres alternativos y búsqueda')); const host = el('div',null,'space-y-4'); details.append(host); let loaded = false;
             details.addEventListener('toggle', () => { if(details.open && !loaded) { loaded = true; productSearchEditor({api,host,productId:values.id}); } }); f.append(details);
@@ -254,6 +255,7 @@ if (root) {
         const area = el('div', null, 'space-y-4'); parent.append(area);
         const show = page => {
             area.replaceChildren(); table(page.data || [], columns, area, actions, false);
+            if(section==='events' && (page.last_page||1)<=1)return;
             const nav = el('nav', null, isSettings ? 'flex flex-wrap items-center justify-between gap-3 bg-primary-700/40 px-6 py-5' : 'mt-4 flex flex-wrap items-center gap-3'); nav.setAttribute('aria-label', 'Paginación del listado'); area.append(nav);
             const go = async number => {
                 if (!isCurrent()) return;
@@ -274,19 +276,28 @@ if (root) {
     const warehouse = () => field('warehouse_location_id', 'Almacén', 'select', { options: (config.catalogs.inventory_locations || []).filter(x => x.type === 'warehouse').map(x => [x.id, x.name]) });
     const notes = () => field('notes', 'Notas', 'textarea', { optional: true });
     const productFields = () => [field('name', 'Nombre'), field('sku', 'SKU', 'text', { optional: true }), field('caliber', 'Calibre (pulgadas)', 'text', { optional: true }), select('product_role_id', 'Tipo de artículo', 'product_roles'), field('sales_group', 'Grupo de venta', 'select', {string:true,value:'unclassified',options:[['unclassified','Sin clasificar'],['toy','Juguetería pirotécnica'],['event','Eventos']]}), select('category_id', 'Categoría', 'categories', { optional: true }), field('unit', 'Unidad', 'text', { value: 'pz' }), field('reference_value', 'Valor de referencia', 'number', { optional: true }), field('purchase_cost', 'Costo', 'number', { optional: true }), field('sale_price', 'Precio Unidad', 'number', { optional: true }), ...[['package','Paquete'],['wholesale_package','Paquete mayoreo'],['distributor','Distribuidor']].flatMap(([key,label])=>[field('price_'+key,'Precio '+label,'number',{optional:true,min:0}),field('units_'+key,'Unidades sueltas por '+label,'number',{optional:true,min:1})]),field('inventory_pack_size','Unidades sueltas por paquete de inventario','number',{min:1,value:1}),field('open_unit_name','Nombre de la unidad suelta','text',{value:'unidad'}), field('minimum_stock', 'Mínimo', 'number', { value: 0 }), select('legacy_equipment_id', 'Equipo del catálogo anterior', 'equipments', { optional: true }), field('description', 'Descripción', 'textarea', { optional: true }), field('attributes', 'Atributos', 'attributes'), field('effects', 'Efectos', 'multiple', { options: options('effects'), optional: true }), field('colors', 'Colores', 'multiple', { options: options('colors'), optional: true }), ...(permissions.has('inventory.capture.regulated') ? [field('requires_document_review','Control documental para operaciones especiales (no bloquea el POS)','checkbox',{value:true})] : []), ...['active', 'tracks_inventory', 'is_consumable', 'is_returnable', 'is_sellable', 'is_event_usable'].map((name, i) => field(name, ['Activo', 'Controla inventario', 'Consumible', 'Retornable', 'Vendible', 'Usable en eventos'][i], 'checkbox', { value: name !== 'is_returnable' }))];
-    async function inventoryCount(productId, locationId) {
+    async function inventoryCount(productId, locationId, requirementId) {
+        if(section==='preparation' && requirementId){const url=new URL(location.href);url.hash='ep-requirement-'+requirementId;history.replaceState(null,'',url);}
         if (!(config.catalogs.products || []).some(p => p.tracks_inventory)) { msg('Agrega primero un producto o material que controle inventario en Catálogo → Productos.', true); return; }
         if (!(config.catalogs.inventory_locations || []).some(l => ['warehouse', 'stand'].includes(l.type))) { msg('Crea primero la ubicación de polvorín, puesto o materia prima en Configuración → Inventario → Ubicaciones.', true); return; }
         const f = form('Actualizar inventario físico', [field('product_id', 'Producto o material', 'select', { options: (config.catalogs.products || []).filter(p => p.tracks_inventory).map(p => [p.id, p.name]) }), field('location_id', 'Área y ubicación', 'select', { options: (config.catalogs.inventory_locations || []).filter(l => ['warehouse', 'stand'].includes(l.type)).map(l => [l.id, locationLabel(l)]) }), field('purpose', 'Motivo del conteo', 'select', { string: true, options: [['correction', 'Corrección por conteo físico'], ['initial', 'Carga inicial (sin movimientos anteriores)']] }), field('expected_quantity', 'Existencia actual en el sistema', 'number', { readonly: true }), field('quantity', 'Existencia real contada (paquetes cerrados si se fracciona)', 'number', { min: 0 }),field('loose_quantity','Sueltos contados (solo productos fraccionados)','number',{min:0,optional:true}), field('notes', 'Motivo u observaciones', 'textarea')], (data, _, key) => api('inventory/counts', 'POST', data, key), { product_id: productId, location_id: locationId });
         dialogContent.prepend(el('p','Cuenta la existencia real que tienes ahora, después de las ventas realizadas. Este conteo concilia las ventas pendientes sin restarlas otra vez.','mb-4 text-primary-200'));
         dialogContent.prepend(el('p', 'Captura la cantidad total que existe físicamente, incluida cero. Se registra únicamente la diferencia como ajuste en el Kardex, sin crear una compra.', 'mb-5 text-sm text-primary-200'));
+        if(section==='preparation'){
+            dialog.classList.add('ep-modal');
+            dialogContent.prepend(el('p',`${config.catalogs.products.find(p=>p.id===Number(productId))?.name||'Producto'} · ${config.catalogs.inventory_locations.find(l=>l.id===Number(locationId))?.name||'Almacén'}`,'font-bold'));
+            const details=el('details');details.append(el('summary','Producto, almacén y datos del ajuste'));
+            for(const name of ['product_id','location_id','purpose','expected_quantity'])details.append(f.elements[name].closest('label'));
+            f.prepend(details);f.querySelector('[type=submit]').textContent='Guardar existencia y continuar preparando';
+        }
         let revision = 0;
         const refresh = async (preserveCount = false) => {
             const current = ++revision; const save = f.querySelector('[type=submit]'); f.dataset.refreshing='true'; save.disabled = true;
             try {
                 const data = await api(`inventory/balances/${f.elements.product_id.value}?location_id=${f.elements.location_id.value}`);
                 if (current !== revision) return;
-                f.elements.expected_quantity.value = formatInventoryQuantity(data.quantity); if(preserveCount!==true)f.elements.quantity.value = formatInventoryQuantity(data.quantity); f.dataset.refreshing=''; save.disabled = false;
+                f.elements.expected_quantity.value = formatInventoryQuantity(data.quantity); if(preserveCount!==true)f.elements.quantity.value = section==='preparation' ? '' : formatInventoryQuantity(data.quantity);
+                const loose=f.elements.loose_quantity;if(loose){loose.closest('label').hidden=Number(data.inventory_pack_size||1)<=1;loose.disabled=loose.closest('label').hidden;}  f.dataset.refreshing=''; save.disabled = false;
             } catch (e) { if (current === revision) f.querySelector('[role=alert]').textContent = e.message; }
         };
         f.addEventListener('inventory:validation',()=>refresh(true));
@@ -467,55 +478,12 @@ if (root) {
     }
     async function events() {
         title.textContent = 'Preparación de eventos';
-        paged(await api('event-preparations'), [['id', 'Evento'], ['client_name', 'Cliente'], ['event_date', 'Fecha'], [r=>r.inventory_supply?.label,'Abastecimiento'], [r=>`${r.inventory_supply?.percent??0}%`,'Porcentaje'], [r=>r.inventory_supply?.missing,'Faltante'], ['logistics_status', 'Logística']], content, (r, td) => { const link = el('a', 'Preparar', 'text-secondary underline'); link.href = `/events/${r.id}/preparation`; td.append(link); }, 'event-preparations');
+        paged(await api('event-preparations'), [['id', 'Evento'], ['client_name', 'Cliente'], ['event_date', 'Fecha'], [r=>`${r.physical_preparation?.ready??0} de ${r.physical_preparation?.total??0} listos`,'Preparación física'], [r=>`${r.physical_preparation?.percent??0}%`,'Avance'], ['logistics_status', 'Logística']], content, (r, td) => { const link = el('a', 'Preparar', 'text-secondary underline'); link.href = `/events/${r.id}/preparation`; td.append(link); }, 'event-preparations');
     }
     async function preparation() {
-        const path = `events/${eventId}`; const data = await api(`${path}/preparation`); title.textContent = `Evento #${eventId} · ${data.event.client_name} · ${pretty(data.event.logistics_status)}`;
-        if (permissions.has('mobile.protocol.manage')) { const link = el('a', 'Revisar / actualizar seguimiento técnico', 'rounded-xl bg-primary-700 px-4 py-3 font-semibold hover:bg-primary-600'); link.href = `/settings/events/${eventId}/protocol-upgrade`; toolbar.append(link); }
-        const operationalLabels = { not_started: 'Sin iniciar', arrived: 'Llegada registrada', installed: 'Instalación terminada', detonated: 'Detonación registrada', finished: 'Evento finalizado' };
-        content.append(el('p', `Avance técnico: ${operationalLabels[data.event.operational_status] || 'Sin iniciar'}`, 'text-primary-200'));
-        const supply=data.supply || (await api(`${path}/inventory-supply`)).data;
-        const indicator=el('p',`${supply.label} · ${supply.percent}% abastecido · ${supply.missing} faltantes`,'rounded-xl border p-4 text-xl font-bold');indicator.style.borderColor={green:'#22c55e',yellow:'#eab308',red:'#ef4444',blue:'#60a5fa',gray:'#9ca3af'}[supply.color];content.append(indicator);
-        table(supply.requirements,[['name','Producto'],['required','Requerido'],['reserved','Reservado'],['delivered','Entregado'],['missing','Faltante']],content,(r,td)=>canButton('events.manage','Cambiar cantidad',()=>form('Cambiar requerimiento',[field('quantity','Cantidad requerida total','number',{min:0}),field('reason','Motivo','textarea')],(d,_,key)=>api(`${path}/inventory-requirements/${r.requirement_id}`,'PATCH',d,key),{quantity:r.required}),td));
-        for(const warning of supply.warnings)content.append(el('p',warning.message,'text-warning'));
-        canButton('events.manage','Reservar / cambiar almacén',()=>form('Reservar mercancía real',[{...storage(),name:'location_id'}],d=>api(`${path}/inventory-sync`,'POST',d)));
-        canButton('events.manage','Agregar producto',()=>form('Agregar requerimiento',[select('product_id','Producto','products'),field('quantity','Cantidad requerida','number',{min:0.001})],(d,_,key)=>api(`${path}/inventory-requirements`,'POST',d,key)));
-        if (!data.requirements.length) canButton('events.prepare', 'Importar requerimientos del evento', async () => { await api(`${path}/requirements/snapshot`, 'POST', {}); await load(); });
-        canButton('events.prepare', 'Iniciar preparación', async () => { await api(`${path}/preparation/start`, 'POST', {}); await load(); });
-        canButton('events.prepare', 'Crear picking', () => form('Picking', [warehouse()], (d,_,key) => api(`${path}/pickings`, 'POST', d,key)));
-        canButton('events.prepare', 'Marcar preparación lista', async () => { await api(`${path}/preparation/complete`, 'POST', {}); await load(); });
-        table(data.requirements, [[r => r.snapshot.product_name || r.snapshot.profile_name || r.snapshot.category_name || `#${r.id}`, 'Requerimiento'], ['requirement_type', 'Tipo'], ['quantity_required', 'Requerido'], ['quantity_allocated', 'Asignado'], ['status', 'Estado'], [r => describeConstraints(r.constraints, config.catalogs), 'Condiciones']], content, (r, td) => {
-            button('Candidatos y asignación', () => candidates(r, path), td);
-        });
-        content.append(el('h3', 'Asignaciones', 'text-lg font-bold'));
-        table(data.allocations, [['id', 'ID'], ['product_id', 'Producto'], ['quantity', 'Cantidad'], ['status', 'Estado']], content, (r, td) => { if (r.status === 'reserved') canButton('events.prepare', 'Sustituir', () => form('Sustitución', [select('product_id', 'Nuevo producto', 'products'), field('reason', 'Motivo', 'textarea'), field('override_reason', 'Motivo de uso protegido', 'textarea', { optional: true })], d => api(`requirement-allocations/${r.id}/replace`, 'POST', d)), td); });
-        for (const picking of data.pickings) {
-            const result = await api(`${path}/pickings/${picking.id}`); const box = el('div', null, 'space-y-3 rounded-xl border border-primary-600 p-4'); content.append(box); box.append(el('h3', `Picking #${picking.id} · ${pretty(picking.status)}`, 'font-bold'));
-            table(result.items, [['id', 'Línea'], ['product_id', 'Producto'], ['quantity_required', 'Requerido'], ['quantity_picked', 'Surtido'], ['status', 'Estado']], box, (r, td) => { if (r.status !== 'confirmed' && picking.status === 'in_progress') canButton('events.prepare', 'Confirmar surtido', async () => { await api(`${path}/pickings/${picking.id}/items/${r.id}/confirm`, 'POST', { quantity_picked: Number(r.quantity_required) }); await load(); }, td); });
-            if (picking.status === 'in_progress') canButton('events.prepare', 'Completar picking', async () => { await api(`${path}/pickings/${picking.id}/complete`, 'POST', {}); await load(); }, box);
-            if (picking.status === 'completed' && !data.dispatches.some(d => d.picking_id === picking.id)) canButton('inventory.dispatch', 'Crear salida', () => form('Entrega a técnico', [select('technician_id', 'Técnico asignado al evento', 'technicians'), notes()], (d,_,key) => api(`${path}/dispatches`, 'POST', { ...d, picking_id: picking.id },key)), box);
-        }
-        for (const dispatch of data.dispatches) {
-            const result = await api(`event-dispatches/${dispatch.id}`); const box = el('div', null, 'space-y-3 rounded-xl border border-primary-600 p-4'); content.append(box); box.append(el('h3', `Salida #${dispatch.id} · ${pretty(dispatch.status)}`, 'font-bold'));
-            table(result.items, [['id', 'Línea'], ['product_id', 'Producto'], ['quantity', 'Cantidad entregada'], ['is_returnable', 'Retornable']], box);
-            if(['draft','prepared'].includes(dispatch.status)) canButton('inventory.dispatch','Identificar series o activos',()=>form('Identificar una serie o código por unidad',result.items.map(i=>field(`series_${i.id}`,`${productName(i.product_id)} · ${i.quantity} unidades (una serie por línea)`,'textarea',{optional:true})),(d,_,key)=>api(`event-dispatches/${dispatch.id}/identity`,'PUT',{expected_version:dispatch.version,items:result.items.filter(i=>d[`series_${i.id}`]?.trim()).map(i=>({dispatch_item_id:i.id,serial_numbers:d[`series_${i.id}`].split(/[,\n]/).map(v=>v.trim()).filter(Boolean)}))},key)),box);
-            if (['draft', 'prepared'].includes(dispatch.status)) canButton('inventory.dispatch', 'Confirmar salida física', () => form('Confirmar salida de almacén', [], (_, __, key) => api(`event-dispatches/${dispatch.id}/confirm`, 'POST', {}, key)), box);
-            if (['confirmed', 'received'].includes(dispatch.status) && !data.returns.some(r => r.event_dispatch_id === dispatch.id)) canButton('inventory.return', 'Registrar conciliación', () => form('Devolución y consumo', [warehouse(), select('damaged_location_id', 'Ubicación de daños', 'inventory_locations', { optional: true }), notes()], (d, items, key) => api(`${path}/returns`, 'POST', { ...d, event_dispatch_id: dispatch.id, items }, key), {}, { fixed: true, initial: result.items.map(i => ({ dispatch_item_id: i.id, serial_number:i.serial_number, quantity_returned: 0, quantity_consumed: 0, quantity_damaged: 0, quantity_lost: 0 })), fields: [field('dispatch_item_id', 'Línea despachada', 'number',{readonly:true}), field('serial_number','Serie de la unidad','text',{optional:true,readonly:true}), ...['returned', 'consumed', 'damaged', 'lost'].map((f, i) => field(`quantity_${f}`, ['Devuelto', 'Consumido', 'Dañado', 'Perdido'][i], 'number', { value: 0 }))] }), box);
-        }
-        canButton('inventory.departure.issue','Emitir pase de salida',async()=>{const team=(await api(`${path}/inventory-team`)).data;form('Emitir pase después de recepción verificada',[field('technician_id','Técnico asignado','select',{options:team.map(t=>[t.id,t.name])}),field('expires_at','Vigencia hasta','datetime-local')],(d,_,key)=>api(`${path}/departure-passes`,'POST',{...d,expires_at:new Date(d.expires_at).toISOString(),dispatches:data.dispatches.filter(x=>x.technician_id===d.technician_id&&x.status!=='cancelled').map(x=>({id:x.id,version:x.version}))},key));});
-        for(const pass of data.departure_passes||[]){const box=el('div',null,'rounded-xl border border-primary-600 p-4');content.append(box);box.append(el('p',`Pase ${pass.folio} · Vigencia: ${pass.expires_at} · ${pass.revoked_at?'Revocado':'Emitido (se revalida al consultar)'}`,'text-lg'));if(!pass.revoked_at)canButton('inventory.departure.revoke','Revocar pase',()=>form('Revocar pase',[field('reason','Motivo','textarea')],(d,_,key)=>api(`${path}/departure-passes/${pass.id}/revoke`,'POST',{...d,expected_version:pass.version},key)),box);}
-        for (const ret of data.returns) if (ret.status === 'draft') canButton('inventory.return', `Confirmar devolución #${ret.id}`, () => form('Confirmar devolución', [], (_, __, key) => api(`event-returns/${ret.id}/confirm`, 'POST', {}, key)), content);
-    }
-    async function candidates(requirement, eventPath) {
-        const location = (config.catalogs.inventory_locations || []).find(x => x.type === 'warehouse')?.id;
-        document.getElementById('inventory-dialog-title').textContent = `Candidatos para requerimiento #${requirement.id}`; dialogContent.replaceChildren();
-        const picker = inputField(warehouse(), { warehouse_location_id: location }); dialogContent.append(picker.wrapper);
-        const area = el('div', null, 'mt-4 space-y-4'); dialogContent.append(area);
-        const show = async () => { area.replaceChildren(); const result = await api(`${eventPath}/requirements/${requirement.id}/candidates?location_id=${picker.input.value}&include_protected=true`);
-            table(result.candidates, [['name', 'Producto'], ['sku', 'SKU'], ['physical_stock', 'Físico'], ['reserved_stock', 'Reservado'], ['protected_stock', 'Protegido'], [r=>inventoryStockValue(r,'available_stock'), 'Disponible'], ['reference_value', 'Valor'], ['score', 'Score'], ['status', 'Estado'], ['reasons', 'Razones']], area, (r, td) => {
-                if (r.compatible && r.physical_stock > 0) canButton('events.prepare', 'Asignar', () => { dialog.close(); form('Asignación física', [field('quantity', 'Cantidad', 'number', { min: 0.001 }), field('override_reason', 'Motivo para usar protegido (requiere permiso)', 'textarea', { optional: true })], d => api(`${eventPath}/requirements/${requirement.id}/allocations`, 'POST', { warehouse_location_id: Number(picker.input.value), allocations: [{ product_id: r.product_id, quantity: d.quantity }], ...(d.override_reason ? { override_reason: d.override_reason } : {}) })); }, td);
-            });
-        }; button('Consultar almacén', show, dialogContent); dialog.showModal(); if (location) await show();
+        const data=await api(`events/${eventId}/preparation?physical_only=1`);
+        title.textContent='Preparación del evento';
+        preparationWorkspace({data,eventId,permissions,content,toolbar,api,button,form,field,load});
     }
     async function audit() { title.textContent = 'Auditoría'; paged(await api('inventory/audit'), [['created_at','Fecha'],['actor_id','Actor'],['action','Acción'],['entity_type','Entidad'],['entity_id','ID']], content, (r,td)=>button('Detalle',()=>recordDetails('Auditoría #'+r.id,r,[['created_at','Fecha'],['actor_id','Actor'],['action','Acción'],['entity_type','Entidad'],['entity_id','ID'],['old_values','Antes'],['new_values','Después']]),td), 'inventory/audit'); }
     async function load() {

@@ -6,14 +6,14 @@ use Illuminate\Support\Facades\DB;
 
 class EventPickingService
 {
-    public function create(int $eventId, int $location, int $actor): array
+    public function create(int $eventId, int $location, int $actor, ?array $allocationIds = null): array
     {
-        return app(InventoryTransaction::class)->run(function () use ($eventId, $location, $actor) {
+        return app(InventoryTransaction::class)->run(function () use ($eventId, $location, $actor, $allocationIds) {
             app(\App\Services\AuthorizationScopes\WarehouseScope::class)->assert(\App\Models\User::findOrFail($actor), $location);
             $event = InventoryData::activeEvent($eventId);
             InventoryData::assert($event->logistics_status === 'preparing', 'Inicia la preparación antes del picking.');
             $requirements = DB::table('event_requirements')->where('event_id', $eventId)->pluck('id');
-            $allocations = DB::table('requirement_allocations')->whereIn('event_requirement_id', $requirements)->where('warehouse_location_id', $location)->where('status', 'reserved')->whereNotIn('id', DB::table('event_picking_items as i')->join('event_pickings as p', 'p.id', '=', 'i.event_picking_id')->where('p.status', '!=', 'cancelled')->select('i.requirement_allocation_id'))->lockForUpdate()->get();
+            $allocations = DB::table('requirement_allocations')->whereIn('event_requirement_id', $requirements)->where('warehouse_location_id', $location)->when($allocationIds !== null, fn ($q) => $q->whereIn('id', $allocationIds))->where('status', 'reserved')->whereNotIn('id', DB::table('event_picking_items as i')->join('event_pickings as p', 'p.id', '=', 'i.event_picking_id')->where('p.status', '!=', 'cancelled')->select('i.requirement_allocation_id'))->lockForUpdate()->get();
             InventoryData::assert($allocations->isNotEmpty(), 'No hay asignaciones pendientes para este almacén.');
             $id = InventoryData::insert('event_pickings', ['event_id' => $eventId, 'warehouse_location_id' => $location, 'started_by' => $actor, 'started_at' => now()]);
             foreach ($allocations as $allocation) {

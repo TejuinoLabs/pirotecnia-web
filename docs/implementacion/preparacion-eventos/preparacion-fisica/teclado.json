@@ -1,0 +1,9 @@
+[
+  {
+    "keyboard_ready": true,
+    "single_product_only": true,
+    "missing_without_inventory": true,
+    "cancel_replacement_preserves_missing": true,
+    "no_inventory_changes": true
+  }
+]

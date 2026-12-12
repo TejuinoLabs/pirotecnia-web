@@ -19,6 +19,7 @@
 @endsection
 
 @section('main-content')
+    @include('panel.events.website-requests')
     @php
         $canPrepareEvents = app(\App\Services\Inventory\InventoryAccess::class)->allows(auth()->user(), 'events.prepare');
     @endphp

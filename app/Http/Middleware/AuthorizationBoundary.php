@@ -33,6 +33,15 @@ class AuthorizationBoundary
         if ($short === 'StallController' || ($short === 'InventoryController')) {
             abort(410, 'Usa el módulo operativo autorizado; esta ruta heredada fue retirada.');
         }
+        if ($short === 'ProductAdminCatalogController' && in_array($action, ['labels', 'labelSearch', 'labelPreview', 'labelPdf', 'labelPrint', 'labelTemplates', 'saveLabelTemplate', 'deleteLabelTemplate'])) {
+            abort_unless($user && app(AuthorizationService::class)->allows($user, 'products.manage'), 403);
+
+            return $next($r);
+        }
+        if ($short === 'ProductSearchController' && $action === 'options') {
+            // Read-only catalog projection; the action checks its supported consumer permissions.
+            return $next($r);
+        }
         // These surfaces enforce action+resource scopes in their services.
         if (in_array($short, ['ProductPresentationController', 'ProductCsvController', 'InventoryOperationsController', 'CommercialController', 'IntelligentInventoryController', 'OperationalInventoryController', 'InventoryCatalogController', 'DeparturePassController', 'TechnicianMobileController', 'MobileEventController', 'MobileController', 'CashierController', 'PublicRequestController', 'AdjustmentRequestController', 'AuthorizationController'])) {
             return $next($r);

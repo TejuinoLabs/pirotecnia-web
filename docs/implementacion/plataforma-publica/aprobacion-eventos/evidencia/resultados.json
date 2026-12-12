@@ -1,0 +1,74 @@
+[
+  {
+    "viewport": "escritorio",
+    "page": "bandeja",
+    "overflow": false,
+    "pending": true,
+    "legacy": true,
+    "approve": true,
+    "reject": true
+  },
+  {
+    "viewport": "escritorio",
+    "page": "aprobacion",
+    "overflow": false,
+    "pending": true,
+    "legacy": false,
+    "approve": true,
+    "reject": false
+  },
+  {
+    "viewport": "ipad-vertical",
+    "page": "bandeja",
+    "overflow": false,
+    "pending": true,
+    "legacy": true,
+    "approve": true,
+    "reject": true
+  },
+  {
+    "viewport": "ipad-vertical",
+    "page": "aprobacion",
+    "overflow": false,
+    "pending": true,
+    "legacy": false,
+    "approve": true,
+    "reject": false
+  },
+  {
+    "viewport": "ipad-horizontal",
+    "page": "bandeja",
+    "overflow": false,
+    "pending": true,
+    "legacy": true,
+    "approve": true,
+    "reject": true
+  },
+  {
+    "viewport": "ipad-horizontal",
+    "page": "aprobacion",
+    "overflow": false,
+    "pending": true,
+    "legacy": false,
+    "approve": true,
+    "reject": false
+  },
+  {
+    "viewport": "telefono",
+    "page": "bandeja",
+    "overflow": false,
+    "pending": true,
+    "legacy": true,
+    "approve": true,
+    "reject": true
+  },
+  {
+    "viewport": "telefono",
+    "page": "aprobacion",
+    "overflow": false,
+    "pending": true,
+    "legacy": false,
+    "approve": true,
+    "reject": false
+  }
+]

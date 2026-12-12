@@ -24,6 +24,15 @@ return function (string $auth, string $prefix = '') {
         Route::post('products/admin-table/bulk', [$adminCatalog, 'bulk']);
         Route::post('products/admin-table/export', [$adminCatalog, 'export']);
         Route::post('products/admin-table/labels', [$adminCatalog, 'labels']);
+        Route::get('products/admin-table/labels', [$adminCatalog, 'labels']);
+        Route::get('products/admin-table/labels/search', [$adminCatalog, 'labelSearch']);
+        Route::post('products/admin-table/labels/preview', [$adminCatalog, 'labelPreview']);
+        Route::post('products/admin-table/labels/pdf', [$adminCatalog, 'labelPdf']);
+        Route::post('products/admin-table/labels/print', [$adminCatalog, 'labelPrint']);
+        Route::get('products/admin-table/labels/templates', [$adminCatalog, 'labelTemplates']);
+        Route::post('products/admin-table/labels/templates', [$adminCatalog, 'saveLabelTemplate']);
+        Route::put('products/admin-table/labels/templates/{template}', [$adminCatalog, 'saveLabelTemplate'])->whereUuid('template');
+        Route::delete('products/admin-table/labels/templates/{template}', [$adminCatalog, 'deleteLabelTemplate'])->whereUuid('template');
         $author = \App\Http\Controllers\API\ProductAuthoringController::class;
         Route::get('products/authoring/context', [$author, 'context']);
         Route::post('products/authoring/media', [$author, 'media']);
@@ -102,6 +111,8 @@ return function (string $auth, string $prefix = '') {
             ['post', 'events/{event}/requirements/{requirement}/allocations', 'allocate', 'events.prepare'],
             ['post', 'requirement-allocations/{allocation}/replace', 'replace', 'events.prepare'],
             ['get', 'event-preparations', 'preparations', 'events.prepare'], ['get', 'events/{event}/preparation', 'preparation', 'events.prepare'],
+            ['post', 'events/{event}/preparation/items/{requirement}', 'savePhysicalPreparation', 'events.prepare'],
+            ['post', 'events/{event}/preparation/confirm-items', 'confirmPreparationItems', 'events.prepare'],
             ['post', 'events/{event}/preparation/start', 'startPreparation', 'events.prepare'], ['post', 'events/{event}/preparation/complete', 'completePreparation', 'events.prepare'],
             ['post', 'events/{event}/pickings', 'createPicking', 'events.prepare'], ['get', 'events/{event}/pickings/{picking}', 'picking', 'events.prepare'],
             ['post', 'events/{event}/pickings/{picking}/items/{item}/confirm', 'confirmPickingItem', 'events.prepare'],

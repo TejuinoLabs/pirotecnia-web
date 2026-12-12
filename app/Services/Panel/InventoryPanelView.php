@@ -38,6 +38,18 @@ class InventoryPanelView
         $catalogs['packages'] = DB::table('packages')->get(['id', 'name'])->toArray();
         $catalogs['technicians'] = DB::table('users')->whereIn('id', DB::table('employees')->whereNotNull('user_id')->select('user_id'))->get(['id', 'name'])->toArray();
 
+        $preparationReturn = null;
+        if ($area === 'inventory' && in_array('events.prepare', $permissions, true) && ctype_digit((string) $request->query('preparation_event', ''))) {
+            $returnEvent = (int) $request->query('preparation_event');
+            abort_unless(DB::table('events')->where('id', $returnEvent)->exists(), 404);
+            app(\App\Services\AuthorizationScopes\WarehouseScope::class)->event($request->user(), $returnEvent);
+            $requirement = (int) $request->query('preparation_requirement', 0);
+            if ($requirement) {
+                abort_unless(DB::table('event_requirements')->where('id', $requirement)->where('event_id', $returnEvent)->exists(), 404);
+            }
+            $preparationReturn = ['event_id' => $returnEvent, 'requirement_id' => $requirement, 'href' => route('events.preparation', $returnEvent).($requirement ? '#ep-requirement-'.$requirement : '')];
+        }
+
         $commerceStats = [];
         if ($section === 'sales') {
             $table = $section;
@@ -65,6 +77,6 @@ class InventoryPanelView
         $summary = $inventoryOverview && $inventorySummaryAllowed ? app(InventoryDashboardService::class)->summary() : null;
         $criticalProducts = $summary ? \App\Support\PanelPagination::collection(collect($summary['critical_products'])->sortBy('id')->values(), 'critical_page') : null;
 
-        return view($view, ['inventoryRestricted' => $inventoryRestricted, 'inventorySummaryAllowed' => $inventorySummaryAllowed, 'inventoryOverview' => $inventoryOverview, 'criticalProducts' => $criticalProducts, 'commerceStats' => $commerceStats, 'recordAction' => $recordAction, 'recordId' => $request->route('id'), 'presentation' => $area === 'settings' ? app(InventorySettingsPresentation::class)->forSection($section, $request->route('catalog')) : null] + ['area' => $area, 'selectedCatalog' => $request->route('catalog'), 'selectedPackage' => $request->route('package'), 'section' => $section, 'eventId' => $event, 'catalogs' => $catalogs, 'permissions' => $permissions, 'summary' => $summary]);
+        return view($view, ['preparationReturn' => $preparationReturn, 'inventoryRestricted' => $inventoryRestricted, 'inventorySummaryAllowed' => $inventorySummaryAllowed, 'inventoryOverview' => $inventoryOverview, 'criticalProducts' => $criticalProducts, 'commerceStats' => $commerceStats, 'recordAction' => $recordAction, 'recordId' => $request->route('id'), 'presentation' => $area === 'settings' ? app(InventorySettingsPresentation::class)->forSection($section, $request->route('catalog')) : null] + ['area' => $area, 'selectedCatalog' => $request->route('catalog'), 'selectedPackage' => $request->route('package'), 'section' => $section, 'eventId' => $event, 'catalogs' => $catalogs, 'permissions' => $permissions, 'summary' => $summary]);
     }
 }

@@ -194,9 +194,9 @@ class ProductPresentationCatalog
         return $offer;
     }
 
-    public function cashier(User $actor, array $f, $locations, ?int $location): array
+    public function cashier(User $actor, array $f, $locations, ?int $location, ?int $exactRoot = null): array
     {
-        $q = Product::where('active', true);
+        $q = Product::where('active', true)->when($exactRoot, fn ($q) => $q->whereKey($exactRoot));
         if ($f['category_id'] ?? null) {
             $q->where('category_id', $f['category_id']);
         }

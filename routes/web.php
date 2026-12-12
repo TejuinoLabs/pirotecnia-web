@@ -146,6 +146,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/settings/packages', [PackageController::class, 'index'])->name('settings.packages.index');
     Route::get('/settings/product-price-matrix', [\App\Http\Controllers\API\PresentationPriceMatrixController::class, 'page'])->name('settings.products.price-matrix');
     Route::get('/settings/products', [\App\Http\Controllers\Panel\InventorySettingsController::class, 'index'])->defaults('section', 'products')->name('settings.products.index');
+    Route::get('/settings/products/labels', [\App\Http\Controllers\API\ProductAdminCatalogController::class, 'labels'])->name('products.labels');
     Route::get('/settings/equipments', [equipmentController::class, 'index'])->name('settings.equipments.index');
     Route::get('/settings/client-types', [ClientTypeController::class, 'index'])->name('settings.client-types.index');
     Route::get('/settings/product-roles', [ProductRoleController::class, 'index'])->name('settings.product-roles.index');
@@ -171,6 +172,8 @@ Route::middleware('auth')->group(function () {
     Route::get('/panel/events/preparations', [\App\Http\Controllers\Panel\OperationalInventoryPanelController::class, 'index'])->defaults('section', 'events')->name('inventory.preparations');
 
     // Events
+    Route::post('panel/events/confirm-legacy', [EventController::class, 'confirmLegacy'])->name('events.confirm-legacy');
+    Route::post('panel/events/requests/{id}/reject', [EventController::class, 'rejectWebsiteRequest'])->whereNumber('id')->name('events.requests.reject');
     Route::get('panel/events/create', [EventController::class, 'create'])->name('events.create');
     Route::get('panel/events/{id}/edit', [EventController::class, 'edit'])->name('events.edit');
     Route::delete('panel/events/{id}', [EventController::class, 'destroy'])->name('events.destroy');
@@ -276,7 +279,7 @@ Route::middleware('auth')->group(function () {
 });
 
 Route::middleware('auth')->group(function () {
-    Route::get('/inventory', fn () => redirect()->route('inventories.index'))->name('inventory.operations');
+    Route::get('/inventory', fn (\Illuminate\Http\Request $request) => redirect()->route('inventories.index', $request->only(['q','inventory_area','location_id','stock_state','page','preparation_event','preparation_requirement'])))->name('inventory.operations');
     Route::get('/inventory/needs', [\App\Http\Controllers\Panel\OperationalInventoryPanelController::class, 'index'])->defaults('section', 'needs')->name('inventory.needs');
     Route::get('/inventory/transfers', [\App\Http\Controllers\Panel\OperationalInventoryPanelController::class, 'index'])->defaults('section', 'transfers')->name('inventory.transfers');
     Route::get('/inventory/kardex', [\App\Http\Controllers\Panel\OperationalInventoryPanelController::class, 'index'])->defaults('section', 'kardex')->name('inventory.kardex');

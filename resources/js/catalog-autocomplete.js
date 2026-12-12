@@ -77,7 +77,7 @@ export function catalogAutocomplete({ label, name, description, selectedId, prod
         });
         list.hidden = matches.length === 0; search.setAttribute('aria-expanded', String(!list.hidden));
         status.textContent = input.value ? `Seleccionado: ${products().find(product => Number(product.id) === Number(input.value))?.name ?? search.value}` : `${matches.length} coincidencias. Selecciona un producto.`;
-        if (!matches.length) { status.textContent = 'Sin coincidencias.'; if (search.value.trim()) offerCreation(); }
+        if (!matches.length) { status.textContent = 'Sin coincidencias.'; if (search.value.trim() && createProduct) offerCreation(); }
     }
     const remote = searchProducts ? createLiveSearch({
         request: query => searchProducts(query),

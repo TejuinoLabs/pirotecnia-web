@@ -52,7 +52,7 @@
                     </p>
                 </div>
                 <div class="p-8">
-                    <livewire:panel.events.event-form />
+                    <livewire:panel.events.event-form :website-request-id="$websiteRequest?->id ?? null" />
                 </div>
             </div>
 

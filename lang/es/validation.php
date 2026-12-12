@@ -1,0 +1,45 @@
+<?php
+
+return [
+    'accepted' => 'Debes aceptar :attribute.',
+    'array' => 'El campo :attribute debe ser una lista válida.',
+    'boolean' => 'El campo :attribute solo admite activado o desactivado.',
+    'between' => [
+        'numeric' => 'El campo :attribute debe estar entre :min y :max.',
+        'string' => 'El campo :attribute debe tener entre :min y :max caracteres.',
+        'array' => 'El campo :attribute debe contener entre :min y :max elementos.',
+        'file' => 'El archivo :attribute debe pesar entre :min y :max kilobytes.',
+    ],
+    'numeric' => 'El campo :attribute debe ser un número.',
+    'integer' => 'El campo :attribute debe ser un número entero.',
+    'required' => 'El campo :attribute es obligatorio.',
+    'string' => 'El campo :attribute debe ser texto.',
+    'in' => 'El valor seleccionado para :attribute no está permitido.',
+    'exists' => 'La referencia seleccionada en :attribute ya no está disponible.',
+    'distinct' => 'La selección de :attribute está repetida.',
+    'regex' => 'El formato de :attribute no es válido.',
+    'decimal' => 'El campo :attribute debe tener entre los decimales permitidos: :decimal.',
+    'min' => [
+        'numeric' => 'El campo :attribute debe ser al menos :min.',
+        'string' => 'El campo :attribute debe tener al menos :min caracteres.',
+        'array' => 'El campo :attribute debe contener al menos :min elementos.',
+        'file' => 'El archivo :attribute debe pesar al menos :min kilobytes.',
+    ],
+    'max' => [
+        'numeric' => 'El campo :attribute no debe superar :max.',
+        'string' => 'El campo :attribute no debe superar :max caracteres.',
+        'array' => 'El campo :attribute no debe contener más de :max elementos.',
+        'file' => 'El archivo :attribute no debe superar :max kilobytes.',
+    ],
+    'size' => [
+        'numeric' => 'El campo :attribute debe ser :size.',
+        'string' => 'El campo :attribute debe tener :size caracteres.',
+        'array' => 'El campo :attribute debe contener :size elementos.',
+        'file' => 'El archivo :attribute debe pesar :size kilobytes.',
+    ],
+    'gt' => ['numeric' => 'El campo :attribute debe ser mayor que :value.'],
+    'gte' => ['numeric' => 'El campo :attribute debe ser mayor o igual que :value.'],
+    'lt' => ['numeric' => 'El campo :attribute debe ser menor que :value.'],
+    'lte' => ['numeric' => 'El campo :attribute debe ser menor o igual que :value.'],
+    'attributes' => ['configuration' => 'configuración', 'items' => 'presentaciones', 'items.*.key' => 'referencia de presentación', 'items.*.copies' => 'copias por presentación', 'q' => 'búsqueda', 'page' => 'página', 'name' => 'nombre de la plantilla', 'revision' => 'revisión', 'expected_fingerprint' => 'referencia de la vista previa'],
+];

@@ -1,0 +1,81 @@
+[
+  {
+    "viewport": "escritorio",
+    "mode": "oscuro",
+    "name": "Producto solicitado sin registro",
+    "overflow": false,
+    "text": "Producto solicitado sin registroReferencia: PREP-1Sin registro de existenciasFísico: Sin verificar · Disponible: Sin verificar · Reservado: 0 · Protegido: 0Sin registro de existencias. Revisa Existencias antes de reservar.No se puede reservar hasta resolver la incidencia.Revisar existenciasDiagnóstico administrativoPrioridad interna: 80Cumple restricciones obligatoriasStock bajo",
+    "buttons": 0,
+    "diagnostic": false
+  },
+  {
+    "viewport": "escritorio",
+    "mode": "claro",
+    "name": "Producto solicitado sin registro",
+    "overflow": false,
+    "text": "Producto solicitado sin registroReferencia: PREP-1Sin registro de existenciasFísico: Sin verificar · Disponible: Sin verificar · Reservado: 0 · Protegido: 0Sin registro de existencias. Revisa Existencias antes de reservar.No se puede reservar hasta resolver la incidencia.Revisar existenciasDiagnóstico administrativoPrioridad interna: 80Cumple restricciones obligatoriasStock bajo",
+    "buttons": 0,
+    "diagnostic": false
+  },
+  {
+    "viewport": "ipad-vertical",
+    "mode": "oscuro",
+    "name": "Producto solicitado sin registro",
+    "overflow": false,
+    "text": "Producto solicitado sin registroReferencia: PREP-1Sin registro de existenciasFísico: Sin verificar · Disponible: Sin verificar · Reservado: 0 · Protegido: 0Sin registro de existencias. Revisa Existencias antes de reservar.No se puede reservar hasta resolver la incidencia.Revisar existenciasDiagnóstico administrativoPrioridad interna: 80Cumple restricciones obligatoriasStock bajo",
+    "buttons": 0,
+    "diagnostic": false
+  },
+  {
+    "viewport": "ipad-vertical",
+    "mode": "claro",
+    "name": "Producto solicitado sin registro",
+    "overflow": false,
+    "text": "Producto solicitado sin registroReferencia: PREP-1Sin registro de existenciasFísico: Sin verificar · Disponible: Sin verificar · Reservado: 0 · Protegido: 0Sin registro de existencias. Revisa Existencias antes de reservar.No se puede reservar hasta resolver la incidencia.Revisar existenciasDiagnóstico administrativoPrioridad interna: 80Cumple restricciones obligatoriasStock bajo",
+    "buttons": 0,
+    "diagnostic": false
+  },
+  {
+    "viewport": "ipad-horizontal",
+    "mode": "oscuro",
+    "name": "Producto solicitado sin registro",
+    "overflow": false,
+    "text": "Producto solicitado sin registroReferencia: PREP-1Sin registro de existenciasFísico: Sin verificar · Disponible: Sin verificar · Reservado: 0 · Protegido: 0Sin registro de existencias. Revisa Existencias antes de reservar.No se puede reservar hasta resolver la incidencia.Revisar existenciasDiagnóstico administrativoPrioridad interna: 80Cumple restricciones obligatoriasStock bajo",
+    "buttons": 0,
+    "diagnostic": false
+  },
+  {
+    "viewport": "ipad-horizontal",
+    "mode": "claro",
+    "name": "Producto solicitado sin registro",
+    "overflow": false,
+    "text": "Producto solicitado sin registroReferencia: PREP-1Sin registro de existenciasFísico: Sin verificar · Disponible: Sin verificar · Reservado: 0 · Protegido: 0Sin registro de existencias. Revisa Existencias antes de reservar.No se puede reservar hasta resolver la incidencia.Revisar existenciasDiagnóstico administrativoPrioridad interna: 80Cumple restricciones obligatoriasStock bajo",
+    "buttons": 0,
+    "diagnostic": false
+  },
+  {
+    "viewport": "telefono",
+    "mode": "oscuro",
+    "name": "Producto solicitado sin registro",
+    "overflow": false,
+    "text": "Producto solicitado sin registroReferencia: PREP-1Sin registro de existenciasFísico: Sin verificar · Disponible: Sin verificar · Reservado: 0 · Protegido: 0Sin registro de existencias. Revisa Existencias antes de reservar.No se puede reservar hasta resolver la incidencia.Revisar existenciasDiagnóstico administrativoPrioridad interna: 80Cumple restricciones obligatoriasStock bajo",
+    "buttons": 0,
+    "diagnostic": false
+  },
+  {
+    "viewport": "telefono",
+    "mode": "claro",
+    "name": "Producto solicitado sin registro",
+    "overflow": false,
+    "text": "Producto solicitado sin registroReferencia: PREP-1Sin registro de existenciasFísico: Sin verificar · Disponible: Sin verificar · Reservado: 0 · Protegido: 0Sin registro de existencias. Revisa Existencias antes de reservar.No se puede reservar hasta resolver la incidencia.Revisar existenciasDiagnóstico administrativoPrioridad interna: 80Cumple restricciones obligatoriasStock bajo",
+    "buttons": 0,
+    "diagnostic": false
+  },
+  {
+    "keyboard_selection": true,
+    "reservation_saved": true,
+    "reservation_does_not_verify_surtido": true,
+    "accessible_targets": true,
+    "contextual_delivery_history": true
+  }
+]

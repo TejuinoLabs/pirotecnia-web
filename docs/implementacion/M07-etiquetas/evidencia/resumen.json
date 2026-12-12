@@ -1,0 +1,31 @@
+{
+  "date": "2026-12-12",
+  "environment": "local, isolated synthetic fixtures for browser/PDF",
+  "phpunit": {
+    "tests": 648,
+    "assertions": 7324,
+    "passed": true
+  },
+  "label_tests": {
+    "tests": 18,
+    "assertions": 753,
+    "passed": true
+  },
+  "decoder": {
+    "engine": "ZXing-C++",
+    "dpi": [
+      203,
+      300
+    ],
+    "successful_decodes": 372,
+    "exact_values": true
+  },
+  "vite": "passed, existing chunk-size warning",
+  "blade": "passed",
+  "physical_printing": "pending actual hardware",
+  "production": "not deployed",
+  "local_encoding_audit": {
+    "flagged_fields": 41,
+    "modified": false
+  }
+}

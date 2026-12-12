@@ -1,0 +1,36 @@
+[
+  {
+    "viewport": "escritorio",
+    "width": 1440,
+    "scroll": 1440,
+    "queue": "3",
+    "svg": true
+  },
+  {
+    "viewport": "ipad-vertical",
+    "width": 768,
+    "scroll": 768,
+    "queue": "3",
+    "svg": true
+  },
+  {
+    "viewport": "ipad-horizontal",
+    "width": 1024,
+    "scroll": 1024,
+    "queue": "3",
+    "svg": true
+  },
+  {
+    "viewport": "telefono",
+    "width": 390,
+    "scroll": 390,
+    "queue": "3",
+    "svg": true
+  },
+  {
+    "modes": true,
+    "templates_persisted": true,
+    "last_configuration": true,
+    "invalid_codes_blocked": true
+  }
+]

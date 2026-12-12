@@ -16,6 +16,9 @@
 @endphp
 
 <div class="space-y-6">
+    @if($websiteRequestId)
+        <div class="rounded-2xl border border-warning bg-warning/10 p-5" role="status"><strong>Solicitud web #{{ $websiteRequestId }} · Pendiente de aprobación</strong><p>Revisa los datos y completa el contrato. Al guardar se aprobará la solicitud y se creará un único evento confirmado. Salir sin guardar conserva la solicitud pendiente.</p></div>
+    @endif
     <div class="grid gap-4 md:grid-cols-3">
         <article class="rounded-2xl border border-primary-700/60 bg-primary-900/40 p-5">
             <p class="text-xs font-semibold uppercase tracking-[0.24em] text-primary-200">Modo</p>
@@ -38,6 +41,7 @@
     <form class="space-y-6" method="POST" wire:submit.prevent="save">
         @csrf
 
+        @error('event_confirmation')<p class="rounded-2xl border border-error p-4 text-error" role="alert">{{ $message }}</p>@enderror
         @if ($errors->any())
             <div class="rounded-2xl border border-red-500 bg-red-500/10 p-4 text-sm font-semibold text-red-400" role="alert">
                 Revisa los campos marcados en rojo antes de continuar.
@@ -941,7 +945,7 @@
                         save
                     </span>
                     <span wire:loading.remove wire:target="save,saveAndContinue">
-                        {{ $isEditMode ? 'Actualizar evento' : 'Guardar evento' }}
+                        {{ $isEditMode ? 'Actualizar evento' : ($websiteRequestId ? 'Aprobar y crear evento confirmado' : 'Guardar evento confirmado') }}
                     </span>
                     <span wire:loading wire:target="save,saveAndContinue">Guardando...</span>
                 </button>

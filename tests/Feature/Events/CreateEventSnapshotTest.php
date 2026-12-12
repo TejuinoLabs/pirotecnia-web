@@ -93,6 +93,7 @@ class CreateEventSnapshotTest extends TestCase
         $this->assertDatabaseHas('events', [
             'id' => $event->id,
             'client_name' => 'Maria Lopez',
+            'status' => 'confirmed',
             'event_type_id' => $eventType->id,
             'price' => 0,
             'contract_description' => null,

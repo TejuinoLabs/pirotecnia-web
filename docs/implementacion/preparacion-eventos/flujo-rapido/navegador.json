@@ -1,0 +1,101 @@
+[
+  {
+    "inventory_return": true,
+    "requirement_restored": true
+  },
+  {
+    "count_without_leaving": true,
+    "count_does_not_confirm_preparation": true
+  },
+  {
+    "viewport": "escritorio",
+    "mode": "dark",
+    "width": 1440,
+    "scroll": 1440,
+    "bottom": 868,
+    "left": 272,
+    "height": 900,
+    "checks": 4
+  },
+  {
+    "viewport": "escritorio",
+    "mode": "light",
+    "width": 1440,
+    "scroll": 1440,
+    "bottom": 868,
+    "left": 272,
+    "height": 900,
+    "checks": 4
+  },
+  {
+    "viewport": "ipad-vertical",
+    "mode": "dark",
+    "width": 768,
+    "scroll": 768,
+    "bottom": 992,
+    "left": 16,
+    "height": 1024,
+    "checks": 4
+  },
+  {
+    "viewport": "ipad-vertical",
+    "mode": "light",
+    "width": 768,
+    "scroll": 768,
+    "bottom": 992,
+    "left": 16,
+    "height": 1024,
+    "checks": 4
+  },
+  {
+    "viewport": "ipad-horizontal",
+    "mode": "dark",
+    "width": 1024,
+    "scroll": 1024,
+    "bottom": 736,
+    "left": 272,
+    "height": 768,
+    "checks": 4
+  },
+  {
+    "viewport": "ipad-horizontal",
+    "mode": "light",
+    "width": 1024,
+    "scroll": 1024,
+    "bottom": 736,
+    "left": 272,
+    "height": 768,
+    "checks": 4
+  },
+  {
+    "viewport": "telefono",
+    "mode": "dark",
+    "width": 390,
+    "scroll": 390,
+    "bottom": 812,
+    "left": 16,
+    "height": 844,
+    "checks": 4
+  },
+  {
+    "viewport": "telefono",
+    "mode": "light",
+    "width": 390,
+    "scroll": 390,
+    "bottom": 812,
+    "left": 16,
+    "height": 844,
+    "checks": 4
+  },
+  {
+    "keyboard_physical_acknowledgement": true,
+    "accessible_targets": true
+  },
+  {
+    "one_confirmation_to_ready": true,
+    "state": "ready",
+    "pickings": 1,
+    "confirmed": 4,
+    "dispatches": 0
+  }
+]

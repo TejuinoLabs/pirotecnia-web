@@ -1,0 +1,58 @@
+[
+  {
+    "real_code39_fixture_decoded": true,
+    "leading_zeros": true,
+    "javascript_blank_frame": true
+  },
+  {
+    "held_code_deduplicated": true,
+    "intentional_repeat": true,
+    "unknown_blocked": true,
+    "ambiguous_blocked": true,
+    "required_price_review": true,
+    "manual_price_preserved": true
+  },
+  {
+    "viewport": "escritorio",
+    "no_overflow": true
+  },
+  {
+    "viewport": "iphone",
+    "no_overflow": true
+  },
+  {
+    "viewport": "ipad-vertical",
+    "no_overflow": true
+  },
+  {
+    "viewport": "ipad-horizontal",
+    "no_overflow": true
+  },
+  {
+    "viewport": "android",
+    "no_overflow": true
+  },
+  {
+    "rapid_different_scans_queued": true,
+    "requests_serial": true,
+    "queued_items_processed_once": true
+  },
+  {
+    "dom_removal_releases_camera": true,
+    "low_vision_targets": true,
+    "explicit_light_theme": true
+  },
+  {
+    "torch_when_supported": true,
+    "camera_switch_releases_previous": true,
+    "denied_permission_manual_fallback": true,
+    "network_failure_preserves_cart": true,
+    "single_scan_closes": true,
+    "navigation_releases_camera": true
+  },
+  {
+    "javascript_camera_to_cart_real_decode": true,
+    "code39_frame": "00002",
+    "single_scan_releases_camera": true
+  }
+]

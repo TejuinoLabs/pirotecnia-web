@@ -32,10 +32,14 @@ class EventController extends Controller
             ])
             ->orderBy('event_date')
             ->get();
+        $canManage = app(\App\Services\Inventory\InventoryAccess::class)->allows($request->user(), 'events.manage');
+        $websiteRequests = $canManage ? app(\App\Services\Website\WebsiteEventApproval::class)->pending()->orderBy('requested_date')->paginate(10, ['*'], 'requests_page')->withQueryString() : null;
+        $linkedEventIds = \App\Models\WebsiteEventRequest::whereIn('event_id', $events->pluck('id'))->pluck('event_id');
+        $legacyPendingIds = $events->where('status', 'pending')->whereNotIn('id', $linkedEventIds)->pluck('id');
         $itemActive = 4;
 
         return view('panel.events.index', [
-            'events' => $events,
+            'events' => $events, 'websiteRequests' => $websiteRequests, 'legacyPendingIds' => $legacyPendingIds,
             'itemActive' => $itemActive,
             'selectedStartDate' => $startDate->toDateString(),
             'selectedEndDate' => $endDate->toDateString(),
@@ -47,9 +51,38 @@ class EventController extends Controller
     // / This function is used to show the form to create a new event
     // / ## Returns
     // / - View: The view with the form to create a new event
-    public function create()
+    public function create(Request $request)
     {
-        return view('panel.events.create');
+        $websiteRequest = $request->filled('website_request')
+            ? app(\App\Services\Website\WebsiteEventApproval::class)->prepare($request->user(), $request->integer('website_request')) : null;
+
+        return view('panel.events.create', compact('websiteRequest'));
+    }
+
+    public function rejectWebsiteRequest(Request $request, int $id)
+    {
+        $data = $request->validate(['revision' => ['required', 'integer', 'min:1']]);
+        app(\App\Services\Website\WebsiteEventApproval::class)->reject($request->user(), $id, (int) $data['revision']);
+
+        return redirect()->route('events.index')->with('status', 'Solicitud web rechazada. No se creó ni reservó un evento.');
+    }
+
+    public function confirmLegacy(Request $request)
+    {
+        app(\App\Services\Inventory\InventoryAccess::class)->authorize($request->user(), 'events.manage');
+        $data = $request->validate(['event_ids' => ['required', 'array', 'min:1', 'max:200'], 'event_ids.*' => ['integer', 'distinct', 'exists:events,id']]);
+        app(\App\Services\Inventory\InventoryTransaction::class)->run(function () use ($data, $request) {
+            foreach (collect($data['event_ids'])->sort() as $id) {
+                $event = Event::whereKey($id)->lockForUpdate()->firstOrFail();
+                abort_if(\App\Models\WebsiteEventRequest::where('event_id', $id)->exists(), 422, 'Revisa las solicitudes web desde su flujo de aprobación.');
+                if ($event->status === 'confirmed') {
+                    continue;
+                }
+                app(\App\Services\Admin\AdminEventService::class)->transition($id, 'confirm', 'Regularización de contratación anterior creada desde el panel.', $request->user()->id);
+            }
+        });
+
+        return back()->with('status', 'Contrataciones anteriores confirmadas. Disponibilidad actualizada.');
     }
 
     public function edit($id)

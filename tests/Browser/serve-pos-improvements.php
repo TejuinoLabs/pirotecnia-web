@@ -31,7 +31,7 @@ Illuminate\Support\Facades\DB::purge();
 app(Illuminate\Foundation\Vite::class)->useHotFile('/private/tmp/psr-no-pos-integration-hot');
 Illuminate\Support\Facades\Auth::guard('web')->onceUsingId(1);
 if ($request->path() === '__fixture/evidence') {
-    echo json_encode(['movements' => Illuminate\Support\Facades\DB::table('inventory_movements')->count(), 'sales' => Illuminate\Support\Facades\DB::table('sales')->count(), 'requests' => Illuminate\Support\Facades\DB::table('public_catalog_requests')->count(), 'checkouts' => Illuminate\Support\Facades\DB::table('pos_checkouts')->count()]);
+    echo json_encode(['movements' => Illuminate\Support\Facades\DB::table('inventory_movements')->count(), 'allocations' => Illuminate\Support\Facades\DB::table('requirement_allocations')->count(), 'pickings' => Illuminate\Support\Facades\DB::table('event_pickings')->count(), 'physical_items' => Illuminate\Support\Facades\DB::table('event_physical_preparation_items')->count(), 'balances_hash' => hash('sha256', json_encode(Illuminate\Support\Facades\DB::table('inventory_balances')->orderBy('id')->get())), 'sales' => Illuminate\Support\Facades\DB::table('sales')->count(), 'requests' => Illuminate\Support\Facades\DB::table('public_catalog_requests')->count(), 'checkouts' => Illuminate\Support\Facades\DB::table('pos_checkouts')->count()]);
     exit;
 }
 $response = $kernel->handle($request);

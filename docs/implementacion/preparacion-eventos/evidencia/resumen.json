@@ -1,0 +1,26 @@
+{
+  "date": "2026-12-12",
+  "environment": "local",
+  "full_suite": {
+    "tests": 664,
+    "assertions": 7407,
+    "passed": true
+  },
+  "preparation_suite": {
+    "tests": 16,
+    "assertions": 83,
+    "passed": true
+  },
+  "browser": {
+    "responsive_theme_scenarios": 8,
+    "keyboard_reservation": true,
+    "accessible_targets": true,
+    "contextual_history": true
+  },
+  "vite": "passed, existing chunk-size advisory",
+  "blade": "passed",
+  "php_format": "passed",
+  "local_544_618": "read-only, persisted fields unchanged",
+  "migration": "none",
+  "production": "not modified"
+}

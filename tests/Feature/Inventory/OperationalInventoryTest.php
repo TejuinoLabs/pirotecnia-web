@@ -492,7 +492,7 @@ class OperationalInventoryTest extends TestCase
     public function test_api_creates_a_generic_event_even_when_inventory_is_missing(): void
     {
         app(PackageRequirementService::class)->create($this->package->id, ['requirement_type' => 'specification', 'category_id' => $this->category, 'quantity' => 1, 'constraints' => [['attribute_code' => 'shots', 'operator' => '=', 'value' => 100]]], $this->admin->id);
-        $this->actingAs($this->admin, 'api')->postJson('/api/events', ['date' => now()->toDateString(), 'event_date' => now()->addDays(2)->toDateTimeString(), 'phone' => '3121111111', 'client_name' => 'Cliente sin stock', 'event_address' => 'Salón', 'package_id' => $this->package->id])->assertCreated()->assertJsonPath('coverage.status', 'critical');
+        $this->actingAs($this->admin, 'api')->postJson('/api/events', ['date' => now()->toDateString(), 'event_date' => now()->addDays(2)->toDateTimeString(), 'phone' => '3121111111', 'client_name' => 'Cliente sin stock', 'event_address' => 'Salón', 'package_id' => $this->package->id])->assertCreated()->assertJsonPath('event.status', 'confirmed')->assertJsonPath('coverage.status', 'critical');
         $this->assertDatabaseCount('inventory_movements', 0);
         $this->assertDatabaseCount('event_requirements', 1);
     }

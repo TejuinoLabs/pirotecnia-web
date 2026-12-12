@@ -11,6 +11,7 @@ class EventDispatchService
         return app(InventoryTransaction::class)->run(function () use ($eventId, $data, $actor) {
             $event = InventoryData::activeEvent($eventId);
             InventoryData::assert(in_array($event->logistics_status, ['ready', 'dispatched', 'in_operation'], true), 'La preparación debe estar lista.');
+            app(EventPreparationService::class)->assertReady($eventId);
             $picking = InventoryData::get('event_pickings', $data['picking_id'], true);
             abort_unless($picking->event_id === $eventId, 404);
             InventoryData::assert($picking->status === 'completed' && ! DB::table('event_dispatches')->where('picking_id', $picking->id)->exists(), 'Picking incompleto o ya tiene salida.');
@@ -77,6 +78,7 @@ class EventDispatchService
             $dispatch = InventoryData::get('event_dispatches', $id, true);
             InventoryData::assert(in_array($dispatch->status, ['draft', 'prepared'], true), 'Salida ya confirmada.', 'DISPATCH_ALREADY_CONFIRMED');
             InventoryData::assert(in_array($event->logistics_status, ['ready', 'dispatched', 'in_operation'], true), 'Evento no está listo.');
+            app(EventPreparationService::class)->assertReady($event->id);
             $picking = InventoryData::get('event_pickings', $dispatch->picking_id, true);
             InventoryData::assert($picking->status === 'completed', 'Picking incompleto.');
             $items = DB::table('event_dispatch_items')->where('event_dispatch_id', $id)->orderBy('product_id')->get();

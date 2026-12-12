@@ -134,7 +134,7 @@ class SetupWizardTest extends TestCase
             'date' => '2026-10-10', 'phone' => '3121111111', 'client_name' => 'María y José', 'client_address' => 'Colima', 'event_address' => 'Salón Las Palmas', 'event_date' => now()->addDay()->toDateTimeString(),
             'packages' => [['id' => $package->id, 'name' => $package->name, 'price' => 5000, 'quantity' => 1]],
         ]));
-        $this->assertDatabaseHas('events', ['id' => $event->id, 'client_name' => 'María y José']);
+        $this->assertDatabaseHas('events', ['id' => $event->id, 'client_name' => 'María y José', 'status' => 'confirmed']);
         $this->assertDatabaseCount('event_dispatches', 0);
         $this->assertDatabaseCount('inventory_balances', 0);
     }

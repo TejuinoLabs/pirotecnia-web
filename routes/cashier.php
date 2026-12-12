@@ -46,6 +46,7 @@ return function (string $auth, string $prefix = '') {
         Route::post('catalog-capture', [Cashier::class, 'captureCatalog']);
         Route::post('prices', [Cashier::class, 'savePrice']);
         Route::get('products/{product}/presentations', [Cashier::class, 'presentations'])->whereNumber('product');
+        Route::get('barcode', [Cashier::class, 'resolveBarcode']);
         Route::get('context', [Cashier::class, 'context']);
         Route::get('sales', [Cashier::class, 'index']);
         Route::post('sales', [Cashier::class, 'store']);

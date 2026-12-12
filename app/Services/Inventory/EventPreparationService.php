@@ -10,12 +10,12 @@ class EventPreparationService
     {
         $event = InventoryData::get('events', $eventId);
         $requirements = app(EventRequirementService::class)->list($eventId);
-        $required = collect($requirements)->sum('quantity_required');
-        $allocated = collect($requirements)->sum('quantity_allocated');
+        $preparation = DB::table('event_preparations')->where('event_id', $eventId)->first();
+        $overview = app(EventPreparationOverview::class)->build($event, $requirements, $preparation);
 
-        return ['event' => auth()->user() && ! app(InventoryAccess::class)->allows(auth()->user(), 'events.financial.manage') ? app(\App\Services\AuthorizationScopes\EventResourceAccess::class)->operational($event) : (array) $event, 'preparation' => DB::table('event_preparations')->where('event_id', $eventId)->first(),
-            'percent_completed' => $required > 0 ? round($allocated / $required * 100, 1) : 0,
-            'requirements' => $requirements, 'supply' => app(InventorySupplyService::class)->event($eventId), 'coverage' => app(EventCoverageService::class)->coverage($eventId),
+        return ['event' => auth()->user() && ! app(InventoryAccess::class)->allows(auth()->user(), 'events.financial.manage') ? app(\App\Services\AuthorizationScopes\EventResourceAccess::class)->operational($event) : (array) $event, 'preparation' => $preparation, 'overview' => $overview, 'confirmation' => app(EventPreparationConfirmation::class)->options($event, $overview),
+            'percent_completed' => collect($requirements)->sum('quantity_required') > 0 ? round(collect($requirements)->sum('quantity_allocated') / collect($requirements)->sum('quantity_required') * 100, 1) : 0, 'verified_percent_completed' => $overview['summary']['percent'],
+            'requirements' => $requirements, 'supply' => app(InventorySupplyService::class)->event($eventId), 'coverage' => app(EventCoverageService::class)->coverage($eventId, saveAlerts: false),
             'allocations' => DB::table('requirement_allocations')->whereIn('event_requirement_id', collect($requirements)->pluck('id'))->get()->toArray(),
             'pickings' => DB::table('event_pickings')->where('event_id', $eventId)->get()->toArray(),
             'dispatches' => DB::table('event_dispatches')->where('event_id', $eventId)->get()->toArray(),
@@ -23,18 +23,38 @@ class EventPreparationService
             'returns' => DB::table('event_returns')->where('event_id', $eventId)->get()->toArray()];
     }
 
+    public function assertReady(int $eventId): void
+    {
+        $event = InventoryData::get('events', $eventId);
+        $overview = app(EventPreparationOverview::class)->build($event, app(EventRequirementService::class)->list($eventId), DB::table('event_preparations')->where('event_id', $eventId)->first());
+        InventoryData::assert($overview['prerequisites_met'] && $overview['consistent'], 'La preparación tiene pendientes actuales. Revisa los requerimientos y el surtido antes de crear o confirmar una salida.', 'PREPARATION_PREREQUISITES_PENDING');
+    }
+
     public function transition(int $eventId, bool $complete, int $actor): array
     {
         return app(InventoryTransaction::class)->run(function () use ($eventId, $complete, $actor) {
             $event = InventoryData::activeEvent($eventId);
-            InventoryData::assert(in_array($event->logistics_status, ['pending', 'reserved', 'preparing'], true), 'Estado logístico inválido.');
+            InventoryData::assert(! in_array($event->status, ['draft', 'quote', 'quotation']), 'Confirma la contratación antes de preparar mercancía.');
+            $current = DB::table('event_preparations')->where('event_id', $eventId)->lockForUpdate()->first();
             if ($complete) {
-                InventoryData::assert(DB::table('event_requirements')->where('event_id', $eventId)->exists(), 'Evento sin requerimientos.');
-                InventoryData::assert(! DB::table('event_requirements')->where('event_id', $eventId)->whereColumn('quantity_allocated', '<', 'quantity_required')->exists(), 'Faltan asignaciones.');
-                $hasPickings = DB::table('event_pickings')->where('event_id', $eventId)->where('status', '!=', 'cancelled')->exists();
-                InventoryData::assert($hasPickings && ! DB::table('event_pickings')->where('event_id', $eventId)->whereNotIn('status', ['completed', 'cancelled'])->exists(), 'Picking incompleto.');
+                $overview = app(EventPreparationOverview::class)->build($event, app(EventRequirementService::class)->list($eventId), $current);
+                if (! $overview['prerequisites_met']) {
+                    throw new InventoryException($overview['completion_reason'], 'PREPARATION_PREREQUISITES_PENDING', ['requirements' => array_map(fn ($issue) => 'Requerimiento #'.$issue['requirement_id'].' · '.$issue['name'].': '.$issue['message'], $overview['issues'])]);
+                }
+                if ($event->logistics_status === 'ready' && $current?->status === 'ready') {
+                    return $this->show($eventId);
+                }
+            } elseif ($event->logistics_status === 'ready') {
+                $overview = app(EventPreparationOverview::class)->build($event, app(EventRequirementService::class)->list($eventId), $current);
+                InventoryData::assert(! $overview['prerequisites_met'] || $current?->status !== 'ready', 'La preparación está verificada y lista. No necesita reiniciarse.');
+                app(InventorySupplyService::class)->invalidate($eventId, $actor, 'Reapertura explícita por pendientes de preparación.');
+                $event = InventoryData::get('events', $eventId);
+                app(AuditService::class)->record($actor, 'preparation_reopened', 'event', $eventId);
+            } elseif ($event->logistics_status === 'preparing' && $current?->status === 'in_progress') {
+                return $this->show($eventId);
             }
-            DB::table('event_preparations')->updateOrInsert(['event_id' => $eventId], ['status' => $complete ? 'ready' : 'in_progress', 'responsible_id' => $actor, 'started_at' => now(), 'completed_at' => $complete ? now() : null, 'created_at' => now(), 'updated_at' => now()]);
+            InventoryData::assert(in_array($event->logistics_status, ['pending', 'reserved', 'preparing'], true), 'El estado logístico actual no permite reiniciar ni finalizar la preparación. Revisa las entregas del evento.');
+            DB::table('event_preparations')->updateOrInsert(['event_id' => $eventId], ['status' => $complete ? 'ready' : 'in_progress', 'responsible_id' => $current?->responsible_id ?? $actor, 'started_at' => $current?->started_at ?? now(), 'completed_at' => $complete ? now() : null, 'created_at' => $current?->created_at ?? now(), 'updated_at' => now()]);
             InventoryData::update('events', $eventId, ['logistics_status' => $complete ? 'ready' : 'preparing']);
             app(AuditService::class)->record($actor, $complete ? 'preparation_completed' : 'preparation_started', 'event', $eventId);
 
