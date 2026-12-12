@@ -13,7 +13,8 @@ class PublicCatalogController extends Controller
     public function index(Request $r, PublicCatalogService $service)
     {
         if (! $service->settings()['enabled']) {
-            return redirect('/#eventos', 301);
+            // Availability is configurable; browsers must not remember this redirect.
+            return redirect('/#eventos', 302)->header('Cache-Control', 'no-store, private');
         }
 
         app(\App\Services\Website\WebsitePlatformService::class)->pageView($r, 'catalog');

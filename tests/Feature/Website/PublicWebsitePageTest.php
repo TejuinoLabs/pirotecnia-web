@@ -62,7 +62,7 @@ class PublicWebsitePageTest extends TestCase
 
     public function test_legacy_catalog_and_legal_links_remain_safe_and_compatible(): void
     {
-        $this->get('/catalogo')->assertStatus(301)->assertRedirect('/#eventos');
+        $this->get('/catalogo')->assertStatus(302)->assertRedirect('/#eventos')->assertHeader('Cache-Control', 'no-store, private');
         foreach (['privacy_policy', 'terms_of_service'] as $slug) {
             $this->get('/legal/'.$slug)->assertStatus(503)->assertHeader('X-Robots-Tag', 'noindex, nofollow')
                 ->assertSee('pendiente de revisión')->assertDontSee('Francisco Javier Mina')->assertDontSee('[Fecha]');

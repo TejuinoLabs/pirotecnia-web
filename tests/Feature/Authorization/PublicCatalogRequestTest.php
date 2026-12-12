@@ -102,7 +102,7 @@ class PublicCatalogRequestTest extends TestCase
 
     public function test_catalog_is_opt_in_and_exposes_only_public_projection(): void
     {
-        $this->get('/catalogo')->assertStatus(301);
+        $this->get('/catalogo')->assertStatus(302)->assertRedirect('/#eventos')->assertHeader('Cache-Control', 'no-store, private');
         $this->getJson('/catalogo/datos')->assertNotFound();
         $this->configure();
         $r = $this->getJson('/catalogo/datos')->assertOk()->assertJsonPath('data.products.data.0.presentations.0.price', '10.00');
