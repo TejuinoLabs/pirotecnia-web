@@ -11,15 +11,22 @@ class ProductCatalogService
 {
     /** Generate an opaque reference without relying on row counts or historical names. */
     public function generateSku(): string
-    {
-        do {
-            $sku = 'PSR-'.\Illuminate\Support\Str::ulid();
-        } while (DB::table('products')->where('sku', $sku)->exists()
-            || DB::table('product_presentations')->where('sku', $sku)->exists()
-            || DB::table('product_csv_variants')->where('reference', $sku)->exists());
+{
+    do {
+        $sku = str_pad(
+            (string) random_int(0, 9_999_999_999),
+            10,
+            '0',
+            STR_PAD_LEFT
+        );
+    } while (
+        DB::table('products')->where('sku', $sku)->exists()
+        || DB::table('product_presentations')->where('sku', $sku)->exists()
+        || DB::table('product_csv_variants')->where('reference', $sku)->exists()
+    );
 
-        return $sku;
-    }
+    return $sku;
+}
 
     public function validatePayload(array $payload, ?int $id = null, bool $partial = false): array
     {
