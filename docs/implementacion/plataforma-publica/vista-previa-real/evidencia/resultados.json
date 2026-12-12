@@ -1,0 +1,178 @@
+[
+  {
+    "viewport": "escritorio",
+    "page": "publica",
+    "sections": [
+      "web-hero",
+      "web-service-access web-shell",
+      "web-section",
+      "web-section",
+      "web-section web-about",
+      "web-section web-events",
+      "web-section web-gallery",
+      "web-section web-responsibility",
+      "web-section web-faq",
+      "web-section web-contact",
+      "web-section"
+    ],
+    "sectionClass": "web-section web-about",
+    "grid": "542px 542px",
+    "header": true,
+    "preview": false,
+    "overflow": false
+  },
+  {
+    "viewport": "escritorio",
+    "page": "previa",
+    "sections": [
+      "web-hero",
+      "web-service-access web-shell",
+      "web-section",
+      "web-section",
+      "web-section web-about",
+      "web-section web-events",
+      "web-section web-gallery",
+      "web-section web-responsibility",
+      "web-section web-faq",
+      "web-section web-contact",
+      "web-section"
+    ],
+    "sectionClass": "web-section web-about",
+    "grid": "542px 542px",
+    "header": true,
+    "preview": true,
+    "overflow": false
+  },
+  {
+    "viewport": "ipad-vertical",
+    "page": "publica",
+    "sections": [
+      "web-hero",
+      "web-service-access web-shell",
+      "web-section",
+      "web-section",
+      "web-section web-about",
+      "web-section web-events",
+      "web-section web-gallery",
+      "web-section web-responsibility",
+      "web-section web-faq",
+      "web-section web-contact",
+      "web-section"
+    ],
+    "sectionClass": "web-section web-about",
+    "grid": "329.5px 329.5px",
+    "header": true,
+    "preview": false,
+    "overflow": false
+  },
+  {
+    "viewport": "ipad-vertical",
+    "page": "previa",
+    "sections": [
+      "web-hero",
+      "web-service-access web-shell",
+      "web-section",
+      "web-section",
+      "web-section web-about",
+      "web-section web-events",
+      "web-section web-gallery",
+      "web-section web-responsibility",
+      "web-section web-faq",
+      "web-section web-contact",
+      "web-section"
+    ],
+    "sectionClass": "web-section web-about",
+    "grid": "329.5px 329.5px",
+    "header": true,
+    "preview": true,
+    "overflow": false
+  },
+  {
+    "viewport": "ipad-horizontal",
+    "page": "publica",
+    "sections": [
+      "web-hero",
+      "web-service-access web-shell",
+      "web-section",
+      "web-section",
+      "web-section web-about",
+      "web-section web-events",
+      "web-section web-gallery",
+      "web-section web-responsibility",
+      "web-section web-faq",
+      "web-section web-contact",
+      "web-section"
+    ],
+    "sectionClass": "web-section web-about",
+    "grid": "450px 450px",
+    "header": true,
+    "preview": false,
+    "overflow": false
+  },
+  {
+    "viewport": "ipad-horizontal",
+    "page": "previa",
+    "sections": [
+      "web-hero",
+      "web-service-access web-shell",
+      "web-section",
+      "web-section",
+      "web-section web-about",
+      "web-section web-events",
+      "web-section web-gallery",
+      "web-section web-responsibility",
+      "web-section web-faq",
+      "web-section web-contact",
+      "web-section"
+    ],
+    "sectionClass": "web-section web-about",
+    "grid": "450px 450px",
+    "header": true,
+    "preview": true,
+    "overflow": false
+  },
+  {
+    "viewport": "telefono",
+    "page": "publica",
+    "sections": [
+      "web-hero",
+      "web-service-access web-shell",
+      "web-section",
+      "web-section",
+      "web-section web-about",
+      "web-section web-events",
+      "web-section web-gallery",
+      "web-section web-responsibility",
+      "web-section web-faq",
+      "web-section web-contact",
+      "web-section"
+    ],
+    "sectionClass": "web-section web-about",
+    "grid": "350px",
+    "header": true,
+    "preview": false,
+    "overflow": false
+  },
+  {
+    "viewport": "telefono",
+    "page": "previa",
+    "sections": [
+      "web-hero",
+      "web-service-access web-shell",
+      "web-section",
+      "web-section",
+      "web-section web-about",
+      "web-section web-events",
+      "web-section web-gallery",
+      "web-section web-responsibility",
+      "web-section web-faq",
+      "web-section web-contact",
+      "web-section"
+    ],
+    "sectionClass": "web-section web-about",
+    "grid": "350px",
+    "header": true,
+    "preview": true,
+    "overflow": false
+  }
+]

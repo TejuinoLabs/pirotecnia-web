@@ -424,3 +424,7 @@
 .public-site .web-month-cell--red .web-month-status i{border-radius:1px;transform:rotate(45deg)}
 .public-site .web-month-cell--gray .web-month-status i{height:3px;border-radius:0}
 @media(prefers-color-scheme:dark){.public-site .web-month-picker input{color-scheme:dark}}
+
+.public-site .web-preview-notice{padding-block:16px;background:#182446;color:#fff;border-bottom:2px solid var(--web-pink)}
+.public-site .web-preview-notice p{font-size:14px;margin-block:6px}
+.public-site .web-preview-notice .web-text-link{min-height:44px;display:inline-flex;align-items:center}

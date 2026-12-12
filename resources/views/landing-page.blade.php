@@ -28,6 +28,7 @@
     <x-public-favicon/>
 </head>
 <body class="public-site">
+    @isset($previewContent) @include('panel.website.partials.preview-notice') @endisset
     <a class="web-skip" href="#contenido">Saltar al contenido</a>
     <x-public-header :catalog-enabled="$publicCatalogEnabled ?? false"/>
 

@@ -8,6 +8,7 @@
     <x-public-favicon/>
 </head>
 <body class="public-site">
+    @isset($previewContent) @include('panel.website.partials.preview-notice') @endisset
     <a class="psr-skip-link" href="#documento">Ir al contenido</a>
     <x-public-header/>
     <main id="documento" class="psr-legal-document">

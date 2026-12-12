@@ -78,7 +78,7 @@ class WebsiteAdminController extends Controller
         return redirect()->route('settings.website.index', ['section' => $content->section, 'edit' => $content->id])->with('status', $message);
     }
 
-    public function preview(Request $request, WebsiteContent $content)
+    public function preview(Request $request, WebsiteContent $content, PublicWebsiteService $website)
     {
         app(AuthorizationService::class)->authorize($request->user(), 'settings.manage');
         $version = $request->filled('version') ? $content->versions()->findOrFail($request->integer('version')) : null;
@@ -86,6 +86,21 @@ class WebsiteAdminController extends Controller
             $content->setRawAttributes($version->snapshot);
         }
 
-        return response()->view('panel.website.preview', compact('content', 'version'))->header('Cache-Control', 'private, no-store')->header('X-Robots-Tag', 'noindex, nofollow');
+        $site = $website->preview($content, $version?->id);
+        $seo = app(WebsitePageController::class)->seo($site);
+        $seo['noindex'] = true;
+        $data = [
+            'site' => $site, 'seo' => $seo, 'previewContent' => $content,
+            'availabilityPreview' => app(\App\Services\Website\PublicAvailability::class)->between(now(config('public-website.timezone'))->startOfDay(), now(config('public-website.timezone'))->addDays(6)->endOfDay()),
+            'publicCatalogEnabled' => app(\App\Services\PublicCatalog\PublicCatalogService::class)->settings()['enabled'],
+        ];
+        $view = 'landing-page';
+        if ($content->section === 'legal') {
+            $view = 'public-site.legal';
+            $data['document'] = collect($site['entries']['legal'])->firstWhere('id', $content->id);
+            $data['title'] = $content->title ?: 'Documento en borrador';
+        }
+
+        return response()->view($view, $data)->header('Cache-Control', 'private, no-store')->header('X-Robots-Tag', 'noindex, nofollow')->header('Referrer-Policy', 'no-referrer');
     }
 }

@@ -47,6 +47,17 @@ class PublicWebsiteService
 
     public function published(): array
     {
+        return $this->project();
+    }
+
+    /** Only called after server authorization; never changes the public snapshot. */
+    public function preview(WebsiteContent $content, ?int $versionId = null): array
+    {
+        return $this->project($content, $versionId);
+    }
+
+    private function project(?WebsiteContent $preview = null, ?int $versionId = null): array
+    {
         $site = ['settings' => array_filter(['contact_phone' => config('public-website.phone')]), 'entries' => array_fill_keys(['gallery', 'events', 'testimonials', 'faqs', 'legal', 'social', 'departments', 'hours', 'locations', 'claims', 'services', 'collaborators', 'directions', 'community'], [])];
         if (! Schema::hasTable('website_contents')) {
             return $site;
@@ -55,15 +66,25 @@ class PublicWebsiteService
             unset($site['settings']['contact_phone']);
         }
         $records = WebsiteContent::query()->whereNotNull('published_version_id')->with('publishedVersion')->orderBy('id')->get();
+        if ($preview) {
+            $records = $records->reject(fn ($record) => $record->id === $preview->id)->push($preview);
+        }
         $sorting = [];
         foreach ($records as $working) {
-            $record = $this->publishedRecord($working);
+            $isPreview = $preview && $working->id === $preview->id;
+            $record = $isPreview ? $preview : $this->publishedRecord($working);
             if (! $record) {
                 continue;
             }
             $payload = $record->payload ?? [];
+            if ($isPreview) {
+                $payload += array_fill_keys(array_keys(self::fields($record->section)), '');
+            }
             $sorting[$record->id] = (int) ($payload['sort_order'] ?? 0);
-            $media = $this->mediaUrl($record);
+            $media = $isPreview
+                ? ($this->mediaAvailable($record) ? route('settings.website.media', array_filter(['content' => $record->id, 'version' => $versionId])) : null)
+                : $this->mediaUrl($record);
+            $srcset = $isPreview ? null : $this->mediaSrcset($record);
             if (in_array($record->section, self::SINGLETONS, true)) {
                 $allowed = match ($record->section) {
                     'general' => ['about_title', 'about_body', 'history', 'mission', 'vision', 'values', 'founded', 'coverage'],
@@ -73,7 +94,7 @@ class PublicWebsiteService
                 };
                 $site['settings'] = array_merge($site['settings'], array_intersect_key($payload, array_flip($allowed)));
                 if ($record->section === 'hero' && $media) {
-                    $site['settings'] += ['hero_media_url' => $media, 'hero_media_type' => str_starts_with($record->media_mime, 'video/') ? 'video' : 'image', 'hero_alt' => $payload['alt'] ?? '', 'hero_media_srcset' => $this->mediaSrcset($record), 'hero_media_width' => $record->media_width, 'hero_media_height' => $record->media_height];
+                    $site['settings'] += ['hero_media_url' => $media, 'hero_media_type' => str_starts_with($record->media_mime, 'video/') ? 'video' : 'image', 'hero_alt' => $payload['alt'] ?? '', 'hero_media_srcset' => $srcset, 'hero_media_width' => $record->media_width, 'hero_media_height' => $record->media_height];
                 }
                 if ($record->section === 'seo' && $media && str_starts_with($record->media_mime, 'image/')) {
                     $site['settings']['seo_image_url'] = $media;
@@ -89,7 +110,7 @@ class PublicWebsiteService
             }
             $site['entries'][$record->section][] = [
                 'id' => $record->id, 'title' => $record->title, 'body' => $record->body,
-                'media_url' => $media, 'media_srcset' => $media ? $this->mediaSrcset($record) : null, 'media_width' => $record->media_width, 'media_height' => $record->media_height, 'media_type' => $media ? (str_starts_with($record->media_mime, 'video/') ? 'video' : 'image') : null,
+                'media_url' => $media, 'media_srcset' => $media ? $srcset : null, 'media_width' => $record->media_width, 'media_height' => $record->media_height, 'media_type' => $media ? (str_starts_with($record->media_mime, 'video/') ? 'video' : 'image') : null,
                 ...array_intersect_key($payload, array_flip(['alt', 'category', 'url', 'date', 'author', 'slug', 'phone', 'days', 'month', 'start_date', 'end_date', 'opens', 'closes', 'opens_second', 'closes_second', 'address', 'kind', 'parking', 'proposal_kind', 'location_name'])),
             ];
         }
@@ -102,7 +123,7 @@ class PublicWebsiteService
         $valid = fn ($row) => (empty($row['start_date']) || $row['start_date'] <= $today->toDateString())
             && (empty($row['end_date']) || $row['end_date'] >= $today->toDateString());
         $site['entries']['locations'] = array_values(array_filter($site['entries']['locations'], $valid));
-        $hours = array_values(array_filter($site['entries']['hours'], fn ($row) => $valid($row) && (empty($row['month']) || (int) $row['month'] === $today->month)));
+        $hours = array_values(array_filter($site['entries']['hours'], fn ($row) => ! empty($row['days']) && $valid($row) && (empty($row['month']) || (int) $row['month'] === $today->month)));
         // Explicit special dates override a seasonal month; a seasonal month overrides regular hours per weekday.
         $priority = fn ($row) => ! empty($row['start_date']) || ! empty($row['end_date']) ? 2 : (! empty($row['month']) ? 1 : 0);
         $days = [];

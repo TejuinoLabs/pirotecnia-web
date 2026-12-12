@@ -201,6 +201,43 @@ class WebsiteCmsTest extends TestCase
         $this->get('/')->assertOk()->assertDontSee('REFERENCIA INTERNA');
     }
 
+    public function test_preview_uses_landing_layout_with_only_selected_draft_and_keeps_publication(): void
+    {
+        $service = app(WebsiteContentService::class);
+        $content = $this->publish($service->save($this->admin, $this->data(['section' => 'general', 'payload' => ['about_title' => 'Nosotros publicados', 'about_body' => 'Presentación publicada', 'history' => 'Historia publicada']])));
+        $published = $content->published_version_id;
+        $content = $this->operation($content, 'draft', ['payload' => ['about_title' => 'Nosotros en revisión', 'about_body' => 'Presentación revisada', 'history' => 'Historia revisada', 'mission' => 'Misión revisada'], 'publication_evidence' => 'FUENTE PRIVADA']);
+        $service->save($this->admin, $this->data(['section' => 'hero', 'payload' => ['hero_title' => 'OTRO BORRADOR PRIVADO']]));
+        $versions = $content->versions()->count();
+        $this->actingAs($this->admin)->get(route('settings.website.preview', $content))
+            ->assertOk()->assertViewIs('landing-page')->assertSee('class="web-shell web-editorial-grid"', false)
+            ->assertSee('Nosotros en revisión')->assertSee('Historia revisada')->assertSee('Misión revisada')
+            ->assertDontSee('Historia publicada')->assertDontSee('OTRO BORRADOR PRIVADO')->assertDontSee('FUENTE PRIVADA')
+            ->assertHeader('Cache-Control', 'no-store, private')->assertHeader('X-Robots-Tag', 'noindex, nofollow');
+        $this->assertSame($versions, $content->versions()->count());
+        $this->assertSame($published, $content->fresh()->published_version_id);
+        $this->get('/')->assertOk()->assertSee('Historia publicada')->assertDontSee('Historia revisada')->assertDontSee('Vista previa privada');
+    }
+
+    public function test_all_sections_support_private_preview_of_incomplete_drafts(): void
+    {
+        foreach (array_keys(PublicWebsiteService::SECTIONS) as $section) {
+            $content = app(WebsiteContentService::class)->save($this->admin, $this->data(['section' => $section, 'title' => null, 'body' => null]));
+            $this->actingAs($this->admin)->get(route('settings.website.preview', $content))->assertOk()->assertSee('Vista previa privada');
+            $this->assertNull($content->fresh()->published_version_id);
+        }
+    }
+
+    public function test_preview_media_uses_authorized_endpoint_without_publishing_the_file(): void
+    {
+        $content = app(WebsiteContentService::class)->save($this->admin, $this->data(['section' => 'hero', 'payload' => ['hero_title' => 'Portada privada', 'hero_subtitle' => 'Texto privado', 'alt' => 'Imagen privada']]), UploadedFile::fake()->image('portada.png'));
+        $this->actingAs($this->admin)->get(route('settings.website.preview', $content))->assertOk()
+            ->assertSee(route('settings.website.media', $content), false)->assertDontSee(route('website.media', $content), false);
+        $this->get(route('settings.website.media', $content))->assertOk()->assertHeader('Cache-Control', 'no-store, private');
+        $this->get(route('website.media', $content))->assertNotFound();
+        $this->get('/')->assertOk()->assertDontSee('Portada privada');
+    }
+
     public function test_navigation_can_save_incomplete_draft_and_go_to_next_section_without_publishing(): void
     {
         $this->actingAs($this->admin)->post('/settings/website', $this->data(['title' => 'Texto capturado', 'body' => null, 'return_section' => 'hero']))->assertRedirect(route('settings.website.index', ['section' => 'hero']));
