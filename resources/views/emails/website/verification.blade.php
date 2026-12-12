@@ -1,0 +1,1 @@
+<p>Pirotecnia San Rafael</p><h1>Verifica tu acceso</h1><p>Tu código de verificación es:</p><p style="font-size:28px;letter-spacing:6px;font-weight:700">{{ $code }}</p><p>Es válido durante diez minutos y solo se puede utilizar una vez. No lo compartas. Si no solicitaste este acceso, puedes ignorar el mensaje.</p>

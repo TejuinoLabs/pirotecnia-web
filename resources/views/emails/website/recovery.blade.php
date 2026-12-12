@@ -1,0 +1,1 @@
+<p>Pirotecnia San Rafael</p><h1>Recupera el acceso a tu cuenta</h1><p>Solicitaste cambiar tu contraseña. Utiliza este enlace temporal:</p><p><a href="{{ $url }}">Crear una contraseña nueva</a></p><p>Si no solicitaste el cambio, ignora este mensaje. No compartas el enlace.</p>
