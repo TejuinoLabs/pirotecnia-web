@@ -872,20 +872,50 @@ export async function productCatalogTable({
         });
     };
     const scrollObserver = new ResizeObserver(queueOverflow);
+    window.addEventListener("resize", queueOverflow);
+    window.visualViewport?.addEventListener("resize", queueOverflow);
     function updateOverflow() {
         if (
             !currentScroll?.isConnected ||
             !currentScroll.getClientRects().length
         )
             return;
-        const top =
-            Math.max(0, currentScroll.getBoundingClientRect().top) + "px";
-        if (currentScroll.style.getPropertyValue("--pc-table-top") !== top)
-            currentScroll.style.setProperty("--pc-table-top", top);
-        const overflow =
+        // Keep the table height stable while the document scrolls. Reserve the
+        // actual wrapped pager height instead of a fixed strip that fails at zoom.
+        const documentTop = Math.max(
+            0,
+            currentScroll.getBoundingClientRect().top + window.scrollY,
+        );
+        const available =
+            window.innerHeight - documentTop - pagination.getBoundingClientRect().height - 16;
+        const minimum = Math.max(
+            224,
+            parseFloat(getComputedStyle(document.documentElement).fontSize) * 14,
+        );
+        const bounded =
+            window.innerWidth >= 640 &&
+            available >= minimum &&
+            !(window.visualViewport?.scale > 1);
+        const height = bounded ? `${Math.floor(available)}px` : "none";
+        if (currentScroll.style.getPropertyValue("--pc-table-height") !== height)
+            currentScroll.style.setProperty("--pc-table-height", height);
+        const horizontal =
             currentScroll.scrollWidth > currentScroll.clientWidth + 1;
-        currentScroll.previousElementSibling.hidden = !overflow;
-        currentScroll.tabIndex = overflow ? 0 : -1;
+        const vertical =
+            currentScroll.scrollHeight > currentScroll.clientHeight + 1;
+        currentScroll.previousElementSibling.hidden = !horizontal;
+        currentScroll.tabIndex = horizontal || vertical ? 0 : -1;
+        currentScroll.setAttribute(
+            "aria-label",
+            "Tabla de productos" +
+                (horizontal && vertical
+                    ? "; desplázate para consultar todas las filas y columnas"
+                    : horizontal
+                      ? "; desplázate horizontalmente para consultar todas las columnas"
+                      : vertical
+                        ? "; desplázate verticalmente para consultar todas las filas"
+                        : ""),
+        );
     }
     function render() {
         if (!page) return;
@@ -1242,6 +1272,7 @@ export async function productCatalogTable({
         currentScroll = wrap;
         wrap.scrollLeft = scrollLeft;
         scrollObserver.observe(wrap);
+        scrollObserver.observe(pagination);
         queueOverflow();
         if (sortFocus)
             tableHost.querySelector('[data-sort="' + sortFocus + '"]')?.focus();
@@ -1339,6 +1370,8 @@ export async function productCatalogTable({
         dispose() {
             if (overflowFrame !== null) cancelAnimationFrame(overflowFrame);
             scrollObserver.disconnect();
+            window.removeEventListener("resize", queueOverflow);
+            window.visualViewport?.removeEventListener("resize", queueOverflow);
             document.removeEventListener("pointerdown", outside);
             host.removeEventListener("keydown", escape);
             controller.dispose();

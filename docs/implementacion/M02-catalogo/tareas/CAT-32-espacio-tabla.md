@@ -108,3 +108,11 @@ En la aplicación completa, Chrome emulado a 1280 × 800, tamaño de texto 16 px
 8. Familias y las demás secciones no muestran indicadores ni controles del listado de Productos.
 
 [Resultados y medidas](../../evidencia/M02-espacio-tabla.json). [Capturas comparativas](../../evidencia/M02-espacio-tabla/README.md). Las pruebas usan el Blade y assets reales con API simulada; PHP usa SQLite aislado y la comprobación de coherencia de datos usa MySQL local sin escritura. La emulación de tablet/teléfono no sustituye dispositivos físicos, Safari, lector de pantalla ni aceptación del operador.
+
+## Corrección de desplazamiento y paginación — 13-12-2026
+
+La altura anterior imponía al menos 14 rem a la tabla y reservaba solo 3.5 rem para el pie. Al ampliar el texto o reducir la pantalla, la paginación se envuelve y necesita más espacio; el listado conservaba un desplazamiento vertical interno innecesario. Además, el contenedor recibía `tabindex=-1` cuando no había desbordamiento horizontal, aunque sí hubiera filas fuera de la vista, impidiendo enfocarlo con Tab para desplazarse con teclado.
+
+Ahora se mide el alto real de la paginación y se mantiene estable la altura respecto a la posición del listado en el documento. Cuando no queda espacio suficiente, en teléfono o con zoom táctil, se usa el desplazamiento vertical normal de la página. Las columnas conservan su desplazamiento horizontal. La tabla es enfocable cuando desborda en cualquiera de los dos ejes. Los cambios de ventana, viewport visual y tamaño del pie recalculan las medidas; los observadores y listeners se limpian al desmontar.
+
+Verificación: `php85 tests/Browser/render-catalog-workspace.php`, `npm run build`, `node --test tests/Browser/product-catalog-table.test.mjs` y `node tests/Browser/product-catalog-scroll.test.mjs`. El recorrido de navegador usa el Blade real con API sintética: escritorio, viewport equivalente a zoom al 200 %, texto al 200 %, iPad vertical/horizontal, teléfono y ventana horizontal baja. Llega al pie y pulsa «Siguiente» mediante coordenadas reales del botón. También ejecuta las regresiones existentes del espacio de catálogo y la tabla administrativa. Las capturas se guardan por defecto en `/private/tmp/psr-product-scroll-evidence`. La emulación no sustituye Safari o dispositivos físicos.
