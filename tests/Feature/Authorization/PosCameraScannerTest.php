@@ -52,6 +52,32 @@ class PosCameraScannerTest extends TestCase
         $this->assertDatabaseCount('products', 1);
     }
 
+    public function test_qr_sku_remains_exact_while_upc_ean_equivalence_is_limited_to_registered_barcodes(): void
+    {
+        DB::table('product_presentations')->where('id', $this->presentation)->update(['sku' => '0523480123', 'barcode' => '012345678905']);
+        $this->scan('0523480123', ['scan_format' => 'exact'])->assertOk()->assertJsonPath('data.status', 'recognized');
+        $this->scan('523480123', ['scan_format' => 'exact'])->assertOk()->assertJsonPath('data.status', 'unknown');
+        $this->scan('0012345678905', ['scan_format' => 'exact'])->assertOk()->assertJsonPath('data.status', 'unknown');
+        $this->scan('0012345678905', ['scan_format' => 'ean_13'])->assertOk()->assertJsonPath('data.status', 'recognized')->assertJsonPath('data.identity.presentation_id', $this->presentation);
+        DB::table('product_presentations')->where('id', $this->presentation)->update(['barcode' => '0012345678905']);
+        $this->scan('012345678905', ['scan_format' => 'upc_a'])->assertOk()->assertJsonPath('data.status', 'recognized');
+        // Equivalent barcode resolution must not widen a SKU-only match.
+        DB::table('product_presentations')->where('id', $this->presentation)->update(['barcode' => '', 'sku' => '012345678905']);
+        $this->scan('0012345678905', ['scan_format' => 'ean_13'])->assertOk()->assertJsonPath('data.status', 'unknown');
+        $this->assertDatabaseCount('inventory_movements', 0);
+    }
+
+    public function test_equivalent_upc_ean_barcodes_with_different_owners_are_ambiguous(): void
+    {
+        DB::table('product_presentations')->where('id', $this->presentation)->update(['barcode' => '012345678905']);
+        $other = $this->product->replicate();
+        $other->forceFill(['sku' => 'OTRA', 'catalog_parent_id' => $this->product->id])->save();
+        Data::insert('product_presentations', ['product_id' => $this->product->id, 'inventory_product_id' => $other->id, 'name' => 'Otra presentación', 'sku' => 'OTRA', 'barcode' => '0012345678905', 'is_active' => true, 'multiplier_to_base' => 1]);
+        $this->scan('0012345678905', ['scan_format' => 'ean_13'])->assertOk()->assertJsonPath('data.status', 'ambiguous')->assertJsonMissingPath('data.product');
+        $this->scan('012345678905', ['scan_format' => 'upc_a'])->assertOk()->assertJsonPath('data.status', 'ambiguous');
+        $this->scan('012345678905', ['scan_format' => 'invalid'])->assertUnprocessable()->assertJsonValidationErrors('scan_format');
+    }
+
     public function test_unknown_and_name_matches_never_create_or_select_products(): void
     {
         foreach (['NO-REGISTRADO', 'Producto con código', '0000', 'qr-exacto'] as $code) {

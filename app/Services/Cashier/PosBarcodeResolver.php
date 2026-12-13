@@ -15,18 +15,26 @@ class PosBarcodeResolver
     {
         app(InventoryAccess::class)->authorize($actor, 'sales.record_own');
         app(InventoryAccess::class)->authorize($actor, 'prices.view');
-        $data = Validator::make($input, ['scan_code' => ['required', 'string', 'max:255'], 'location_id' => ['required', 'integer'], 'client_type_id' => ['nullable', 'integer', 'exists:client_types,id']], ['scan_code.required' => 'Escribe o escanea un código.', 'scan_code.string' => 'El código debe conservarse como texto.', 'scan_code.max' => 'El código admite hasta 255 caracteres.'], ['scan_code' => 'código', 'location_id' => 'punto de venta', 'client_type_id' => 'tipo de cliente'])->validate();
+        $data = Validator::make($input, ['scan_format' => ['sometimes', 'in:exact,ean_13,upc_a,upc_e'], 'scan_code' => ['required', 'string', 'max:255'], 'location_id' => ['required', 'integer'], 'client_type_id' => ['nullable', 'integer', 'exists:client_types,id']], ['scan_format.in' => 'El formato de lectura no es válido.', 'scan_code.required' => 'Escribe o escanea un código.', 'scan_code.string' => 'El código debe conservarse como texto.', 'scan_code.max' => 'El código admite hasta 255 caracteres.'], ['scan_code' => 'código', 'location_id' => 'punto de venta', 'client_type_id' => 'tipo de cliente'])->validate();
         // Authorize the location before resolving or revealing any identifier.
         abort_unless(app(CashierService::class)->locations($actor)->where('id', $data['location_id'])->exists(), 404);
         $code = $data['scan_code'];
+        // EAN-13 with a zero prefix and UPC-A encode the same physical bars. Only
+        // registered barcode fields participate in this equivalence; SKU/QR/reference stay exact.
+        $barcodes = [$code];
+        if (($data['scan_format'] ?? '') === 'ean_13' && preg_match('/^0[0-9]{12}$/D', $code)) {
+            $barcodes[] = substr($code, 1);
+        } elseif (($data['scan_format'] ?? '') === 'upc_a' && preg_match('/^[0-9]{12}$/D', $code)) {
+            $barcodes[] = '0'.$code;
+        }
         $owners = [];
         $inconsistent = false;
         $add = function ($stock, $presentation = null) use (&$owners) {
             $key = $presentation ? 'presentation:'.$presentation : 'product:'.$stock;
             $owners[$key] = ['product_id' => (int) $stock, 'presentation_id' => $presentation ? (int) $presentation : null];
         };
-        foreach (DB::table('product_presentations')->where(fn ($q) => $q->where('barcode', $code)->orWhere('sku', $code)->orWhere('qr_code', $code))->get() as $row) {
-            if (in_array($code, [(string) $row->barcode, (string) $row->sku, (string) $row->qr_code], true)) {
+        foreach (DB::table('product_presentations')->where(fn ($q) => $q->whereIn('barcode', $barcodes)->orWhere('sku', $code)->orWhere('qr_code', $code))->get() as $row) {
+            if (in_array((string) $row->barcode, $barcodes, true) || in_array($code, [(string) $row->sku, (string) $row->qr_code], true)) {
                 $add($row->inventory_product_id, $row->id);
             }
         }
@@ -48,8 +56,8 @@ class PosBarcodeResolver
                 $add($row->inventory_product_id, $row->id);
             }
         };
-        foreach (DB::table('product_csv_variants')->where(fn ($q) => $q->where('barcode', $code)->orWhere('reference', $code))->get() as $row) {
-            if (in_array($code, [(string) $row->barcode, (string) $row->reference], true)) {
+        foreach (DB::table('product_csv_variants')->where(fn ($q) => $q->whereIn('barcode', $barcodes)->orWhere('reference', $code))->get() as $row) {
+            if (in_array((string) $row->barcode, $barcodes, true) || (string) $row->reference === $code) {
                 $mapStock((int) $row->product_id, $row->presentation_id ? (int) $row->presentation_id : null);
             }
         }
