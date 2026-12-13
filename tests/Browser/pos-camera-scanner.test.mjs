@@ -90,14 +90,14 @@ test('unknown, ambiguous and network failures leave the cart unchanged', async (
     const env = environment({}, {resolve: async () => { if (result instanceof Error) throw result; return result; }, process: async () => { processed++; }});
     try { env.scanner.opened = true; await env.scanner.submit('00002', true); assert.match(env.state.error, /no registrado/); result = {status: 'ambiguous', message: 'Varios registros'}; await env.scanner.submit('00003', true); result = Error('network'); await env.scanner.submit('00004', true); assert.match(env.state.error, /Sin conexión/); assert.equal(processed, 0); } finally { env.cleanup(); }
 });
-test('native detection is used only when Code 39 is supported; otherwise JavaScript is mandatory', async () => {
+test('native detection is used only when all required formats are supported; otherwise JavaScript is mandatory', async () => {
     let loads = 0; class Native {static async getSupportedFormats() { return ['qr_code']; } async detect() { return []; }}
     const env = environment({}, {detector: Native, loadDecoder: async () => { loads++; return {javascriptDecoder: () => ({name: 'fallback'})}; }});
-    try { assert.equal((await env.scanner.createDecoder()).name, 'fallback'); assert.equal(loads, 1); Native.getSupportedFormats = async () => ['code_39']; assert.equal((await env.scanner.createDecoder()).native, true); assert.equal(loads, 1); } finally { env.cleanup(); }
+    try { assert.equal((await env.scanner.createDecoder()).name, 'fallback'); assert.equal(loads, 1); Native.getSupportedFormats = async () => ['code_39']; assert.equal((await env.scanner.createDecoder()).name, 'fallback'); Native.getSupportedFormats = async () => ['code_39', 'code_128', 'ean_13', 'ean_8', 'qr_code', 'upc_a', 'upc_e', 'data_matrix']; assert.equal((await env.scanner.createDecoder()).native, true); assert.equal(loads, 2); } finally { env.cleanup(); }
 });
 
 test('manual input remains functional even when the lazy camera module could not load', async () => {
-    const m = model(); m.scannerOpen = true; m.scanner.manual = '00002'; m.$root = {}; m.closeScanner = () => { m.scannerOpen = false; };
+    const m = model(); m.scannerOpen = true; m.scanner.continuous = false; m.scanner.manual = '00002'; m.$root = {}; m.closeScanner = () => { m.scannerOpen = false; };
     let code; m.resolveScannerCode = async value => { code = value; return {...recognized, status: 'recognized'}; };
     await m.scannerManual(); assert.equal(code, '00002'); assert.equal(m.form.items.length, 1); assert.equal(m.scannerOpen, false);
 });
@@ -120,5 +120,54 @@ test('rapid different camera scans are queued and resolved serially without losi
         pending.shift()(); await first; await Promise.resolve(); assert.deepEqual(requested, ['00002','00003']);
         pending.shift()(); await new Promise(done=>setTimeout(done,0)); assert.deepEqual(requested, ['00002','00003','00004']);
         pending.shift()(); await new Promise(done=>setTimeout(done,0)); assert.equal(maximum, 1); assert.equal(env.state.queued, 0);
+    } finally { env.cleanup(); }
+});
+
+test('continuous scanning is the default and explicit repeat adds through the same resolver', async () => {
+    assert.equal(posScanner(1).scanner.continuous, true);
+    const codes = [];
+    const env = environment({}, {resolve: async code => { codes.push(code); return {status: 'recognized'}; }, process: async () => ({status: 'added'})});
+    try {
+        env.scanner.opened = true; env.scanner.continuous = true;
+        await env.scanner.submit('0523480123');
+        assert.equal(env.scanner.opened, true); assert.equal(env.state.repeatAvailable, true);
+        await env.scanner.repeat(); assert.deepEqual(codes, ['0523480123', '0523480123']);
+        env.scanner.close(); await env.scanner.repeat(); assert.equal(codes.length, 2);
+    } finally { env.cleanup(); }
+});
+test('zoom is optional, bounded, and constraint failures leave the scanner usable', async () => {
+    const applied = [];
+    const env = environment();
+    try {
+        env.scanner.opened = true;
+        env.scanner.stream = {getVideoTracks: () => [{getCapabilities: () => ({zoom: {min: 1, max: 3}}), applyConstraints: async value => applied.push(value)}], getTracks: () => []};
+        await env.scanner.zoom(2); assert.deepEqual(applied, [{advanced: [{zoom: 2}]}]);
+        await env.scanner.zoom(4); assert.equal(applied.length, 1);
+        env.scanner.stream.getVideoTracks = () => [{getCapabilities: () => ({}), applyConstraints: async () => assert.fail('unsupported zoom')}];
+        await env.scanner.zoom(2); assert.equal(env.scanner.opened, true);
+    } finally { env.cleanup(); }
+});
+
+test('decoder startup failures release the camera and retain manual resolution', async () => {
+    const mediaStream = stream();
+    const env = environment({getUserMedia: async () => mediaStream, enumerateDevices: async () => []}, {loadDecoder: async () => ({javascriptDecoder: async () => { throw {name: 'DecoderLoadError'}; }})});
+    try {
+        await env.scanner.open(); assert.equal(mediaStream.track.stopped, 1); assert.equal(env.video.srcObject, null);
+        assert.match(env.state.error, /lector local/); assert.equal(env.state.starting, false);
+        await env.scanner.submit('0523480123', true); assert.equal(env.state.last.status, 'added');
+    } finally { env.cleanup(); }
+});
+test('queued and explicit repeat scans retain barcode format without normalizing QR strings', async () => {
+    const seen = []; let finish;
+    const env = environment({}, {resolve: (code, signal, format) => { seen.push([code, format]); return new Promise(done => { finish = done; }); }});
+    try {
+        env.scanner.opened = true; env.scanner.continuous = true;
+        const first = env.scanner.submit('0012345678905', false, 'ean_13');
+        await env.scanner.submit('0523480123', false, 'exact');
+        finish({status: 'recognized'}); await first;
+        assert.deepEqual(seen, [['0012345678905', 'ean_13'], ['0523480123', 'exact']]);
+        finish({status: 'recognized'}); await new Promise(done => setTimeout(done, 0));
+        const repeated = env.scanner.repeat(); assert.deepEqual(seen[2], ['0523480123', 'exact']);
+        finish({status: 'recognized'}); await repeated;
     } finally { env.cleanup(); }
 });

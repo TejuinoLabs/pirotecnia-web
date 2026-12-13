@@ -1,0 +1,9 @@
+<?xml version="1.0" standalone="no"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg width="14" height="14" version="1.1" xmlns="http://www.w3.org/2000/svg">
+ <desc>Zint Generated Symbol</desc>
+ <g id="barcode" fill="#000000">
+  <rect x="0" y="0" width="14" height="14" fill="#FFFFFF"/>
+  <path d="M1 1h1v1h-1ZM3 1h1v1h-1ZM5 1h1v2h-1ZM7 1h1v1h-1ZM9 1h1v1h-1ZM11 1h1v1h-1ZM1 2h2v1h-2ZM10 2h1v1h-1ZM12 2h1v1h-1ZM1 3h1v3h-1ZM3 3h3v1h-3ZM8 3h2v1h-2ZM4 4h1v1h-1ZM6 4h2v1h-2ZM9 4h4v1h-4ZM3 5h1v1h-1ZM7 5h1v1h-1ZM9 5h1v1h-1ZM11 5h1v1h-1ZM1 6h5v1h-5ZM8 6h1v1h-1ZM11 6h2v1h-2ZM1 7h1v1h-1ZM3 7h1v1h-1ZM8 7h2v1h-2ZM11 7h1v1h-1ZM1 8h5v1h-5ZM7 8h6v1h-6ZM1 9h2v2h-2ZM5 9h5v1h-5ZM11 9h1v1h-1ZM4 10h4v1h-4ZM9 10h2v1h-2ZM12 10h1v1h-1ZM1 11h3v1h-3ZM5 11h1v1h-1ZM7 11h3v1h-3ZM11 11h1v1h-1ZM1 12h12v1h-12Z"/>
+ </g>
+</svg>

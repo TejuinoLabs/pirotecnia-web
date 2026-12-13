@@ -28,13 +28,15 @@ try {
     const key=async(name,code,number)=>{for(const type of ['keyDown','keyUp'])await command('Input.dispatchKeyEvent',{type,key:name,code,windowsVirtualKeyCode:number,...(name==='Enter'&&type==='keyDown'?{text:'\r',unmodifiedText:'\r'}:{})});await delay(100);};
 
     const fixture='data:image/svg+xml;base64,'+Buffer.from(await readFile(resolve('tests/Fixtures/barcodes/code39-00002.svg'))).toString('base64');
+    const qrFixture='data:image/svg+xml;base64,'+Buffer.from(await readFile(resolve('tests/Fixtures/barcodes/qr-0523480123.svg'))).toString('base64');
     await command('Page.addScriptToEvaluateOnNewDocument',{source:`
+      window.__failWasm=false;const originalFetch=window.fetch.bind(window);window.fetch=(input,...args)=>window.__failWasm&&new URL(typeof input==='string'?input:input.url,location.href).pathname.endsWith('.wasm')?Promise.reject(new TypeError('Fixture WASM network failure')):originalFetch(input,...args);
       window.__codes=[];window.__streams=[];window.__cameraRequests=[];window.__denyCamera=false;window.__stops=0;
-      class Detector {static async getSupportedFormats(){return ['code_39','code_128','ean_13','ean_8','qr_code'];}async detect(){return window.__codes.map(rawValue=>({rawValue}));}}
+      class Detector {static async getSupportedFormats(){return ['code_39','code_128','ean_13','ean_8','qr_code','upc_a','upc_e','data_matrix'];}async detect(){return window.__codes.map(rawValue=>({rawValue}));}}
       Object.defineProperty(window,'BarcodeDetector',{value:Detector,configurable:true});
       Object.defineProperty(navigator,'mediaDevices',{configurable:true,value:{
         async getUserMedia(constraints){window.__cameraRequests.push(constraints);if(window.__denyCamera)throw new DOMException('Denied','NotAllowedError');
-          const canvas=document.createElement('canvas');canvas.width=960;canvas.height=540;const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,960,540);const image=new Image();image.src=${JSON.stringify(fixture)};await image.decode();ctx.drawImage(image,180,160,600,200);
+          const canvas=document.createElement('canvas');canvas.width=960;canvas.height=540;const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,960,540);const image=new Image();image.src=window.__qrCamera?${JSON.stringify(qrFixture)}:${JSON.stringify(fixture)};await image.decode();if(window.__qrCamera)ctx.drawImage(image,280,70,400,400);else ctx.drawImage(image,180,160,600,200);
           const stream=canvas.captureStream(5);const track=stream.getVideoTracks()[0];const stop=track.stop.bind(track);track.stop=()=>{window.__stops++;stop();};track.getSettings=()=>({deviceId:constraints.video.deviceId?.exact||'rear'});track.getCapabilities=()=>({torch:true});track.applyConstraints=async()=>{};window.__streams.push(stream);return stream;},
         async enumerateDevices(){return [{kind:'videoinput',deviceId:'rear',label:'Cámara trasera de prueba'},{kind:'videoinput',deviceId:'front',label:'Cámara frontal de prueba'}];}
       }});
@@ -44,9 +46,20 @@ try {
     await wait(`window.Alpine&&document.querySelector('.pos')&&${m}.draftReady&&${m}.context&&!${m}.busy`);
     assert.equal(await evaluate(`window.__cameraRequests.length`),0,'Camera opened before user action');
     assert.ok(await evaluate(`!performance.getEntriesByType('resource').some(entry=>entry.name.includes('pos-barcode-decoder'))`),'Decoder loaded before opening scanner');
+    await evaluate(`window.__failWasm=true;window.__nativeFormats=window.BarcodeDetector.getSupportedFormats;window.BarcodeDetector.getSupportedFormats=async()=>[];${m}.openScanner()`);
+    await wait(`${m}.scanner.error.includes('lector local')&&!${m}.scanner.starting`);
+    assert.ok(await evaluate(`window.__streams.every(s=>s.getTracks().every(t=>t.readyState==='ended'))`));
+    await evaluate(`${m}.closeScanner();window.__failWasm=false;window.BarcodeDetector.getSupportedFormats=window.__nativeFormats`);
+    results.push({wasm_download_failure_releases_camera:true,retry_without_reload:true});
     // Decode the real Code 39 fixture through the bundled JavaScript fallback, independently of the fake camera detector.
-    const decoded=await evaluate(`(async()=>{const manifest=await fetch('/build/manifest.json').then(r=>r.json());const file=Object.values(manifest).find(e=>e.src==='resources/js/pos-barcode-decoder.js').file;const module=await import('/build/'+file);const decoder=module.javascriptDecoder();const image=new Image();image.src=${JSON.stringify(fixture)};await image.decode();const canvas=document.createElement('canvas');canvas.width=900;canvas.height=200;canvas.getContext('2d').drawImage(image,0,0,900,200);const codes=await decoder.detect(canvas);canvas.getContext('2d').fillStyle='#fff';canvas.getContext('2d').fillRect(0,0,900,200);const blank=await decoder.detect(canvas);return {codes,blank};})()`);
+    const decoded=await evaluate(`(async()=>{const manifest=await fetch('/build/manifest.json').then(r=>r.json());const file=Object.values(manifest).find(e=>e.src==='resources/js/pos-barcode-decoder.js').file;const module=await import('/build/'+file);const decoder=await module.javascriptDecoder();const image=new Image();image.src=${JSON.stringify(fixture)};await image.decode();const canvas=document.createElement('canvas');canvas.width=900;canvas.height=200;canvas.getContext('2d').drawImage(image,0,0,900,200);const codes=await decoder.detect(canvas);canvas.getContext('2d').fillStyle='#fff';canvas.getContext('2d').fillRect(0,0,900,200);const blank=await decoder.detect(canvas);return {codes,blank};})()`);
     assert.deepEqual(decoded,{codes:['00002'],blank:[]});results.push({real_code39_fixture_decoded:true,leading_zeros:true,javascript_blank_frame:true});
+    for(const [kind,file,expected] of [['qr','qr-0523480123.svg','0523480123'],['code128','code128-0523480123.svg','0523480123'],['datamatrix','datamatrix.svg','0523480123'],['ean13','ean13.svg','5901234123457'],['ean8','ean8.svg','96385074'],['upca','upca.svg','0012345678905'],['upce','upce.svg','01234565']]) {
+      const fixtureCode='data:image/svg+xml;base64,'+Buffer.from(await readFile(resolve(`tests/Fixtures/barcodes/${file}`))).toString('base64');
+      const codes=await evaluate(`(async()=>{const manifest=await fetch('/build/manifest.json').then(r=>r.json());const file=Object.values(manifest).find(e=>e.src==='resources/js/pos-barcode-decoder.js').file;const module=await import('/build/'+file);const decoder=await module.javascriptDecoder();const image=new Image();image.src=${JSON.stringify(fixtureCode)};await image.decode();const canvas=document.createElement('canvas');canvas.width=image.naturalWidth*5+100;canvas.height=image.naturalHeight*5+100;const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(image,50,50,image.naturalWidth*5,image.naturalHeight*5);return decoder.detect(canvas);})()`);
+      assert.deepEqual(codes,[expected],kind);results.push({format:kind,real_fixture_decoded:true,decoded_text_exact:true});
+    }
+
     await evaluate(`${m}.openScanner()`);await wait(`${m}.scanner.cameraActive`);
     assert.equal(await evaluate(`window.__cameraRequests[0].video.facingMode.ideal`),'environment');
     await evaluate(`${m}.scanner.continuous=true;${m}.scannerPreference();window.__codes=['00002']`);
@@ -107,5 +120,16 @@ try {
     await wait(`${m}.form.items[0]?.count===1&&!${m}.scannerOpen`);
     assert.ok(await evaluate(`window.__streams.every(s=>s.getTracks().every(t=>t.readyState==='ended'))`));
     results.push({javascript_camera_to_cart_real_decode:true,code39_frame:'00002',single_scan_releases_camera:true});
+    await command('Page.reload');await delay(200);await wait(`window.Alpine&&document.querySelector('.pos')&&${m}.draftReady&&${m}.context&&!${m}.locked`);
+    await evaluate(`window.__qrCamera=true;window.BarcodeDetector.getSupportedFormats=async()=>[];${m}.scanner.continuous=true;${m}.scannerPreference();${m}.openScanner()`);
+    await wait(`${m}.form.items[0]?.count===1&&${m}.scanner.cameraActive`);
+    await delay(600);assert.equal(await evaluate(`${m}.form.items[0].count`),1);
+    await evaluate(`${m}.scannerRepeat()`);await wait(`${m}.form.items[0]?.count===2`);
+    assert.equal(await evaluate(`${m}.scannerOpen`),true);
+    await evaluate(`${m}.closeScanner()`);assert.equal(await evaluate(`${m}.form.items[0].count`),2);
+    assert.ok(await evaluate(`window.__streams.every(s=>s.getTracks().every(t=>t.readyState==='ended'))`));
+    results.push({javascript_qr_camera_to_cart_real_decode:true,sku:'0523480123',continuous:true,held_not_repeated:true,explicit_repeat:true,close_preserves_cart:true});
+    assert.ok(await evaluate(`performance.getEntriesByType('resource').filter(e=>e.name.endsWith('.wasm')).every(e=>new URL(e.name).origin===location.origin)`));
+    results.push({wasm_served_from_application:true});
     await writeFile(join(output,'navegador.json'),JSON.stringify(results,null,2));console.log(results);
 } finally {socket?.close();browser.kill('SIGTERM');await delay(500);await rm(profile,{recursive:true,force:true});}

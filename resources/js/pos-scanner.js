@@ -2,7 +2,7 @@ const controllers = new WeakMap();
 export function posScanner(user) {
     return {
         scannerOpen: false, scannerReview: null, scannerLoad: 0,
-        scanner: {starting: false, cameraActive: false, busy: false, queued: 0, error: '', message: '', cameras: [], deviceId: '', torchSupported: false, torchOn: false, continuous: false, manual: '', last: null},
+        scanner: {starting: false, cameraActive: false, busy: false, queued: 0, error: '', message: '', cameras: [], deviceId: '', torchSupported: false, torchOn: false, zoomSupported: false, zoom: 1, zoomMin: 1, zoomMax: 1, zoomStep: .1, repeatAvailable: false, continuous: true, manual: '', last: null},
         scannerPreference() {
             try { localStorage.setItem(`pos.scanner.${user}`, JSON.stringify({continuous: this.scanner.continuous})); } catch { /* A preference is optional; the active cart is unaffected. */ }
             const controller = controllers.get(this.$root); if (controller) controller.continuous = this.scanner.continuous;
@@ -10,7 +10,7 @@ export function posScanner(user) {
         async openScanner() {
             if (this.scannerOpen || this.locked || !this.canRecord) return;
             if (!this.form.warehouse_location_id) { this.error = 'Selecciona el punto de venta antes de escanear.'; return; }
-            try { this.scanner.continuous = JSON.parse(localStorage.getItem(`pos.scanner.${user}`) || '{}').continuous === true; } catch { this.scanner.continuous = false; }
+            try { this.scanner.continuous = JSON.parse(localStorage.getItem(`pos.scanner.${user}`) || '{}').continuous !== false; } catch { this.scanner.continuous = true; }
             const mine = ++this.scannerLoad; this.scannerOpen = true; this.scanner.error = ''; this.scanner.manual = '';
             this.dialogTrigger = document.activeElement;
             if (!this.$refs.scannerDialog.open) this.$refs.scannerDialog.showModal();
@@ -21,7 +21,7 @@ export function posScanner(user) {
                 let controller = controllers.get(this.$root);
                 if (!controller) {
                     controller = new PosCameraScanner({video: this.$refs.scannerVideo, root: this.$root,
-                        resolve: (code, signal) => this.resolveScannerCode(code, signal),
+                        resolve: (code, signal, format) => this.resolveScannerCode(code, signal, format),
                         process: (result, active, pause) => this.processScannedProduct(result, active, pause),
                         state: change => Object.assign(this.scanner, change),
                         onPause: () => this.finishScannerReview({status: 'cancelled', message: 'Escaneo cerrado. El carrito se conserva.'}),
@@ -38,10 +38,12 @@ export function posScanner(user) {
         },
         destroyScanner() { ++this.scannerLoad; controllers.get(this.$root)?.destroy(); controllers.delete(this.$root); },
         scannerCamera() { if (this.scanner.busy) return; const controller = controllers.get(this.$root); if (controller) return controller.open(this.scanner.deviceId); this.closeScanner(); return this.openScanner(); },
+        scannerZoom() { return controllers.get(this.$root)?.zoom(this.scanner.zoom); },
+        scannerRepeat() { return controllers.get(this.$root)?.repeat(); },
         scannerTorch() { return controllers.get(this.$root)?.torch(); },
-        async resolveScannerCode(code, signal) {
+        async resolveScannerCode(code, signal, format = '') {
             const context = {location: this.form.warehouse_location_id, type: this.form.client_type_id};
-            const response = await this.api('/barcode?' + new URLSearchParams({scan_code: code, location_id: context.location, ...(context.type ? {client_type_id: context.type} : {})}), 'GET', undefined, signal);
+            const response = await this.api('/barcode?' + new URLSearchParams({scan_code: code, ...(format ? {scan_format: format} : {}), location_id: context.location, ...(context.type ? {client_type_id: context.type} : {})}), 'GET', undefined, signal);
             return {...response.data, scanContext: context};
         },
         async scannerManual() {
