@@ -178,3 +178,7 @@ La ausencia se basa en cuadros sin decodificación y estabilidad; iluminación d
 ## Despliegue
 
 Instalar con el lock (`npm ci`), compilar (`npm run build`) y desplegar recursos junto con controlador, servicio, rutas y configuración de middleware. No requiere migración. Si el despliegue utiliza rutas/configuración cacheadas, reconstruir esas cachés siguiendo el procedimiento habitual. El origen debe servir HTTPS y permitir cámara. Producción no fue modificada.
+
+## Ampliación QR y formatos
+
+El lector incorpora UPC-A, UPC-E y Data Matrix además de QR, Code 128, EAN y Code 39. El detector nativo debe cubrir todos los formatos; ZXing es el respaldo local. Escaneo continuo está activo inicialmente, con repetición explícita del último código y zoom opcional según capacidades. Consulta [etiquetas QR, flujos y comprobación física](../M07-etiquetas/qr/README.md).

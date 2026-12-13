@@ -210,3 +210,7 @@ No se envían comandos directos ZPL/ESC-POS ni se calibra automáticamente el ha
 ## Ajuste de validación y configuración
 
 La configuración ahora separa opciones básicas y avanzadas, muestra errores españoles por campo y conserva explícitamente la última vista válida. Guardar crea una plantilla nueva; actualizar requiere confirmación. Consulta [causas, archivos y pruebas del ajuste](validacion-configuracion/README.md).
+
+## QR y lectura unificada
+
+La ampliación conserva las plantillas Code 39 y permite QR, Code 128 o etiquetas separadas de ambos formatos con el SKU existente. Consulta [configuración, arquitectura, pruebas y checklist físico](qr/README.md).
