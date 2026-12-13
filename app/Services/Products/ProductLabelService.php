@@ -23,10 +23,10 @@ class ProductLabelService
     public function search(User $actor, array $input): array
     {
         $this->authorize($actor);
-        $data = Validator::make($input, ['q' => ['nullable', 'string', 'max:100'], 'page' => ['nullable', 'integer', 'min:1']])->validate();
+        $data = Validator::make($input, ['q' => ['nullable', 'string', 'max:100'], 'page' => ['nullable', 'integer', 'min:1'], 'format' => ['sometimes', 'in:code39,code128,qr,both']])->validate();
         $query = app(ProductSearch::class)->apply(Product::whereNull('catalog_parent_id'), $data['q'] ?? '', true);
         $page = $query->orderByRaw('COALESCE(catalog_name,name)')->orderBy('id')->paginate(12);
-        $rows = collect($this->identifierFeedback($this->definitions($page->getCollection())))->groupBy('product_id');
+        $rows = collect($this->identifierFeedback($this->definitions($page->getCollection()), $data['format'] ?? 'code39'))->groupBy('product_id');
 
         return ['products' => $page->getCollection()->map(fn ($p) => ['id' => $p->id, 'name' => $p->catalog_name ?: $p->name, 'sku' => $p->sku, 'presentations' => ($rows[$p->id] ?? collect())->values()])->values(), 'page' => $page->currentPage(), 'pages' => $page->lastPage(), 'total' => $page->total()];
     }
@@ -56,7 +56,7 @@ class ProductLabelService
                 $code = $stored !== '' ? $stored : ($imported !== '' ? $imported : (string) ($variant->sku ?? ''));
                 $issues = [];
                 if ($stored !== '' && $imported !== '' && $stored !== $imported) {
-                    $issues[] = ['severity' => 'error', 'message' => 'El código de la presentación difiere del importado. Revisa las referencias antes de imprimir.'];
+                    $issues[] = ['severity' => 'error', 'legacy' => true, 'message' => 'El código de la presentación difiere del importado. Revisa las referencias antes de imprimir.'];
                 }
                 $name = (string) ($product->catalog_name ?: $product->name);
                 foreach ([$name, (string) $variant->name] as $text) {
@@ -79,18 +79,26 @@ class ProductLabelService
         return $rows;
     }
 
-    private function identifierFeedback(array $rows): array
+    private function identifierFeedback(array $rows, string $format = 'code39'): array
     {
-        $owners = $this->owners(array_values(array_filter(array_unique(array_column($rows, 'code')), fn ($code) => app(ProductBarcode::class)->geometry($code) !== null)));
+        if ($format !== 'code39') {
+            foreach ($rows as &$row) {
+                $row['code'] = $row['sku'];
+                $row['issues'] = array_values(array_filter($row['issues'], fn ($issue) => empty($issue['legacy'])));
+            }
+            unset($row);
+        }
+        $owners = $this->owners(array_values(array_unique(array_column($rows, 'code'))));
         foreach ($rows as &$row) {
-            if ($row['code'] === '') {
-                $row['issues'][] = ['severity' => 'error', 'message' => 'Falta un código o referencia existente. Completa la ficha de la presentación antes de seleccionarla.'];
-            } elseif (! app(ProductBarcode::class)->geometry($row['code'])) {
-                $row['issues'][] = ['severity' => 'error', 'message' => 'El identificador existente no es compatible con Code 39 (1–30 caracteres: 0–9, A–Z, espacio y - . $ / + %). No se modificará para imprimir.'];
+            foreach ($format === 'both' ? ['code128', 'qr'] : [$format] as $kind) {
+                if (! app(ProductLabelCode::class)->geometry($row['code'], $kind)) {
+                    $row['issues'][] = ['severity' => 'error', 'message' => $format === 'code39' ? 'Falta un código o referencia compatible con Code 39 (1–30 caracteres: 0–9, A–Z, espacio y - . $ / + %). No se modificará para imprimir.' : 'Falta un SKU existente compatible: QR admite hasta 255 bytes sin caracteres de control; Code 128 admite texto ASCII imprimible. Revisa la ficha; no se generan identificadores.'];
+                }
             }
             if (count($owners['c:'.$row['code']] ?? []) > 1) {
-                $row['issues'][] = ['severity' => 'error', 'message' => 'El identificador está repetido en referencias distintas. Revisa las presentaciones antes de seleccionarlo.'];
+                $row['issues'][] = ['severity' => 'error', 'message' => 'Código repetido: el identificador está repetido en referencias distintas. Revisa las presentaciones antes de seleccionarlo.'];
             }
+            $row['identifier_format'] = $format;
             $row['selectable'] = ! collect($row['issues'])->contains('severity', 'error');
             $row['unavailable_reason'] = collect($row['issues'])->where('severity', 'error')->pluck('message')->unique()->implode(' ');
         }
@@ -143,14 +151,17 @@ class ProductLabelService
                 $owners['c:'.$code][$owner] = true;
             }
         };
-        foreach (DB::table('product_presentations')->where(fn ($q) => $q->whereIn('barcode', $codes)->orWhereIn('sku', $codes))->get(['id', 'sku', 'barcode']) as $row) {
+        foreach (DB::table('product_presentations')->where(fn ($q) => $q->whereIn('barcode', $codes)->orWhereIn('sku', $codes)->orWhereIn('qr_code', $codes))->get(['id', 'sku', 'barcode', 'qr_code']) as $row) {
             $add((string) $row->barcode, 'presentation:'.$row->id);
             $add((string) $row->sku, 'presentation:'.$row->id);
+            $add((string) $row->qr_code, 'presentation:'.$row->id);
         }
-        $variants = DB::table('product_csv_variants')->whereIn('barcode', $codes)->get(['product_id', 'presentation_id', 'barcode']);
+        $variants = DB::table('product_csv_variants')->where(fn ($q) => $q->whereIn('barcode', $codes)->orWhereIn('reference', $codes))->get(['product_id', 'presentation_id', 'barcode', 'reference']);
         $presentations = DB::table('product_presentations')->whereIn('inventory_product_id', $variants->pluck('product_id'))->get(['id', 'inventory_product_id'])->keyBy('inventory_product_id');
         foreach ($variants as $row) {
-            $add((string) $row->barcode, $row->presentation_id ? 'presentation:'.$row->presentation_id : (isset($presentations[$row->product_id]) ? 'presentation:'.$presentations[$row->product_id]->id : 'product:'.$row->product_id));
+            $owner = $row->presentation_id ? 'presentation:'.$row->presentation_id : (isset($presentations[$row->product_id]) ? 'presentation:'.$presentations[$row->product_id]->id : 'product:'.$row->product_id);
+            $add((string) $row->reference, $owner);
+            $add((string) $row->barcode, $owner);
         }
         foreach (Product::whereIn('sku', $codes)->whereNotIn('id', DB::table('product_presentations')->select('inventory_product_id'))->get(['id', 'sku']) as $row) {
             $add((string) $row->sku, 'product:'.$row->id);
@@ -163,35 +174,48 @@ class ProductLabelService
     {
         $this->authorize($actor);
         $config = app(ProductLabelLayout::class)->configuration($input['configuration'] ?? []);
-        $rows = $this->resolve($actor, $input);
-        $owners = $this->owners(array_values(array_filter(array_unique(array_column($rows, 'code')), fn ($code) => app(ProductBarcode::class)->geometry($code) !== null)));
+        $selected = $this->identifierFeedback($this->resolve($actor, $input), $config['format']);
+        $rows = [];
+        foreach ($selected as $row) {
+            foreach ($config['format'] === 'both' ? ['code128', 'qr'] : [$config['format']] as $format) {
+                $rows[] = $row + ['format' => $format];
+            }
+        }
         $guideHeight = 0;
         $total = 0;
         foreach ($rows as &$row) {
             $row['copies'] ??= $config['copies'];
             $total += $row['copies'];
-            $row['guide'] = $this->wrap($row['name'].' · '.$row['presentation'], $config['label_width'] - 1.5, $config['identification_font']);
-            $guideHeight = max($guideHeight, count($row['guide']) * $config['identification_font'] * 25.4 / 72 * 1.2 + .8);
-            $geometry = app(ProductBarcode::class)->geometry($row['code']);
-            if (! $geometry) {
-                $row['issues'][] = ['severity' => 'error', 'message' => 'Falta código o es incompatible con Code 39: usa el valor existente de 1–30 caracteres (0–9, A–Z, espacio, - . $ / + %).'];
-            }
-            if (count($owners['c:'.$row['code']] ?? []) > 1) {
-                $row['issues'][] = ['severity' => 'error', 'message' => 'Código repetido en referencias distintas. Resuelve la ambigüedad en Presentaciones antes de imprimir.'];
-            }
+            $identification = implode(' · ', array_filter([$config['show_product'] ? $row['name'] : '', $config['show_presentation'] ? $row['presentation'] : ''], fn ($text) => $text !== ''));
+            $row['guide'] = $identification === '' ? [] : $this->wrap($identification, $config['label_width'] - 1.5, $config['identification_font']);
+            $guideHeight = max($guideHeight, count($row['guide']) ? count($row['guide']) * $config['identification_font'] * 25.4 / 72 * 1.2 + .8 : 0);
+            $geometry = app(ProductLabelCode::class)->geometry($row['code'], $row['format']);
             $row['geometry'] = $geometry;
-            $row['barcode_width'] = $geometry ? $geometry['width'] * $config['module_mm'] : 0;
-            $maxWidth = $config['barcode_max_width'] > 0 ? min($config['barcode_max_width'], $config['label_width'] - 1.5) : $config['label_width'] - 1.5;
-            if ($row['barcode_width'] > $maxWidth + .000001) {
-                $row['issues'][] = ['severity' => 'error', 'message' => 'Combinación incompatible: el código necesita '.number_format($row['barcode_width'] + 1.5, 2, '.', '').' mm de ancho de etiqueta. Aumenta el ancho o el máximo del código; las barras no se comprimen.', 'category' => 'configuration', 'fields' => ['label_width', 'barcode_max_width', 'module_mm']];
-            }
-            if ($geometry && $config['barcode_height'] < max(5, ($row['barcode_width'] - 20 * $config['module_mm']) * .15)) {
-                $row['issues'][] = ['severity' => 'error', 'message' => 'Combinación incompatible: la altura de barras debe ser al menos '.number_format(max(5, ($row['barcode_width'] - 20 * $config['module_mm']) * .15), 2, '.', '').' mm para este código.', 'category' => 'configuration', 'fields' => ['barcode_height']];
-            }
-            $referenceHeight = $config['human_readable'] ? $config['reference_font'] * 25.4 / 72 * 1.2 + .5 : 0;
-            $insideGuide = $config['mode'] === 'internal' ? count($row['guide']) * $config['identification_font'] * 25.4 / 72 * 1.2 + .8 : 0;
-            if ($config['label_height'] < $config['barcode_height'] + $referenceHeight + $insideGuide + 1.5) {
-                $row['issues'][] = ['severity' => 'error', 'message' => 'Combinación incompatible: el alto de etiqueta debe ser al menos '.number_format($config['barcode_height'] + $referenceHeight + $insideGuide + 1.5, 2, '.', '').' mm con estas barras, identificación y referencia.', 'category' => 'configuration', 'fields' => ['label_height', 'barcode_height']];
+            if ($row['format'] === 'qr') {
+                $row['barcode_width'] = $config['qr_size'];
+                $row['dots_per_module'] = $geometry ? $config['qr_size'] / $geometry['width'] * $config['dpi'] / 25.4 : 0;
+                $inside = $config['mode'] === 'internal' && count($row['guide']) ? count($row['guide']) * $config['identification_font'] * 25.4 / 72 * 1.2 + .8 : 0;
+                $reference = $config['human_readable'] ? $config['reference_font'] * 25.4 / 72 * 1.2 + .5 : 0;
+                if ($config['qr_size'] > $config['label_width'] + .000001 || $config['qr_size'] + $inside + $reference > $config['label_height'] + .000001) {
+                    $row['issues'][] = ['severity' => 'error', 'category' => 'configuration', 'fields' => ['qr_size', 'label_width', 'label_height', 'mode', 'human_readable'], 'message' => 'El QR cuadrado, incluida su zona libre, y los textos interiores no caben. Reduce el QR, aumenta la etiqueta o desactiva los textos.'];
+                }
+                if ($geometry && $row['dots_per_module'] < 4) {
+                    $row['issues'][] = ['severity' => 'warning', 'category' => 'configuration', 'fields' => ['qr_size', 'dpi'], 'message' => 'Resolución aproximada: '.round($row['dots_per_module'], 2).' puntos por módulo a '.$config['dpi'].' DPI. Se recomiendan al menos 4; aumenta el QR o la resolución y verifica una impresión física.'];
+                }
+            } else {
+                $row['barcode_width'] = $geometry ? $geometry['width'] * $config['module_mm'] : 0;
+                $maxWidth = $config['barcode_max_width'] > 0 ? min($config['barcode_max_width'], $config['label_width'] - 1.5) : $config['label_width'] - 1.5;
+                if ($row['barcode_width'] > $maxWidth + .000001) {
+                    $row['issues'][] = ['severity' => 'error', 'message' => 'Combinación incompatible: el código necesita '.number_format($row['barcode_width'] + 1.5, 2, '.', '').' mm de ancho de etiqueta. Aumenta el ancho o el máximo del código; las barras no se comprimen.', 'category' => 'configuration', 'fields' => ['label_width', 'barcode_max_width', 'module_mm']];
+                }
+                if ($geometry && $config['barcode_height'] < max(5, ($row['barcode_width'] - 20 * $config['module_mm']) * .15)) {
+                    $row['issues'][] = ['severity' => 'error', 'message' => 'Combinación incompatible: la altura de barras debe ser al menos '.number_format(max(5, ($row['barcode_width'] - 20 * $config['module_mm']) * .15), 2, '.', '').' mm para este código.', 'category' => 'configuration', 'fields' => ['barcode_height']];
+                }
+                $referenceHeight = $config['human_readable'] ? $config['reference_font'] * 25.4 / 72 * 1.2 + .5 : 0;
+                $insideGuide = $config['mode'] === 'internal' && count($row['guide']) ? count($row['guide']) * $config['identification_font'] * 25.4 / 72 * 1.2 + .8 : 0;
+                if ($config['label_height'] < $config['barcode_height'] + $referenceHeight + $insideGuide + 1.5) {
+                    $row['issues'][] = ['severity' => 'error', 'message' => 'Combinación incompatible: el alto de etiqueta debe ser al menos '.number_format($config['barcode_height'] + $referenceHeight + $insideGuide + 1.5, 2, '.', '').' mm con estas barras, identificación y referencia.', 'category' => 'configuration', 'fields' => ['label_height', 'barcode_height']];
+                }
             }
             if ($config['human_readable'] && $this->width($row['code'], $config['reference_font']) > $config['label_width'] - 1.5) {
                 $row['issues'][] = ['severity' => 'error', 'message' => 'Combinación incompatible: la referencia legible no cabe completa. Aumenta el ancho o reduce su fuente dentro de 5–14 pt.', 'category' => 'configuration', 'fields' => ['label_width', 'reference_font']];

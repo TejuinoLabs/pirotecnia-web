@@ -30,7 +30,7 @@ class ProductLabelRenderer
                     $text($x + .75, $y + $line * $config['identification_font'] / self::PT * 1.2, $value, $config['identification_font']);
                 }
             }
-            if ($config['cut_lines']) {
+            if ($config['cut_lines'] && ($row['format'] !== 'qr' || ($config['label_width'] - $config['qr_size'] >= .3 && $config['label_height'] - $config['qr_size'] >= .3))) {
                 $commands[] = ['kind' => 'border', 'x' => $x, 'y' => $physicalY, 'width' => $config['label_width'], 'height' => $config['label_height']];
             }
             if (collect($row['issues'])->contains('severity', 'error')) {
@@ -38,7 +38,30 @@ class ProductLabelRenderer
 
                 continue;
             }
-            $inside = $config['mode'] === 'internal' ? count($row['guide']) * $config['identification_font'] / self::PT * 1.2 + .8 : 0;
+            if ($row['format'] === 'qr') {
+                $inside = $config['mode'] === 'internal' && count($row['guide']) ? count($row['guide']) * $config['identification_font'] / self::PT * 1.2 + .8 : 0;
+                $reference = $config['human_readable'] ? $config['reference_font'] / self::PT * 1.2 + .5 : 0;
+                $top = $physicalY + ($config['label_height'] - $config['qr_size'] - $inside - $reference) / 2;
+                if ($config['mode'] === 'internal') {
+                    foreach ($row['guide'] as $line => $value) {
+                        $text($x + .75, $top + $line * $config['identification_font'] / self::PT * 1.2, $value, $config['identification_font']);
+                    }
+                }
+                $unit = $config['qr_size'] / $row['geometry']['width'];
+                $left = $x + ($config['label_width'] - $config['qr_size']) / 2;
+                $rectangles = [];
+                foreach ($row['geometry']['modules'] as $module) {
+                    $rectangles[] = ['x' => $left + $module['x'] * $unit, 'y' => $top + $inside + $module['y'] * $unit, 'width' => $unit, 'height' => $unit];
+                }
+                // Paint the matrix once: individually antialiased squares create white seams in PDF.
+                $commands[] = ['kind' => 'qr', 'x' => $left, 'y' => $top + $inside, 'rectangles' => $rectangles];
+                if ($config['human_readable']) {
+                    $text($x + ($config['label_width'] - app(ProductLabelService::class)->width($row['code'], $config['reference_font'])) / 2, $top + $inside + $config['qr_size'] + .5, $row['code'], $config['reference_font']);
+                }
+
+                continue;
+            }
+            $inside = $config['mode'] === 'internal' && count($row['guide']) ? count($row['guide']) * $config['identification_font'] / self::PT * 1.2 + .8 : 0;
             $reference = $config['human_readable'] ? $config['reference_font'] / self::PT * 1.2 + .5 : 0;
             $top = $physicalY + max(.75, ($config['label_height'] - $config['barcode_height'] - $inside - $reference) / 2);
             if ($config['mode'] === 'internal') {
@@ -67,7 +90,13 @@ class ProductLabelRenderer
         $metrics = $dompdf->getFontMetrics();
         $font = $metrics->getFont('DejaVu Sans');
         foreach ($this->commands($plan, $page) as $draw) {
-            if ($draw['kind'] === 'text') {
+            if ($draw['kind'] === 'qr') {
+                $path = '';
+                foreach ($draw['rectangles'] as $rect) {
+                    $path .= 'M'.$rect['x'].' '.$rect['y'].'h'.$rect['width'].'v'.$rect['height'].'h'.(-$rect['width']).'z';
+                }
+                $svg .= '<path d="'.$path.'" fill="black"/>';
+            } elseif ($draw['kind'] === 'text') {
                 $baseline = $draw['y'] + $metrics->getFontHeight($font, $draw['size']) / $dompdf->getOptions()->getFontHeightRatio() / self::PT;
                 $svg .= '<text x="'.$draw['x'].'" y="'.$baseline.'" font-family="PSRLabel, DejaVu Sans, sans-serif" font-size="'.($draw['size'] / self::PT).'" fill="black">'.htmlspecialchars($draw['text'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8').'</text>';
             } else {
@@ -82,6 +111,7 @@ class ProductLabelRenderer
     {
         $this->assertPrintable($plan);
         $pdf = new Dompdf;
+        $pdf->getOptions()->setPdfBackend('CPDF');
         $pdf->getOptions()->setIsRemoteEnabled(false);
         $pdf->getOptions()->setIsPhpEnabled(false);
         $pdf->setPaper([0, 0, $plan['layout']['paper_width'] * self::PT, $plan['layout']['paper_height'] * self::PT]);
@@ -92,7 +122,14 @@ class ProductLabelRenderer
             foreach ($this->commands($plan, $number - 1) as $draw) {
                 $x = $draw['x'] * self::PT;
                 $y = $draw['y'] * self::PT;
-                if ($draw['kind'] === 'text') {
+                if ($draw['kind'] === 'qr') {
+                    $cpdf = $canvas->get_cpdf();
+                    $cpdf->setColor([0, 0, 0]);
+                    foreach ($draw['rectangles'] as $rect) {
+                        $cpdf->rect($rect['x'] * self::PT, $canvas->get_height() - ($rect['y'] + $rect['height']) * self::PT, $rect['width'] * self::PT, $rect['height'] * self::PT);
+                    }
+                    $cpdf->fill();
+                } elseif ($draw['kind'] === 'text') {
                     $canvas->text($x, $y, $draw['text'], $font, $draw['size'], [0, 0, 0]);
                 } elseif ($draw['kind'] === 'border') {
                     $canvas->rectangle($x, $y, $draw['width'] * self::PT, $draw['height'] * self::PT, [0, 0, 0], .15 * self::PT, [.8 * self::PT, .8 * self::PT]);
