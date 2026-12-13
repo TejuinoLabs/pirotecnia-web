@@ -333,3 +333,5 @@ Route::middleware('auth')->group(function () {
 });
 
 Route::post('/preferencias-analitica', [\App\Http\Controllers\Website\WebsiteAnalyticsController::class,'consent'])->middleware('throttle:30,1');
+
+Route::get('/documentos/pagos-tecnicos/{kind}/{token}', [\App\Http\Controllers\Technicians\EarningsController::class,'document'])->where('kind','receipt|attachment|review')->middleware('throttle:60,1')->name('technicians.document');

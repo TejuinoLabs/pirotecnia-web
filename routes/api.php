@@ -130,3 +130,21 @@ $registerCommercialRoutes('auth:api');
 Route::get('/me/authorization', [\App\Http\Controllers\API\AuthorizationController::class, 'me'])->middleware('auth:api');
 Route::get('/events/{id}/pdf', [EventController::class, 'pdf'])->whereNumber('id')->middleware('auth:api')->name('event.pdf');
 foreach (['authorization','adjustment_requests','cashier'] as $file) { $register = require __DIR__.'/'. $file.'.php'; $register('auth:api'); }
+
+Route::middleware(['auth:api','throttle:120,1'])->group(function () {
+    Route::get('technician/earnings/payments/{payment}/link', [\App\Http\Controllers\Technicians\EarningsController::class,'receiptLink'])->whereNumber('payment');
+    Route::get('technician/earnings', [\App\Http\Controllers\Technicians\EarningsController::class,'index']);
+    Route::get('technician/earnings/payments/{payment}/receipt', [\App\Http\Controllers\Technicians\EarningsController::class,'receipt'])->whereNumber('payment');
+    Route::get('technician/earnings/payments/{payment}/attachment', [\App\Http\Controllers\Technicians\EarningsController::class,'attachment'])->whereNumber('payment');
+    Route::get('technician-payments', [\App\Http\Controllers\Technicians\EarningsController::class,'index']);
+    Route::post('technician-payments/compensation/{employee}/{event}', [\App\Http\Controllers\Technicians\EarningsController::class,'configure'])->whereNumber(['employee','event']);
+    Route::post('technician-payments/payments', [\App\Http\Controllers\Technicians\EarningsController::class,'pay']);
+    Route::post('technician-payments/payments/{payment}/reverse', [\App\Http\Controllers\Technicians\EarningsController::class,'reverse'])->whereNumber('payment');
+});
+
+Route::middleware(['auth:api','throttle:120,1'])->group(function(){
+    Route::post('technician-payments/bulk',[\App\Http\Controllers\Technicians\EarningsController::class,'bulk']);
+    Route::post('technician-payments/rates/{employee}',[\App\Http\Controllers\Technicians\EarningsController::class,'defaultRate'])->whereNumber('employee');
+    Route::get('technician/earnings/reconciliations/{review}/link',[\App\Http\Controllers\Technicians\EarningsController::class,'reconciliationLink'])->whereNumber('review');
+    Route::get('technician/earnings/reconciliations/{review}/attachment',[\App\Http\Controllers\Technicians\EarningsController::class,'reconciliationEvidence'])->whereNumber('review');
+});
