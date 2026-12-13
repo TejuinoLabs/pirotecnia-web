@@ -44,7 +44,8 @@ class MobileEventPdfTest extends TestCase
     {
         $response = $this->actingAs($this->technician, 'api')->getJson('/api/'.$version.'event/'.$this->event->id)->assertOk();
         if ($version === '') {
-            $response->assertJsonMissingPath('data.price')->assertJsonMissingPath('data.advance')->assertJsonMissingPath('data.contract_url');
+            $response->assertJsonMissingPath('data.price')->assertJsonMissingPath('data.advance')->assertJsonMissingPath('data.contract_url')
+                ->assertJsonPath('data.collection_summary', ['total' => '888777.00', 'advance' => '123456.00', 'balance' => '765321.00']);
         }
 
         return $version === '' ? $response->json('data.pdf_url') : $response->json('pdfUrl');
@@ -64,7 +65,8 @@ class MobileEventPdfTest extends TestCase
 
     public function test_v2_keeps_camel_case_and_snake_case_pdf_fields_for_deployed_clients(): void
     {
-        $response = $this->actingAs($this->technician, 'api')->getJson('/api/v2/event/'.$this->event->id)->assertOk()->assertJsonMissingPath('price')->assertJsonMissingPath('advance');
+        $response = $this->actingAs($this->technician, 'api')->getJson('/api/v2/event/'.$this->event->id)->assertOk()->assertJsonMissingPath('price')->assertJsonMissingPath('advance')
+            ->assertJsonPath('collection_summary', ['total' => '888777.00', 'advance' => '123456.00', 'balance' => '765321.00']);
         $this->assertNotEmpty($response->json('pdfUrl'));
         $this->assertSame($response->json('pdfUrl'), $response->json('pdf_url'));
     }
@@ -84,12 +86,33 @@ class MobileEventPdfTest extends TestCase
         $this->assertStringContainsString('Materiales del evento', $text);
         $this->assertStringContainsString('Montaje de prueba', $text);
         $this->assertStringContainsString('Cometa operativa', $text);
-        foreach (['SECRETO-FISCAL', '888777', '123456', '333221', '666777', 'Total del evento', 'Anticipo:', 'Saldo:'] as $private) {
+        foreach (['SECRETO-FISCAL', '333221', '666777', 'Precio del paquete:', 'Descuento:'] as $private) {
             $this->assertStringNotContainsString($private, $text);
+        }
+        foreach (['Precio total:', '888,777.00', 'Anticipo:', '123,456.00', 'Saldo por cobrar:', '765,321.00'] as $collection) {
+            $this->assertStringContainsString($collection, $text);
         }
         $this->assertSame('%PDF-FINANCIAL-PRIVATE', Storage::disk('local')->get('event-pdfs/event_'.$this->event->id.'.pdf'));
         Storage::disk('local')->assertExists('event-pdfs/operational/event_'.$this->event->id.'.pdf');
         file_put_contents('/tmp/psr-mobile-operational-proof.pdf', $bytes);
+    }
+
+    public function test_api_and_pdf_refresh_collection_totals_after_an_advance_changes(): void
+    {
+        $this->event->update(['price' => '1200.75', 'discount' => '100.00', 'travel_expenses' => '50.50', 'advance' => '200.25']);
+        $response = $this->actingAs($this->technician, 'api')->getJson('/api/event/'.$this->event->id)->assertOk()
+            ->assertJsonPath('data.collection_summary', ['total' => '1151.25', 'advance' => '200.25', 'balance' => '951.00'])
+            ->assertJsonMissingPath('data.price')->assertJsonMissingPath('data.employees.0.salary');
+        $url = $response->json('data.pdf_url');
+        Auth::forgetGuards();
+        $pdf = $this->get($url)->assertOk()->streamedContent();
+        $this->assertStringContainsString('951.00', (new Parser)->parseContent($pdf)->getText());
+        $this->event->update(['advance' => '500.50']);
+        $updated = $this->get($url)->assertOk()->streamedContent();
+        $this->assertNotSame($pdf, $updated);
+        $this->assertStringContainsString('650.75', (new Parser)->parseContent($updated)->getText());
+        $this->actingAs($this->admin, 'api')->getJson('/api/event/'.$this->event->id)->assertOk()
+            ->assertJsonPath('data.collection_summary', ['total' => '1151.25', 'advance' => '500.50', 'balance' => '650.75']);
     }
 
     public function test_pdf_link_checks_assignment_and_active_account_again_at_download(): void

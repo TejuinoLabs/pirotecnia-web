@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="es-MX">
 
 <head>
     <meta charset="UTF-8">
@@ -90,14 +90,15 @@
     <p><strong>Fecha del evento:</strong> {{ date('j \d\e F \d\e Y \a \l\a\s g:ia', strtotime($event->event_date)) }}
     </p>
     <p><strong>Configuración:</strong> {{ $event->package_label ?: 'Sin paquete asignado' }}</p>
-    <p><strong>Total del evento:</strong> ${{ $event->full_price }}</p>
+    <p><strong>Precio del paquete:</strong> ${{ $event->full_price }}</p>
     @if ($event->discount <= 1)
         <p><strong>Descuento:</strong> ${{ $event->discount * $event->full_price }}</p>
     @else
         <p><strong>Descuento:</strong> ${{ $event->discount }}</p>
     @endif
-    <p><strong>Anticipo:</strong> ${{ $event->advance }}</p>
-    <p><strong>Saldo:</strong> ${{ $event->balance }}</p>
+
+
+    @include('whatsapp.partials.event_collection_summary')
 
     @foreach ($event->employees as $index => $employee)
         <p><strong>Responsable {{ $index + 1 }}:</strong> {{ $employee->name }}</p>

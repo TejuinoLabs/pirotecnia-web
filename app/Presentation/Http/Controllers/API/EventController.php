@@ -16,7 +16,11 @@ class EventController extends Controller
 
         $data = $global ? $event->toArray() : app(\App\Services\AuthorizationScopes\EventResourceAccess::class)->operational($event);
         $url = app(\App\Services\Events\MobileEventPdfLink::class)->url($request->user(), $id);
-        return array_merge($data, ['pdf_url' => $url, 'pdfUrl' => $url]);
+        $source = app(\App\Core\UseCases\Events\GetEvent::class)->execute($id);
+        abort_unless($source, 404);
+        $summary = app(\App\Services\Events\EventCollectionSummary::class)->forEvent($source);
+
+        return array_merge($data, ['collection_summary' => $summary, 'pdf_url' => $url, 'pdfUrl' => $url]);
     }
 
     public function createEvent(CreateEventRequest $createEventRequest, CreateEventUseCase $createEventUseCase)

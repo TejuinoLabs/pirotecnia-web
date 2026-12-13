@@ -10,7 +10,6 @@ use App\Core\UseCases\Events\GetEventsByEmployee;
 use App\Helper\PdfQuoteFiller;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Events\StoreEventRequest;
-use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 
 class EventController extends Controller
@@ -52,14 +51,16 @@ class EventController extends Controller
         $event = app(GetEvent::class)->execute($id);
         abort_unless($event, 404);
         $pdfUrl = app(\App\Services\Events\MobileEventPdfLink::class)->url($actor, $id);
+        $collectionSummary = app(\App\Services\Events\EventPdfDocument::class)->prepare($event);
         if (! $global) {
             $data = app(\App\Services\AuthorizationScopes\EventResourceAccess::class)->operational($event);
-            return response()->success($data + ['pdf_url' => $pdfUrl, 'pdfUrl' => $pdfUrl], 200);
+
+            return response()->success($data + ['collection_summary' => $collectionSummary, 'pdf_url' => $pdfUrl, 'pdfUrl' => $pdfUrl], 200);
         }
         app(\App\Services\Events\EventPdfDocument::class)->store($event, false);
         $event->pdf_url = $pdfUrl;
 
-        return response()->success(get_object_vars($event) + ['pdfUrl' => $pdfUrl, 'contract_url' => app(\App\Services\Events\PublicContractLink::class)->url($event->id)], 200);
+        return response()->success(get_object_vars($event) + ['collection_summary' => $collectionSummary, 'pdfUrl' => $pdfUrl, 'contract_url' => app(\App\Services\Events\PublicContractLink::class)->url($event->id)], 200);
     }
 
     public function pdf(Request $request, int $id)
@@ -117,7 +118,13 @@ class EventController extends Controller
         return $pdf->fill($data);
     }
 
-    public function update(Request $request, $id) { return app(AdminIntegrationController::class)->updateEvent($request,(int)$id); }
+    public function update(Request $request, $id)
+    {
+        return app(AdminIntegrationController::class)->updateEvent($request, (int) $id);
+    }
 
-    public function destroy(Request $request, $id) { return app(AdminIntegrationController::class)->destroyEvent($request,(int)$id); }
+    public function destroy(Request $request, $id)
+    {
+        return app(AdminIntegrationController::class)->destroyEvent($request, (int) $id);
+    }
 }
