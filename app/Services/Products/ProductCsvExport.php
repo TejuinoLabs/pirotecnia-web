@@ -10,7 +10,6 @@ use App\Services\Inventory\InventoryAccess;
 use App\Services\Inventory\InventoryData;
 use App\Services\Inventory\InventoryTransaction;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 
 class ProductCsvExport
 {
@@ -27,9 +26,9 @@ class ProductCsvExport
             $products = Product::orderBy('id')->get()->keyBy('id');
             $metadata = DB::table('product_csv_variants')->whereIn('product_id', $products->keys())->get()->keyBy('product_id');
             foreach ($products as $id => $p) {
-                if (! isset($metadata[$id]) && ! $p->sku) {
+                if (! isset($metadata[$id]) && (string) $p->sku === '') {
                     // Export identity is durable without changing the catalog's SKU or inventing a product.
-                    $ref = $p->sku ?: 'PSR-'.$id.'-'.Str::uuid();
+                    $ref = app(\App\Services\Inventory\ProductCatalogService::class)->generateSku();
                     DB::table('product_csv_variants')->insert(['product_id' => $id, 'reference' => $ref, 'handle' => 'product-'.$id, 'base_name' => $p->name, 'sold_by_weight' => in_array(mb_strtolower($p->unit), ['kg', 'kilogramo', 'kilogramos'], true), 'options' => '[]', 'barcode' => null, 'position' => $id, 'created_at' => now(), 'updated_at' => now()]);
                     app(AuditService::class)->record($actor->id, 'product_csv_identity_created', 'product', $id, ['reference' => $ref]);
                 }

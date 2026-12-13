@@ -62,15 +62,16 @@ class ProductPresentationCatalog
                 abort_unless($old, 404);
             }
             $csvMetadata = DB::table('product_csv_variants')->where('product_id', $root)->lockForUpdate()->first();
-            $originalReference = $parent->sku ?: $csvMetadata?->reference;
+            $originalReference = (string) $parent->sku !== '' ? (string) $parent->sku : $csvMetadata?->reference;
+            $hasOriginalReference = $originalReference !== null && (string) $originalReference !== '';
             if (! $id && trim((string) ($data['sku'] ?? '')) === '') {
-                $data['sku'] = ! empty($data['use_base_reference']) && $originalReference
+                $data['sku'] = ! empty($data['use_base_reference']) && $hasOriginalReference
                     ? $originalReference
                     : app(ProductCatalogService::class)->generateSku();
             }
             if (! empty($data['use_base_reference'])) {
                 InventoryData::assert(trim((string) $parent->unit) !== '' && $data['unit'] === $parent->unit, 'La presentación individual debe conservar la unidad base registrada.');
-                InventoryData::assert(! $originalReference || $data['sku'] === $originalReference, 'Conserva la referencia principal del producto.');
+                InventoryData::assert(! $hasOriginalReference || $data['sku'] === $originalReference, 'Conserva la referencia principal del producto.');
                 InventoryData::assert(! $old || (int) $old->inventory_product_id === $root, 'No conviertas otra referencia en la unidad base.');
                 InventoryData::assert($old || ! DB::table('product_presentations')->where('product_id', $root)->exists(), 'El producto ya tiene presentaciones. Recupera la sección antes de añadir otra.');
             }
@@ -79,7 +80,7 @@ class ProductPresentationCatalog
             DB::table('products')->where('id', $root)->update(['catalog_handle' => $handle, 'catalog_name' => $parent->catalog_name ?: $parent->name]);
             // Initialize the original inventory reference as the first presentation of a previously standalone product.
             if (! $old && ! DB::table('product_presentations')->where('product_id', $root)->exists()) {
-                $ref = $originalReference ?: (! empty($data['use_base_reference']) ? $data['sku'] : null) ?: 'PSR-'.$parent->id.'-'.\Illuminate\Support\Str::uuid();
+                $ref = $hasOriginalReference ? $originalReference : (! empty($data['use_base_reference']) ? $data['sku'] : app(ProductCatalogService::class)->generateSku());
                 if (empty($data['use_base_reference']) || ! $csvMetadata) {
                     DB::table('product_csv_variants')->updateOrInsert(['product_id' => $root], ['reference' => $ref, 'handle' => $handle, 'base_name' => $parent->catalog_name ?: $parent->name, 'sold_by_weight' => $parent->unit === 'kg', 'options' => '[]', 'position' => 0, 'created_at' => now(), 'updated_at' => now()]);
                 }

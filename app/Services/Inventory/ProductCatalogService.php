@@ -9,24 +9,24 @@ use Illuminate\Validation\Rule;
 
 class ProductCatalogService
 {
-    /** Generate an opaque reference without relying on row counts or historical names. */
+    /** Generate a ten-digit numeric reference without renumbering existing identities. */
     public function generateSku(): string
-{
-    do {
-        $sku = str_pad(
-            (string) random_int(0, 9_999_999_999),
-            10,
-            '0',
-            STR_PAD_LEFT
+    {
+        do {
+            $sku = str_pad(
+                (string) random_int(0, 9_999_999_999),
+                10,
+                '0',
+                STR_PAD_LEFT
+            );
+        } while (
+            DB::table('products')->where('sku', $sku)->exists()
+            || DB::table('product_presentations')->where(fn ($q) => $q->where('sku', $sku)->orWhere('barcode', $sku)->orWhere('qr_code', $sku))->exists()
+            || DB::table('product_csv_variants')->where(fn ($q) => $q->where('reference', $sku)->orWhere('barcode', $sku))->exists()
         );
-    } while (
-        DB::table('products')->where('sku', $sku)->exists()
-        || DB::table('product_presentations')->where('sku', $sku)->exists()
-        || DB::table('product_csv_variants')->where('reference', $sku)->exists()
-    );
 
-    return $sku;
-}
+        return $sku;
+    }
 
     public function validatePayload(array $payload, ?int $id = null, bool $partial = false): array
     {

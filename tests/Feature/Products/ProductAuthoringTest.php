@@ -60,7 +60,7 @@ class ProductAuthoringTest extends TestCase
         $skus = DB::table('product_presentations')->orderBy('id')->pluck('sku')->all();
         $this->assertCount(2, array_unique($skus));
         foreach ($skus as $sku) {
-            $this->assertMatchesRegularExpression('/^PSR-[0-9A-HJKMNP-TV-Z]{26}$/', $sku);
+            $this->assertMatchesRegularExpression('/^[0-9]{10}$/', $sku);
         }
         $this->assertSame($skus[0], Product::findOrFail($result['product_id'])->sku);
         $this->postJson($this->base.'/drafts/'.$draft['uuid'].'/publish', $body)->assertOk()->assertJsonPath('data.product_id', $result['product_id']);
@@ -72,13 +72,15 @@ class ProductAuthoringTest extends TestCase
     {
         $service = app(ProductCatalogService::class);
         $product = $service->save(['name' => 'Nuevo', 'unit' => 'pz', 'product_role_id' => 7], $this->admin->id);
-        $this->assertStringStartsWith('PSR-', $product['sku']);
+        $this->assertMatchesRegularExpression('/^[0-9]{10}$/', $product['sku']);
         $updated = $service->save(['name' => 'Nuevo nombre'], $this->admin->id, $product['id']);
         $this->assertSame($product['sku'], $updated['sku']);
-        $historic = $service->save(['name' => 'Histórico', 'unit' => 'pz', 'sku' => 'ORIGINAL-99', 'product_role_id' => 7], $this->admin->id);
-        $row = app(\App\Services\Products\ProductPresentationCatalog::class)->save($this->admin, $historic['id'], ['name' => 'Unidad', 'unit' => 'pz', 'is_active' => true, 'use_base_reference' => true]);
-        $this->assertSame('ORIGINAL-99', $row['presentations'][0]['sku']);
-        $this->assertDatabaseHas('products', ['id' => $historic['id'], 'sku' => 'ORIGINAL-99']);
+        foreach (['ORIGINAL-99', '0', '0000001234'] as $reference) {
+            $historic = $service->save(['name' => 'Histórico', 'unit' => 'pz', 'sku' => $reference, 'product_role_id' => 7], $this->admin->id);
+            $row = app(\App\Services\Products\ProductPresentationCatalog::class)->save($this->admin, $historic['id'], ['name' => 'Unidad', 'unit' => 'pz', 'is_active' => true, 'use_base_reference' => true]);
+            $this->assertSame($reference, $row['presentations'][0]['sku']);
+            $this->assertDatabaseHas('products', ['id' => $historic['id'], 'sku' => $reference]);
+        }
     }
 
     public function test_empty_draft_survives_reload_without_catalog_stock_or_price_writes(): void
@@ -342,5 +344,29 @@ class ProductAuthoringTest extends TestCase
         $this->actingAs($this->admin)->delete('/settings/products/'.$id)->assertRedirect();
         $this->assertDatabaseHas('products', ['id' => $id, 'active' => false]);
         $this->assertDatabaseCount('product_presentations', 1);
+    }
+
+    public function test_numeric_skus_are_distinct_strings_across_new_products(): void
+    {
+        $service = app(ProductCatalogService::class);
+        $skus = [];
+        for ($i = 0; $i < 20; $i++) {
+            $row = $service->save(['name' => 'Nuevo '.$i, 'unit' => 'pz', 'product_role_id' => 7], $this->admin->id);
+            $this->assertIsString($row['sku']);
+            $this->assertMatchesRegularExpression('/^[0-9]{10}$/', $row['sku']);
+            $skus[] = $row['sku'];
+        }
+        $this->assertCount(20, array_unique($skus));
+        $this->assertDatabaseCount('inventory_movements', 0);
+    }
+
+    public function test_pos_initialization_generates_numeric_reference_only_when_missing(): void
+    {
+        $product = Product::forceCreate(['name' => 'Sin SKU histórico', 'description' => '', 'sku' => '', 'unit' => 'pz', 'product_role_id' => 7]);
+        $id = app(\App\Services\Cashier\PosPriceService::class)->presentation($product);
+        $reference = DB::table('product_presentations')->where('id', $id)->value('sku');
+        $this->assertMatchesRegularExpression('/^[0-9]{10}$/', $reference);
+        $this->assertSame($reference, DB::table('product_csv_variants')->where('product_id', $product->id)->value('reference'));
+        $this->assertSame($id, app(\App\Services\Cashier\PosPriceService::class)->presentation($product->fresh()));
     }
 }

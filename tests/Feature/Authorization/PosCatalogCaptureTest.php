@@ -65,7 +65,7 @@ class PosCatalogCaptureTest extends TestCase
         $body = $this->capture();
         unset($body['sku']);
         $created = $this->postJson('/api/cashier/catalog-capture', $body)->assertCreated()->json('data');
-        $this->assertStringStartsWith('PSR-', $created['sku']);
+        $this->assertMatchesRegularExpression('/^[0-9]{10}$/', $created['sku']);
         $this->postJson('/api/cashier/catalog-capture', $body)->assertCreated()->assertJsonPath('data', $created);
         $this->assertDatabaseHas('products', ['id' => $created['product_id'], 'sku' => $created['sku']]);
         $this->assertDatabaseHas('product_presentations', ['id' => $created['presentation_id'], 'sku' => $created['sku']]);

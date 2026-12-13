@@ -71,7 +71,13 @@ class PosPriceService
         if (! isset($offer['presentation_id'])) {
             Data::assert(! $product->catalog_parent_id, 'Revisa la presentación del producto principal.');
             $handle = $product->catalog_handle ?: 'pos-product-'.$product->id.'-'.\Illuminate\Support\Str::uuid();
-            $ref = $product->sku ?: 'PSR-'.$product->id;
+            $ref = (string) $product->sku;
+            if ($ref === '') {
+                $ref = DB::table('product_csv_variants')->where('product_id', $product->id)->value('reference');
+                if ($ref === null || $ref === '') {
+                    $ref = app(\App\Services\Inventory\ProductCatalogService::class)->generateSku();
+                }
+            }
             DB::table('product_csv_variants')->updateOrInsert(['product_id' => $product->id], ['reference' => $ref, 'handle' => $handle, 'base_name' => $product->catalog_name ?: $product->name, 'sold_by_weight' => $product->unit === 'kg', 'options' => '[]', 'position' => 0, 'created_at' => now(), 'updated_at' => now()]);
             $map = app(ProductCatalogGrouping::class)->attach([['handle' => $handle, 'base_name' => $product->catalog_name ?: $product->name, 'ref' => $ref, 'options' => [['name' => 'Presentación', 'value' => $product->unit]]]], [$ref => $product->id]);
             $offer['presentation_id'] = $map[$ref]['presentation_id'];
