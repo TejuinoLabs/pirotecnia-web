@@ -120,7 +120,11 @@ class EventController extends Controller
             ])->findOrFail($id)
         );
 
-        return view('panel.events.show', compact('event'));
+        $technicianLedger = app(\App\Services\Inventory\InventoryAccess::class)->allows(auth()->user(), 'technicians.view')
+            ? app(\App\Services\Technicians\EarningsService::class)->report(auth()->user(), ['event_id' => $event->id])
+            : null;
+
+        return view('panel.events.show', compact('event', 'technicianLedger'));
     }
 
     public function reminder($id)

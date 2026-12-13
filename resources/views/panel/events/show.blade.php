@@ -20,6 +20,11 @@
 @endsection
 
 @section('main-content')
+    @can('technicians.view')
+    <section class="mx-4 mt-4 rounded-2xl border border-primary-600 bg-primary-800 p-4"><h2 class="text-xl font-bold">Compensación del personal</h2>
+    <div class="mt-3 grid gap-3 md:grid-cols-2">@foreach($technicianLedger['assignments'] as $agreement)<article class="rounded-lg border border-primary-600 p-3"><h3 class="font-bold">{{ $agreement['employee_name'] }} · {{ \App\Http\Controllers\Technicians\EarningsController::statuses()[$agreement['status']] }}</h3><p>Acordado: {{ $agreement['agreed_cents']===null?'Por determinar':'$'.\App\Services\Commercial\Fixed::money($agreement['agreed_cents']).' MXN' }}</p><p>Pagado: {{ $agreement['historical_amount_unknown']?'Por determinar':'$'.\App\Services\Commercial\Fixed::money($agreement['paid_cents']).' MXN' }} · Saldo confirmado: {{ $agreement['outstanding_cents']===null?'Por determinar':'$'.\App\Services\Commercial\Fixed::money($agreement['outstanding_cents']).' MXN' }}</p>@if(!$agreement['compensation_id'] && $agreement['proposed_cents']!==null)<p>Propuesta del evento: ${{ \App\Services\Commercial\Fixed::money($agreement['proposed_cents']) }} MXN</p>@endif</article>@endforeach</div>
+    <a class="inline-flex min-h-12 items-center underline" href="{{ route('technicians.index', ['event_id'=>$event->id]) }}">Ver acuerdos, anticipos y pagos a técnicos →</a></section>
+    @endcan
     <section id="cancel-event" class="mx-4 mt-6 rounded-2xl border border-primary-600 bg-primary-800 p-6" aria-label="Estado y cancelación del evento">
         @if(session('status'))<p role="status" class="mb-4 text-accent">{{ session('status') }}</p>@endif
         @if($errors->any())

@@ -1,3 +1,4 @@
+import './technician-payments.js';
 import './sale-editor.js';
 import './public-request-workspace.js';
 import './purchases-workspace.js';

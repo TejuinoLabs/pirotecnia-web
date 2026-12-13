@@ -334,4 +334,19 @@ Route::middleware('auth')->group(function () {
 
 Route::post('/preferencias-analitica', [\App\Http\Controllers\Website\WebsiteAnalyticsController::class,'consent'])->middleware('throttle:30,1');
 
+Route::middleware(['auth:web', 'auth.session'])->prefix('technician-payments')->name('technicians.')->group(function () {
+    Route::get('/', [\App\Http\Controllers\Technicians\EarningsController::class, 'index'])->name('index');
+    Route::post('/compensation/{employee}/{event}', [\App\Http\Controllers\Technicians\EarningsController::class, 'configure'])->whereNumber(['employee','event'])->name('configure');
+    Route::post('/payments', [\App\Http\Controllers\Technicians\EarningsController::class, 'pay'])->name('pay');
+    Route::post('/payments/{payment}/reverse', [\App\Http\Controllers\Technicians\EarningsController::class, 'reverse'])->whereNumber('payment')->name('reverse');
+    Route::get('/payments/{payment}/receipt', [\App\Http\Controllers\Technicians\EarningsController::class, 'receipt'])->whereNumber('payment')->name('receipt');
+    Route::get('/payments/{payment}/attachment', [\App\Http\Controllers\Technicians\EarningsController::class, 'attachment'])->whereNumber('payment')->name('attachment');
+});
+
 Route::get('/documentos/pagos-tecnicos/{kind}/{token}', [\App\Http\Controllers\Technicians\EarningsController::class,'document'])->where('kind','receipt|attachment|review')->middleware('throttle:60,1')->name('technicians.document');
+
+Route::middleware(['auth:web','auth.session'])->group(function(){
+    Route::post('/technician-payments/bulk',[\App\Http\Controllers\Technicians\EarningsController::class,'bulk'])->name('technicians.bulk');
+    Route::post('/technician-payments/rates/{employee}',[\App\Http\Controllers\Technicians\EarningsController::class,'defaultRate'])->whereNumber('employee')->name('technicians.rate');
+    Route::get('/technician-payments/reconciliations/{review}/attachment',[\App\Http\Controllers\Technicians\EarningsController::class,'reconciliationEvidence'])->whereNumber('review')->name('technicians.evidence');
+});

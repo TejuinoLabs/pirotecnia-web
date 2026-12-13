@@ -40,6 +40,7 @@ return [
             ['id' => 'transfer', 'label' => 'Importar y exportar', 'icon' => 'import_export', 'route' => 'settings.products.index', 'query' => ['catalog_section' => 'transfer'], 'aliases' => ['/settings/products/import'], 'all' => ['products.view', 'products.manage']],
         ]],
         'staff' => ['label' => 'Personal', 'icon' => 'groups', 'items' => [
+            ['id'=>'technician-payments','module'=>'technician-payments'],
             // Existing outer boundary classifies indexEmployees as management.
             ['id' => 'employees', 'label' => 'Empleados', 'icon' => 'badge', 'route' => 'employees.index', 'all' => ['employees.manage']],
         ]],

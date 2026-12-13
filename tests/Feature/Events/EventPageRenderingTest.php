@@ -44,4 +44,29 @@ class EventPageRenderingTest extends TestCase
             $this->get(route('events.edit', $event->id))->assertOk()->assertSee('wire:snapshot', false);
         }
     }
+
+    public function test_event_detail_renders_the_technician_financial_summary_and_payment_link(): void
+    {
+        $event = Event::create(['date' => now()->toDateString(), 'client_name' => 'Evento con técnico', 'phone' => '3120000000', 'event_address' => 'Ubicación de prueba', 'event_date' => now()->addDay()]);
+        $employee = \App\Services\Inventory\InventoryData::insert('employees', ['name' => 'Técnico del evento', 'email' => 'tech@example.test', 'phone' => '3120000002', 'salary' => '500']);
+        $event->employees()->attach($employee, ['salary' => '750.25']);
+        $this->get(route('events.show', $event->id))->assertOk()
+            ->assertSee('Compensación del personal')
+            ->assertSee('Técnico del evento')
+            ->assertSee('$750.25 MXN')
+            ->assertSee(route('technicians.index', ['event_id' => $event->id]), false)
+            ->assertDontSee('@php');
+    }
+
+    public function test_event_detail_does_not_load_financial_data_without_the_independent_permission(): void
+    {
+        $event = Event::create(['date' => now()->toDateString(), 'client_name' => 'Evento sin permiso financiero', 'phone' => '3120000000', 'event_address' => 'Ubicación de prueba', 'event_date' => now()->addDay()]);
+        \Illuminate\Support\Facades\DB::table('user_permission_denials')->insert(['user_id' => auth()->id(), 'permission' => 'technicians.view']);
+        $ledger = \Mockery::mock(\App\Services\Technicians\EarningsService::class);
+        $ledger->shouldNotReceive('report');
+        $this->app->instance(\App\Services\Technicians\EarningsService::class, $ledger);
+        $this->get(route('events.show', $event->id))->assertOk()
+            ->assertSee('Evento sin permiso financiero')
+            ->assertDontSee('Compensación del personal');
+    }
 }

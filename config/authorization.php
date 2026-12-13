@@ -1,6 +1,8 @@
 <?php
 
 return ['navigation' => [
+    'earnings' => ['id'=>'earnings','title'=>'Mis ganancias','icon'=>'payments','web_path'=>'/workspace','mobile_path'=>'/mis-ganancias','permissions'=>['events.view_assigned'],'order'=>22],
+    'technician-payments' => ['id'=>'technician-payments','title'=>'Pagos a técnicos','icon'=>'payments','web_path'=>'/technician-payments','mobile_path'=>null,'permissions'=>['technicians.view'],'order'=>23],
     'dashboard' => ['id' => 'dashboard', 'title' => 'Resumen general', 'icon' => 'dashboard', 'web_path' => '/home', 'mobile_path' => '/home', 'permissions' => ['dashboard.view'], 'order' => 1],
     'events' => ['id' => 'events', 'title' => 'Eventos', 'icon' => 'event', 'web_path' => '/panel/events', 'mobile_path' => '/events', 'permissions' => ['events.view'], 'order' => 10],
     'assigned' => ['id' => 'assigned', 'title' => 'Mis eventos y checklists', 'icon' => 'checklist', 'web_path' => '/workspace', 'mobile_path' => '/employee_dashboard', 'permissions' => ['events.view_assigned'], 'order' => 11],
