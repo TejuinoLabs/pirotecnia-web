@@ -61,7 +61,7 @@ class PublicCatalogService
     {
         app(InventoryAccess::class)->authorize($actor, 'settings.manage');
         $data = Validator::make($input, ['active' => ['required', 'boolean'], 'image_approved' => ['required', 'boolean'], 'authorization_reference' => ['required', 'string', 'min:5', 'max:500'], 'publication_state'=>['sometimes','in:draft,published,unpublished'], 'non_regulated_offering'=>['sometimes','boolean'], 'non_regulated_confirmed'=>['exclude_unless:non_regulated_offering,1','required','accepted'], 'public_description'=>['nullable','string','max:3000'], 'visible_from'=>['nullable','date'], 'visible_until'=>['nullable','date','after:visible_from']])->setCustomMessages(\App\Support\SpanishValidation::messages())->setAttributeNames(\App\Support\SpanishValidation::attributes())->validate();
-        $data += ['publication_state'=>'draft','non_regulated_offering'=>false,'public_description'=>null,'visible_from'=>null,'visible_until'=>null];
+        $data += ['publication_state'=>'draft','non_regulated_offering'=>true,'public_description'=>null,'visible_from'=>null,'visible_until'=>null];
         unset($data['non_regulated_confirmed']);
         foreach (['visible_from','visible_until'] as $field) { if (!empty($data[$field])) { $data[$field]=\Illuminate\Support\Carbon::parse($data[$field],config('public-website.timezone'))->utc()->toDateTimeString(); } }
         $p = Product::findOrFail($product);
@@ -86,10 +86,21 @@ class PublicCatalogService
                 Data::assert($p->active && $p->is_sellable && !$p->tracks_individual_assets,'Solo se pueden publicar productos activos y habilitados para venta.');
             }
             $old=DB::table('public_catalog_entries')->where('product_id',$product)->lockForUpdate()->first();
-            $values=['publication_state'=>$data['publication_state'],'authorization_reference'=>$data['authorization_reference'],'approved_by'=>$actor->id,'updated_at'=>now()];
-            if($data['publication_state']==='published'){$values['active']=true;}
-            if($old){DB::table('public_catalog_entries')->where('product_id',$product)->update($values);}
-            else {DB::table('public_catalog_entries')->insert($values+['product_id'=>$product,'active'=>false,'image_approved'=>false,'approved_image_url'=>null,'non_regulated_offering'=>false,'created_at'=>now()]);}
+            $values=[
+                'publication_state'=>$data['publication_state'],
+                'authorization_reference'=>$data['authorization_reference'],
+                'approved_by'=>$actor->id,
+                'non_regulated_offering'=>true,
+                'updated_at'=>now()];
+            if($data['publication_state']==='published'){
+                $values['active']=true;
+            }
+            if($old){
+                DB::table('public_catalog_entries')->where('product_id',$product)->update($values);
+            }
+            else {
+                DB::table('public_catalog_entries')->insert($values+['product_id'=>$product,'active'=>false,'image_approved'=>false,'approved_image_url'=>null,'non_regulated_offering'=>true,'created_at'=>now()]);
+                }
             app(AuditService::class)->record($actor->id,'public_product_publication_changed','product',$product,$values,(array)$old);
         });
     }
@@ -209,6 +220,7 @@ class PublicCatalogService
             Data::assert($v !== null, 'Una presentación ya no está disponible.');
             $p = Product::findOrFail($v->inventory_product_id);
             $root = Product::findOrFail($v->product_id);
+            
             if ($publicRequest) {
                 Data::assert($this->publishedEntries()->where('product_id',$root->id)->where('non_regulated_offering',true)->lockForUpdate()->exists(), 'Este artículo es informativo y no admite solicitudes de adquisición desde el sitio.');
             }
