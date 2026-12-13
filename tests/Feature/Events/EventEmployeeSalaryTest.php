@@ -17,14 +17,16 @@ class EventEmployeeSalaryTest extends TestCase
     use RefreshDatabase;
 
     private int $typeId;
+
     private Package $package;
+
     private Employee $employee;
 
     protected function setUp(): void
     {
         parent::setUp();
-        $role = \App\Models\Role::firstOrCreate(['name'=>'admin']);
-        $this->actingAs(\App\Models\User::factory()->create(['role_id'=>$role->id,'phone'=>'3120000011']));
+        $role = \App\Models\Role::firstOrCreate(['name' => 'admin']);
+        $this->actingAs(\App\Models\User::factory()->create(['role_id' => $role->id, 'phone' => '3120000011']));
 
         Queue::fake();
         $this->typeId = DB::table('event_types')->insertGetId(['name' => 'Especial', 'description' => 'Evento especial']);
@@ -98,6 +100,15 @@ class EventEmployeeSalaryTest extends TestCase
             ->assertHasNoErrors();
 
         $this->assertSame(0.0, (float) Event::firstOrFail()->employees->sole()->pivot->salary);
+    }
+
+    public function test_configured_default_is_suggested_and_event_override_is_snapshotted(): void
+    {
+        app(\App\Services\Technicians\ReconciliationService::class)->rate(auth()->user(), $this->employee->id, ['base' => '650.25', 'version' => 0]);
+        $this->newEventForm()->assertSet('employeeSalaries.'.$this->employee->id, '650.25')->set('employeeSalaries.'.$this->employee->id, '700.50')->call('save')->assertHasNoErrors();
+        $this->assertDatabaseHas('technician_compensations', ['employee_id' => $this->employee->id, 'base_cents' => 70050]);
+        app(\App\Services\Technicians\ReconciliationService::class)->rate(auth()->user(), $this->employee->id, ['base' => '800', 'version' => 1]);
+        $this->assertDatabaseHas('technician_compensations', ['employee_id' => $this->employee->id, 'base_cents' => 70050]);
     }
 
     private function newEventForm()

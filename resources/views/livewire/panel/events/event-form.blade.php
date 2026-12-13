@@ -655,12 +655,12 @@
                                     @endphp
                                     @if ($selectedEmployee)
                                         <div class="space-y-2 pt-3" wire:key="employee-salary-{{ $i }}-{{ $selectedEmployee->id }}">
-                                            <label class="{{ $labelClass }}" for="employee_salary_{{ $i }}">Sueldo para este evento</label>
+                                            <label class="{{ $labelClass }}" for="employee_salary_{{ $i }}">Sueldo para este evento</label><p class="text-sm text-text-muted">Si ya existe un acuerdo en Pagos a técnicos, los cambios se realizan desde ese módulo.</p>
                                             <input class="{{ $inputClass }}" id="employee_salary_{{ $i }}"
                                                 type="number" min="0" max="9999999999.99" step="0.01"
-                                                placeholder="{{ $selectedEmployee->salary }}"
+                                                placeholder="Remuneración por determinar"
                                                 wire:model="employeeSalaries.{{ $selectedEmployee->id }}">
-                                            <p class="text-xs text-primary-200">Déjalo vacío para usar el sueldo habitual: ${{ number_format((float) $selectedEmployee->salary, 2) }}. El ajuste aplica solo a este evento.</p>
+                                            <p class="text-xs text-primary-200">@if(!empty($employeeRateSuggestions[$selectedEmployee->id]))Tarifa sugerida aplicada. Puedes cambiar el importe solo para este evento.@else Déjalo vacío si todavía no hay remuneración acordada. El sueldo general no confirma una deuda.@endif</p>
                                             @error('employeeSalaries.' . $selectedEmployee->id)
                                                 <p class="{{ $errorClass }}">{{ $message }}</p>
                                             @enderror

@@ -63,6 +63,8 @@ class EventForm extends Component
 
     public $employeeSalaries = [];
 
+    public $employeeRateSuggestions = [];
+
     public $customProductSearch = '';
 
     public $customProductQuantity = 1;
@@ -220,12 +222,26 @@ class EventForm extends Component
 
     public function updatedEmployeeId($employeeId, $key = null): void
     {
+        if (is_array($employeeId)) {
+            foreach ($employeeId as $index=>$id) { $this->updatedEmployeeId($id,$index); }
+            return;
+        }
         if ((int) $employeeId === -1) {
             if ($key !== null) {
                 $this->employee_id[$key] = '';
             }
 
             $this->dispatch('openModal', ['id' => 'new-employee']);
+            return;
+        }
+        if ((int) $employeeId > 0 && !filled($this->employeeSalaries[$employeeId] ?? null)
+            && app(\App\Services\Inventory\InventoryAccess::class)->allows(auth()->user(), 'technicians.configure')
+            && (!$this->isEditMode || !$this->event->employees->contains('id', (int) $employeeId))) {
+            $rate=\Illuminate\Support\Facades\DB::table('technician_default_rates')->where('employee_id',(int)$employeeId)->value('base_cents');
+            if ($rate !== null) {
+                $this->employeeSalaries[$employeeId]=\App\Services\Commercial\Fixed::money((int)$rate);
+                $this->employeeRateSuggestions[$employeeId]=true;
+            }
         }
     }
 
@@ -650,7 +666,22 @@ class EventForm extends Component
                 : null],
         ])->all();
 
+        foreach (\Illuminate\Support\Facades\DB::table('technician_compensations')->where('event_id',$event->id)->get() as $agreement) {
+            if (!isset($payload[$agreement->employee_id])) { continue; }
+            $original=$event->employees()->where('employees.id',$agreement->employee_id)->first()?->pivot->salary;
+            if ((string)($payload[$agreement->employee_id]['salary']??'') !== (string)($original??'')) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['employeeSalaries.'.$agreement->employee_id=>'Este técnico ya tiene un acuerdo financiero. Modifica la compensación desde Pagos a técnicos para conservar sus abonos e historial.']);
+            }
+        }
         $event->employees()->sync($payload);
+        if (app(\App\Services\Inventory\InventoryAccess::class)->allows(auth()->user(), 'technicians.configure')) {
+            foreach ($payload as $employeeId=>$values) {
+                if (!empty($this->employeeRateSuggestions[$employeeId]) && filled($values['salary'])
+                    && !\Illuminate\Support\Facades\DB::table('technician_compensations')->where('employee_id',$employeeId)->where('event_id',$event->id)->exists()) {
+                    app(\App\Services\Technicians\EarningsService::class)->configure(auth()->user(),(int)$employeeId,$event->id,['base'=>(string)$values['salary'],'version'=>0]);
+                }
+            }
+        }
     }
 
     private function syncPackages(Event $event, array $selectedPackageIds): void
