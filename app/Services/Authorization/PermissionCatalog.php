@@ -6,14 +6,14 @@ class PermissionCatalog
 {
     public static function all(): array
     {
-        $names = ['packages.manage', 'system.setup', 'events.create', 'platform.admin', 'dashboard.view', 'users.view', 'users.create', 'users.update', 'users.deactivate', 'roles.view', 'roles.manage', 'permissions.assign', 'employees.view', 'employees.manage', 'customers.view', 'customers.manage', 'events.view_assigned', 'events.assign_staff', 'events.financial.manage', 'products.view', 'products.manage', 'prices.view', 'equipment.view', 'equipment.manage', 'equipment.view_assigned', 'equipment.maintenance.manage', 'checklists.view', 'checklists.manage', 'settings.manage', 'packages.view', 'inventory.adjustments.request', 'inventory.adjustments.approve', 'commercial.receive', 'commercial.prices', 'commercial.manage', 'sales.view_own', 'sales.record_own', 'sales.price.override', 'sales.catalog.capture', 'sales.cancel.request', 'sales.cancel.approve', 'finance.dashboard.view', 'finance.reports.view', 'compliance.documents.view', 'compliance.incidents.review'];
+        $names = ['technicians.reconcile', 'technicians.view', 'technicians.configure', 'technicians.pay', 'technicians.reverse', 'packages.manage', 'system.setup', 'events.create', 'platform.admin', 'dashboard.view', 'users.view', 'users.create', 'users.update', 'users.deactivate', 'roles.view', 'roles.manage', 'permissions.assign', 'employees.view', 'employees.manage', 'customers.view', 'customers.manage', 'events.view_assigned', 'events.assign_staff', 'events.financial.manage', 'products.view', 'products.manage', 'prices.view', 'equipment.view', 'equipment.manage', 'equipment.view_assigned', 'equipment.maintenance.manage', 'checklists.view', 'checklists.manage', 'settings.manage', 'packages.view', 'inventory.adjustments.request', 'inventory.adjustments.approve', 'commercial.receive', 'commercial.prices', 'commercial.manage', 'sales.view_own', 'sales.record_own', 'sales.price.override', 'sales.catalog.capture', 'sales.cancel.request', 'sales.cancel.approve', 'finance.dashboard.view', 'finance.reports.view', 'compliance.documents.view', 'compliance.incidents.review'];
         foreach (config('inventory.role_permissions', []) as $permissions) {
             $names = array_merge($names, $permissions);
         }
         $names = array_merge($names, ['inventory.capture.regulated', 'inventory.capture.confirm', 'inventory.override_protected', 'rules.manage', 'mobile.override', 'mobile.protocol.manage']);
         $result = [];
         foreach (array_unique($names) as $name) {
-            $result[$name] = ['name' => $name, 'module' => explode('.', $name)[0], 'sensitive' => in_array($name, ['platform.admin', 'roles.manage', 'permissions.assign', 'inventory.adjust', 'inventory.adjustments.approve', 'inventory.capture.regulated', 'commercial.finance', 'commercial.prices', 'sales.cancel.approve', 'rules.manage'])];
+            $result[$name] = ['name' => $name, 'module' => explode('.', $name)[0], 'sensitive' => in_array($name, ['technicians.reconcile', 'technicians.configure', 'technicians.pay', 'technicians.reverse', 'platform.admin', 'roles.manage', 'permissions.assign', 'inventory.adjust', 'inventory.adjustments.approve', 'inventory.capture.regulated', 'commercial.finance', 'commercial.prices', 'sales.cancel.approve', 'rules.manage'])];
         }
         ksort($result);
 

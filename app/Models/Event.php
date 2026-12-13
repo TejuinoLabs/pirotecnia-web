@@ -38,6 +38,7 @@ class Event extends Model
         parent::boot();
 
         static::deleting(function ($event) {
+            abort_if(\Illuminate\Support\Facades\DB::table('technician_compensations')->where('event_id', $event->id)->exists() || \Illuminate\Support\Facades\DB::table('technician_reconciliations')->where('event_id', $event->id)->exists(), 422, 'Este registro tiene acuerdos financieros. Conserva su historial y utiliza la cancelación o desactivación.');
             $event->products()->detach();
             $event->employees()->detach();
             $event->packages()->detach();
