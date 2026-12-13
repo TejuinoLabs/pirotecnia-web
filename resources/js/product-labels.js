@@ -24,7 +24,7 @@ if (root) {
     const showError = message => { $('[data-error]').textContent = safeMessage(message); $('[data-error]').hidden = !message; };
     const payload = () => ({configuration: {...config}, items: [...queue.values()].map(row => ({key: row.key, copies: row.copies})), page});
     const normalizeKey = key => key.startsWith('configuration.') ? key.slice(14) : key;
-    const selectable = row => row.selectable !== false && /^[0-9A-Z .$\/+%\-]{1,30}$/.test(row.code || '') && !row.issues?.some(issue => issue.severity === 'error');
+    const selectable = row => (!row.identifier_format || row.identifier_format === config.format) && row.selectable !== false && !row.issues?.some(issue => issue.severity === 'error');
     const unavailable = row => row.unavailable_reason || row.issues?.filter(issue => issue.severity === 'error').map(issue => issue.message).join(' ') || 'Falta un identificador compatible. Revisa la ficha; el sistema no creará ni reemplazará códigos.';
 
     function permitted(key) {
@@ -100,7 +100,7 @@ if (root) {
             const value = config[key];
             if (value === '' || !Number.isFinite(Number(value)) || Number(value) < min || Number(value) > max) errors[key] = [`${initial.schema.labels[key]}: indica un número entre ${min} y ${max}.`];
         }
-        for (const [key, values] of Object.entries({paper: ['letter', 'a4', 'custom', 'roll'], orientation: ['portrait', 'landscape'], mode: ['external', 'internal', 'barcode']})) if (!values.includes(config[key])) errors[key] = [`Revisa ${initial.schema.labels[key]} y selecciona una opción de la lista.`];
+        for (const [key, values] of Object.entries({paper: ['letter', 'a4', 'custom', 'roll'], format: ['code39', 'code128', 'qr', 'both'], dpi: [203, 300, 600], orientation: ['portrait', 'landscape'], mode: ['external', 'internal', 'barcode']})) if (!values.includes(key === 'dpi' ? Number(config[key]) : config[key])) errors[key] = [`Revisa ${initial.schema.labels[key]} y selecciona una opción de la lista.`];
         if (!Number.isInteger(config.copies) || config.copies < 1 || config.copies > 500) errors.copies = ['Copias por presentación: indica un entero entre 1 y 500.'];
         [...queue.values()].forEach((row, index) => { if (!Number.isInteger(row.copies) || row.copies < 1 || row.copies > 500) errors[`items.${index}.copies`] = [`${row.name} · ${row.presentation}: indica entre 1 y 500 copias enteras.`]; });
         if (!Object.keys(errors).length) {
@@ -111,7 +111,11 @@ if (root) {
         }
         return errors;
     }
+    function syncQrPreset() {
+        $('[data-qr-preset]').value = config.format === 'qr' && config.label_width === config.label_height && config.label_width === config.qr_size && [10,15,20,25,30].includes(config.qr_size) ? String(config.qr_size) : 'custom';
+    }
     function writeFields() {
+        syncQrPreset();
         for (const input of fields()) { if (input.type === 'checkbox') input.checked = Boolean(config[input.name]); else input.value = config[input.name]; }
         $('[data-copies]').value = config.copies;
         for (const element of root.querySelectorAll('[data-custom-paper]')) element.hidden = !['custom', 'roll'].includes(config.paper);
@@ -140,7 +144,8 @@ if (root) {
         [...queue.values()].forEach((row, index) => {
             const box = node('article', undefined, 'lp-queue-row');
             box.append(node('strong', row.name), node('span', row.presentation), node('code', ` · ${row.code || 'Sin código o referencia'}`));
-            if (!selectable(row)) box.append(node('p', `Selección por revisar: ${unavailable(row)}`, 'lp-alert'));
+            if (row.identifier_format && row.identifier_format !== config.format) box.append(node('small', 'Validando el identificador con el formato seleccionado en la vista previa.'));
+            else if (!selectable(row)) box.append(node('p', `Selección por revisar: ${unavailable(row)}`, 'lp-alert'));
             else box.append(node('small', 'Identificador existente; las medidas se validan en la vista previa.'));
             const controls = node('div', undefined, 'lp-row'), label = node('label', 'Copias'), input = node('input');
             input.type = 'number'; input.min = '1'; input.max = '500'; input.step = '1'; input.value = row.copies; input.dataset.queueKey = row.key;
@@ -162,7 +167,7 @@ if (root) {
     function displayValid(data) {
         lastValid = data; paper.innerHTML = data.svg;
         const layout = data.layout, summary = $('[data-summary]'); summary.replaceChildren();
-        for (const text of [{external: 'Identificación exterior', internal: 'Identificación interior', barcode: 'Solo código'}[data.configuration.mode], `${layout.total_labels} etiquetas`, `${layout.labels_per_page} por página`, `${layout.pages} páginas`, `${layout.columns} columnas × ${layout.rows} filas`, `${data.configuration.label_width} × ${data.configuration.label_height} mm por etiqueta`, `${layout.paper_width} × ${layout.paper_height} mm de papel`, `Guía exterior: ${Number(layout.guide_height).toFixed(2)} mm`]) summary.append(node('span', text));
+        for (const text of [`${{code39: 'Code 39', code128: 'Code 128', qr: 'QR', both: 'Code 128 y QR'}[data.configuration.format]} · ${data.configuration.dpi} DPI`, {external: 'Identificación exterior', internal: 'Identificación interior', barcode: 'Solo código'}[data.configuration.mode], `${layout.total_labels} etiquetas`, `${layout.labels_per_page} por página`, `${layout.pages} páginas`, `${layout.columns} columnas × ${layout.rows} filas`, `${data.configuration.label_width} × ${data.configuration.label_height} mm por etiqueta`, `${layout.paper_width} × ${layout.paper_height} mm de papel`, `Guía exterior: ${Number(layout.guide_height).toFixed(2)} mm`]) summary.append(node('span', text));
         $('[data-legend]').textContent = {external: 'La identificación queda sobre el rectángulo de corte.', internal: 'La identificación queda dentro del rectángulo de corte.', barcode: 'Se muestra el código y su valor legible si está activado.'}[data.configuration.mode] + ' Escala de pantalla adaptable; impresión a tamaño real (100%).';
         $('[data-page-label]').textContent = `Página ${page + 1} de ${layout.pages}`;
     }
@@ -212,14 +217,14 @@ if (root) {
         searchController?.abort(); const controller = new AbortController(); searchController = controller;
         const host = $('[data-search-results]'); host.setAttribute('aria-busy', 'true');
         try {
-            const data = await request(`/search?q=${encodeURIComponent(searchTerm)}&page=${searchPage}`, 'GET', undefined, controller.signal);
+            const data = await request(`/search?q=${encodeURIComponent(searchTerm)}&page=${searchPage}&format=${encodeURIComponent(config.format)}`, 'GET', undefined, controller.signal);
             if (controller !== searchController) return;
             host.replaceChildren(); searchPage = data.page; searchPages = data.pages;
             for (const product of data.products) {
                 const card = node('article', undefined, 'lp-result'); card.append(node('strong', product.name));
                 const all = node('button', 'Agregar presentaciones válidas'); all.type = 'button'; all.disabled = !product.presentations.some(selectable); all.onclick = () => add(product.presentations.filter(selectable)); card.append(all);
                 product.presentations.forEach((row, index) => {
-                    const label = node('label'), check = node('input'), reason = node('p', selectable(row) ? 'Identificador existente y compatible con Code 39.' : `No disponible: ${unavailable(row)}`, selectable(row) ? 'lp-selection-valid' : 'lp-selection-error');
+                    const label = node('label'), check = node('input'), reason = node('p', selectable(row) ? 'Identificador existente compatible con el formato seleccionado.' : `No disponible: ${unavailable(row)}`, selectable(row) ? 'lp-selection-valid' : 'lp-selection-error');
                     reason.id = `lp-selection-${product.id}-${index}`; check.type = 'checkbox'; check.dataset.selectionKey = row.key; check.checked = queue.has(row.key); check.disabled = !selectable(row);
                     check.setAttribute('aria-label', `Seleccionar ${product.name} · ${row.presentation}`); check.setAttribute('aria-describedby', reason.id);
                     check.onchange = () => { if (check.checked) add([row]); else { queue.delete(row.key); renderQueue(); changed(); } };
@@ -269,15 +274,20 @@ if (root) {
             const configErrors = Object.fromEntries(Object.entries(error.errors || {}).filter(([key]) => key in initial.defaults)); if (Object.keys(configErrors).length) setErrors(configErrors);
         } finally { saving = false; button.disabled = false; }
     };
-    templateSelect.onchange = () => { config = {...initial.defaults, ...selectedTemplate().configuration}; writeFields(); $('[data-template-update]').hidden = !currentTemplate(); $('[data-template-delete]').disabled = !currentTemplate(); changed(); };
-    $('[data-template-restore]').onclick = () => { config = {...initial.defaults, ...selectedTemplate().configuration}; writeFields(); changed(); status.textContent = 'Valores de la plantilla restaurados en pantalla. No se modificó ninguna plantilla guardada.'; };
+    templateSelect.onchange = () => { config = {...initial.defaults, ...selectedTemplate().configuration}; writeFields(); void search(); $('[data-template-update]').hidden = !currentTemplate(); $('[data-template-delete]').disabled = !currentTemplate(); changed(); };
+    $('[data-template-restore]').onclick = () => { config = {...initial.defaults, ...selectedTemplate().configuration}; writeFields(); void search(); changed(); status.textContent = 'Valores de la plantilla restaurados en pantalla. No se modificó ninguna plantilla guardada.'; };
     $('[data-template-delete]').onclick = async () => {
         const current = currentTemplate(); if (!current || !confirm(`¿Eliminar la plantilla personal «${current.name}»?`)) return;
         try { await request(`/templates/${current.id}`, 'DELETE', {revision: current.revision}); templates = templates.filter(template => template.id !== current.id); renderTemplates('preset:custom'); status.textContent = 'Plantilla eliminada. La configuración actual sigue en pantalla.'; }
         catch (error) { showError(error.message); }
     };
+    $('[data-qr-preset]').onchange = () => {
+        const size = $('[data-qr-preset]').value;
+        if (size === 'custom') { $('[data-advanced]').open = true; return; }
+        templateSelect.value = `preset:qr-${size}`; templateSelect.onchange();
+    };
     form.onsubmit = event => event.preventDefault();
-    for (const input of fields()) input.addEventListener('input', () => { config[input.name] = input.type === 'checkbox' ? input.checked : input.type === 'number' ? (input.value === '' ? '' : Number(input.value)) : input.value; writeCustomVisibility(); changed(); });
+    for (const input of fields()) input.addEventListener('input', () => { config[input.name] = input.type === 'checkbox' ? input.checked : (input.type === 'number' || input.name === 'dpi') ? (input.value === '' ? '' : Number(input.value)) : input.value; writeCustomVisibility(); syncQrPreset(); changed(); if (input.name === 'format') { renderQueue(); void search(); } });
     function writeCustomVisibility() { for (const element of root.querySelectorAll('[data-custom-paper]')) element.hidden = !['custom', 'roll'].includes(config.paper); }
     $('[data-copies]').addEventListener('input',()=>{config.copies=$('[data-copies]').value===''?'':Number($('[data-copies]').value);changed();});
     $('[data-overwrite-confirm]').onchange=()=>{$('[data-template-error]').textContent='';};
