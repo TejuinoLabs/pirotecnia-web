@@ -42,6 +42,17 @@ class PosCameraScannerTest extends TestCase
         return $this->getJson('/api/cashier/barcode?'.http_build_query(['scan_code' => $code, 'location_id' => $this->location] + $extra));
     }
 
+    public function test_scanner_cart_lookup_requires_explicit_non_pyrotechnic_classification_and_no_document_review(): void
+    {
+        $this->scan('QR-EXACTO', ['identification_cart' => 1])->assertOk()->assertJsonPath('data.status', 'blocked');
+        $this->product->forceFill([ 'requires_document_review' => false])->save();
+        $this->scan('QR-EXACTO', ['identification_cart' => 1])->assertOk()->assertJsonPath('data.status', 'recognized')->assertJsonPath('data.identity.presentation_id', $this->presentation);
+        $this->product->forceFill(['requires_document_review' => true])->save();
+        $this->scan('QR-EXACTO', ['identification_cart' => 1])->assertOk()->assertJsonPath('data.status', 'blocked')->assertJsonMissingPath('data.product');
+        $this->assertDatabaseCount('pos_drafts', 0);
+        $this->assertDatabaseCount('inventory_movements', 0);
+    }
+
     public function test_exact_presentation_and_leading_zeros_are_preserved_without_writes(): void
     {
         $this->scan('00002')->assertOk()->assertJsonPath('data.status', 'recognized')->assertJsonPath('data.identity.presentation_id', $this->presentation)->assertJsonPath('data.product.price_options.0.reference', '00002')->assertJsonCount(1, 'data.product.price_options');
