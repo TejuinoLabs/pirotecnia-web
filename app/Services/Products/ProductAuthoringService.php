@@ -22,7 +22,7 @@ class ProductAuthoringService
         'general' => ['name', 'sku', 'description', 'product_role_id', 'unit', 'caliber', 'image_url'],
         'classification' => ['category_id', 'effects', 'colors', 'family_ids', 'sales_group'],
         'inventory' => ['tracks_inventory', 'minimum_stock', 'inventory_pack_size', 'open_unit_name', 'is_consumable', 'is_returnable'],
-        'advanced' => ['active', 'is_sellable', 'is_event_usable', 'tracks_individual_assets', 'requires_document_review', 'legacy_equipment_id', 'reference_value', 'purchase_cost', 'price_package', 'price_wholesale_package', 'price_distributor', 'units_package', 'units_wholesale_package', 'units_distributor', 'attributes'],
+        'advanced' => [ 'active', 'is_sellable', 'is_event_usable', 'tracks_individual_assets', 'requires_document_review', 'legacy_equipment_id', 'reference_value', 'purchase_cost', 'price_package', 'price_wholesale_package', 'price_distributor', 'units_package', 'units_wholesale_package', 'units_distributor', 'attributes'],
     ];
 
     public function permit(User $actor): void
@@ -319,7 +319,7 @@ class ProductAuthoringService
 
                 return $references[$field][$value] ?? '#'.$value;
             }
-            if (in_array($field, ['active', 'is_active', 'is_sellable', 'is_event_usable', 'tracks_inventory', 'tracks_individual_assets', 'requires_document_review', 'is_consumable', 'is_returnable'], true)) {
+            if (in_array($field, [ 'active', 'is_active', 'is_sellable', 'is_event_usable', 'tracks_inventory', 'tracks_individual_assets', 'requires_document_review', 'is_consumable', 'is_returnable'], true)) {
                 return $value ? 'Sí' : 'No';
             }
             if ($field === 'image_url') {

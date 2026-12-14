@@ -66,6 +66,7 @@ class ProductCatalogService
             app(\App\Services\Admin\AdminMediaService::class)->assertReference($data['image_url'] ?? null, 'image');
             $product = $id ? Product::whereKey($id)->lockForUpdate()->firstOrFail() : new Product;
             $old = $product->toArray();
+            
             if ($id && ((isset($data['inventory_pack_size']) && (int) $data['inventory_pack_size'] !== (int) $product->inventory_pack_size) || (isset($data['open_unit_name']) && $data['open_unit_name'] !== $product->open_unit_name))) {
                 InventoryData::assert(! DB::table('operational_sale_items')->where('product_id', $id)->where('opens_package', true)->exists() && ! DB::table('pos_open_stock')->where('product_id', $id)->where('quantity', '>', 0)->exists(), 'El producto ya tiene historial de paquetes abiertos. Conserva su unidad y contenido; crea otra referencia para una presentación diferente.');
             }
