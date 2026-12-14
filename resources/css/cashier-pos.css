@@ -78,3 +78,19 @@ body.pos-workspace{overflow:hidden}body.pos-workspace>header,body.pos-workspace 
 @media(max-width:650px){.pos .pos-scanner{position:fixed;inset:0;width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;margin:0;border-radius:0;padding:max(.75rem,env(safe-area-inset-top)) .75rem max(.75rem,env(safe-area-inset-bottom))}.pos .scanner-manual{flex-wrap:wrap}.pos .scanner-manual label{flex-basis:100%}.pos .scanner-launch{padding-inline:.55rem}.pos .scanner-viewport{aspect-ratio:4/3;max-height:38dvh}}
 
 .pos .scanner-header{position:sticky;top:0;z-index:2;background:var(--pos-panel);padding-block:.5rem}
+/* Identification ROI: the measured guide border is the actual crop, through object-fit:cover. */
+.pos .scanner-viewport{aspect-ratio:4/3;height:min(42dvh,28rem);max-height:none}
+.pos .scanner-viewport video{object-fit:cover}
+.pos .scanner-guide{inset:auto;left:50%;top:50%;transform:translate(-50%,-50%);width:min(62%,30dvh);height:auto;aspect-ratio:1;border:3px solid #fff;border-radius:0;box-shadow:0 0 0 100vmax #0009;display:grid;place-items:center}
+.pos .scanner-guide span{position:static;border:0;color:white;font:2rem/1 sans-serif;text-shadow:0 0 2px black}
+.pos .scanner-viewport[data-state="VALIDATING_STABILITY"] .scanner-guide{border-color:#ffd54a}
+.pos .scanner-viewport[data-state="AWAITING_REVIEW"] .scanner-guide{border-color:#65e1a0}
+.pos .scanner-viewport[data-state="AMBIGUOUS_CODE"] .scanner-guide,.pos .scanner-viewport[data-state="ERROR"] .scanner-guide{border-color:#ff7777}
+.pos .pos-scanner progress{width:100%;height:.5rem;display:block}.pos .scanner-settings summary,.pos .scanner-history summary{min-height:48px;display:flex;align-items:center;cursor:pointer}
+.pos .scanner-history li{padding:.5rem;border-bottom:1px solid var(--pos-border)}
+.pos .pos-scanner :focus-visible{outline:3px solid var(--pos-accent);outline-offset:3px}
+@media(orientation:landscape) and (max-height:600px){.pos .scanner-viewport{height:55dvh;aspect-ratio:auto}.pos .scanner-guide{width:40dvh}}
+
+.pos.identification-workspace{position:relative;inset:auto;height:auto;min-height:15rem;padding:1rem;border-radius:1rem;overflow:visible;z-index:auto}
+.pos.identification-workspace h1{font-size:1.6em;font-weight:750}
+.pos .scanner-viewport{width:100%;aspect-ratio:auto}

@@ -29,7 +29,7 @@ Route::get('/eventos/solicitar', [\App\Http\Controllers\Website\WebsitePlatformC
 Route::post('/eventos/solicitar', [\App\Http\Controllers\Website\WebsitePlatformController::class, 'submit'])->middleware('throttle:6,1')->name('website.event-request.submit');
 Route::get('/eventos/seguimiento/{token}', [\App\Http\Controllers\Website\WebsitePlatformController::class, 'tracking'])->where('token', '[A-Za-z0-9_-]{80,2048}')->middleware('throttle:60,1')->name('website.event-tracking');
 Route::get('/disponibilidad', [\App\Http\Controllers\Website\WebsitePlatformController::class, 'calendar'])->middleware('throttle:60,1')->name('website.availability');
-Route::middleware(['auth:web','auth.session'])->group(function () {
+Route::middleware(['auth:web', 'auth.session'])->group(function () {
     Route::get('/mi-cuenta', [\App\Http\Controllers\Website\WebsiteCustomerController::class, 'index'])->middleware('auth.session')->name('website.portal');
     Route::get('/mi-cuenta/solicitudes/{id}', [\App\Http\Controllers\Website\WebsiteCustomerController::class, 'requestDetail'])->whereNumber('id')->name('website.customer.request');
     Route::post('/mi-cuenta/solicitudes/{id}/aceptar', [\App\Http\Controllers\Website\WebsiteCustomerController::class, 'accept'])->whereNumber('id')->middleware('throttle:20,1')->name('website.customer.accept');
@@ -45,12 +45,12 @@ Route::middleware(['auth:web','auth.session'])->group(function () {
     Route::post('/panel/website/clientes', [\App\Http\Controllers\Website\WebsitePlatformAdminController::class, 'customerAccess'])->name('website.platform.customer');
     Route::post('/panel/website/eventos', [\App\Http\Controllers\Website\WebsitePlatformAdminController::class, 'eventAccess'])->name('website.platform.event');
     Route::post('/panel/website/disponibilidad', [\App\Http\Controllers\Website\WebsitePlatformAdminController::class, 'availability'])->name('website.platform.availability');
-    Route::post('/panel/website/solicitudes/{id}/cotizacion', [\App\Http\Controllers\Website\WebsitePlatformAdminController::class,'quotation'])->whereNumber('id')->name('website.platform.quotation');
-    Route::post('/panel/website/acciones/{id}', [\App\Http\Controllers\Website\WebsitePlatformAdminController::class,'reviewAction'])->whereNumber('id')->name('website.platform.action');
-    Route::post('/panel/website/comunidad', [\App\Http\Controllers\Website\WebsitePlatformAdminController::class,'recognition'])->name('website.platform.recognition');
-    Route::post('/panel/website/comunidad/{id}/retirar', [\App\Http\Controllers\Website\WebsitePlatformAdminController::class,'revokeRecognition'])->whereNumber('id')->name('website.platform.recognition.revoke');
-    Route::get('/panel/website/fotos-solicitud/{id}', [\App\Http\Controllers\Website\WebsitePlatformAdminController::class,'media'])->whereNumber('id')->name('website.platform.request-media');
-    Route::post('/panel/website/catalogo/{product}', [\App\Http\Controllers\Website\WebsitePlatformAdminController::class,'catalogPublication'])->whereNumber('product')->name('website.platform.catalog');
+    Route::post('/panel/website/solicitudes/{id}/cotizacion', [\App\Http\Controllers\Website\WebsitePlatformAdminController::class, 'quotation'])->whereNumber('id')->name('website.platform.quotation');
+    Route::post('/panel/website/acciones/{id}', [\App\Http\Controllers\Website\WebsitePlatformAdminController::class, 'reviewAction'])->whereNumber('id')->name('website.platform.action');
+    Route::post('/panel/website/comunidad', [\App\Http\Controllers\Website\WebsitePlatformAdminController::class, 'recognition'])->name('website.platform.recognition');
+    Route::post('/panel/website/comunidad/{id}/retirar', [\App\Http\Controllers\Website\WebsitePlatformAdminController::class, 'revokeRecognition'])->whereNumber('id')->name('website.platform.recognition.revoke');
+    Route::get('/panel/website/fotos-solicitud/{id}', [\App\Http\Controllers\Website\WebsitePlatformAdminController::class, 'media'])->whereNumber('id')->name('website.platform.request-media');
+    Route::post('/panel/website/catalogo/{product}', [\App\Http\Controllers\Website\WebsitePlatformAdminController::class, 'catalogPublication'])->whereNumber('product')->name('website.platform.catalog');
     Route::post('/panel/website/configuration', [\App\Http\Controllers\Website\WebsitePlatformAdminController::class, 'configuration'])->name('website.platform.configuration');
     Route::post('/panel/website/corporativo', [\App\Http\Controllers\Website\WebsitePlatformAdminController::class, 'seed'])->name('website.platform.seed');
 });
@@ -63,12 +63,12 @@ Route::get('/consultar-evento/contrato', [\App\Http\Controllers\Website\GuestEve
 Route::post('/consultar-evento/aceptar', [\App\Http\Controllers\Website\GuestEventController::class, 'accept'])->middleware('throttle:10,1')->name('website.guest.accept');
 Route::post('/consultar-evento/cerrar', [\App\Http\Controllers\Website\GuestEventController::class, 'logout'])->name('website.guest.logout');
 Route::get('/mi-cuenta/registro', [\App\Http\Controllers\Website\WebsiteIdentityController::class, 'registerForm'])->middleware('guest')->name('website.register');
-Route::post('/mi-cuenta/registro', [\App\Http\Controllers\Website\WebsiteIdentityController::class, 'register'])->middleware(['guest','throttle:5,1'])->name('website.register.submit');
+Route::post('/mi-cuenta/registro', [\App\Http\Controllers\Website\WebsiteIdentityController::class, 'register'])->middleware(['guest', 'throttle:5,1'])->name('website.register.submit');
 Route::get('/mi-cuenta/recuperar', [\App\Http\Controllers\Website\WebsiteIdentityController::class, 'forgotForm'])->name('website.password.request');
 Route::post('/mi-cuenta/recuperar', [\App\Http\Controllers\Website\WebsiteIdentityController::class, 'forgot'])->middleware('throttle:5,1')->name('website.password.email');
 Route::get('/mi-cuenta/nueva-contrasena/{token}', [\App\Http\Controllers\Website\WebsiteIdentityController::class, 'resetForm'])->name('website.password.reset');
 Route::post('/mi-cuenta/nueva-contrasena', [\App\Http\Controllers\Website\WebsiteIdentityController::class, 'reset'])->middleware('throttle:5,1')->name('website.password.update');
-Route::middleware(['auth:web','auth.session'])->group(function () {
+Route::middleware(['auth:web', 'auth.session'])->group(function () {
     Route::get('/mi-cuenta/verificar-correo', [\App\Http\Controllers\Website\WebsiteIdentityController::class, 'verificationForm'])->name('website.email.notice');
     Route::post('/mi-cuenta/verificar-correo', [\App\Http\Controllers\Website\WebsiteIdentityController::class, 'verify'])->middleware('throttle:10,1')->name('website.email.verify');
     Route::post('/mi-cuenta/reenviar-codigo', [\App\Http\Controllers\Website\WebsiteIdentityController::class, 'resend'])->middleware('throttle:5,1')->name('website.email.send');
@@ -279,7 +279,7 @@ Route::middleware('auth')->group(function () {
 });
 
 Route::middleware('auth')->group(function () {
-    Route::get('/inventory', fn (\Illuminate\Http\Request $request) => redirect()->route('inventories.index', $request->only(['q','inventory_area','location_id','stock_state','page','preparation_event','preparation_requirement'])))->name('inventory.operations');
+    Route::get('/inventory', fn (\Illuminate\Http\Request $request) => redirect()->route('inventories.index', $request->only(['q', 'inventory_area', 'location_id', 'stock_state', 'page', 'preparation_event', 'preparation_requirement'])))->name('inventory.operations');
     Route::get('/inventory/needs', [\App\Http\Controllers\Panel\OperationalInventoryPanelController::class, 'index'])->defaults('section', 'needs')->name('inventory.needs');
     Route::get('/inventory/transfers', [\App\Http\Controllers\Panel\OperationalInventoryPanelController::class, 'index'])->defaults('section', 'transfers')->name('inventory.transfers');
     Route::get('/inventory/kardex', [\App\Http\Controllers\Panel\OperationalInventoryPanelController::class, 'index'])->defaults('section', 'kardex')->name('inventory.kardex');
@@ -296,6 +296,7 @@ Route::middleware('auth')->group(function () {
     }
     Route::get('/inventory/audit', [\App\Http\Controllers\Panel\OperationalInventoryPanelController::class, 'index'])->defaults('section', 'audit')->name('inventory.audit');
 });
+Route::get('/inventory/identify', [\App\Http\Controllers\API\ProductIdentificationController::class, 'page'])->middleware('auth')->name('inventory.identify');
 $registerInventoryRoutes = require __DIR__.'/inventory_api.php';
 $registerInventoryRoutes('auth', 'inventory/operations');
 Route::get('/admin/media/{media}', [\App\Http\Controllers\API\AdminMediaController::class, 'download'])->middleware('signed')->whereUuid('media')->name('admin.media.download');
@@ -332,21 +333,21 @@ Route::middleware('auth')->group(function () {
     });
 });
 
-Route::post('/preferencias-analitica', [\App\Http\Controllers\Website\WebsiteAnalyticsController::class,'consent'])->middleware('throttle:30,1');
+Route::post('/preferencias-analitica', [\App\Http\Controllers\Website\WebsiteAnalyticsController::class, 'consent'])->middleware('throttle:30,1');
 
 Route::middleware(['auth:web', 'auth.session'])->prefix('technician-payments')->name('technicians.')->group(function () {
     Route::get('/', [\App\Http\Controllers\Technicians\EarningsController::class, 'index'])->name('index');
-    Route::post('/compensation/{employee}/{event}', [\App\Http\Controllers\Technicians\EarningsController::class, 'configure'])->whereNumber(['employee','event'])->name('configure');
+    Route::post('/compensation/{employee}/{event}', [\App\Http\Controllers\Technicians\EarningsController::class, 'configure'])->whereNumber(['employee', 'event'])->name('configure');
     Route::post('/payments', [\App\Http\Controllers\Technicians\EarningsController::class, 'pay'])->name('pay');
     Route::post('/payments/{payment}/reverse', [\App\Http\Controllers\Technicians\EarningsController::class, 'reverse'])->whereNumber('payment')->name('reverse');
     Route::get('/payments/{payment}/receipt', [\App\Http\Controllers\Technicians\EarningsController::class, 'receipt'])->whereNumber('payment')->name('receipt');
     Route::get('/payments/{payment}/attachment', [\App\Http\Controllers\Technicians\EarningsController::class, 'attachment'])->whereNumber('payment')->name('attachment');
 });
 
-Route::get('/documentos/pagos-tecnicos/{kind}/{token}', [\App\Http\Controllers\Technicians\EarningsController::class,'document'])->where('kind','receipt|attachment|review')->middleware('throttle:60,1')->name('technicians.document');
+Route::get('/documentos/pagos-tecnicos/{kind}/{token}', [\App\Http\Controllers\Technicians\EarningsController::class, 'document'])->where('kind', 'receipt|attachment|review')->middleware('throttle:60,1')->name('technicians.document');
 
-Route::middleware(['auth:web','auth.session'])->group(function(){
-    Route::post('/technician-payments/bulk',[\App\Http\Controllers\Technicians\EarningsController::class,'bulk'])->name('technicians.bulk');
-    Route::post('/technician-payments/rates/{employee}',[\App\Http\Controllers\Technicians\EarningsController::class,'defaultRate'])->whereNumber('employee')->name('technicians.rate');
-    Route::get('/technician-payments/reconciliations/{review}/attachment',[\App\Http\Controllers\Technicians\EarningsController::class,'reconciliationEvidence'])->whereNumber('review')->name('technicians.evidence');
+Route::middleware(['auth:web', 'auth.session'])->group(function () {
+    Route::post('/technician-payments/bulk', [\App\Http\Controllers\Technicians\EarningsController::class, 'bulk'])->name('technicians.bulk');
+    Route::post('/technician-payments/rates/{employee}', [\App\Http\Controllers\Technicians\EarningsController::class, 'defaultRate'])->whereNumber('employee')->name('technicians.rate');
+    Route::get('/technician-payments/reconciliations/{review}/attachment', [\App\Http\Controllers\Technicians\EarningsController::class, 'reconciliationEvidence'])->whereNumber('review')->name('technicians.evidence');
 });

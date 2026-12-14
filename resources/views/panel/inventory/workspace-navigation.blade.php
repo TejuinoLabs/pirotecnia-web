@@ -2,6 +2,7 @@
     $stockQuery = request()->only(['inventory_area', 'location_id', 'q']);
     $inventoryLinks = [
         ['Existencias', route('inventories.index', $stockQuery), 'inventory.view', $section === 'inventory' && !$inventoryOverview && request('stock_state') !== 'reconciliation'],
+        ['Identificar productos', route('inventory.identify'), 'products.view', false],
         ['Movimientos y Kardex', route('inventory.kardex'), 'inventory.view', $section === 'kardex'],
         ['Necesidades de inventario', route('inventory.needs'), 'inventory.view', $section === 'needs'],
         ['Transferencias', route('inventory.transfers'), 'inventory.view', $section === 'transfers'],
