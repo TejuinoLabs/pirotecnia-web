@@ -18,6 +18,7 @@ return function (string $auth, string $prefix = '') {
         foreach ([['get', 'sales', 'index'], ['post', 'sales', 'store'], ['get', 'sales/{id}', 'show'], ['put', 'sales/{id}', 'update'], ['delete', 'sales/{id}', 'destroy']] as [$method, $uri, $action]) {
             Route::$method($uri, [\App\Http\Controllers\API\SaleController::class, $action]);
         }
+        Route::get('products/identify', [\App\Http\Controllers\API\ProductIdentificationController::class, 'identify'])->middleware('throttle:90,1');
         $adminCatalog = \App\Http\Controllers\API\ProductAdminCatalogController::class;
         Route::get('products/admin-table', [$adminCatalog, 'index']);
         Route::get('products/admin-table/options', [$adminCatalog, 'options']);
