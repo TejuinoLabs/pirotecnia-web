@@ -1,0 +1,39 @@
+[
+  {
+    "adjacent_candidates_rejected": true,
+    "held_not_duplicated": true,
+    "intentional_rescan": true,
+    "physical_review": true,
+    "cart_preserved": true
+  },
+  {
+    "viewport": "desktop",
+    "layout_passed": true
+  },
+  {
+    "viewport": "ipad-portrait",
+    "layout_passed": true
+  },
+  {
+    "viewport": "ipad-landscape",
+    "layout_passed": true
+  },
+  {
+    "viewport": "phone",
+    "layout_passed": true
+  },
+  {
+    "viewport": "phone-landscape",
+    "layout_passed": true
+  },
+  {
+    "permission_denied_manual_identification": true,
+    "late_response_after_close_ignored": true,
+    "camera_released": true
+  },
+  {
+    "real_wasm_adjacent_qr": true,
+    "outside_roi_ignored": true,
+    "bounding_boxes_valid": true
+  }
+]
