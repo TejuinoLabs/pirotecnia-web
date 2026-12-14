@@ -1,173 +1,103 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {ScanPresence} from '../../resources/js/pos-scan-presence.js';
+import {ScanValidator} from '../../resources/js/product-identification/ScanValidator.js';
+import {RegionOfInterest} from '../../resources/js/product-identification/RegionOfInterest.js';
+import {ScanSession} from '../../resources/js/product-identification/ScanSession.js';
+import {ScannerStateMachine} from '../../resources/js/product-identification/ScannerStateMachine.js';
+import {CameraManager} from '../../resources/js/product-identification/CameraManager.js';
+import {QRCodeDecoder} from '../../resources/js/product-identification/QRCodeDecoder.js';
+import {ProductResolver} from '../../resources/js/product-identification/ProductResolver.js';
 import {posScanner} from '../../resources/js/pos-scanner.js';
-import {PosCameraScanner} from '../../resources/js/pos-camera-scanner.js';
-
-test('a barcode held in hundreds of frames counts once; elapsed time alone never rearms it', () => {
-    const gate = new ScanPresence(); let count = 0;
-    for (let i = 0; i < 1000; i++) if (gate.observe('00002', i * 160) !== null) count++;
-    assert.equal(count, 1);
-    assert.equal(gate.observe(null, 160001), null); assert.equal(gate.observe('00002', 180000), null);
-    assert.equal(gate.observe('00002', 190000), null);
+const candidate = code => ({code, format: 'exact', eligible: true, points: [{x:20,y:20},{x:180,y:20},{x:180,y:180},{x:20,y:180}]});
+const recognized = code => ({status: 'recognized', identity: {product_id: 1, presentation_id: 25}, product: {name: 'Producto de prueba', presentation: 'Paquete de 25', sku: code, requires_review: true}});
+const size = {width: 200, height: 200};
+function stable(gate, code, start = 0) { return [0,200,400].map(t => gate.observe([candidate(code)],start+t)).at(-1); }
+test('400ms and three consecutive matching observations are both mandatory', () => {
+    const g = new ScanValidator(); assert.equal(stable(g,'00001').code,'00001');
+    const h = new ScanValidator(); h.observe([candidate('A')],0); assert.equal(h.observe([candidate('A')],500).code,undefined); assert.equal(h.observe([candidate('A')],600).code,'A');
+    assert.throws(() => new ScanValidator({stableDetectionMs:10}),RangeError);
 });
-test('removal and stable re-presentation permit intentional repeats and different codes retain zeros', () => {
-    const gate = new ScanPresence(); assert.equal(gate.observe('00002', 0), null); assert.equal(gate.observe('00002', 160), '00002');
-    for (const t of [320, 480, 640, 800]) gate.observe(null, t);
-    assert.equal(gate.observe('00002', 960), null); assert.equal(gate.observe('00002', 1120), '00002');
-    gate.observe('00003', 1280); assert.equal(gate.observe('00003', 1440), '00003');
+test('10 seconds of a held code yields exactly one identification', () => {
+    const g = new ScanValidator(); let n = 0;
+    for(let t=0;t<=10000;t+=100) if(g.observe([candidate('00001')],t).code)n++;
+    assert.equal(n,1);
 });
-test('unstable and multiple-code frames never silently rearm a held barcode', () => {
-    const gate = new ScanPresence(); gate.observe('A', 0); gate.observe('A', 100);
-    gate.observe(null, 200); gate.uncertain(); gate.observe(null, 1000); assert.equal(gate.observe('A', 1200), null);
-    gate.observe('B', 1300); gate.observe('C', 1400); assert.equal(gate.observe('B', 1500), null);
+test('temporary failures, ambiguity and one blank frame cannot rearm a code', () => {
+    const g = new ScanValidator(); stable(g,'A'); g.observe([],500);g.uncertain();
+    assert.equal(stable(g,'A',1000).code,undefined);g.observe([candidate('A'),candidate('B')],1500);
+    assert.equal(stable(g,'A',2000).code,undefined);
 });
-
-function model() {
-    const m = {...posScanner(7), form: {warehouse_location_id: 1, client_type_id: 2, items: []}, locked: false, keepCart: false, prefs: {}, error: '',
-        add(p) { const o = p.price_options[0]; const result = {status: 'added', product: p.name, presentation: o.presentation, quantity: 1}; this.form.items.push(p); return result; },
-        scannerFeedback() {}, flushDraft: async () => {},
-    };
-    return m;
+test('confirmed removal permits intentional rescan; different codes independently stabilize', () => {
+    const g = new ScanValidator();stable(g,'A');[500,750,1000].forEach(t=>g.observe([],t));assert.equal(stable(g,'A',1100).code,'A');
+    let n=0;for(let i=0;i<10;i++)if(stable(g,`000${i}`,2000+i*700).code)n++;assert.equal(n,10);
+});
+test('partial, competing and rapidly changing codes are rejected', () => {
+    const g = new ScanValidator();for(let t=0;t<2000;t+=100)assert.equal(g.observe([candidate(String(t))],t).code,undefined);
+    assert.equal(g.observe([candidate('A'),candidate('B')],2100).state,'AMBIGUOUS_CODE');
+    assert.equal(g.observe([{...candidate('A'),eligible:false}],2200).code,undefined);
+});
+test('missed observation resets consecutive stability without clearing accepted identities', () => {
+    const g = new ScanValidator();g.observe([candidate('A')],0);g.observe([candidate('A')],200);g.observe([],300);
+    assert.equal(g.observe([candidate('A')],400).code,undefined);assert.equal(g.observe([candidate('A')],600).code,undefined);assert.equal(g.observe([candidate('A')],800).code,'A');
+});
+test('object-fit cover maps portrait, landscape, crop and mirroring correctly', () => {
+    const a=RegionOfInterest.source({width:1920,height:1080,viewport:{left:0,top:0,width:400,height:400},guide:{left:100,top:100,width:200,height:200}});
+    assert.deepEqual(a,{x:690,y:270,width:540,height:540});
+    const b=RegionOfInterest.source({width:1080,height:1920,viewport:{left:0,top:0,width:400,height:400},guide:{left:100,top:100,width:200,height:200}});assert.deepEqual(b,{x:270,y:690,width:540,height:540});
+    const source={width:1000,height:500,viewport:{left:0,top:0,width:1000,height:500},guide:{left:100,top:50,width:200,height:200}};
+    assert.equal(RegionOfInterest.source({...source,mirrored:true}).x,700);
+    assert.equal(RegionOfInterest.inside(candidate('A'),size),true);assert.equal(RegionOfInterest.inside({...candidate('A'),points:[{x:0,y:0},{x:180,y:20},{x:180,y:180},{x:20,y:180}]},size),false);
+});
+function session(lookup=async code=>recognized(code)) {
+    let time=0, feedback=0; const state={};const s=new ScanSession({resolver:new ProductResolver(lookup),now:()=>time,state:c=>Object.assign(state,c),feedback:()=>feedback++});s.start();s.ready();
+    return {s,state,feedback:()=>feedback,async observe(code,t){time=t;await s.observe(code===null?[]:[candidate(code)],size);}};
 }
-const recognized = {scanContext: {location: 1, type: 2}, identity: {product_id: 9}, product: {id: 1, name: 'Producto', price_options: [{key: 'p:unit', product_id: 9, presentation_id: 4, price_tier: 'unit', presentation: 'Caja'}]}};
-test('scans enter the existing add path with the exact presentation and cart-saving policy', async () => {
-    const m = model(); let saved = 0; m.keepCart = true; m.flushDraft = async () => { saved++; };
-    const result = await m.processScannedProduct(recognized, () => true, () => {});
-    assert.equal(result.status, 'added'); assert.equal(m.form.items[0].selected_tier, 'p:unit'); assert.equal(m.form.items[0].price_options[0].presentation_id, 4); assert.equal(saved, 1);
+test('identification preserves leading zeros and package identity; mandatory physical review has no mutation capability', async () => {
+    const e=session();for(const t of [0,200,400])await e.observe('0000000025',t);
+    assert.equal(e.state.last.sku,'0000000025');assert.equal(e.state.last.identity.presentation_id,25);assert.equal(e.state.last.presentation,'Paquete de 25');assert.equal(e.feedback(),1);assert.equal(e.s.machine.state,'AWAITING_REVIEW');
+    await e.observe('B',1000);assert.equal(e.s.history.length,1);e.s.review('verified');await e.observe('0000000025',1100);assert.equal(e.feedback(),1);assert.equal(e.state.history[0].review,'verified');assert.equal(e.s.opened,true);
 });
-test('a manual-price or inventory review must actually finish before reporting success', async () => {
-    const m = model(); m.add = () => { m.priceDraft = {}; }; let paused = false, resolved = false;
-    const processing = m.processScannedProduct(recognized, () => true, () => { paused = true; }).then(r => { resolved = true; return r; });
-    await Promise.resolve(); assert.equal(paused, true); assert.equal(resolved, false);
-    m.scannerLineProcessed(9, 'unit', {status: 'added', quantity: 2}); assert.equal((await processing).quantity, 2);
-    const second = m.processScannedProduct(recognized, () => true, () => {}); m.finishScannerReview({status: 'cancelled'}); assert.equal((await second).status, 'cancelled');
+test('unknown, malformed, rejected and failed lookups never produce identification success', async () => {
+    let calls=0;const e=session(async()=>{calls++;return {status:'unknown',message:'Código no registrado'};});await e.s.identify('X');assert.equal(e.feedback(),0);assert.equal(e.s.history.length,0);
+    await e.s.identify('');assert.equal(calls,1);assert.equal(e.feedback(),0);
+    const f=session(async()=>{throw Error('Sin conexión');});await f.s.identify('00001');assert.equal(f.feedback(),0);assert.match(f.state.error,/conexión/);
 });
-test('changed point, locked cart, closed scanner and failed draft saves never replay cart additions', async () => {
-    const m = model(); const changed = {...recognized, scanContext: {location: 99, type: 2}};
-    assert.equal((await m.processScannedProduct(changed, () => true, () => {})).status, 'blocked');
-    assert.equal((await m.processScannedProduct(recognized, () => false, () => {})).status, 'blocked'); assert.equal(m.form.items.length, 0);
-    m.keepCart = true; m.flushDraft = async () => { throw Error('network'); };
-    const result = await m.processScannedProduct(recognized, () => true, () => {}); assert.equal(result.status, 'added'); assert.match(result.warning, /no vuelvas a agregarlo/); assert.equal(m.form.items.length, 1);
+test('slow lookup cannot overlap; closing and reopening ignores stale completion and stale finally', async () => {
+    const pending=[];const e=session(code=>new Promise(done=>pending.push(()=>done(recognized(code)))));
+    const first=e.s.identify('00001');await e.s.identify('00002');assert.equal(pending.length,1);
+    e.s.close();e.s.start();e.s.ready();const second=e.s.identify('00003');pending.shift()();await first;assert.equal(e.state.busy,true);assert.equal(e.feedback(),0);
+    pending.shift()();await second;assert.equal(e.state.last.sku,'00003');assert.equal(e.feedback(),1);
 });
-
-function environment(media, overrides = {}) {
-    const previous = Object.fromEntries(['document', 'window', 'MutationObserver'].map(k => [k, globalThis[k]]));
-    const listeners = new Map(); globalThis.document = {body: {}, visibilityState: 'visible', createElement: () => ({width: 0, height: 0}), addEventListener: (n, f) => listeners.set(n, f), removeEventListener: n => listeners.delete(n)};
-    globalThis.window = {addEventListener: (n, f) => listeners.set(n, f), removeEventListener: n => listeners.delete(n)};
-    globalThis.MutationObserver = class {observe() {} disconnect() {}};
-    const state = {}; const video = {srcObject: null, pause() {}, async play() {}}, root = {isConnected: true};
-    const scanner = new PosCameraScanner({video, root, media, secure: true, state: change => Object.assign(state, change), resolve: async () => ({status: 'recognized'}), process: async () => ({status: 'added'}), loadDecoder: async () => ({javascriptDecoder: () => ({detect: async () => []})}), detector: null, ...overrides});
-    scanner.schedule = () => {};
-    return {scanner, state, video, listeners, cleanup() { scanner.destroy(); for (const [key, value] of Object.entries(previous)) { if (value === undefined) delete globalThis[key]; else globalThis[key] = value; } }};
-}
-function stream() {
-    const track = {stopped: 0, stop() { this.stopped++; }, getSettings: () => ({deviceId: 'rear'}), getCapabilities: () => ({torch: true}), applyConstraints: async () => {}};
-    return {track, getTracks: () => [track], getVideoTracks: () => [track]};
-}
-test('camera tracks stop on close, hidden page, navigation and destruction', async () => {
-    const streams = []; const env = environment({async getUserMedia() { const s = stream(); streams.push(s); return s; }, enumerateDevices: async () => [{kind: 'videoinput', deviceId: 'rear', label: 'Trasera'}]});
-    try {
-        await env.scanner.open(); await env.scanner.torch(); assert.equal(env.state.torchOn, true); env.scanner.close(); assert.equal(streams[0].track.stopped, 1); assert.equal(env.video.srcObject, null);
-        await env.scanner.open(); document.visibilityState = 'hidden'; env.listeners.get('visibilitychange')(); assert.equal(streams[1].track.stopped, 1);
-        document.visibilityState = 'visible'; await env.scanner.open(); env.listeners.get('livewire:navigating')(); assert.equal(streams[2].track.stopped, 1);
-        await env.scanner.open(); env.scanner.destroy(); assert.equal(streams[3].track.stopped, 1);
-    } finally { env.cleanup(); }
+test('camera switching invalidates outstanding resolution; interruptions require restart', async () => {
+    let finish;const e=session(code=>new Promise(done=>finish=()=>done(recognized(code))));const p=e.s.identify('00001');e.s.pause();e.s.resume();e.s.ready();finish();await p;assert.equal(e.s.history.length,0);assert.equal(e.s.machine.state,'SEARCHING');
 });
-test('permission denial is Spanish and late permission streams are released after close', async () => {
-    const denied = environment({getUserMedia: async () => { throw {name: 'NotAllowedError'}; }});
-    try { await denied.scanner.open(); assert.match(denied.state.error, /Autoriza/); assert.equal(denied.state.cameraActive, false); } finally { denied.cleanup(); }
-    let permission; const late = stream(), env = environment({getUserMedia: () => new Promise(done => { permission = done; })});
-    try { const opening = env.scanner.open(); await Promise.resolve(); env.scanner.close(); permission(late); await opening; assert.equal(late.track.stopped, 1); assert.equal(env.video.srcObject, null); } finally { env.cleanup(); }
+test('invalid state transitions are rejected', () => {const m=new ScannerStateMachine();assert.throws(()=>m.move('AWAITING_REVIEW'));m.move('INITIALIZING_CAMERA');m.move('SEARCHING');m.move('RESOLVING_PRODUCT');assert.throws(()=>m.move('CANDIDATE_DETECTED'));m.move('CLOSED');});
+test('camera resources stop after late permission grant and camera requests prefer 1080p rear', async () => {
+    let finish,request,stops=0;const track={stop(){stops++;}};const c=new CameraManager({pause(){},srcObject:null},{secure:true,media:{getUserMedia:r=>{request=r;return new Promise(done=>finish=done);}}});
+    const p=c.start();await Promise.resolve();c.stop();finish({getTracks:()=>[track]});await p;assert.equal(stops,1);assert.equal(request.video.width.ideal,1920);assert.equal(request.video.facingMode.ideal,'environment');
 });
-test('lookup requests never overlap and close prevents a late response from mutating the cart', async () => {
-    let done, lookups = 0, processed = 0;
-    const env = environment({}, {resolve: () => { lookups++; return new Promise(resolve => { done = resolve; }); }, process: async () => { processed++; return {status: 'added'}; }});
-    try { env.scanner.opened = true; const first = env.scanner.submit('00002', true); await env.scanner.submit('00003', true); assert.equal(lookups, 1); env.scanner.close(); done({status: 'recognized'}); await first; assert.equal(processed, 0); } finally { env.cleanup(); }
+test('autofocus failures do not block camera; unsupported and bounded controls are safe', async () => {
+    let stopped=0;const track={stop(){stopped++;},getCapabilities:()=>({focusMode:['continuous'],zoom:{min:1,max:3}}),getSettings:()=>({deviceId:'rear'}),applyConstraints:async r=>{if(r.advanced[0].focusMode)throw Error('unsupported');}};
+    const camera=new CameraManager({pause(){},play:async()=>{}},{secure:true,media:{getUserMedia:async()=>({getTracks:()=>[track],getVideoTracks:()=>[track]}),enumerateDevices:async()=>[]}});
+    assert.equal((await camera.start()).cameraActive,true);assert.equal(await camera.constrain('torch',true),false);assert.equal(await camera.constrain('zoom',8),false);assert.equal(await camera.constrain('zoom',2),true);camera.stop();assert.equal(stopped,1);
 });
-test('unknown, ambiguous and network failures leave the cart unchanged', async () => {
-    let processed = 0, result = {status: 'unknown', message: 'Código no registrado'};
-    const env = environment({}, {resolve: async () => { if (result instanceof Error) throw result; return result; }, process: async () => { processed++; }});
-    try { env.scanner.opened = true; await env.scanner.submit('00002', true); assert.match(env.state.error, /no registrado/); result = {status: 'ambiguous', message: 'Varios registros'}; await env.scanner.submit('00003', true); result = Error('network'); await env.scanner.submit('00004', true); assert.match(env.state.error, /Sin conexión/); assert.equal(processed, 0); } finally { env.cleanup(); }
+test('native absence and runtime failure use the existing compatible fallback', async () => {
+    let loads=0;const fallback=async()=>{loads++;return {javascriptDecoder:async()=>({detectCandidates:async()=>[candidate('00001')]})};};
+    const decoder=new QRCodeDecoder({native:null,loadFallback:fallback});assert.equal((await decoder.detect({}))[0].code,'00001');assert.equal(loads,1);
+    class Native {static async getSupportedFormats(){return ['qr_code','code_39','code_128','ean_13','ean_8','upc_a','upc_e','data_matrix'];}async detect(){throw Error('native failure');}}
+    const d=new QRCodeDecoder({native:Native,loadFallback:fallback});await d.detect({});assert.equal(loads,2);
 });
-test('native detection is used only when all required formats are supported; otherwise JavaScript is mandatory', async () => {
-    let loads = 0; class Native {static async getSupportedFormats() { return ['qr_code']; } async detect() { return []; }}
-    const env = environment({}, {detector: Native, loadDecoder: async () => { loads++; return {javascriptDecoder: () => ({name: 'fallback'})}; }});
-    try { assert.equal((await env.scanner.createDecoder()).name, 'fallback'); assert.equal(loads, 1); Native.getSupportedFormats = async () => ['code_39']; assert.equal((await env.scanner.createDecoder()).name, 'fallback'); Native.getSupportedFormats = async () => ['code_39', 'code_128', 'ean_13', 'ean_8', 'qr_code', 'upc_a', 'upc_e', 'data_matrix']; assert.equal((await env.scanner.createDecoder()).native, true); assert.equal(loads, 2); } finally { env.cleanup(); }
+test('POS adapter uses read-only endpoint and manual identification never invokes add or draft persistence', async () => {
+    const old=globalThis.fetch;const model={...posScanner(1),base:'/panel-api/cashier',form:{items:[{count:3}]},add(){assert.fail('commercial mutation');},flushDraft(){assert.fail('draft mutation');}};
+    try {globalThis.fetch=async(url,options)=>{assert.match(url,/\/panel-api\/products\/identify\?/);assert.equal(options.method,undefined);return {ok:true,json:async()=>({data:recognized('00001')})};};const r=await model.resolveScannerCode('00001');assert.equal(r.product.sku,'00001');assert.deepEqual(model.form.items,[{count:3}]);}finally{globalThis.fetch=old;}
 });
-
-test('manual input remains functional even when the lazy camera module could not load', async () => {
-    const m = model(); m.scannerOpen = true; m.scanner.continuous = false; m.scanner.manual = '00002'; m.$root = {}; m.closeScanner = () => { m.scannerOpen = false; };
-    let code; m.resolveScannerCode = async value => { code = value; return {...recognized, status: 'recognized'}; };
-    await m.scannerManual(); assert.equal(code, '00002'); assert.equal(m.form.items.length, 1); assert.equal(m.scannerOpen, false);
+test('interruption preserves the pending physical review until operator explicitly resolves it', async () => {
+    const e=session();await e.s.identify('00001');e.s.pause();e.s.resume();e.s.ready();assert.equal(e.s.machine.state,'AWAITING_REVIEW');assert.equal(e.state.reviewPending,true);await e.s.identify('00002');assert.equal(e.s.history.length,1);e.s.review('not_found');assert.equal(e.state.history[0].review,'not_found');
 });
-
-test('a cart limit rejected after a price review resolves without marking a scan successful', async () => {
-    const m = model(); m.add = () => { m.priceDraft = {}; };
-    const waiting = m.processScannedProduct(recognized, () => true, () => {});
-    m.scannerLineProcessed(9, 'unit', {status: 'blocked', message: 'Máximo 50 presentaciones distintas por venta.'});
-    const result = await waiting; assert.equal(result.status, 'blocked'); assert.equal(m.form.items.length, 0);
+test('QR quiet-zone near the crop edge is rejected even if decoder found all corners', () => {
+    const c={...candidate('QR'),symbology:'qr_code'};assert.equal(RegionOfInterest.inside(c,size),false);
+    assert.equal(RegionOfInterest.inside({...c,points:[{x:50,y:50},{x:150,y:50},{x:150,y:150},{x:50,y:150}]},size),true);
 });
-
-
-test('rapid different camera scans are queued and resolved serially without losing their intent', async () => {
-    const requested = [], pending = []; let concurrent = 0, maximum = 0;
-    const env = environment({}, {resolve: code => { requested.push(code); concurrent++; maximum = Math.max(maximum, concurrent); return new Promise(resolve => pending.push(() => { concurrent--; resolve({status:'recognized'}); })); }, process: async () => ({status:'added'})});
-    try {
-        env.scanner.opened = true; env.scanner.continuous = true;
-        const first = env.scanner.submit('00002'); await env.scanner.submit('00003'); await env.scanner.submit('00004');
-        assert.deepEqual(requested, ['00002']); assert.equal(env.state.queued, 2);
-        pending.shift()(); await first; await Promise.resolve(); assert.deepEqual(requested, ['00002','00003']);
-        pending.shift()(); await new Promise(done=>setTimeout(done,0)); assert.deepEqual(requested, ['00002','00003','00004']);
-        pending.shift()(); await new Promise(done=>setTimeout(done,0)); assert.equal(maximum, 1); assert.equal(env.state.queued, 0);
-    } finally { env.cleanup(); }
-});
-
-test('continuous scanning is the default and explicit repeat adds through the same resolver', async () => {
-    assert.equal(posScanner(1).scanner.continuous, true);
-    const codes = [];
-    const env = environment({}, {resolve: async code => { codes.push(code); return {status: 'recognized'}; }, process: async () => ({status: 'added'})});
-    try {
-        env.scanner.opened = true; env.scanner.continuous = true;
-        await env.scanner.submit('0523480123');
-        assert.equal(env.scanner.opened, true); assert.equal(env.state.repeatAvailable, true);
-        await env.scanner.repeat(); assert.deepEqual(codes, ['0523480123', '0523480123']);
-        env.scanner.close(); await env.scanner.repeat(); assert.equal(codes.length, 2);
-    } finally { env.cleanup(); }
-});
-test('zoom is optional, bounded, and constraint failures leave the scanner usable', async () => {
-    const applied = [];
-    const env = environment();
-    try {
-        env.scanner.opened = true;
-        env.scanner.stream = {getVideoTracks: () => [{getCapabilities: () => ({zoom: {min: 1, max: 3}}), applyConstraints: async value => applied.push(value)}], getTracks: () => []};
-        await env.scanner.zoom(2); assert.deepEqual(applied, [{advanced: [{zoom: 2}]}]);
-        await env.scanner.zoom(4); assert.equal(applied.length, 1);
-        env.scanner.stream.getVideoTracks = () => [{getCapabilities: () => ({}), applyConstraints: async () => assert.fail('unsupported zoom')}];
-        await env.scanner.zoom(2); assert.equal(env.scanner.opened, true);
-    } finally { env.cleanup(); }
-});
-
-test('decoder startup failures release the camera and retain manual resolution', async () => {
-    const mediaStream = stream();
-    const env = environment({getUserMedia: async () => mediaStream, enumerateDevices: async () => []}, {loadDecoder: async () => ({javascriptDecoder: async () => { throw {name: 'DecoderLoadError'}; }})});
-    try {
-        await env.scanner.open(); assert.equal(mediaStream.track.stopped, 1); assert.equal(env.video.srcObject, null);
-        assert.match(env.state.error, /lector local/); assert.equal(env.state.starting, false);
-        await env.scanner.submit('0523480123', true); assert.equal(env.state.last.status, 'added');
-    } finally { env.cleanup(); }
-});
-test('queued and explicit repeat scans retain barcode format without normalizing QR strings', async () => {
-    const seen = []; let finish;
-    const env = environment({}, {resolve: (code, signal, format) => { seen.push([code, format]); return new Promise(done => { finish = done; }); }});
-    try {
-        env.scanner.opened = true; env.scanner.continuous = true;
-        const first = env.scanner.submit('0012345678905', false, 'ean_13');
-        await env.scanner.submit('0523480123', false, 'exact');
-        finish({status: 'recognized'}); await first;
-        assert.deepEqual(seen, [['0012345678905', 'ean_13'], ['0523480123', 'exact']]);
-        finish({status: 'recognized'}); await new Promise(done => setTimeout(done, 0));
-        const repeated = env.scanner.repeat(); assert.deepEqual(seen[2], ['0523480123', 'exact']);
-        finish({status: 'recognized'}); await repeated;
-    } finally { env.cleanup(); }
+test('a failed decoding frame interrupts candidate stability but never confirms code removal', async () => {
+    const e=session();await e.observe('00001',0);await e.observe('00001',200);e.s.failedFrame();await e.observe('00001',500);await e.observe('00001',700);assert.equal(e.s.history.length,0);await e.observe('00001',900);e.s.review('verified');e.s.failedFrame();await e.observe('00001',3000);assert.equal(e.s.history.length,1);
 });
