@@ -1,5 +1,7 @@
 # Escáner de cámara del POS web
 
+> Documento histórico. El lector actual se sustituyó por el [módulo independiente de identificación](../../scanner/IDENTIFICACION.md), que no modifica el carrito. Las capturas y pruebas de este directorio corresponden al comportamiento anterior.
+
 12 de diciembre de 2026. Implementado localmente en el POS existente, junto al campo de búsqueda. No desplegado en producción.
 
 ## Funcionalidad
