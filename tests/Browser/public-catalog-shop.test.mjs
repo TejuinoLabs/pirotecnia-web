@@ -138,8 +138,20 @@ try {
     assert.equal(await evaluate(`document.querySelector('[data-public-request]').elements.request_id.value`),reference);
     await evaluate(`document.querySelector('[data-public-request]').requestSubmit()`);
     await wait(`!document.querySelector('[data-shop-panel=confirmacion]').hidden&&document.querySelector('[data-request-reference]').textContent.includes('SOL-')`);
+    assert.ok(await evaluate(`(()=>{const r=document.querySelector('[data-copy-tracking]').getBoundingClientRect();return r.height>=48&&r.top>=0&&r.bottom<=innerHeight;})()`),'Copiar enlace visible al confirmar en móvil');
     await shot('telefono-confirmacion');
     assert.ok(await evaluate(`!document.querySelector('[data-tracking-link]').hidden&&document.querySelector('[data-tracking-link]').href.includes('/pedido/')`),'Enlace de seguimiento disponible al cliente');
+    assert.ok(await evaluate(`document.querySelector('[data-shop-panel=confirmacion]').textContent.includes('Es importante conservarlo para dar seguimiento o actualizar tu pedido')`),'Aviso de conservar enlace tras enviar');
+    await evaluate(`Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async value=>{window.__copiedTracking=value;}}});document.querySelector('[data-copy-tracking]').click()`);
+    await wait(`document.querySelector('[data-copy-tracking-status]').textContent.includes('copiado')`);
+    assert.equal(await evaluate(`window.__copiedTracking`),await evaluate(`document.querySelector('[data-tracking-link]').href`),'Copia exactamente el enlace de esta solicitud');
+    await evaluate(`navigator.clipboard.writeText=async()=>{throw Error('clipboard denied')};document.querySelector('[data-copy-tracking]').click()`);
+    await wait(`!document.querySelector('[data-copy-tracking-fallback]').hidden`);
+    assert.equal(await evaluate(`document.querySelector('[data-copy-tracking-value]').value`),await evaluate(`document.querySelector('[data-tracking-link]').href`));
+    assert.ok(await evaluate(`document.querySelector('[data-copy-tracking-status]').textContent.includes('Tu solicitud ya se envió')`),'Fallo de portapapeles no se confunde con fallo de envío');
+    assert.ok(await evaluate(`document.documentElement.scrollWidth<=innerWidth+1`),'Enlace largo no desborda en móvil');
+    await shot('telefono-confirmacion-copia-manual');
+
     assert.equal(await evaluate(`document.querySelector('[data-keep-public-cart]')`),null,'Guardado automático sin casilla');
     assert.equal(await evaluate(`document.querySelector('[data-cart-count]').textContent`),'0');
     const after=await evaluate(`fetch('/__fixture/evidence').then(r=>r.json())`);assert.equal(after.requests,before.requests+1);assert.equal(after.movements,before.movements);assert.equal(after.sales,before.sales);
@@ -148,6 +160,6 @@ try {
     await command('Emulation.setEmulatedMedia',{features:[{name:'prefers-color-scheme',value:'dark'}]});
     await command('Page.navigate',{url:root+'/catalogo'});await wait(`document.readyState==='complete'&&document.querySelector('[data-public-add]')`);await shot('escritorio-oscuro');
     await writeFile(join(output,'resultados.json'),JSON.stringify({browser:'Chrome; Laravel HTTP real, sesión/CSRF real y SQLite aislado, usuarios sintéticos únicamente en fixture; sin datos operativos',results},null,2));
-    console.log(JSON.stringify({status:'passed',viewports:4,stages:3,screenshots:21,output}));
+    console.log(JSON.stringify({status:'passed',viewports:4,stages:3,screenshots:22,output}));
     }
 } finally {socket?.close();browser.kill();await delay(150);await rm(profile,{recursive:true,force:true,maxRetries:3});}
