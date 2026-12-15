@@ -131,7 +131,10 @@ class RequestCollaboration
             }
             if ($action === 'propose') {
                 DB::table('public_catalog_requests')->where('id', $id)->update(['revision' => $request->revision + 1, 'status' => 'under_review', 'review_notes' => null, 'delivery_quote' => $this->invalidateDelivery($request->delivery_quote), 'updated_at' => now()]);
-                $snapshot['items'] = app(PublicCatalogService::class)->quoteCollaborationItems($data['items']);
+                $catalog = app(PublicCatalogService::class);
+                $snapshot['items'] = $actor
+                    ? $catalog->quoteStaffItems($actor, $data['items'])
+                    : $catalog->quoteCollaborationItems($data['items']);
                 $update += ['snapshot' => Crypt::encryptString(json_encode($snapshot, JSON_THROW_ON_ERROR)), 'proposal_revision' => $revision, 'accepted_revision' => null, 'accepted_at' => null];
             }
             if ($action === 'resubmit') {
