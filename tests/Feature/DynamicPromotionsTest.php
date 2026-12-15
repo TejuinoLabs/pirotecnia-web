@@ -128,6 +128,73 @@ class DynamicPromotionsTest extends TestCase
         $this->assertSame(0, $engine->evaluate($this->lines(cost: 950), null, 'online', 'DECORA')['discount_cents']);
     }
 
+    public function test_editing_an_automatic_promotion_to_code_only_requires_the_saved_code(): void
+    {
+        $promotion = $this->promotion();
+        $engine = app(PromotionEligibilityService::class);
+        $this->assertSame(100, $engine->evaluate($this->lines(), null, 'online')['discount_cents']);
+        $input = $this->configuration(['automatic' => '0', 'code' => 'BIENVENIDA10']);
+        $input['id'] = $promotion->id;
+        $input['version'] = $promotion->version;
+        $this->actingAs($this->admin)->post('/panel/promociones/guardar', $input)->assertSessionHasNoErrors()->assertRedirect('/panel/promociones?edit='.$promotion->id);
+        $saved = json_decode(DB::table('promotions')->find($promotion->id)->configuration, true);
+        $this->assertFalse($saved['automatic']);
+        $this->assertSame('BIENVENIDA10', $saved['code']);
+        $this->assertSame(0, $engine->evaluate($this->lines(), null, 'online')['discount_cents']);
+        $this->assertSame(0, $engine->evaluate($this->lines(), null, 'online', '')['discount_cents']);
+        $this->assertSame(0, $engine->evaluate($this->lines(), null, 'online', 'OTRO')['discount_cents']);
+        $this->assertSame(100, $engine->evaluate($this->lines(), null, 'online', 'BIENVENIDA10')['discount_cents']);
+        $this->get('/panel/promociones?edit='.$promotion->id)->assertOk()->assertSee('Solo mediante código')->assertSee('data-saved-application="0"', false);
+    }
+
+    public function test_missing_code_does_not_silently_replace_the_saved_automatic_mode(): void
+    {
+        $promotion = $this->promotion();
+        $input = $this->configuration(['automatic' => '0', 'code' => '']);
+        $input['id'] = $promotion->id;
+        $input['version'] = $promotion->version;
+        $this->actingAs($this->admin)->from('/panel/promociones?edit='.$promotion->id)->post('/panel/promociones/guardar', $input)->assertSessionHasErrors('configuration.code')->assertRedirect('/panel/promociones?edit='.$promotion->id);
+        $this->assertTrue(json_decode(DB::table('promotions')->find($promotion->id)->configuration, true)['automatic']);
+        $this->assertDatabaseHas('promotions', ['id' => $promotion->id, 'version' => $promotion->version]);
+        $this->get('/panel/promociones?edit='.$promotion->id)->assertOk()->assertSee('Código obligatorio')->assertSee('data-saved-application="1"', false);
+    }
+
+    public function test_discount_allocation_preserves_cents_and_stacking_between_lines(): void
+    {
+        $this->promotion(['stacking' => 'stack']);
+        $this->promotion(['stacking' => 'stack']);
+        $lines = array_map(fn ($amount) => ['product_id' => $this->product->id, 'gross_cents' => $amount, 'cost_cents' => 1], [101, 102, 103]);
+        $result = app(PromotionEligibilityService::class)->evaluate($lines, null, 'online');
+        $this->assertSame(57, $result['discount_cents']);
+        $this->assertSame([10, 10, 10], $result['promotions'][0]['lines']);
+        $this->assertSame([9, 9, 9], $result['promotions'][1]['lines']);
+        $this->assertSame([19, 19, 19], $result['lines']);
+        $this->assertSame(array_sum($result['lines']), $result['discount_cents']);
+    }
+
+    public function test_eloquent_segments_are_loaded_and_explained_without_changing_the_response_contract(): void
+    {
+        $segmentId = DB::table('promotion_segments')->insertGetId([
+            'name' => 'Invitados',
+            'conditions' => json_encode(['operator' => 'AND', 'rules' => [['field' => 'account_status', 'operator' => 'eq', 'value' => 'guest']]]),
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $this->promotion(['segment_ids' => [$segmentId]]);
+        $identity = app(CustomerIdentityResolver::class)->verifiedEmail('segment-refactor@example.test');
+        $engine = app(PromotionEligibilityService::class);
+        $this->assertInstanceOf(\App\Models\Promotion::class, $engine->active()->first());
+        $this->assertIsString($engine->active()->first()->configuration);
+        $eligibleResult = $engine->evaluate($this->lines(), $identity, 'online');
+        $this->assertSame(100, $eligibleResult['discount_cents']);
+        $this->assertTrue($eligibleResult['explanations'][0]['conditions']['passed']);
+        $this->assertSame('Segmentos y condiciones', $eligibleResult['explanations'][0]['conditions']['label']);
+        DB::table('promotion_segments')->where('id', $segmentId)->update(['conditions' => json_encode(['operator' => 'AND', 'rules' => [['field' => 'account_status', 'operator' => 'eq', 'value' => 'registered']]])]);
+        $ineligibleResult = $engine->evaluate($this->lines(), $identity, 'online');
+        $this->assertSame(0, $ineligibleResult['discount_cents']);
+        $this->assertSame('No pertenece al segmento.', $ineligibleResult['explanations'][0]['reason']);
+        $this->assertFalse($ineligibleResult['explanations'][0]['conditions']['passed']);
+    }
+
     public function test_duplicate_contacts_are_not_merged_or_exposed_to_guest(): void
     {
         $type = DB::table('client_types')->insertGetId(['description' => 'Tipo público', 'name' => 'Público', 'created_at' => now(), 'updated_at' => now()]);
@@ -146,7 +213,7 @@ class DynamicPromotionsTest extends TestCase
     {
         $p = $this->promotion();
         $this->get('/panel/promociones')->assertRedirect('/login');
-        $this->actingAs($this->admin)->get('/panel/promociones?edit='.$p->id)->assertOk()->assertSee('Simulador autorizado');
+        $this->actingAs($this->admin)->get('/panel/promociones?edit='.$p->id)->assertOk()->assertSee('Editar promoción')->assertDontSee('data-promotion-simulator', false);
         $this->get('/panel/promociones?edit='.$p->id.'&duplicate=1')->assertOk()->assertSee('Bienvenida (copia)');
         $this->get('/promociones')->assertOk()->assertSee('Tu primer beneficio')->assertDontSee('minimum_margin_bps')->assertDontSee('purchase_cost');
         $data = $this->configuration();
@@ -311,9 +378,20 @@ class DynamicPromotionsTest extends TestCase
         $conditions = json_encode(['operator' => 'AND', 'rules' => [['field' => 'completed_eligible_online_purchases', 'operator' => 'eq', 'value' => 0]]]);
         $html = $this->actingAs($this->admin)->withSession(['_old_input' => ['form_context' => 'segment', 'name' => 'Segmento capturado', 'conditions' => $conditions]])->get('/panel/promociones?edit='.$promotion->id)->assertOk()->getContent();
         $this->assertSame(1, substr_count($html, 'value="Segmento capturado"'));
-        $this->assertStringContainsString('value="Bienvenida"', $html);
+        $this->assertStringNotContainsString('data-promotion-editor', $html);
         $this->assertMatchesRegularExpression('/data-required="1"\s+data-initial="/', $html);
         $this->assertDatabaseHas('promotions', ['id' => $promotion->id, 'name' => 'Bienvenida', 'version' => 1]);
+    }
+
+    public function test_promotion_workspace_renders_only_the_requested_task(): void
+    {
+        $promotion = $this->promotion();
+        $this->actingAs($this->admin)->get('/panel/promociones')->assertOk()->assertSee('Promociones recientes')->assertDontSee('data-promotion-editor', false)->assertDontSee('data-promotion-simulator', false);
+        $this->get('/panel/promociones?view=promociones')->assertOk()->assertSee('data-promotion-search', false)->assertDontSee('data-promotion-editor', false);
+        $this->get('/panel/promociones?view=nueva')->assertOk()->assertSee('data-editor-panel="4"', false)->assertSee('configuration[product_ids][]', false)->assertDontSee('data-promotion-simulator', false);
+        $this->get('/panel/promociones?view=simulador')->assertOk()->assertSee('data-promotion-simulator', false)->assertDontSee('data-promotion-editor', false);
+        $this->get('/panel/promociones?view=auditoria&edit='.$promotion->id)->assertOk()->assertSee('Auditoría de configuración')->assertDontSee('data-promotion-editor', false);
+        $this->assertDatabaseHas('promotions', ['id' => $promotion->id, 'version' => 1]);
     }
 
     public function test_sale_price_is_discount_basis_when_cost_is_unknown_and_margin_is_disabled(): void
