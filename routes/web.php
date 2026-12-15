@@ -106,8 +106,17 @@ Route::get('eventDetailsContract/{id}', [\App\Http\Controllers\PublicEventContra
 Route::get('eventDetails/{id}', [EventController::class, 'showByWhatsapp'])->middleware('auth')->name('showByWhatsapp');
 
 // Preserve shared links without exposing unreviewed legacy PDFs or operational data.
+Route::get('/cashier/solicitudes/{id}/colaborar', [\App\Http\Controllers\PublicCatalog\CollaborationController::class, 'staffPage'])->middleware('auth')->whereNumber('id');
+Route::post('/pedido/{token}/collaboration/read', [\App\Http\Controllers\PublicCatalog\CollaborationController::class, 'customerRead'])->middleware('throttle:60,1');
+Route::get('/pedido/{token}/events', [\App\Http\Controllers\PublicCatalog\CollaborationController::class, 'customerEvents'])->middleware('throttle:60,1');
+Route::post('/pedido/{token}/challenge', [\App\Http\Controllers\PublicCatalog\CollaborationController::class, 'challenge'])->middleware('throttle:6,1');
+Route::post('/pedido/{token}/verify', [\App\Http\Controllers\PublicCatalog\CollaborationController::class, 'verify'])->middleware('throttle:12,1');
+Route::match(['GET', 'POST'], '/pedido/{token}/collaboration', [\App\Http\Controllers\PublicCatalog\CollaborationController::class, 'customer'])->middleware('throttle:60,1');
 Route::get('/pedido/{token}', [\App\Http\Controllers\Website\PublicCatalogController::class, 'tracking'])->where('token', '[A-Za-z0-9_-]{80,2048}')->middleware('throttle:60,1')->name('public-request.tracking');
+Route::get('/pedido/{token}/editar', fn (string $token) => redirect('/catalogo?'.http_build_query(['solicitud'=>$token]).'#carrito')->header('Cache-Control','private, no-store'));
+Route::match(['GET','POST','DELETE'], '/pedido/{token}/borrador', [\App\Http\Controllers\PublicCatalog\CollaborationController::class, 'draft'])->middleware('throttle:90,1');
 Route::get('/catalogo', [\App\Http\Controllers\Website\PublicCatalogController::class, 'index']);
+Route::match(['GET', 'POST'], '/catalogo/carrito', [\App\Http\Controllers\Website\PublicCatalogController::class, 'cart'])->middleware(['auth:web', 'auth.session', 'throttle:120,1']);
 Route::get('/catalogo/datos', [\App\Http\Controllers\Website\PublicCatalogController::class, 'data'])->middleware('throttle:60,1');
 Route::post('/catalogo/solicitudes', [\App\Http\Controllers\Website\PublicCatalogController::class, 'store'])->middleware('throttle:6,1');
 Route::get('/catalogo/productos/{product}/imagen', [\App\Http\Controllers\Website\PublicCatalogController::class, 'image'])->whereNumber('product')->middleware('throttle:120,1');

@@ -17,9 +17,23 @@ class PublicCatalogController extends Controller
             return redirect('/#eventos', 302)->header('Cache-Control', 'no-store, private');
         }
 
+        $revisionContext = null;
+        if ($r->filled('solicitud')) {
+            $token = $r->query('solicitud');
+            abort_unless(is_string($token), 404);
+            $collaboration = app(\App\Services\PublicCatalog\RequestCollaboration::class);
+            $request = $collaboration->requestFromToken($token);
+            $draft = app(\App\Services\PublicCatalog\CustomerRequestDraft::class)->open($request);
+            $revisionContext = ['endpoint' => url('/pedido/'.$token.'/borrador'), 'submit' => url('/pedido/'.$token.'/collaboration'), 'tracking' => url('/pedido/'.$token).'#request-collaboration', 'draft' => $draft];
+        }
         app(\App\Services\Website\WebsitePlatformService::class)->pageView($r, 'catalog');
+        $catalog = $service->catalog($r->all());
+        if ($revisionContext) {
+            $catalog['requests_enabled'] = true;
+            $catalog['delivery_enabled'] = $catalog['delivery_enabled'] || $revisionContext['draft']['payload']['customer']['delivery'];
+        }
 
-        return response()->view('public-site.catalog', ['catalog' => $service->catalog($r->all())])->header('Cache-Control', 'no-store');
+        return response()->view('public-site.catalog', ['catalog' => $catalog, 'revisionContext' => $revisionContext])->header('Cache-Control', 'private, no-store')->header('Referrer-Policy', 'no-referrer');
     }
 
     public function data(Request $r, PublicCatalogService $service)
@@ -34,9 +48,20 @@ class PublicCatalogController extends Controller
         return response()->json(['data' => $result], 201)->header('Cache-Control', 'no-store');
     }
 
-    public function tracking(string $token, PublicCatalogService $service)
+    public function cart(Request $r, \App\Services\PublicCatalog\PublicCartService $service)
     {
-        return response()->view('public-site.request-tracking', ['tracking' => $service->tracking($token)])->header('Cache-Control', 'private, no-store')->header('Referrer-Policy', 'no-referrer')->header('X-Robots-Tag', 'noindex, nofollow');
+        abort_unless($r->user(), 401);
+        abort_unless((string) $r->header('X-Public-Cart-Owner') === (string) $r->user()->id, 403, 'La sesión cambió. Recarga el catálogo antes de continuar.');
+
+        return response()->json(['data' => $r->isMethod('GET') ? $service->read($r->user()) : $service->update($r->user(), $r->all())])->header('Cache-Control', 'private, no-store');
+    }
+
+    public function tracking(Request $r, string $token, PublicCatalogService $service)
+    {
+        $record = app(\App\Services\PublicCatalog\RequestCollaboration::class)->requestFromToken($token);
+        $verified = (int) $r->session()->get('request_access.'.$record->uuid, 0) > now()->timestamp;
+
+        return response()->view('public-site.request-tracking', ['tracking' => $service->tracking($token), 'collaborationToken' => $token, 'collaborationVerified' => $verified, 'collaborationLinkAccess' => true, 'collaborationCanVerify' => (bool) filter_var(app(\App\Services\PublicCatalog\RequestCollaboration::class)->verificationEmail($record), FILTER_VALIDATE_EMAIL), 'collaborationReadOnly' => (bool) $record->draft_id || in_array($record->status, ['completed', 'cancelled', 'rejected'])])->header('Cache-Control', 'private, no-store')->header('Referrer-Policy', 'no-referrer')->header('X-Robots-Tag', 'noindex, nofollow');
     }
 
     public function image(int $product, PublicCatalogService $service)

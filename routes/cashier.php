@@ -5,6 +5,10 @@ use Illuminate\Support\Facades\Route;
 
 return function (string $auth, string $prefix = '') {
     Route::middleware([$auth, 'throttle:90,1'])->prefix($prefix.'/cashier')->group(function () {
+        Route::get('request-attention', [\App\Http\Controllers\PublicCatalog\CollaborationController::class, 'attention']);
+        Route::post('request-attention/{notification}/read', [\App\Http\Controllers\PublicCatalog\CollaborationController::class, 'readNotification'])->whereUuid('notification');
+        Route::get('public-requests/{id}/collaboration/events', [\App\Http\Controllers\PublicCatalog\CollaborationController::class, 'staffEvents'])->whereNumber('id');
+        Route::match(['GET', 'POST'], 'public-requests/{id}/collaboration', [\App\Http\Controllers\PublicCatalog\CollaborationController::class, 'staff'])->whereNumber('id');
         Route::get('public-requests/products', [\App\Http\Controllers\API\PublicRequestController::class, 'products']);
         Route::put('public-requests/{id}/items', [\App\Http\Controllers\API\PublicRequestController::class, 'items'])->whereNumber('id');
         Route::get('public-requests/employees', [\App\Http\Controllers\API\PublicRequestController::class, 'employees']);
