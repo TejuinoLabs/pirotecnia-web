@@ -93,3 +93,9 @@ Cambios: componente `request-attention`, ubicación en el layout `adminlte` y CS
 ## Edición del cliente mediante el catálogo habitual
 
 El editor de propuestas técnico queda reservado al equipo. La experiencia del cliente se simplificó y reutiliza el catálogo/carrito públicos con un borrador privado y reenvío de la misma solicitud: [flujo, seguridad, migración, pruebas y capturas](REVISION_DESDE_CARRITO.md). La sesión de seguimiento verificada se recupera sin repetir el código mientras siga vigente.
+
+### Cancelación administrativa
+
+En **Comercial → Solicitudes → Abrir solicitud**, el administrador dispone del botón **Cancelar solicitud** en la barra de acciones, sin desplegar opciones administrativas. La acción pide confirmación, conserva el responsable original y registra quién canceló en el historial. Puede cancelar solicitudes abiertas atendidas por otro empleado sin reasignarlas; los empleados conservan las restricciones de asignación existentes.
+
+La revisión enviada debe coincidir con la actual: una captura desactualizada exige recargar. La solicitud cancelada pasa al historial y el enlace del cliente queda en consulta; sus borradores no pueden confirmarse como ventas. Una solicitud completada o con una venta confirmada no puede cancelarse por esta vía; la venta se gestiona desde el POS. La cancelación de la solicitud no revierte pagos ni movimientos de inventario.
