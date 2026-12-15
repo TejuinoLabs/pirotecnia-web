@@ -248,7 +248,12 @@ Artisan::command('website:maintain', function () {
     $this->info('Publicaciones: '.app(\App\Services\Website\WebsiteScheduledPublication::class)->run());
     app(\App\Services\Website\WebsiteNotifications::class)->announcements();
     $this->info('Actualizaciones de eventos: '.app(\App\Services\Website\WebsiteEventNotices::class)->run());
-    DB::table('website_verifications')->where('expires_at','<=',now())->whereNotNull('delivery')->update(['delivery'=>null,'updated_at'=>now()]);
-    DB::table('website_verifications')->where('expires_at','<',now()->subDay())->delete();
-    DB::table('website_verification_cooldowns')->where('next_allowed_at','<',now()->subDay())->delete();
+    DB::table('website_verifications')->where('expires_at', '<=', now())->whereNotNull('delivery')->update(['delivery' => null, 'updated_at' => now()]);
+    DB::table('website_verifications')->where('expires_at', '<', now()->subDay())->delete();
+    DB::table('website_verification_cooldowns')->where('next_allowed_at', '<', now()->subDay())->delete();
 })->purpose('Publicaciones aprobadas, notificaciones y limpieza de secretos temporales')->everyMinute()->withoutOverlapping();
+
+\Illuminate\Support\Facades\Artisan::command('public-requests:remind', function () {
+    $this->info('Solicitudes pendientes revisadas: '.app(\App\Services\PublicCatalog\RequestAttention::class)->reminders());
+});
+\Illuminate\Support\Facades\Schedule::command('public-requests:remind')->everyMinute()->withoutOverlapping();
