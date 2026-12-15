@@ -33,7 +33,7 @@ class PromotionAdminController extends Controller
         $promotions = DB::table('promotions')->orderByDesc('id')->paginate(15)->withQueryString();
         $products = DB::table('products')->where('active', true)->when($r->filled('q'), fn ($q) => $q->where('name', 'like', '%'.$r->string('q').'%'))->orderBy('name')->paginate(25, ['*'], 'products_page')->withQueryString();
         $classification = DB::table('promotion_items')->whereIn('product_id', $products->pluck('id'))->get()->keyBy('product_id');
-        $eligible = app(PromotionEligibilityService::class)->eligibleProducts(array_unique(array_merge($products->pluck('id')->all(), $configuration['product_ids'])));
+        $eligible = app(PromotionEligibilityService::class)->eligibleProducts($products->pluck('id')->all());
         $segments = DB::table('promotion_segments')->get();
         $clients = DB::table('clients')->when($r->filled('customer_q'), fn ($q) => $q->where('name', 'like', '%'.$r->string('customer_q').'%'))->orderBy('name')->limit(100)->get(['id', 'name']);
         $redemptions = DB::table('promotion_redemptions as r')->join('promotions as p', 'p.id', '=', 'r.promotion_id')->orderByDesc('r.id')->select('r.*', 'p.name')->paginate(20, ['*'], 'history_page')->withQueryString();

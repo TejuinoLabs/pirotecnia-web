@@ -25,7 +25,6 @@ class PromotionConfiguration
             'configuration' => ['required', 'array'], 'configuration.title' => ['required', 'string', 'max:180'], 'configuration.description' => ['nullable', 'string', 'max:1000'],
             'configuration.internal_description' => ['nullable', 'string', 'max:3000'], 'configuration.image' => ['nullable', 'string', 'regex:~^/sitio/medios/[0-9]+$~'],
             'configuration.channels' => ['required', 'array', 'min:1'], 'configuration.channels.*' => ['in:online,pos'],
-            'configuration.product_ids' => ['required', 'array', 'min:1'], 'configuration.product_ids.*' => ['integer', 'distinct', 'exists:products,id'],
             'configuration.segment_ids' => ['sometimes', 'array'], 'configuration.segment_ids.*' => ['integer', 'distinct', 'exists:promotion_segments,id'],
             'configuration.account_requirement' => ['required', 'in:any,guest,registered'], 'configuration.conditions' => ['nullable', 'array'],
             'configuration.discount_type' => ['required', 'in:percent,fixed'], 'configuration.discount_value' => ['required', 'integer', 'min:1', 'max:999999999'],
@@ -46,7 +45,7 @@ class PromotionConfiguration
                 $c[$key] = (int) $c[$key];
             }
         }
-        foreach (['product_ids', 'segment_ids', 'weekdays'] as $key) {
+        foreach (['segment_ids', 'weekdays'] as $key) {
             if (isset($c[$key])) {
                 $c[$key] = array_map('intval', $c[$key]);
             }
@@ -76,9 +75,12 @@ class PromotionConfiguration
         if (! empty($c['hours']) && $c['hours'][0] >= $c['hours'][1]) {
             throw ValidationException::withMessages(['configuration.hours' => 'La hora final debe ser posterior a la inicial (hora de México).']);
         }
-        if (app(PromotionEligibilityService::class)->eligibleProducts($c['product_ids'])->count() !== count($c['product_ids'])) {
-            throw ValidationException::withMessages(['configuration.product_ids' => 'Selecciona únicamente artículos activos revisados como no regulados. Los artículos sin clasificación o con revisión documental están excluidos.']);
+        if (array_key_exists('product_ids',$c)) {
+            if (app(PromotionEligibilityService::class)->eligibleProducts($c['product_ids'])->count() !== count($c['product_ids'])) {
+                throw ValidationException::withMessages(['configuration.product_ids' => 'Selecciona únicamente artículos activos revisados como no regulados. Los artículos sin clasificación o con revisión documental están excluidos.']);
+            }
         }
+        
 
         return DB::transaction(function () use ($actor, $id, $data, $c) {
             $old = $id ? DB::table('promotions')->where('id', $id)->lockForUpdate()->firstOrFail() : null;
