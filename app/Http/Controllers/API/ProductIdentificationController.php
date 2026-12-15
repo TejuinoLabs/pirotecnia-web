@@ -43,9 +43,7 @@ class ProductIdentificationController extends Controller
                 'sku' => (string) ($presentation && $presentation->sku !== null && $presentation->sku !== '' ? $presentation->sku : $product->sku),
                 'cart_eligible' => app(\App\Services\Inventory\ScannerCartEligibility::class)->allows($product),
                 'active' => (bool) $product->active && (! $presentation || (bool) $presentation->is_active),
-                'requires_review' => true,
-                // All classifications require physical operator review. A catalog group is not legal clearance.
-                'review_reason' => $product->requires_document_review ? 'Producto sujeto a revisión documental y física.' : 'Verifica físicamente el producto y su presentación. La clasificación del catálogo no sustituye la revisión del operador.',
+                'requires_review' => false
             ];
         }
 
