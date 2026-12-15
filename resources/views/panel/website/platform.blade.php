@@ -2,7 +2,8 @@
 @push('styles') @vite('resources/css/website-admin.css') @endpush
 @section('main-content')
 <div class="website-workspace website-platform-admin">
-<x-panel.page-header title="Sitio y clientes" context="Solicitudes de eventos, acceso al portal y disponibilidad pública."><x-slot:actions>@can('settings.manage')<a href="{{ route('settings.website.index') }}" class="wc-button">Contenido del sitio</a>@endcan<a href="{{ route('website.portal') }}" class="wc-button">Ver portal</a></x-slot:actions></x-panel.page-header>
+<x-panel.page-header title="Sitio y clientes" context="Solicitudes de eventos, acceso al portal y disponibilidad pública."><x-slot:actions>@can('settings.manage')<a href="/panel/promociones" class="wc-button">Promociones y recomendaciones</a>@endcan
+@can('settings.manage')<a href="{{ route('settings.website.index') }}" class="wc-button">Contenido del sitio</a>@endcan<a href="{{ route('website.portal') }}" class="wc-button">Ver portal</a></x-slot:actions></x-panel.page-header>
 @if(session('status'))<p role="status" class="wc-success">{{ session('status') }}</p>@endif
 @if($errors->any())<div role="alert" class="wc-error-summary"><h2>Revisa los datos</h2><ul>@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>@endif
 <nav class="admin-header-actions" aria-label="Administración del sitio">

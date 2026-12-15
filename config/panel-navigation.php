@@ -11,6 +11,7 @@ return [
             ['id' => 'cashier', 'module' => 'cashier'],
         ]],
         'commercial' => ['label' => 'Comercial', 'icon' => 'storefront', 'items' => [
+            ['id' => 'promotions', 'label' => 'Promociones y recomendaciones', 'icon' => 'local_offer', 'route' => 'promotions.admin', 'all' => ['settings.manage']],
             ['id' => 'sales', 'module' => 'sales'],
             ['id' => 'commercial', 'module' => 'commercial', 'label' => 'Distribuidores y puestos', 'description' => 'Cuentas, consignaciones, abonos y estados de cuenta dentro del módulo existente.'],
         ]],
@@ -40,7 +41,7 @@ return [
             ['id' => 'transfer', 'label' => 'Importar y exportar', 'icon' => 'import_export', 'route' => 'settings.products.index', 'query' => ['catalog_section' => 'transfer'], 'aliases' => ['/settings/products/import'], 'all' => ['products.view', 'products.manage']],
         ]],
         'staff' => ['label' => 'Personal', 'icon' => 'groups', 'items' => [
-            ['id'=>'technician-payments','module'=>'technician-payments'],
+            ['id' => 'technician-payments', 'module' => 'technician-payments'],
             // Existing outer boundary classifies indexEmployees as management.
             ['id' => 'employees', 'label' => 'Empleados', 'icon' => 'badge', 'route' => 'employees.index', 'all' => ['employees.manage']],
         ]],

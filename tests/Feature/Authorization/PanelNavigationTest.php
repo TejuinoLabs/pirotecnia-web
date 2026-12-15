@@ -40,8 +40,9 @@ class PanelNavigationTest extends TestCase
         $nav = $this->navigation($this->admin);
         $items = $this->items($nav);
         $this->assertCount($items->count(), $items->pluck('href')->unique());
+        // Assigned work and earnings intentionally share the existing /workspace web destination.
         foreach (app(AuthorizationService::class)->modules($this->admin) as $module) {
-            $this->assertTrue($items->contains('id', $module['id'] === 'assigned' ? 'workspace' : $module['id']), $module['id']);
+            $this->assertTrue($items->contains('id', in_array($module['id'], ['assigned', 'earnings'], true) ? 'workspace' : $module['id']), $module['id']);
             $this->assertArrayHasKey('web_path', $module);
             $this->assertArrayNotHasKey('items', $module);
         }
