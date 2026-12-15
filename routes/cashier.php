@@ -10,6 +10,7 @@ return function (string $auth, string $prefix = '') {
         Route::get('public-requests/{id}/collaboration/events', [\App\Http\Controllers\PublicCatalog\CollaborationController::class, 'staffEvents'])->whereNumber('id');
         Route::match(['GET', 'POST'], 'public-requests/{id}/collaboration', [\App\Http\Controllers\PublicCatalog\CollaborationController::class, 'staff'])->whereNumber('id');
         Route::get('public-requests/products', [\App\Http\Controllers\API\PublicRequestController::class, 'products']);
+        Route::match(['GET', 'PUT'], 'public-requests/{id}/catalog-families', [\App\Http\Controllers\API\PublicRequestController::class, 'catalogFamilies'])->whereNumber('id');
         Route::put('public-requests/{id}/items', [\App\Http\Controllers\API\PublicRequestController::class, 'items'])->whereNumber('id');
         Route::get('public-requests/employees', [\App\Http\Controllers\API\PublicRequestController::class, 'employees']);
         Route::post('public-requests/{id}/read', [\App\Http\Controllers\API\PublicRequestController::class, 'read'])->whereNumber('id');

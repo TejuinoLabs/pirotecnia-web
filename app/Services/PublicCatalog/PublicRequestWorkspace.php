@@ -111,6 +111,7 @@ class PublicRequestWorkspace
         $r['status_label'] = self::LABELS[$r['status']] ?? 'Estado pendiente de revisión';
         $r['submitted'] = $this->date($r['created_at']);
         $r['can_manage'] = $manage;
+        $r['can_manage_catalog_families'] = $manage && app(RequestCatalogAccess::class)->available() && app(RequestCatalogAccess::class)->editable((object) $r);
         $r['owns_request'] = $owner;
         $r['closed'] = in_array($r['status'], ['completed', 'cancelled', 'rejected'], true);
         $audits = DB::table('inventory_audits as a')->leftJoin('users as u', 'u.id', '=', 'a.actor_id')->where('entity_type', 'public_catalog_request')->where('entity_id', $r['id'])->orderBy('a.id')->get(['a.id', 'a.action', 'a.new_values', 'a.created_at', 'u.name as actor']);

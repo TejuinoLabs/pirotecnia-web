@@ -27,6 +27,15 @@ class PublicRequestController extends Controller
         return response()->json(['data' => $s->updateItems($r->user(), $id, $r->all())])->header('Cache-Control', 'private, no-store');
     }
 
+    public function catalogFamilies(Request $request, int $id, \App\Services\PublicCatalog\RequestCatalogAccess $access)
+    {
+        $data = $request->isMethod('PUT')
+            ? $access->save($request->user(), $id, $request->all())
+            : $access->configuration($request->user(), $id);
+
+        return response()->json(['data' => $data])->header('Cache-Control', 'private, no-store');
+    }
+
     public function employees(Request $r, \App\Services\PublicCatalog\PublicRequestWorkspace $workspace)
     {
         return response()->json(['data' => $workspace->employees($r->user(), $r->all())])->header('Cache-Control', 'private, no-store');

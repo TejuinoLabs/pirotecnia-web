@@ -195,6 +195,9 @@ window.publicRequestWorkspace = (user) => ({
         await this.load(1);
     },
     resetCapture() {
+        this.familyAccess = null;
+        this.familySelection = [];
+        this.familyQuery = "";
         this.cancelItems();
         this.employeeGeneration++;
         this.employeeLoading = false;
@@ -396,6 +399,39 @@ window.publicRequestWorkspace = (user) => ({
             );
         });
     },
+    familyAccess: null,
+    familySelection: [],
+    familyQuery: "",
+    familyAccessDirty() {
+        const sorted = (ids) => JSON.stringify(ids.map(Number).sort((a, b) => a - b));
+        return !!this.familyAccess && sorted(this.familySelection) !== sorted(this.familyAccess.family_ids);
+    },
+    async loadFamilyAccess() {
+        if (this.dirty()) {
+            this.error = "Guarda o descarta los cambios pendientes antes de configurar familias.";
+            return;
+        }
+        await this.run(async () => {
+            this.familyAccess = await this.api("/public-requests/" + this.detail.id + "/catalog-families");
+            this.familySelection = [...this.familyAccess.family_ids];
+            this.familyQuery = "";
+        });
+    },
+    async saveFamilyAccess() {
+        if (this.editingItems || this.notes || this.assignmentReason || this.employeeId || Object.values(this.checks).some(Boolean) || Object.values(this.delivery).some(Boolean)) {
+            this.error = "Guarda o descarta los demás cambios antes de actualizar las familias.";
+            return;
+        }
+        await this.run(async () => {
+            this.familyAccess = await this.api("/public-requests/" + this.detail.id + "/catalog-families", "PUT", {
+                revision: this.familyAccess.revision,
+                family_ids: this.familySelection.map(Number),
+            });
+            this.familySelection = [...this.familyAccess.family_ids];
+            this.detail = await this.api("/public-requests/" + this.detail.id);
+            this.message = "Familias actualizadas para esta solicitud. El cliente puede entrar con su enlace privado o su cuenta con correo verificado.";
+        });
+    },
     proposalReason: "",
     editingItems: false,
     itemDraft: [],
@@ -534,6 +570,7 @@ window.publicRequestWorkspace = (user) => ({
     },
     dirty() {
         return (
+            this.familyAccessDirty() ||
             this.editingItems ||
             this.busy ||
             this.notes ||
