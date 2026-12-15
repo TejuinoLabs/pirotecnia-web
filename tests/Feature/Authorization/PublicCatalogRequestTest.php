@@ -45,7 +45,7 @@ class PublicCatalogRequestTest extends TestCase
     private function configure(bool $delivery = false): void
     {
         app(PublicCatalogService::class)->configure($this->admin, ['revision' => 0, 'enabled' => true, 'delivery_enabled' => $delivery, 'authorization_reference' => 'Revisión autorizada en prueba', 'origin_latitude' => 19.24, 'origin_longitude' => -103.72, 'max_km' => 20, 'minimum_fee' => '50.00', 'distance_method' => 'radius', 'ranges' => [['up_to_km' => 10, 'fee' => '80.00'], ['up_to_km' => 20, 'fee' => '120.00']]]);
-        app(PublicCatalogService::class)->approveProduct($this->admin, $this->product, ['active' => true, 'image_approved' => false, 'publication_state'=>'published', 'non_regulated_offering'=>true, 'non_regulated_confirmed'=>true, 'authorization_reference' => 'Artículo revisado para solicitud']);
+        app(PublicCatalogService::class)->approveProduct($this->admin, $this->product, ['active' => true, 'image_approved' => false, 'publication_state' => 'published', 'non_regulated_offering' => true, 'non_regulated_confirmed' => true, 'authorization_reference' => 'Artículo revisado para solicitud']);
     }
 
     private function body(): array
@@ -116,15 +116,15 @@ class PublicCatalogRequestTest extends TestCase
     {
         $this->configure();
         DB::table('public_catalog_entries')->delete();
-        $this->getJson('/catalogo/datos')->assertOk()->assertJsonPath('data.products.total',0);
-        $this->postJson('/catalogo/solicitudes',$this->body())->assertUnprocessable();
-        app(PublicCatalogService::class)->approveProduct($this->admin,$this->product,['active'=>true,'image_approved'=>false,'authorization_reference'=>'Revisión informativa documentada','publication_state'=>'published']);
-        $this->getJson('/catalogo/datos')->assertOk()->assertJsonPath('data.products.total',1)->assertJsonPath('data.products.data.0.can_request',false)->assertJsonPath('data.requests_enabled',false);
-        $this->get('/catalogo')->assertOk()->assertDontSee('data-public-add',false)->assertDontSee('data-public-request',false)->assertSee('Catálogo informativo');
-        $this->postJson('/catalogo/solicitudes',$this->body())->assertUnprocessable();
-        $this->assertDatabaseCount('public_catalog_requests',0);
-        $this->assertDatabaseCount('sales',0);
-        $this->assertDatabaseCount('inventory_movements',0);
+        $this->getJson('/catalogo/datos')->assertOk()->assertJsonPath('data.products.total', 0);
+        $this->postJson('/catalogo/solicitudes', $this->body())->assertUnprocessable();
+        app(PublicCatalogService::class)->approveProduct($this->admin, $this->product, ['active' => true, 'image_approved' => false, 'authorization_reference' => 'Revisión informativa documentada', 'publication_state' => 'published']);
+        $this->getJson('/catalogo/datos')->assertOk()->assertJsonPath('data.products.total', 1)->assertJsonPath('data.products.data.0.can_request', false)->assertJsonPath('data.requests_enabled', false);
+        $this->get('/catalogo')->assertOk()->assertDontSee('data-public-add', false)->assertDontSee('data-public-request', false)->assertSee('Catálogo informativo');
+        $this->postJson('/catalogo/solicitudes', $this->body())->assertUnprocessable();
+        $this->assertDatabaseCount('public_catalog_requests', 0);
+        $this->assertDatabaseCount('sales', 0);
+        $this->assertDatabaseCount('inventory_movements', 0);
     }
 
     public function test_only_public_price_is_used_even_when_caller_requests_another_type(): void
@@ -209,11 +209,57 @@ class PublicCatalogRequestTest extends TestCase
         $this->assertDatabaseCount('inventory_movements', 0);
     }
 
-    public function test_only_administrator_sees_public_cart_retention_checkbox(): void
+    public function test_public_cart_saves_automatically_for_guests_and_accounts(): void
     {
         $this->configure();
         $this->get('/catalogo')->assertOk()->assertDontSee('data-keep-public-cart', false);
-        $this->actingAs($this->admin)->get('/catalogo')->assertOk()->assertSee('data-keep-public-cart', false)->assertSee('Guardar este carrito');
+        $this->actingAs($this->admin)->get('/catalogo')->assertOk()->assertDontSee('data-keep-public-cart', false)->assertSee('data-cart-save-status', false)->assertSee('data-product-quantity', false);
+    }
+
+    public function test_account_public_cart_is_private_and_does_not_require_admin_permissions(): void
+    {
+        $this->configure();
+        $this->getJson('/catalogo/carrito')->assertUnauthorized();
+        $role = \App\Models\Role::create(['name' => 'cliente-carrito', 'description' => 'Cliente', 'active' => true, 'permissions_configured' => true]);
+        $customer = User::factory()->create(['role_id' => $role->id, 'phone' => '3125550998']);
+        $this->actingAs($customer)->withHeader('X-Public-Cart-Owner', (string) $customer->id);
+        $payload = ['operation_id' => (string) Str::uuid(), 'action' => 'adjust', 'presentation_id' => $this->presentation, 'delta' => 1, 'price' => '0.01', 'user_id' => $this->admin->id];
+        $this->postJson('/catalogo/carrito', $payload)->assertOk()->assertJsonPath('data.items.0.quantity', '1')->assertJsonPath('data.items.0.unit_price', '10.00');
+        $this->postJson('/catalogo/carrito', $payload)->assertOk()->assertJsonPath('data.items.0.quantity', '1');
+        $this->getJson('/catalogo/carrito')->assertOk()->assertJsonPath('data.owner_id', $customer->id);
+        $this->actingAs($this->admin)->getJson('/catalogo/carrito')->assertForbidden();
+        $this->withHeader('X-Public-Cart-Owner', (string) $this->admin->id)->getJson('/catalogo/carrito')->assertOk()->assertJsonCount(0, 'data.items');
+        $this->assertDatabaseCount('pos_drafts', 0);
+        $this->assertDatabaseCount('public_catalog_requests', 0);
+        $this->assertDatabaseCount('inventory_movements', 0);
+        $this->assertDatabaseCount('sales', 0);
+    }
+
+    public function test_public_cart_combines_device_increments_rejects_stale_set_and_consumes_only_submitted_units(): void
+    {
+        $this->configure();
+        $this->actingAs($this->admin)->withHeader('X-Public-Cart-Owner', (string) $this->admin->id);
+        $make = fn ($delta) => ['operation_id' => (string) Str::uuid(), 'action' => 'adjust', 'presentation_id' => $this->presentation, 'delta' => $delta];
+        $first = $make(1);
+        $this->postJson('/catalogo/carrito', $first)->assertOk();
+        $this->postJson('/catalogo/carrito', $make(1))->assertJsonPath('data.items.0.quantity', '2');
+        $this->postJson('/catalogo/carrito', $first)->assertJsonPath('data.items.0.quantity', '2');
+        $this->postJson('/catalogo/carrito', array_replace($first, ['delta' => 2]))->assertConflict();
+        $this->postJson('/catalogo/carrito', ['operation_id' => (string) Str::uuid(), 'action' => 'set', 'presentation_id' => $this->presentation, 'quantity' => 7, 'expected_quantity' => 1])->assertConflict();
+        $this->postJson('/catalogo/carrito', ['operation_id' => (string) Str::uuid(), 'action' => 'consume', 'items' => [['presentation_id' => $this->presentation, 'quantity' => 1]]])->assertOk()->assertJsonPath('data.items.0.quantity', '1');
+        $this->postJson('/catalogo/carrito', $make(-1))->assertOk()->assertJsonCount(0, 'data.items');
+    }
+
+    public function test_public_cart_validates_quantities_and_refreshes_public_eligibility(): void
+    {
+        $this->configure();
+        $this->actingAs($this->admin)->withHeader('X-Public-Cart-Owner', (string) $this->admin->id);
+        $base = ['operation_id' => (string) Str::uuid(), 'action' => 'merge', 'items' => [['presentation_id' => $this->presentation, 'quantity' => 2]]];
+        $this->postJson('/catalogo/carrito', array_replace($base, ['items' => [['presentation_id' => $this->presentation, 'quantity' => 0]]]))->assertUnprocessable();
+        $this->postJson('/catalogo/carrito', $base)->assertOk()->assertJsonPath('data.items.0.quantity', '2');
+        DB::table('public_catalog_entries')->where('product_id', $this->product)->update(['active' => false]);
+        $this->getJson('/catalogo/carrito')->assertOk()->assertJsonCount(0, 'data.items')->assertJsonPath('data.removed.0', $this->presentation);
+        $this->postJson('/catalogo/carrito', array_replace($base, ['operation_id' => (string) Str::uuid()]))->assertUnprocessable();
     }
 
     public function test_existing_legacy_request_draft_is_claimed_only_when_explicitly_opened_on_device(): void
@@ -442,11 +488,17 @@ class PublicCatalogRequestTest extends TestCase
         $config = app(PublicCatalogService::class)->settings();
         app(PublicCatalogService::class)->configure($this->admin, array_replace($config, ['revision' => 1, 'minimum_fee' => '300.00']));
         $this->postJson($url.'/delivery', ['revision' => 1, 'reason' => 'Dirección y coordenadas verificadas', 'latitude' => 19.24, 'longitude' => -103.72])->assertOk()->assertJsonPath('data.delivery_quote.fee_cents', 8000)->assertJsonPath('data.delivery_quote.authorized', false);
-        $this->postJson($url.'/review', ['revision' => 2, 'status' => 'confirmed', 'regulatory_reviewed' => true])->assertOk();
-        $this->postJson($url.'/review', ['revision' => 3, 'status' => 'preparing'])->assertOk();
-        $this->postJson($url.'/review', ['revision' => 4, 'status' => 'ready'])->assertOk();
-        $this->postJson($url.'/review', ['revision' => 5, 'status' => 'authorized_delivery', 'regulatory_reviewed' => true])->assertUnprocessable();
-        $this->postJson($url.'/review', ['revision' => 5, 'status' => 'authorized_delivery', 'regulatory_reviewed' => true, 'transport_authorized' => true, 'products_authorized' => true, 'destination_authorized' => true])->assertOk()->assertJsonPath('data.delivery_quote.authorized', true);
+        $this->postJson($url.'/review', ['revision' => 2, 'status' => 'confirmed', 'regulatory_reviewed' => true])->assertConflict();
+        $collaboration = app(\App\Services\PublicCatalog\RequestCollaboration::class);
+        $proposal = $collaboration->state($id, $this->admin);
+        $this->assertSame('80.00', $proposal['draft']['delivery']['fee']);
+        $this->assertArrayNotHasKey('configuration', $proposal['draft']['delivery']);
+        $collaboration->mutate($id, ['revision' => $proposal['revision'], 'operation_id' => (string) Str::uuid(), 'action' => 'accept', 'proposal_revision' => $proposal['proposal_revision']]);
+        $this->postJson($url.'/review', ['revision' => 3, 'status' => 'confirmed', 'regulatory_reviewed' => true])->assertOk();
+        $this->postJson($url.'/review', ['revision' => 4, 'status' => 'preparing'])->assertOk();
+        $this->postJson($url.'/review', ['revision' => 5, 'status' => 'ready'])->assertOk();
+        $this->postJson($url.'/review', ['revision' => 6, 'status' => 'authorized_delivery', 'regulatory_reviewed' => true])->assertUnprocessable();
+        $this->postJson($url.'/review', ['revision' => 6, 'status' => 'authorized_delivery', 'regulatory_reviewed' => true, 'transport_authorized' => true, 'products_authorized' => true, 'destination_authorized' => true])->assertOk()->assertJsonPath('data.delivery_quote.authorized', true);
         $this->assertDatabaseCount('sales', 0);
         $this->assertDatabaseCount('inventory_movements', 0);
     }
@@ -494,7 +546,7 @@ class PublicCatalogRequestTest extends TestCase
         $this->configure();
         $second = Product::findOrFail($this->product)->replicate();
         $second->forceFill(['name' => 'Otro producto público', 'catalog_name' => 'Otro producto público', 'catalog_handle' => 'public-second', 'sku' => 'PUBLIC-SECOND'])->save();
-        app(PublicCatalogService::class)->approveProduct($this->admin, $second->id, ['active' => true, 'image_approved' => false, 'publication_state'=>'published', 'non_regulated_offering'=>true, 'non_regulated_confirmed'=>true, 'authorization_reference' => 'Autorización de prueba']);
+        app(PublicCatalogService::class)->approveProduct($this->admin, $second->id, ['active' => true, 'image_approved' => false, 'publication_state' => 'published', 'non_regulated_offering' => true, 'non_regulated_confirmed' => true, 'authorization_reference' => 'Autorización de prueba']);
         $family = Data::insert('product_families', ['name' => 'Luces de celebración', 'normalized' => 'luces de celebracion', 'aliases' => ['Otras luces'], 'active' => true, 'created_by' => $this->admin->id, 'updated_by' => $this->admin->id]);
         Data::insert('product_family_product', ['product_id' => $this->product, 'family_id' => $family, 'created_by' => $this->admin->id]);
         $alias = Data::insert('inventory_product_aliases', ['product_id' => $this->product, 'alias' => 'Nombre conocido', 'normalized' => 'nombre conocido', 'kind' => 'alias', 'active' => true, 'created_by' => $this->admin->id]);
@@ -508,26 +560,27 @@ class PublicCatalogRequestTest extends TestCase
         $this->getJson('/catalogo/datos?nombre='.$alias)->assertOk()->assertJsonPath('data.products.total', 2);
         $this->get('/catalogo?tipo='.$family.'&nombre='.$alias)->assertOk()->assertSee('Tipo de producto')->assertDontSee('Otros nombres')->assertDontSee('name="nombre"', false)->assertDontSee('Pasos de tu solicitud')->assertDontSee('data-step-link', false)->assertSee('Limpiar filtros');
     }
+
     public function test_publication_dates_and_public_category_visibility_never_change_product_data(): void
     {
         $this->configure();
-        $original=Product::findOrFail($this->product)->getAttributes();
-        DB::table('public_catalog_entries')->where('product_id',$this->product)->update(['visible_from'=>now()->addDay()]);
-        $this->getJson('/catalogo/datos')->assertOk()->assertJsonPath('data.products.total',0);
-        $this->postJson('/catalogo/solicitudes',$this->body())->assertUnprocessable();
-        DB::table('public_catalog_entries')->where('product_id',$this->product)->update(['visible_from'=>null,'visible_until'=>now()->subMinute()]);
-        $this->getJson('/catalogo/datos')->assertOk()->assertJsonPath('data.products.total',0);
-        DB::table('public_catalog_entries')->where('product_id',$this->product)->update(['visible_until'=>null]);
-        $family=DB::table('product_families')->insertGetId(['name'=>'Tipo oculto','normalized'=>'tipo oculto','active'=>true,'aliases'=>'[]','created_by'=>$this->admin->id,'updated_by'=>$this->admin->id]);
-        DB::table('product_family_product')->insert(['product_id'=>$this->product,'family_id'=>$family,'created_by'=>$this->admin->id]);
-        $settings=app(\App\Services\Website\WebsiteSettings::class);
-        $settings->save($this->admin,\App\Services\Website\WebsiteSettings::DEFAULTS+['revision'=>0]);
-        $data=$settings->read()['configuration'];$data['hidden_family_ids']=[$family];
-        $settings->save($this->admin,$data+['revision'=>1]);
-        $this->getJson('/catalogo/datos')->assertOk()->assertJsonPath('data.products.total',0);
-        $this->postJson('/catalogo/solicitudes',$this->body())->assertUnprocessable();
-        $this->assertSame($original,Product::findOrFail($this->product)->getAttributes());
-        $this->assertDatabaseHas('product_families',['id'=>$family,'active'=>true]);
+        $original = Product::findOrFail($this->product)->getAttributes();
+        DB::table('public_catalog_entries')->where('product_id', $this->product)->update(['visible_from' => now()->addDay()]);
+        $this->getJson('/catalogo/datos')->assertOk()->assertJsonPath('data.products.total', 0);
+        $this->postJson('/catalogo/solicitudes', $this->body())->assertUnprocessable();
+        DB::table('public_catalog_entries')->where('product_id', $this->product)->update(['visible_from' => null, 'visible_until' => now()->subMinute()]);
+        $this->getJson('/catalogo/datos')->assertOk()->assertJsonPath('data.products.total', 0);
+        DB::table('public_catalog_entries')->where('product_id', $this->product)->update(['visible_until' => null]);
+        $family = DB::table('product_families')->insertGetId(['name' => 'Tipo oculto', 'normalized' => 'tipo oculto', 'active' => true, 'aliases' => '[]', 'created_by' => $this->admin->id, 'updated_by' => $this->admin->id]);
+        DB::table('product_family_product')->insert(['product_id' => $this->product, 'family_id' => $family, 'created_by' => $this->admin->id]);
+        $settings = app(\App\Services\Website\WebsiteSettings::class);
+        $settings->save($this->admin, \App\Services\Website\WebsiteSettings::DEFAULTS + ['revision' => 0]);
+        $data = $settings->read()['configuration'];
+        $data['hidden_family_ids'] = [$family];
+        $settings->save($this->admin, $data + ['revision' => 1]);
+        $this->getJson('/catalogo/datos')->assertOk()->assertJsonPath('data.products.total', 0);
+        $this->postJson('/catalogo/solicitudes', $this->body())->assertUnprocessable();
+        $this->assertSame($original, Product::findOrFail($this->product)->getAttributes());
+        $this->assertDatabaseHas('product_families', ['id' => $family, 'active' => true]);
     }
-
 }
