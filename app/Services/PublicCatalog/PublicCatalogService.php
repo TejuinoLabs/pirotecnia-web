@@ -108,6 +108,50 @@ class PublicCatalogService
         });
     }
 
+    /** Internal request editing is independent of public catalog publication. */
+    public function staffProducts(User $actor, array $input): \Illuminate\Contracts\Pagination\LengthAwarePaginator
+    {
+        app(InventoryAccess::class)->authorize($actor, 'sales.record_own');
+        $filters = Validator::make($input, [
+            'q' => ['nullable', 'string', 'max:100'],
+            'page' => ['nullable', 'integer', 'min:1'],
+        ])->setCustomMessages(\App\Support\SpanishValidation::messages())->validate();
+        $products = Product::query()->whereNull('catalog_parent_id')
+            ->where('active', true)->where('is_sellable', true)->where('tracks_individual_assets', false);
+        $products = app(\App\Services\Products\ProductSearch::class)->apply($products, $filters['q'] ?? '', true)
+            ->orderBy('name')->paginate(24, ['products.*'], 'page', $filters['page'] ?? 1);
+        $presentations = DB::table('product_presentations as presentation')
+            ->join('products as inventory_product', 'inventory_product.id', '=', 'presentation.inventory_product_id')
+            ->whereIn('presentation.product_id', $products->pluck('id'))
+            ->where('presentation.is_active', true)->where('inventory_product.active', true)
+            ->where('inventory_product.is_sellable', true)->where('inventory_product.tracks_individual_assets', false)
+            ->get(['presentation.id', 'presentation.product_id', 'presentation.name', 'inventory_product.unit']);
+        $publicTypeId = app(PosPriceService::class)->defaultClientTypeId();
+        $pricesByPresentation = $publicTypeId ? DB::table('price_list_items')
+            ->where('client_type_id', $publicTypeId)->where('currency', 'MXN')
+            ->whereIn('product_presentetion_id', $presentations->pluck('id'))->get()->keyBy('product_presentetion_id') : collect();
+        $presentationsByProduct = $presentations->groupBy('product_id');
+        $products->setCollection($products->getCollection()->map(fn ($product) => [
+            'id' => $product->id,
+            'name' => $product->catalog_name ?: $product->display_name,
+            'can_request' => true,
+            'presentations' => ($presentationsByProduct[$product->id] ?? collect())->map(fn ($presentation) => [
+                'id' => $presentation->id, 'name' => $presentation->name, 'unit' => $presentation->unit,
+                'price' => isset($pricesByPresentation[$presentation->id]) && $pricesByPresentation[$presentation->id]->price !== null
+                    ? \App\Services\Commercial\Fixed::money((int) $pricesByPresentation[$presentation->id]->price) : null,
+            ])->values(),
+        ]));
+
+        return $products;
+    }
+
+    public function quoteStaffItems(User $actor, array $lines): array
+    {
+        app(InventoryAccess::class)->authorize($actor, 'sales.record_own');
+
+        return $this->resolveItems($lines);
+    }
+
     public function catalog(array $input): array
     {
         abort_unless($this->settings()['enabled'], 404, 'El catálogo público aún no está habilitado.');

@@ -19,9 +19,7 @@ class PublicRequestController extends Controller
 
     public function products(Request $r, PublicCatalogService $s)
     {
-        app(InventoryAccess::class)->authorize($r->user(), 'sales.record_own');
-
-        return response()->json(['data' => $s->catalog($r->only(['q', 'page']))['products']])->header('Cache-Control', 'private, no-store');
+        return response()->json(['data' => $s->staffProducts($r->user(), $r->only(['q', 'page']))])->header('Cache-Control', 'private, no-store');
     }
 
     public function items(Request $r, int $id, PublicCatalogService $s)
