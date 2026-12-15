@@ -63,6 +63,8 @@ try {
     assert.equal(await evaluate(`String(${model}.cartDiscount)`),'100');
     assert.equal(await evaluate(`String(${model}.total)`),'900');
     assert.equal(await evaluate(`${model}.keepCart`),false);
+    assert.ok(await evaluate(`document.querySelector('.pos-applied-promotions').textContent.includes('Bienvenida en decoración · 10% de descuento')`));
+    assert.equal(await evaluate(`getComputedStyle(document.querySelector('.pos-applied-promotions')).color`),'rgb(169, 233, 207)');
     for(const [name,width,height] of [['escritorio',1440,1000],['ipad',768,1024],['movil',390,844]]){
         await command('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false});
         if(width<1000)await evaluate(`${model}.mobilePane='cart'`);
@@ -75,6 +77,7 @@ try {
     await wait(`${model}.promotionFeedback?.status==='rejected'&&!${model}.promotionApplying`);
     assert.equal(await evaluate(`String(${model}.total)`),'1000');
     assert.equal(await evaluate(`String(${model}.cartDiscount)`),'0');
+    assert.equal(await evaluate(`${model}.appliedPromotions().length`),0);
     assert.ok(await evaluate(`document.querySelector('#pos-promotion-feedback').textContent.includes('no es válido')`));await shot('movil-codigo-rechazado');
     const after=await (await fetch(root+'/__fixture/evidence')).json();assert.deepEqual(after,before,'Aplicar promociones no cobra ni modifica inventario');
     await writeFile(join(output,'pos-codigo-resultados.json'),JSON.stringify({enter:true,apply_button:true,keep_cart:false,subtotal_cents:1000,discount_cents:100,total_cents:900,invalid_total_cents:1000,before,after},null,2));
