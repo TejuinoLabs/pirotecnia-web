@@ -6,7 +6,7 @@ export function posDraft() {
   presentationLine:null,presentationRows:[],presentationChoice:'',presentationQuantity:1,presentationKeepManual:false,
   deviceId:null,recoveryDraft:null,recoveryRequired:false,suspendedDrafts:[],legacyDrafts:[],suspendedQuery:'',
   draftReady:false,draftCreated:false,draftClosed:false,draftUuid:null,draftRevision:0,
-  draftSavedJson:'',draftRequest:null,draftSavePromise:null,draftTimer:null,draftError:'',draftSaving:false,draftIds:new Map(),
+  draftPromotion:null,draftPromotionSummary:null,draftSavedJson:'',draftRequest:null,draftSavePromise:null,draftTimer:null,draftError:'',draftSaving:false,draftIds:new Map(),
   get draftUnsaved(){return this.keepCart&&this.draftReady&&!this.draftClosed&&JSON.stringify(this.draftSnapshot())!==this.draftSavedJson;},
   hasUnsavedDraft(){return this.keepCart&&this.draftReady&&!this.draftClosed&&JSON.stringify(this.draftSnapshot())!==this.draftSavedJson;},
   async initDraft(){
@@ -18,7 +18,7 @@ export function posDraft() {
    this.draftReady=true;
    this.$watch('form',()=>this.queueDraftSave());
   },
-  draftSnapshot(){return {preserve_cart:!!this.keepCart,sale_mode:this.form.sale_mode||'cash',mode_amounts:this.form.mode_amounts||{},discounts:this.form.discounts||{},customer_id:this.form.customer_id||null,season_id:this.form.season_id||null,client_type_id:this.form.client_type_id||null,date:this.form.date,location_id:this.form.warehouse_location_id||null,client_name:this.form.client_name||'',client_address:this.form.client_address||'',client_phone:this.form.client_phone||'',client_email:this.form.client_email||null,client_permit:this.form.client_permit||'',items:this.form.items.map(l=>{
+  draftSnapshot(){return {promotion_code:this.form.promotion_code||null,preserve_cart:!!this.keepCart,sale_mode:this.form.sale_mode||'cash',mode_amounts:this.form.mode_amounts||{},discounts:this.form.discounts||{},customer_id:this.form.customer_id||null,season_id:this.form.season_id||null,client_type_id:this.form.client_type_id||null,date:this.form.date,location_id:this.form.warehouse_location_id||null,client_name:this.form.client_name||'',client_address:this.form.client_address||'',client_phone:this.form.client_phone||'',client_email:this.form.client_email||null,client_permit:this.form.client_permit||'',items:this.form.items.map(l=>{
    const key=l.line_uuid??=(crypto.randomUUID());if(!this.draftIds.has(key))this.draftIds.set(key,l.line_uuid||crypto.randomUUID());
    const offer=this.offer(l),manual=l.entered_price!=null;
    return {line_uuid:this.draftIds.get(key),product_id:l.product_id,...(l.presentation_id?{presentation_id:l.presentation_id}:{}),price_tier:l.price_tier||'unit',captured_name:l.captured_name||l.name,display_name:l.name,presentation_label:l.presentation_label||null,quantity:String(l.count),notes:l.notes||null,unit_price:l.unit_price==null?null:String(l.unit_price),price_state:l.price_pending?'pending':manual?'manual':'registered',reference_price:offer.requires_price?null:String(l.expected_unit_price??offer.unit_price??'0.00'),...(l.unit_weight_kg!=null&&String(l.unit_weight_kg).trim()!==''?{unit_weight_kg:String(l.unit_weight_kg).trim()}:{} )};
@@ -39,13 +39,14 @@ export function posDraft() {
     const sent=this.draftRequest;
     const d=(await this.api('/drafts/'+this.draftUuid,'PUT',sent)).data;
     this.draftRevision=d.revision;
-    const {request_id,revision,...saved}=sent;this.draftSavedJson=JSON.stringify(saved);this.draftRequest=null;
+    const {request_id,revision,...saved}=sent;this.draftSavedJson=JSON.stringify(saved);this.draftRequest=null;this.draftPromotion=d.promotion_summary||null;this.draftPromotionSummary=d.discount_summary||null;
    })();
    try{await this.draftSavePromise;}catch(e){this.draftError=e.status===409?'Esta venta cambió en otra pestaña. Conservamos tus cambios; recupera y revisa la versión guardada.':'No se guardaron los últimos cambios. Reintenta guardar antes de salir o cobrar.';if(e.status===422)this.draftRequest=null;throw e;}
    finally{this.draftSaving=false;this.draftSavePromise=null;}
    if(JSON.stringify(this.draftSnapshot())!==this.draftSavedJson)return this.flushDraft(force);
   },
   async applyDraft(d){
+   this.form.promotion_code=d.promotion_code||'';this.draftPromotion=d.promotion_summary||null;this.draftPromotionSummary=d.discount_summary||null;
    this.keepCart=!!d.preserve_cart;this.draftUuid=d.uuid;this.draftRevision=d.revision;this.draftCreated=true;this.draftClosed=d.status==='confirmed';this.draftIds=new Map();
    this.form.sale_mode=d.sale_mode||'cash';this.form.mode_amounts=d.mode_amounts&&!Array.isArray(d.mode_amounts)?d.mode_amounts:{};this.form.discounts=d.discounts&&!Array.isArray(d.discounts)?d.discounts:{};this.totalDiscountType=this.form.discounts.total?.type||'';this.totalDiscountValue=this.form.discounts.total?.value||'';this.form.customer_id=d.customer_id||null;this.form.season_id=d.season_id||null;this.form.client_type_id=d.client_type_id||null;this.form.date=d.sale_date||this.form.date;this.form.warehouse_location_id=d.location_id;this.form.client_name=d.client_name;this.form.client_address=d.client_address;this.form.client_phone=d.client_phone;this.form.client_email=d.client_email||'';this.form.client_permit=d.client_permit;
    this.form.items=d.items.map(l=>{
@@ -95,6 +96,6 @@ export function posDraft() {
    if(this.draftSaving)return;if(this.draftReady&&this.form.items.length&&!window.confirm('¿Recuperar la versión guardada? Los cambios locales sin guardar se reemplazarán.'))return;
    await this.run(async()=>{const d=(await this.api('/drafts/current')).data.draft;if(d)await this.applyDraft(d);this.draftReady=true;});
   },
-  async resetDraft(){this.keepCart=false;this.form.client_name='';this.form.client_phone='';this.form.client_address='';this.form.client_email='';this.form.client_permit='';this.commercialAccountId=null;this.customerEditId=null;this.form.sale_mode='cash';this.form.mode_amounts={};this.form.discounts={};this.totalDiscountType='';this.totalDiscountValue='';this.form.customer_id=null;this.form.season_id=null;this.form.client_type_id=this.context?.default_client_type_id??null;this.draftClosed=false;this.draftCreated=false;this.draftRevision=0;this.draftUuid=crypto.randomUUID();this.draftRequest=null;this.draftIds=new Map();this.draftSavedJson='';this.syncCurrentSeason();await this.flushDraft();},
+  async resetDraft(){this.form.promotion_code='';this.draftPromotion=null;this.draftPromotionSummary=null;this.keepCart=false;this.form.client_name='';this.form.client_phone='';this.form.client_address='';this.form.client_email='';this.form.client_permit='';this.commercialAccountId=null;this.customerEditId=null;this.form.sale_mode='cash';this.form.mode_amounts={};this.form.discounts={};this.totalDiscountType='';this.totalDiscountValue='';this.form.customer_id=null;this.form.season_id=null;this.form.client_type_id=this.context?.default_client_type_id??null;this.draftClosed=false;this.draftCreated=false;this.draftRevision=0;this.draftUuid=crypto.randomUUID();this.draftRequest=null;this.draftIds=new Map();this.draftSavedJson='';this.syncCurrentSeason();await this.flushDraft();},
  };
 }

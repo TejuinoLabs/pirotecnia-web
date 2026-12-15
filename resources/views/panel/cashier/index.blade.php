@@ -317,7 +317,7 @@
                         </div>
                     </div>
                     <footer class="checkout">
-                        <div class="checkout-total"><span x-text="hasPendingPrices?'Subtotal conocido':'Total'"></span><strong
+                        <p x-show="form.sale_mode!=='cash'">Las promociones se aplican a ventas al contado. Crédito y consignación conservan sus reglas actuales.</p><label>Código promocional (opcional)<input class="admin-input" x-model="form.promotion_code" maxlength="40" :disabled="locked"></label><p x-show="draftPromotion?.discount_cents>0" x-text="'Beneficio promocional estimado: '+money(BigInt(draftPromotion?.discount_cents||0))+' MXN'"></p><div class="checkout-total"><span x-text="hasPendingPrices?'Subtotal conocido':'Total'"></span><strong
                                 class="total" aria-live="polite" x-text="money(total)"></strong></div>
                         <p class="warning" :hidden="!hasPendingPrices">⚠ Importe parcial: las partidas sin precio quedan
                             pendientes de valoración.</p><button class="charge" @click="openPayment()"
