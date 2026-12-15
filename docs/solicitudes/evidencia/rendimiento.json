@@ -1,0 +1,100 @@
+{
+    "before": {
+        "sin_filtro": {
+            "p50_ms": 126.67,
+            "p95_ms": 164.85,
+            "queries": 113,
+            "payload_bytes": 308242,
+            "sql_ms": 64.78,
+            "repeated_queries": {
+                "select `role_id` from `users` where `id` = ? limit 1": 16,
+                "select * from `roles` where `active` = ? and (`id` = ? or `id` in (select `role_id` from `user_role` where `user_id` = ?)) order by `id` asc": 16,
+                "select exists(select * from `users` where `id` = ? and `status` = ?) as `exists`": 14,
+                "select `permission` from `inventory_permissions` where `user_id` = ?": 14
+            }
+        },
+        "nombre": {
+            "p50_ms": 105.3,
+            "p95_ms": 127.86,
+            "queries": 97,
+            "payload_bytes": 3984,
+            "sql_ms": 52.96,
+            "repeated_queries": {
+                "select `role_id` from `users` where `id` = ? limit 1": 12,
+                "select * from `roles` where `active` = ? and (`id` = ? or `id` in (select `role_id` from `user_role` where `user_id` = ?)) order by `id` asc": 12,
+                "select exists(select * from `users` where `id` = ? and `status` = ?) as `exists`": 10,
+                "select `permission` from `inventory_permissions` where `user_id` = ?": 10
+            }
+        },
+        "sku": {
+            "p50_ms": 99.11,
+            "p95_ms": 101.63,
+            "queries": 97,
+            "payload_bytes": 7418,
+            "sql_ms": 53.42,
+            "repeated_queries": {
+                "select `role_id` from `users` where `id` = ? limit 1": 12,
+                "select * from `roles` where `active` = ? and (`id` = ? or `id` in (select `role_id` from `user_role` where `user_id` = ?)) order by `id` asc": 12,
+                "select exists(select * from `users` where `id` = ? and `status` = ?) as `exists`": 10,
+                "select `permission` from `inventory_permissions` where `user_id` = ?": 10
+            }
+        }
+    },
+    "after": {
+        "sin_filtro": {
+            "p50_ms": 107.7,
+            "p95_ms": 109.86,
+            "queries": 78,
+            "payload_bytes": 308242,
+            "sql_ms": 46.51,
+            "repeated_queries": {
+                "select `role_id` from `users` where `id` = ? limit 1": 9,
+                "select * from `roles` where `active` = ? and (`id` = ? or `id` in (select `role_id` from `user_role` where `user_id` = ?)) order by `id` asc": 9,
+                "select exists(select * from `users` where `id` = ? and `status` = ?) as `exists`": 7,
+                "select `permission` from `inventory_permissions` where `user_id` = ?": 7
+            }
+        },
+        "nombre": {
+            "p50_ms": 79.03,
+            "p95_ms": 80.15,
+            "queries": 62,
+            "payload_bytes": 3984,
+            "sql_ms": 36.52,
+            "repeated_queries": {
+                "select `role_id` from `users` where `id` = ? limit 1": 5,
+                "select * from `roles` where `active` = ? and (`id` = ? or `id` in (select `role_id` from `user_role` where `user_id` = ?)) order by `id` asc": 5,
+                "select exists(select * from `users` where `id` = ? and `status` = ?) as `exists`": 3,
+                "select `permission` from `inventory_permissions` where `user_id` = ?": 3
+            }
+        },
+        "sku": {
+            "p50_ms": 81.96,
+            "p95_ms": 87.72,
+            "queries": 62,
+            "payload_bytes": 7418,
+            "sql_ms": 38.94,
+            "repeated_queries": {
+                "select `role_id` from `users` where `id` = ? limit 1": 5,
+                "select * from `roles` where `active` = ? and (`id` = ? or `id` in (select `role_id` from `user_role` where `user_id` = ?)) order by `id` asc": 5,
+                "select exists(select * from `users` where `id` = ? and `status` = ?) as `exists`": 3,
+                "select `permission` from `inventory_permissions` where `user_id` = ?": 3
+            }
+        }
+    },
+    "explain_sku": [
+        {
+            "id": 1,
+            "select_type": "SIMPLE",
+            "table": "product_presentations",
+            "partitions": null,
+            "type": "const",
+            "possible_keys": "product_presentations_ref_unique",
+            "key": "product_presentations_ref_unique",
+            "key_len": "1022",
+            "ref": "const",
+            "rows": 1,
+            "filtered": 100,
+            "Extra": "Using index"
+        }
+    ]
+}

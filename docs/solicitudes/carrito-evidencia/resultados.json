@@ -1,0 +1,12 @@
+{
+  "stepper": true,
+  "zero_removes": true,
+  "guest_reload": true,
+  "automatic_login_import": true,
+  "independent_browser_contexts": true,
+  "account_recovery": true,
+  "cross_account_isolation": true,
+  "offline_retry": true,
+  "viewports": 3,
+  "no_transaction_effects": true
+}

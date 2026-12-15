@@ -1,0 +1,34 @@
+[
+  {
+    "viewport": "escritorio",
+    "control_in_header": true,
+    "no_action_overlap": true,
+    "popup_fits": true,
+    "escape_restores_focus": true,
+    "outside_closes": true
+  },
+  {
+    "viewport": "ipad",
+    "control_in_header": true,
+    "no_action_overlap": true,
+    "popup_fits": true,
+    "escape_restores_focus": true,
+    "outside_closes": true
+  },
+  {
+    "viewport": "telefono",
+    "control_in_header": true,
+    "no_action_overlap": true,
+    "popup_fits": true,
+    "escape_restores_focus": true,
+    "outside_closes": true
+  },
+  {
+    "viewport": "baja-vision",
+    "control_in_header": true,
+    "no_action_overlap": true,
+    "popup_fits": true,
+    "escape_restores_focus": true,
+    "outside_closes": true
+  }
+]

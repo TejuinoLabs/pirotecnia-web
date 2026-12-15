@@ -1,0 +1,64 @@
+{
+  "browser": "Chrome; Laravel HTTP real, sesión/CSRF real y SQLite aislado, usuarios sintéticos únicamente en fixture; sin datos operativos",
+  "results": [
+    {
+      "viewport": "escritorio",
+      "width": 1280,
+      "height": 800,
+      "stages": 3,
+      "no_overflow": true,
+      "persisted_cart": true,
+      "back_preserves_contact": true
+    },
+    {
+      "viewport": "ipad-vertical",
+      "width": 768,
+      "height": 1024,
+      "stages": 3,
+      "no_overflow": true,
+      "persisted_cart": true,
+      "back_preserves_contact": true
+    },
+    {
+      "viewport": "ipad-horizontal",
+      "width": 1024,
+      "height": 768,
+      "stages": 3,
+      "no_overflow": true,
+      "persisted_cart": true,
+      "back_preserves_contact": true
+    },
+    {
+      "viewport": "telefono",
+      "width": 390,
+      "height": 844,
+      "stages": 3,
+      "no_overflow": true,
+      "persisted_cart": true,
+      "back_preserves_contact": true
+    },
+    {
+      "scenario": "Error de red conserva datos y UUID; reintento real crea una solicitud sin venta ni inventario",
+      "before": {
+        "movements": 2,
+        "allocations": 0,
+        "pickings": 0,
+        "physical_items": 0,
+        "balances_hash": "1a6475b67ce999da86e725d22e184dae53fb2daca59d14f2d7009129db94dad9",
+        "sales": 0,
+        "requests": 0,
+        "checkouts": 0
+      },
+      "after": {
+        "movements": 2,
+        "allocations": 0,
+        "pickings": 0,
+        "physical_items": 0,
+        "balances_hash": "1a6475b67ce999da86e725d22e184dae53fb2daca59d14f2d7009129db94dad9",
+        "sales": 0,
+        "requests": 1,
+        "checkouts": 0
+      }
+    }
+  ]
+}

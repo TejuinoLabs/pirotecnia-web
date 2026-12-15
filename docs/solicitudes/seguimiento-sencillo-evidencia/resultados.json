@@ -1,0 +1,33 @@
+[
+  {
+    "viewport": "escritorio",
+    "edit_visible_without_code": true,
+    "no_overflow": true,
+    "verification_collapsed": true
+  },
+  {
+    "viewport": "ipad",
+    "edit_visible_without_code": true,
+    "no_overflow": true,
+    "verification_collapsed": true
+  },
+  {
+    "viewport": "telefono",
+    "edit_visible_without_code": true,
+    "no_overflow": true,
+    "verification_collapsed": true
+  },
+  {
+    "viewport": "texto-ampliado",
+    "edit_visible_without_code": true,
+    "no_overflow": true,
+    "verification_collapsed": true
+  },
+  {
+    "no_automatic_code": true,
+    "edit_and_cancel_without_email_verification": true,
+    "optional_code_works": true,
+    "invalid_code_does_not_block": true,
+    "server_rendered_content_without_javascript": true
+  }
+]

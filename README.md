@@ -367,3 +367,13 @@ La corrección agrupa un producto comercial por Handle y reutiliza `product_pres
 El POS web y Flutter permiten preparar productos sin precio o stock, resolver precios pendientes y guardar la tarifa de una presentación con autorización, conservando la conciliación de inventario y la auditoría. [Reglas, permisos, API y despliegue](docs/POS_RESOLUTION.md).
 
 La cancelación desde el panel conserva el historial y libera reservas mediante el flujo administrativo existente. Operación y despliegue: [Cancelación de eventos](docs/EVENT_CANCELLATION.md).
+
+## Solicitudes compartidas del catálogo
+
+Las solicitudes tienen conversación cliente/equipo, propuestas versionadas, aceptación exacta, canales privados y avisos persistentes, independientes de los carritos POS. Ver [uso, arquitectura, despliegue y pruebas](docs/solicitudes/COLABORACION.md), [diagramas](docs/solicitudes/DIAGRAMAS.md) y [evidencia de rendimiento](docs/solicitudes/evidencia/rendimiento.json). Requiere la migración aditiva de colaboración, correo y scheduler; no agrega un servidor de broadcasting.
+
+El catálogo público muestra cantidades con botones −/+ y guarda automáticamente los carritos de visitantes y cuentas: [comportamiento, migración y pruebas](docs/solicitudes/CARRITO_PUBLICO.md).
+
+Los clientes pueden [modificar y reenviar una solicitud desde el carrito habitual](docs/solicitudes/REVISION_DESDE_CARRITO.md), conservando referencia, datos e historial, con un borrador privado separado de sus otros carritos.
+
+El [seguimiento del cliente](docs/solicitudes/SEGUIMIENTO_SENCILLO.md) es compacto y permite entrar con el enlace privado; el código por correo es opcional.

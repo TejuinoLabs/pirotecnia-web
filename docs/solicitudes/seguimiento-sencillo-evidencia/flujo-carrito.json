@@ -1,0 +1,18 @@
+{
+  "question_and_administrator_reply": true,
+  "latest_proposal_restored": true,
+  "existing_catalog_cart_reused": true,
+  "customer_information_restored": true,
+  "refresh_persistence": true,
+  "catalog_navigation_preserves_context": true,
+  "same_request_reference": true,
+  "no_duplicate_request": true,
+  "private_and_pos_carts_unchanged": true,
+  "customer_fields_updated": true,
+  "concurrent_admin_update_preserves_capture": true,
+  "explicit_reconciliation": true,
+  "encrypted_offline_recovery": true,
+  "cancel_preserves_submitted_history": true,
+  "viewports": 3,
+  "no_transaction_effects": true
+}

@@ -1,0 +1,28 @@
+[
+  {
+    "guest_email_verification": true,
+    "cross_customer_denied": true,
+    "live_staff_customer_updates": true,
+    "exact_revision_acceptance": true,
+    "acceptance_invalidated": true,
+    "conflict_preserves_capture": true,
+    "focus_and_caret_preserved": true
+  },
+  {
+    "viewport": "desktop",
+    "no_horizontal_overflow": true
+  },
+  {
+    "viewport": "ipad",
+    "no_horizontal_overflow": true
+  },
+  {
+    "viewport": "phone",
+    "no_horizontal_overflow": true
+  },
+  {
+    "notification_read_does_not_resolve": true,
+    "no_unexpected_modal": true,
+    "no_sales_or_inventory_effects": true
+  }
+]
