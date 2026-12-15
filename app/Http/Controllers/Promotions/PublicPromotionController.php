@@ -49,8 +49,9 @@ class PublicPromotionController extends Controller
 
     public function estimate(Request $r, PromotionEligibilityService $engine)
     {
-        $d = $this->validateInput($r, ['items' => ['present', 'array', 'max:50'], 'items.*.presentation_id' => ['required', 'integer'], 'items.*.quantity' => ['required', 'integer', 'between:1,999999'], 'code' => ['nullable', 'string', 'max:40']]);
-        $items = $d['items'] ? app(\App\Services\PublicCatalog\PublicCatalogService::class)->quoteCollaborationItems($d['items']) : [];
+        $d = $this->validateInput($r, ['request_token' => ['nullable', 'string', 'max:2048'], 'items' => ['present', 'array', 'max:50'], 'items.*.presentation_id' => ['required', 'integer'], 'items.*.quantity' => ['required', 'integer', 'between:1,999999'], 'code' => ['nullable', 'string', 'max:40']]);
+        $catalogRequest = ! empty($d['request_token']) ? app(\App\Services\PublicCatalog\RequestCollaboration::class)->requestFromToken($d['request_token']) : null;
+        $items = $d['items'] ? app(\App\Services\PublicCatalog\PublicCatalogService::class)->quoteCollaborationItems($d['items'], $catalogRequest) : [];
         $identity = app(CustomerIdentityResolver::class)->current($r);
         $result = $engine->evaluate($engine->lines($items), $identity, 'online', $d['code'] ?? null);
 

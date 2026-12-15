@@ -18,27 +18,45 @@ class PublicCatalogController extends Controller
         }
 
         $revisionContext = null;
-        if ($r->filled('solicitud')) {
+        $catalogRequest = null;
+        $familyAccess = app(\App\Services\PublicCatalog\RequestCatalogAccess::class);
+        if ($r->filled('solicitud') || $r->filled('pedido')) {
             $token = $r->query('solicitud');
-            abort_unless(is_string($token), 404);
+            abort_unless(! $r->filled('solicitud') || is_string($token), 404);
             $collaboration = app(\App\Services\PublicCatalog\RequestCollaboration::class);
-            $request = $collaboration->requestFromToken($token);
+            if ($r->filled('solicitud')) {
+                $request = $collaboration->requestFromToken($token);
+            } else {
+                $r->validate(['pedido' => ['required', 'integer', 'min:1']]);
+                $request = $familyAccess->accountRequest($r->user(), $r->integer('pedido'));
+                $token = basename(parse_url($service->trackingUrl($request), PHP_URL_PATH));
+            }
+            $catalogRequest = $request;
             $draft = app(\App\Services\PublicCatalog\CustomerRequestDraft::class)->open($request);
-            $revisionContext = ['endpoint' => url('/pedido/'.$token.'/borrador'), 'submit' => url('/pedido/'.$token.'/collaboration'), 'tracking' => url('/pedido/'.$token).'#request-collaboration', 'draft' => $draft];
+            $revisionContext = ['token' => $token, 'endpoint' => url('/pedido/'.$token.'/borrador'), 'submit' => url('/pedido/'.$token.'/collaboration'), 'tracking' => url('/pedido/'.$token).'#request-collaboration', 'draft' => $draft];
         }
         app(\App\Services\Website\WebsitePlatformService::class)->pageView($r, 'catalog');
-        $catalog = $service->catalog($r->all());
+        $catalog = $service->catalog($r->all(), $catalogRequest);
         if ($revisionContext) {
             $catalog['requests_enabled'] = true;
             $catalog['delivery_enabled'] = $catalog['delivery_enabled'] || $revisionContext['draft']['payload']['customer']['delivery'];
         }
 
-        return response()->view('public-site.catalog', ['catalog' => $catalog, 'revisionContext' => $revisionContext])->header('Cache-Control', 'private, no-store')->header('Referrer-Policy', 'no-referrer');
+        return response()->view('public-site.catalog', ['catalog' => $catalog, 'revisionContext' => $revisionContext, 'personalCatalogs' => $familyAccess->accountRequests($r->user())])->header('Cache-Control', 'private, no-store')->header('Referrer-Policy', 'no-referrer')->header('X-Robots-Tag', $catalogRequest ? 'noindex, nofollow' : 'index, follow');
     }
 
     public function data(Request $r, PublicCatalogService $service)
     {
-        return response()->json(['data' => $service->catalog($r->all())])->header('Cache-Control', 'no-store');
+        $catalogRequest = null;
+        if ($r->filled('solicitud')) {
+            abort_unless(is_string($r->query('solicitud')), 404);
+            $catalogRequest = app(\App\Services\PublicCatalog\RequestCollaboration::class)->requestFromToken($r->query('solicitud'));
+        } elseif ($r->filled('pedido')) {
+            $r->validate(['pedido' => ['required', 'integer', 'min:1']]);
+            $catalogRequest = app(\App\Services\PublicCatalog\RequestCatalogAccess::class)->accountRequest($r->user(), $r->integer('pedido'));
+        }
+
+        return response()->json(['data' => $service->catalog($r->all(), $catalogRequest)])->withHeaders(['Cache-Control' => 'private, no-store', 'Referrer-Policy' => 'no-referrer']);
     }
 
     public function store(Request $r, PublicCatalogService $service)

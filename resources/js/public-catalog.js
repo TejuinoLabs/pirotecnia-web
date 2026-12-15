@@ -218,7 +218,7 @@ function scheduleBenefits(){
  const items=[...cart].map(([presentation_id,line])=>({presentation_id:Number(presentation_id),quantity:Number(line.quantity)}));
  if(!items.length){benefitState='ready';benefitQuote={discount_cents:0,benefits:[]};renderRequestCard();out.textContent='Agrega artículos para consultar tus beneficios.';return;}
  const code=document.querySelector('[data-promotion-code]')?.value||'';
- try{const response=await fetch('/promociones/estimar',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json',Accept:'application/json','X-CSRF-TOKEN':document.querySelector('meta[name="csrf-token"]')?.content||''},body:JSON.stringify({items,code})});const data=await response.json();if(generation!==benefitGeneration)return;if(!response.ok)throw Error();benefitQuote=data;benefitState='ready';renderRequestCard();out.textContent=data.message;}
+ try{const response=await fetch('/promociones/estimar',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json',Accept:'application/json','X-CSRF-TOKEN':document.querySelector('meta[name="csrf-token"]')?.content||''},body:JSON.stringify({items,code,...(revisionContext?.token?{request_token:revisionContext.token}:{})})});const data=await response.json();if(generation!==benefitGeneration)return;if(!response.ok)throw Error();benefitQuote=data;benefitState='ready';renderRequestCard();out.textContent=data.message;}
  catch{if(generation===benefitGeneration){benefitQuote=null;benefitState='error';renderRequestCard();out.textContent='No fue posible confirmar los beneficios. Tu carrito se conserva.';}}
  },350);
 }

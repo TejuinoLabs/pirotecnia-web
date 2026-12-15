@@ -21,7 +21,7 @@ class WebsiteCustomerController extends Controller
     {
         $section = $request->validate(['section' => ['nullable', Rule::in(array_keys(self::SECTIONS))]])['section'] ?? 'home';
         $client = $platform->clientId($request->user());
-        $data = ['section' => $section, 'sections' => self::SECTIONS, 'client' => $client];
+        $data = ['section' => $section, 'sections' => self::SECTIONS, 'client' => $client, 'personalCatalogs' => app(\App\Services\PublicCatalog\RequestCatalogAccess::class)->accountRequests($request->user())];
         if (in_array($section, ['home', 'requests', 'quotations'], true)) {
             $data['requests'] = $read->requests($request->user())->when($section === 'quotations', fn ($q) => $q->whereIn('id', DB::table('website_quotation_publications')->select('request_id')))->latest('id')->paginate(10);
             $data['actions'] = WebsiteCustomerAction::where('user_id', $request->user()->id)->latest('id')->limit(20)->get();
