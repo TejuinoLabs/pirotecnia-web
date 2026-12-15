@@ -118,7 +118,8 @@ Route::match(['GET', 'POST', 'DELETE'], '/pedido/{token}/borrador', [\App\Http\C
 Route::get('/catalogo', [\App\Http\Controllers\Website\PublicCatalogController::class, 'index']);
 Route::match(['GET', 'POST'], '/catalogo/carrito', [\App\Http\Controllers\Website\PublicCatalogController::class, 'cart'])->middleware(['auth:web', 'auth.session', 'throttle:120,1']);
 Route::get('/catalogo/datos', [\App\Http\Controllers\Website\PublicCatalogController::class, 'data'])->middleware('throttle:60,1');
-Route::post('/catalogo/solicitudes', [\App\Http\Controllers\Website\PublicCatalogController::class, 'store'])->middleware('throttle:6,1');
+// Isolate order attempts from catalog reads and other public numeric throttles.
+Route::post('/catalogo/solicitudes', [\App\Http\Controllers\Website\PublicCatalogController::class, 'store'])->middleware('throttle:6,1,public-catalog-orders:');
 Route::get('/catalogo/productos/{product}/imagen', [\App\Http\Controllers\Website\PublicCatalogController::class, 'image'])->whereNumber('product')->middleware('throttle:120,1');
 
 Route::get('legal/privacy_policy', [\App\Http\Controllers\Website\WebsitePageController::class, 'legal'])->defaults('slug', 'privacy_policy')->name('legal.privacy_policy');
