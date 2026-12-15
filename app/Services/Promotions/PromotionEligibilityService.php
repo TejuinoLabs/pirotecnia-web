@@ -350,6 +350,32 @@ class PromotionEligibilityService
         return $result;
     }
 
+    /** Feedback for the submitted code, independent of other automatic benefits. */
+    public function codeFeedback(array $evaluation, ?string $code): ?array
+    {
+        $normalizedCode = mb_strtoupper(trim($code ?? ''));
+        if ($normalizedCode === '') {
+            return null;
+        }
+        $appliedIds = array_column($evaluation['promotions'], 'id');
+        $explanationsById = collect($evaluation['explanations'] ?? [])->keyBy('id');
+        $rejectionReason = null;
+        foreach ($this->active() as $promotion) {
+            $configuration = json_decode($promotion->configuration, true, flags: JSON_THROW_ON_ERROR);
+            if (($configuration['automatic'] ?? true) || ! hash_equals($configuration['code'] ?? '', $normalizedCode)) {
+                continue;
+            }
+            if (in_array((int) $promotion->id, $appliedIds, true)) {
+                return ['status' => 'applied', 'message' => 'Código válido. Promoción aplicada.'];
+            }
+            $rejectionReason ??= $explanationsById[$promotion->id]['reason'] ?? null;
+        }
+
+        return ['status' => 'rejected', 'message' => $rejectionReason
+            ? 'El código no se pudo aplicar: '.$rejectionReason
+            : 'El código no es válido o no está disponible para esta venta.'];
+    }
+
     public function publicResult(array $result): array
     {
         return ['discount_cents' => $result['discount_cents'], 'benefits' => array_map(fn ($p) => ['title' => $p['title'], 'discount_cents' => $p['discount_cents']], $result['promotions'])];
