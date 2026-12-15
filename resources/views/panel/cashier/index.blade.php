@@ -317,11 +317,24 @@
                         </div>
                     </div>
                     <footer class="checkout">
-                        <p x-show="form.sale_mode!=='cash'">Las promociones se aplican a ventas al contado. Crédito y consignación conservan sus reglas actuales.</p><label>Código promocional (opcional)<input class="admin-input" x-model="form.promotion_code" maxlength="40" :disabled="locked"></label><p x-show="draftPromotion?.discount_cents>0" x-text="'Beneficio promocional estimado: '+money(BigInt(draftPromotion?.discount_cents||0))+' MXN'"></p><div class="checkout-total"><span x-text="hasPendingPrices?'Subtotal conocido':'Total'"></span><strong
-                                class="total" aria-live="polite" x-text="money(total)"></strong></div>
+                        <p x-show="form.sale_mode!=='cash'">Las promociones se aplican a ventas al contado. Crédito y consignación conservan sus reglas actuales.</p>
+                        <label for="pos-promotion-code">Código promocional (opcional)</label>
+                        <div class="pos-promotion-entry">
+                            <input id="pos-promotion-code" class="admin-input" x-model="form.promotion_code" maxlength="40"
+                                @keydown.enter.prevent.stop="applyPromotion()" :disabled="locked || form.sale_mode!=='cash'"
+                                aria-describedby="pos-promotion-feedback" autocomplete="off">
+                            <button type="button" @click="applyPromotion()" :disabled="locked || promotionApplying || !form.items.length || form.sale_mode!=='cash'"
+                                :aria-busy="promotionApplying" x-text="promotionApplying?'Aplicando…':'Aplicar promoción'"></button>
+                        </div>
+                        <p id="pos-promotion-feedback" role="status" aria-live="polite" x-show="promotionMessage()" x-text="promotionMessage()"></p>
+                        <dl class="pos-checkout-breakdown" aria-label="Desglose de la venta">
+                            <div><dt x-text="hasPendingPrices?'Subtotal conocido':'Subtotal'"></dt><dd data-pos-subtotal x-text="money(cartSubtotal)"></dd></div>
+                            <div><dt>Descuento</dt><dd data-pos-discount x-text="money(cartDiscount)"></dd></div>
+                            <div class="checkout-total"><dt>Total</dt><dd class="total" data-pos-total aria-live="polite" x-text="money(total)"></dd></div>
+                        </dl>
                         <p class="warning" :hidden="!hasPendingPrices">⚠ Importe parcial: las partidas sin precio quedan
                             pendientes de valoración.</p><button class="charge" @click="openPayment()"
-                            :disabled="busy || (!pending && (!form.items.length || (hasPendingPrices && form
+                            :disabled="busy || promotionApplying || (!pending && (!form.items.length || (hasPendingPrices && form
                                     .sale_mode !==
                                 'consignment') ||
                                 allocationDifference !== 0n))"
