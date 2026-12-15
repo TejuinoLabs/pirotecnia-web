@@ -1,3 +1,4 @@
+let benefitTimer,benefitGeneration=0,benefitQuote=null,benefitState='pending';
 import './public-navigation.js';
 import './public-analytics.js';
 import {createPublicCart} from './public-cart-store.js';
@@ -31,6 +32,26 @@ function notice(message) {
  clearTimeout(feedbackTimer); feedbackTimer = setTimeout(() => { node.hidden = true; }, 3500);
 }
 function updateProductQuantities(){for(const article of document.querySelectorAll('.shop-product')){const select=article.querySelector('.public-presentation'),quantity=cart.get(Number(select?.value))?.quantity||0,control=article.querySelector('[data-product-quantity]'),add=article.querySelector('[data-public-add]');if(!control||!add)continue;control.hidden=quantity===0;add.hidden=quantity>0;control.querySelector('[data-public-quantity]').textContent=quantity;control.querySelector('[data-public-more]').disabled=quantity>=999999||sending;control.querySelector('[data-public-less]').disabled=sending;const name=select.selectedOptions[0]?.dataset.name||'producto';control.querySelector('[data-public-less]').setAttribute('aria-label','Quitar una unidad de '+name);control.querySelector('[data-public-more]').setAttribute('aria-label','Agregar una unidad de '+name);}}
+function renderRequestCard() {
+ const node=document.querySelector('[data-cart-summary] [data-public-summary]');if(!node)return;
+ node.replaceChildren();
+ const list=document.createElement('ul');list.className='shop-card-products';list.setAttribute('aria-label','Productos de la solicitud');
+ for(const line of cart.values()){
+  const item=document.createElement('li'),info=document.createElement('div'),name=document.createElement('strong'),price=document.createElement('span'),amount=document.createElement('strong');
+  name.textContent=line.name;price.textContent=line.price==null?`${line.quantity} × Precio por confirmar`:`${line.quantity} × ${money(cents(line.price))}`;
+  amount.textContent=line.price==null?'Pendiente':money(cents(line.price)*BigInt(line.quantity));amount.className='shop-card-line-amount';info.append(name,price);item.append(info,amount);list.append(item);
+ }
+ const {known,pending}=totals(),details=document.createElement('dl');details.className='shop-card-totals';
+ const row=(label,value,className='')=>{const r=document.createElement('div'),dt=document.createElement('dt'),dd=document.createElement('dd');r.className=className;dt.textContent=label;dd.textContent=value;r.append(dt,dd);details.append(r);};
+ const discount=benefitQuote&&Number.isSafeInteger(benefitQuote.discount_cents)&&benefitQuote.discount_cents>=0?BigInt(benefitQuote.discount_cents):0n;
+ const ready=benefitState==='ready',discountLabel=ready?(discount?`− ${money(discount)}`:money(0n)):benefitState==='error'?'Por confirmar':'Calculando…';
+ row(pending?'Subtotal conocido':'Subtotal',money(known));
+ row('Descuentos aplicados',discountLabel,'shop-card-discount');
+ if(ready)for(const benefit of benefitQuote?.benefits||[])if(Number.isSafeInteger(benefit.discount_cents)&&benefit.discount_cents>0)row(benefit.title,`− ${money(BigInt(benefit.discount_cents))}`,'shop-card-benefit');
+ row(pending?'Total conocido':'Total',ready?money(known>discount?known-discount:0n):benefitState==='error'?'Por confirmar':'Calculando…','shop-card-total');
+ node.append(list,details);
+ if(pending){const note=document.createElement('p');note.className='shop-card-price-note';note.textContent='El total no incluye los productos con precio pendiente de confirmar.';node.append(note);}
+}
 function updateSummary() {
  updateProductQuantities();
  if (!form) return;
@@ -38,6 +59,7 @@ function updateSummary() {
  document.querySelectorAll('[data-cart-count]').forEach(node => { node.textContent = quantity; });
  document.querySelector('[data-open-cart]').setAttribute('aria-label', `Ver carrito, ${quantity} artículos`);
  for (const node of document.querySelectorAll('[data-public-summary]')) {
+  if(node.closest('[data-cart-summary]')){renderRequestCard();continue;}
   node.replaceChildren();
   for (const [label, value] of [['Productos', `${cart.size} presentaciones · ${quantity} artículos`], [pending ? 'Importe conocido' : 'Importe de referencia', money(known)]]) {
    const row = document.createElement('p'), text = document.createElement('span'), amount = document.createElement('strong'); text.textContent = label; amount.textContent = value; row.append(text, amount); node.append(row);
@@ -81,7 +103,7 @@ function renderCart() {
   remove.className = 'shop-remove'; remove.textContent = 'Quitar'; remove.setAttribute('aria-label', 'Quitar ' + line.name); remove.addEventListener('click', () => { cartStore.set(id,0); notice('Producto retirado del carrito.'); document.querySelector('#cart-title').focus({ preventScroll: true }); });
   controls.append(less, input, more); row.append(info, controls, remove); container.append(row);
  }
- renderCheckout(); updateSummary();
+ renderCheckout(); updateSummary(); scheduleBenefits();
  if(focus)container.querySelector('[data-cart-focus="'+focus+'"]')?.focus({preventScroll:true});
 }
 function navigate() {
@@ -134,7 +156,7 @@ form?.addEventListener('submit', async event => {
  event.preventDefault(); if (sending) return;
  const error = form.querySelector('[data-request-error]'), button = form.querySelector('[type=submit]'); error.hidden = true;
  if (!cart.size) { location.hash = 'carrito'; notice('Agrega productos antes de enviar la solicitud.'); return; }
- const data = Object.fromEntries(new FormData(form)); data.items = [...cart].map(([id, line]) => ({ presentation_id: id, quantity: line.quantity })); data.delivery = form.elements.delivery.type === 'checkbox' && form.elements.delivery.checked; data.privacy_consent = form.elements.privacy_consent.checked; if (event.submitter?.name === 'assistance') data.assistance = true;
+ const data = Object.fromEntries(new FormData(form)); data.promotion_code=document.querySelector('[data-promotion-code]')?.value||null; data.items = [...cart].map(([id, line]) => ({ presentation_id: id, quantity: line.quantity })); data.delivery = form.elements.delivery.type === 'checkbox' && form.elements.delivery.checked; data.privacy_consent = form.elements.privacy_consent.checked; if (event.submitter?.name === 'assistance') data.assistance = true;
  sending = true; form.querySelectorAll('input,textarea,button').forEach(control => { control.disabled = true; }); button.disabled = true; button.textContent = 'Enviando solicitud…'; form.setAttribute('aria-busy', 'true');
  try {
   if(revisionContext){await cartStore.submit();location.assign(revisionContext.tracking);return;}
@@ -185,3 +207,17 @@ document.querySelector('[data-copy-tracking]')?.addEventListener('click',async e
  catch{button.textContent='Copiar enlace de seguimiento';status.textContent='Tu solicitud ya se envió. No se pudo copiar automáticamente; selecciona y copia el enlace de abajo.';fallback.hidden=false;value.value=trackingUrl;value.focus();value.select();}
  finally{button.disabled=false;}
 });
+
+
+function scheduleBenefits(){
+ clearTimeout(benefitTimer);const generation=++benefitGeneration;benefitQuote=null;benefitState='pending';renderRequestCard();
+ benefitTimer=setTimeout(async()=>{
+ const out=document.querySelector('[data-promotion-result]');if(!out)return;
+ const items=[...cart].map(([presentation_id,line])=>({presentation_id:Number(presentation_id),quantity:Number(line.quantity)}));
+ if(!items.length){benefitState='ready';benefitQuote={discount_cents:0,benefits:[]};renderRequestCard();out.textContent='Agrega artículos para consultar tus beneficios.';return;}
+ const code=document.querySelector('[data-promotion-code]')?.value||'';
+ try{const response=await fetch('/promociones/estimar',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json',Accept:'application/json','X-CSRF-TOKEN':document.querySelector('meta[name="csrf-token"]')?.content||''},body:JSON.stringify({items,code})});const data=await response.json();if(generation!==benefitGeneration)return;if(!response.ok)throw Error();benefitQuote=data;benefitState='ready';renderRequestCard();out.textContent=data.message;}
+ catch{if(generation===benefitGeneration){benefitQuote=null;benefitState='error';renderRequestCard();out.textContent='No fue posible confirmar los beneficios. Tu carrito se conserva.';}}
+ },350);
+}
+document.querySelector('[data-promotion-code]')?.addEventListener('input',scheduleBenefits);
