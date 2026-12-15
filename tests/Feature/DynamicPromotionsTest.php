@@ -195,6 +195,20 @@ class DynamicPromotionsTest extends TestCase
         $this->assertFalse($ineligibleResult['explanations'][0]['conditions']['passed']);
     }
 
+    public function test_code_feedback_does_not_confuse_an_automatic_discount_with_a_valid_code(): void
+    {
+        $this->promotion(['stacking' => 'stack']);
+        $this->promotion(['stacking' => 'stack', 'automatic' => false, 'code' => 'DECORA']);
+        $engine = app(PromotionEligibilityService::class);
+        $invalidQuote = $engine->evaluate($this->lines(), null, 'pos', 'OTRO');
+        $this->assertSame(100, $invalidQuote['discount_cents']);
+        $this->assertSame('rejected', $engine->codeFeedback($invalidQuote, 'OTRO')['status']);
+        $validQuote = $engine->evaluate($this->lines(), null, 'pos', 'decora');
+        $this->assertSame(190, $validQuote['discount_cents']);
+        $this->assertSame('applied', $engine->codeFeedback($validQuote, 'decora')['status']);
+        $this->assertNull($engine->codeFeedback($validQuote, ''));
+    }
+
     public function test_duplicate_contacts_are_not_merged_or_exposed_to_guest(): void
     {
         $type = DB::table('client_types')->insertGetId(['description' => 'Tipo público', 'name' => 'Público', 'created_at' => now(), 'updated_at' => now()]);

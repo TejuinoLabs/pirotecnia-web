@@ -43,3 +43,17 @@ test('ordinary unretained carts are not restored while pending payment is always
   const pending=model(async()=>({data:{draft:{uuid:'8ea21db1-a441-480a-aadb-ab9bde5f2ab2',status:'payment_pending',preserve_cart:false}}}));pending.$watch=()=>{};pending.applyDraft=async d=>{restored=d.status==='payment_pending';};await pending.initDraft();assert.equal(restored,true);
  }finally{globalThis.localStorage=old;}
 });
+
+test('applying a code recalculates an unretained cart and refreshes an unchanged saved snapshot',async()=>{
+ let saves=0;
+ const m=model(async(path,method,body)=>{if(method==='POST')return {data:{revision:0}};saves++;return {data:{revision:saves,promotion_summary:{discount_cents:200},discount_summary:{total_cents:1800,lines:{}},promotion_code_result:{status:'applied',message:'Código válido. Promoción aplicada.'}}};});
+ m.keepCart=false;m.locked=false;m.form.sale_mode='cash';m.form.promotion_code='DECORA';
+ await m.applyPromotion();assert.equal(m.keepCart,false);assert.equal(saves,1);assert.equal(m.promotionFeedback.status,'applied');assert.match(m.promotionMessage(),/Promoción aplicada/);
+ await m.applyPromotion();assert.equal(saves,2,'Apply explicitly recalculates even without cart edits');
+ m.form.items[0].count=3;assert.match(m.promotionMessage(),/cambió/);
+});
+test('promotion application prevents repeated submissions and clears stale amounts on failure',async()=>{
+ let release;const m=model(async(path,method)=>{if(method==='POST')return {data:{revision:0}};await new Promise(resolve=>{release=resolve;});throw Error('offline');});
+ m.keepCart=false;m.locked=false;m.form.sale_mode='cash';m.form.promotion_code='DECORA';m.draftPromotion={discount_cents:200};m.draftPromotionSummary={total_cents:1800};
+ const pending=m.applyPromotion();await new Promise(resolve=>setTimeout(resolve,0));assert.equal(m.promotionApplying,true);await m.applyPromotion();assert.equal(m.draftPromotion,null);assert.equal(m.draftPromotionSummary,null);release();await pending;assert.equal(m.promotionFeedback.status,'error');assert.equal(m.promotionApplying,false);
+});
