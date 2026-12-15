@@ -60,10 +60,14 @@ class PublicCatalogService
     public function approveProduct(User $actor, int $product, array $input): array
     {
         app(InventoryAccess::class)->authorize($actor, 'settings.manage');
-        $data = Validator::make($input, ['active' => ['required', 'boolean'], 'image_approved' => ['required', 'boolean'], 'authorization_reference' => ['required', 'string', 'min:5', 'max:500'], 'publication_state'=>['sometimes','in:draft,published,unpublished'], 'non_regulated_offering'=>['sometimes','boolean'], 'non_regulated_confirmed'=>['exclude_unless:non_regulated_offering,1','required','accepted'], 'public_description'=>['nullable','string','max:3000'], 'visible_from'=>['nullable','date'], 'visible_until'=>['nullable','date','after:visible_from']])->setCustomMessages(\App\Support\SpanishValidation::messages())->setAttributeNames(\App\Support\SpanishValidation::attributes())->validate();
-        $data += ['publication_state'=>'draft','non_regulated_offering'=>true,'public_description'=>null,'visible_from'=>null,'visible_until'=>null];
+        $data = Validator::make($input, ['active' => ['required', 'boolean'], 'image_approved' => ['required', 'boolean'], 'authorization_reference' => ['required', 'string', 'min:5', 'max:500'], 'publication_state' => ['sometimes', 'in:draft,published,unpublished'], 'non_regulated_offering' => ['sometimes', 'boolean'], 'non_regulated_confirmed' => ['exclude_unless:non_regulated_offering,1', 'required', 'accepted'], 'public_description' => ['nullable', 'string', 'max:3000'], 'visible_from' => ['nullable', 'date'], 'visible_until' => ['nullable', 'date', 'after:visible_from']])->setCustomMessages(\App\Support\SpanishValidation::messages())->setAttributeNames(\App\Support\SpanishValidation::attributes())->validate();
+        $data += ['publication_state' => 'draft', 'non_regulated_offering' => false, 'public_description' => null, 'visible_from' => null, 'visible_until' => null];
         unset($data['non_regulated_confirmed']);
-        foreach (['visible_from','visible_until'] as $field) { if (!empty($data[$field])) { $data[$field]=\Illuminate\Support\Carbon::parse($data[$field],config('public-website.timezone'))->utc()->toDateTimeString(); } }
+        foreach (['visible_from', 'visible_until'] as $field) {
+            if (! empty($data[$field])) {
+                $data[$field] = \Illuminate\Support\Carbon::parse($data[$field], config('public-website.timezone'))->utc()->toDateTimeString();
+            }
+        }
         $p = Product::findOrFail($product);
         Data::assert(! $data['active'] || ($p->active && $p->is_sellable && ! $p->tracks_individual_assets), 'El producto no admite solicitudes comerciales.');
         DB::transaction(function () use ($actor, $product, $data, $p) {
@@ -77,31 +81,30 @@ class PublicCatalogService
     /** Change visibility only; preserve prior media, descriptions, dates and commercial authorization. */
     public function setPublicationState(User $actor, int $product, array $input): void
     {
-        app(InventoryAccess::class)->authorize($actor,'settings.manage');
-        $data=Validator::make($input,['publication_state'=>['required','in:published,unpublished'],'authorization_reference'=>['required','string','min:5','max:500'],'publication_confirmed'=>['required','accepted']])->validate();
-        DB::transaction(function() use($actor,$product,$data){
-            $p=Product::whereKey($product)->lockForUpdate()->firstOrFail();
-            Data::assert($p->catalog_parent_id===null,'Selecciona productos principales del catálogo.');
-            if($data['publication_state']==='published'){
-                Data::assert($p->active && $p->is_sellable && !$p->tracks_individual_assets,'Solo se pueden publicar productos activos y habilitados para venta.');
+        app(InventoryAccess::class)->authorize($actor, 'settings.manage');
+        $data = Validator::make($input, ['publication_state' => ['required', 'in:published,unpublished'], 'authorization_reference' => ['required', 'string', 'min:5', 'max:500'], 'publication_confirmed' => ['required', 'accepted']])->validate();
+        DB::transaction(function () use ($actor, $product, $data) {
+            $p = Product::whereKey($product)->lockForUpdate()->firstOrFail();
+            Data::assert($p->catalog_parent_id === null, 'Selecciona productos principales del catálogo.');
+            if ($data['publication_state'] === 'published') {
+                Data::assert($p->active && $p->is_sellable && ! $p->tracks_individual_assets, 'Solo se pueden publicar productos activos y habilitados para venta.');
             }
-            $old=DB::table('public_catalog_entries')->where('product_id',$product)->lockForUpdate()->first();
-            $values=[
-                'publication_state'=>$data['publication_state'],
-                'authorization_reference'=>$data['authorization_reference'],
-                'approved_by'=>$actor->id,
-                'non_regulated_offering'=>true,
-                'updated_at'=>now()];
-            if($data['publication_state']==='published'){
-                $values['active']=true;
+            $old = DB::table('public_catalog_entries')->where('product_id', $product)->lockForUpdate()->first();
+            $values = [
+                'publication_state' => $data['publication_state'],
+                'authorization_reference' => $data['authorization_reference'],
+                'approved_by' => $actor->id,
+                'non_regulated_offering' => true,
+                'updated_at' => now()];
+            if ($data['publication_state'] === 'published') {
+                $values['active'] = true;
             }
-            if($old){
-                DB::table('public_catalog_entries')->where('product_id',$product)->update($values);
+            if ($old) {
+                DB::table('public_catalog_entries')->where('product_id', $product)->update($values);
+            } else {
+                DB::table('public_catalog_entries')->insert($values + ['product_id' => $product, 'active' => false, 'image_approved' => false, 'approved_image_url' => null, 'non_regulated_offering' => true, 'created_at' => now()]);
             }
-            else {
-                DB::table('public_catalog_entries')->insert($values+['product_id'=>$product,'active'=>false,'image_approved'=>false,'approved_image_url'=>null,'non_regulated_offering'=>true,'created_at'=>now()]);
-                }
-            app(AuditService::class)->record($actor->id,'public_product_publication_changed','product',$product,$values,(array)$old);
+            app(AuditService::class)->record($actor->id, 'public_product_publication_changed', 'product', $product, $values, (array) $old);
         });
     }
 
@@ -118,12 +121,12 @@ class PublicCatalogService
         $query = Product::query()->whereNull('catalog_parent_id')->where('active', true)->where('is_sellable', true)->where('tracks_individual_assets', false);
         // Editorial publication is independent of POS eligibility. Existing operations remain unchanged.
         $query->whereIn('products.id', $this->publishedEntries()->select('product_id'));
-        $hiddenFamilies=app(\App\Services\Website\WebsiteSettings::class)->read()['configuration']['hidden_family_ids'];
-        $query->whereNotIn('products.id', DB::table('product_family_product')->whereIn('family_id',$hiddenFamilies)->select('product_id'));
+        $hiddenFamilies = app(\App\Services\Website\WebsiteSettings::class)->read()['configuration']['hidden_family_ids'];
+        $query->whereNotIn('products.id', DB::table('product_family_product')->whereIn('family_id', $hiddenFamilies)->select('product_id'));
         $visibleRoots = (clone $query)->select('products.id');
         $visibleReferences = Product::query()->where('active', true)->where('is_sellable', true)->where('tracks_individual_assets', false)
             ->where(fn ($q) => $q->whereIn('id', clone $visibleRoots)->orWhereIn('id', DB::table('product_presentations')->where('is_active', true)->whereIn('product_id', clone $visibleRoots)->select('inventory_product_id')))->select('products.id');
-        $types = DB::table('product_families as f')->where('f.active', true)->whereNotIn('f.id',$hiddenFamilies)->whereIn('f.id', DB::table('product_family_product')->whereIn('product_id', clone $visibleReferences)->select('family_id'))->orderBy('f.name')->get(['f.id', 'f.name']);
+        $types = DB::table('product_families as f')->where('f.active', true)->whereNotIn('f.id', $hiddenFamilies)->whereIn('f.id', DB::table('product_family_product')->whereIn('product_id', clone $visibleReferences)->select('family_id'))->orderBy('f.name')->get(['f.id', 'f.name']);
         $matchReferences = function ($q, $references) {
             $q->where(fn ($where) => $where->whereIn('products.id', clone $references)->orWhereIn('products.id', Product::whereIn('id', clone $references)->whereNotNull('catalog_parent_id')->select('catalog_parent_id')));
         };
@@ -155,22 +158,16 @@ class PublicCatalogService
         $families = DB::table('product_family_product as p')->join('product_families as f', 'f.id', '=', 'p.family_id')->whereIn('p.product_id', $page->pluck('id'))->where('f.active', true)->get(['p.product_id', 'f.name'])->groupBy('product_id');
         $entries = $this->publishedEntries()->whereIn('product_id', $page->pluck('id'))->get()->keyBy('product_id');
         $images = DB::table('public_catalog_entries')->whereIn('product_id', $page->pluck('id'))->where('active', true)->where('image_approved', true)->pluck('approved_image_url', 'product_id');
-        $page->setCollection($page->getCollection()->map(fn ($p) => ['id' => $p->id, 'name' => $p->catalog_name ?: $p->display_name, 'description' => $entries[$p->id]->public_description ?? '', 'can_request'=>(bool)($entries[$p->id]->non_regulated_offering ?? false), 'image_url' => isset($images[$p->id]) && $images[$p->id] === $p->image_url ? '/catalogo/productos/'.$p->id.'/imagen' : null, 'families' => ($families[$p->id] ?? collect())->pluck('name'), 'presentations' => $presentations->where('product_id', $p->id)->map(fn ($v) => ['id' => $v->id, 'name' => $v->name, 'unit' => $v->unit, 'price' => isset($prices[$v->id]) && $prices[$v->id]->price !== null ? \App\Services\Commercial\Fixed::money((int) $prices[$v->id]->price) : null])->values()]));
+        $page->setCollection($page->getCollection()->map(fn ($p) => ['id' => $p->id, 'name' => $p->catalog_name ?: $p->display_name, 'description' => $entries[$p->id]->public_description ?? '', 'can_request' => (bool) ($entries[$p->id]->non_regulated_offering ?? false), 'image_url' => isset($images[$p->id]) && $images[$p->id] === $p->image_url ? '/catalogo/productos/'.$p->id.'/imagen' : null, 'families' => ($families[$p->id] ?? collect())->pluck('name'), 'presentations' => $presentations->where('product_id', $p->id)->map(fn ($v) => ['id' => $v->id, 'name' => $v->name, 'unit' => $v->unit, 'price' => isset($prices[$v->id]) && $prices[$v->id]->price !== null ? \App\Services\Commercial\Fixed::money((int) $prices[$v->id]->price) : null])->values()]));
 
-        return ['requestable_presentations'=>DB::table('product_presentations as ep')->join('products as es','es.id','=','ep.inventory_product_id')->where('ep.is_active',true)->where('es.active',true)->where('es.is_sellable',true)->where('es.tracks_individual_assets',false)->whereIn('ep.product_id',$this->publishedEntries()->where('non_regulated_offering',true)->select('product_id'))->pluck('ep.id')->map(fn($id)=>(int)$id)->all(), 'requests_enabled'=>$this->publishedEntries()->where('non_regulated_offering',true)->whereIn('product_id', Product::where('active',true)->where('is_sellable',true)->where('tracks_individual_assets',false)->select('id'))->exists(), 'products' => $page, 'filters' => ['types' => $types], 'delivery_enabled' => $this->settings()['delivery_enabled']];
+        return ['requestable_presentations' => DB::table('product_presentations as ep')->join('products as es', 'es.id', '=', 'ep.inventory_product_id')->where('ep.is_active', true)->where('es.active', true)->where('es.is_sellable', true)->where('es.tracks_individual_assets', false)->whereIn('ep.product_id', $this->publishedEntries()->where('non_regulated_offering', true)->select('product_id'))->pluck('ep.id')->map(fn ($id) => (int) $id)->all(), 'requests_enabled' => $this->publishedEntries()->where('non_regulated_offering', true)->whereIn('product_id', Product::where('active', true)->where('is_sellable', true)->where('tracks_individual_assets', false)->select('id'))->exists(), 'products' => $page, 'filters' => ['types' => $types], 'delivery_enabled' => $this->settings()['delivery_enabled']];
     }
 
     public function receive(array $input): array
     {
         abort_unless($this->settings()['enabled'], 404);
-        $data = Validator::make($input, [
-            'request_id' => ['required', 'uuid'], 'name' => ['required', 'string', 'max:255'], 'phone' => ['required', 'string', 'max:100'],
-            'email' => ['nullable', 'email', 'max:255'], 'address' => ['required_if:delivery,true', 'nullable', 'string', 'max:255'], 'address_references' => ['nullable', 'string', 'max:500'], 'notes' => ['nullable', 'string', 'max:1000'], 'privacy_consent' => ['accepted'],
-            'delivery' => ['required', 'boolean'], 'latitude' => ['nullable', 'numeric', 'between:-90,90'], 'longitude' => ['nullable', 'numeric', 'between:-180,180'],
-            'items' => ['required', 'array', 'min:1', 'max:50'], 'items.*.presentation_id' => ['required', 'integer', 'distinct'], 'items.*.quantity' => ['required', 'integer', 'min:1', 'max:999999'],
-        ], ['privacy_consent.accepted' => 'Acepta el tratamiento de tus datos para atender esta solicitud.'])->setCustomMessages(\App\Support\SpanishValidation::messages())->setAttributeNames(\App\Support\SpanishValidation::attributes())->validate();
-        $phone = \App\Services\Cashier\PosCustomerService::phoneKey($data['phone']);
-        Data::assert(strlen($phone) >= 7 && strlen($phone) <= 15, 'Captura un teléfono válido.');
+        $data = $this->validateCustomerRequest($input);
+        Data::assert(empty($data['assistance']) || app(RequestCollaboration::class)->available(), 'La asistencia colaborativa no está habilitada. Puedes enviar una solicitud normal.');
         $hash = hash('sha256', json_encode($data, JSON_THROW_ON_ERROR));
 
         return DB::transaction(function () use ($data, $hash) {
@@ -187,28 +184,50 @@ class PublicCatalogService
             $customer = array_intersect_key($data, array_flip(['name', 'phone', 'email', 'address', 'address_references', 'notes', 'latitude', 'longitude', 'privacy_consent']));
             $reference = 'SOL-'.strtoupper(substr(str_replace('-', '', $data['request_id']), 0, 16));
             $id = Data::insert('public_catalog_requests', ['uuid' => $data['request_id'], 'reference' => $reference, 'payload_hash' => $hash, 'customer' => Crypt::encryptString(json_encode($customer, JSON_THROW_ON_ERROR)), 'items' => $items, 'delivery_quote' => $quote, 'status' => 'received']);
+            app(RequestCollaboration::class)->initialize(Data::get('public_catalog_requests', $id), ! empty($data['assistance']) ? 'draft' : 'submitted');
+            app(RequestCollaboration::class)->notifyCustomer(Data::get('public_catalog_requests', $id));
             foreach (User::where('status', 'active')->cursor() as $user) {
                 if (! app(InventoryAccess::class)->allows($user, 'sales.record_own')) {
                     continue;
                 }
                 $uuid = \Ramsey\Uuid\Uuid::uuid5(\Ramsey\Uuid\Uuid::NAMESPACE_URL, 'public-request:'.$id.':'.$user->id)->toString();
-                DB::table('notifications')->insertOrIgnore(['id' => $uuid, 'type' => 'public_catalog_request', 'notifiable_type' => $user->getMorphClass(), 'notifiable_id' => $user->id, 'data' => json_encode(['title' => 'Nueva solicitud del catálogo', 'body' => 'Requiere revisión autorizada.', 'request_id' => $id], JSON_THROW_ON_ERROR), 'created_at' => now(), 'updated_at' => now()]);
+                DB::table('notifications')->insertOrIgnore(['id' => $uuid, 'type' => 'public_catalog_request', 'notifiable_type' => $user->getMorphClass(), 'notifiable_id' => $user->id, 'data' => json_encode(['title' => 'Nueva solicitud del catálogo', 'body' => 'Requiere revisión autorizada.', 'request_id' => $id, 'reference' => $reference, 'submitted_at' => now()->toIso8601String()], JSON_THROW_ON_ERROR), 'created_at' => now(), 'updated_at' => now()]);
             }
 
             return ['reference' => $reference, 'status' => 'received', 'tracking_url' => $this->trackingUrl(Data::get('public_catalog_requests', $id)), 'message' => 'Solicitud recibida. Requiere revisión de disponibilidad, permisos y condiciones; todavía no es una venta confirmada.'];
         });
     }
 
+    public function validateCustomerRequest(array $input): array
+    {
+        $data = Validator::make($input, [
+            'request_id' => ['required', 'uuid'], 'name' => ['required', 'string', 'max:255'], 'phone' => ['required', 'string', 'max:100'],
+            'assistance' => ['sometimes', 'boolean'], 'email' => ['required_if:assistance,true', 'nullable', 'email', 'max:255'], 'address' => ['required_if:delivery,true', 'nullable', 'string', 'max:255'], 'address_references' => ['nullable', 'string', 'max:500'], 'notes' => ['nullable', 'string', 'max:1000'], 'privacy_consent' => ['accepted'],
+            'delivery' => ['required', 'boolean'], 'latitude' => ['nullable', 'numeric', 'between:-90,90'], 'longitude' => ['nullable', 'numeric', 'between:-180,180'],
+            'items' => ['required', 'array', 'min:1', 'max:50'], 'items.*.presentation_id' => ['required', 'integer', 'distinct'], 'items.*.quantity' => ['required', 'integer', 'min:1', 'max:999999'],
+        ], ['privacy_consent.accepted' => 'Acepta el tratamiento de tus datos para atender esta solicitud.'])->setCustomMessages(\App\Support\SpanishValidation::messages())->setAttributeNames(\App\Support\SpanishValidation::attributes())->validate();
+        $phone = \App\Services\Cashier\PosCustomerService::phoneKey($data['phone']);
+        Data::assert(strlen($phone) >= 7 && strlen($phone) <= 15, 'Captura un teléfono válido.');
+
+        return $data;
+    }
+
     public function publishedEntries(): \Illuminate\Database\Query\Builder
     {
-        $hidden=app(\App\Services\Website\WebsiteSettings::class)->read()['configuration']['hidden_family_ids'];
+        $hidden = app(\App\Services\Website\WebsiteSettings::class)->read()['configuration']['hidden_family_ids'];
+
         return DB::table('public_catalog_entries')
-            ->whereIn('product_id', Product::whereNull('catalog_parent_id')->where('active',true)->where('is_sellable',true)->where('tracks_individual_assets',false)->select('id'))
-            ->whereNotIn('product_id',DB::table('product_family_product')->whereIn('family_id',$hidden)->select('product_id'))
-            ->whereNotIn('product_id',DB::table('product_presentations as hp')->join('product_family_product as hf','hf.product_id','=','hp.inventory_product_id')->where('hp.is_active',true)->whereIn('hf.family_id',$hidden)->select('hp.product_id'))
-            ->where('active',true)->where('publication_state','published')
-            ->where(fn($q)=>$q->whereNull('visible_from')->orWhere('visible_from','<=',now()))
-            ->where(fn($q)=>$q->whereNull('visible_until')->orWhere('visible_until','>',now()));
+            ->whereIn('product_id', Product::whereNull('catalog_parent_id')->where('active', true)->where('is_sellable', true)->where('tracks_individual_assets', false)->select('id'))
+            ->whereNotIn('product_id', DB::table('product_family_product')->whereIn('family_id', $hidden)->select('product_id'))
+            ->whereNotIn('product_id', DB::table('product_presentations as hp')->join('product_family_product as hf', 'hf.product_id', '=', 'hp.inventory_product_id')->where('hp.is_active', true)->whereIn('hf.family_id', $hidden)->select('hp.product_id'))
+            ->where('active', true)->where('publication_state', 'published')
+            ->where(fn ($q) => $q->whereNull('visible_from')->orWhere('visible_from', '<=', now()))
+            ->where(fn ($q) => $q->whereNull('visible_until')->orWhere('visible_until', '>', now()));
+    }
+
+    public function quoteCollaborationItems(array $lines): array
+    {
+        return $this->resolveItems($lines, true);
     }
 
     private function resolveItems(array $lines, bool $publicRequest = false): array
@@ -220,9 +239,9 @@ class PublicCatalogService
             Data::assert($v !== null, 'Una presentación ya no está disponible.');
             $p = Product::findOrFail($v->inventory_product_id);
             $root = Product::findOrFail($v->product_id);
-            
+
             if ($publicRequest) {
-                Data::assert($this->publishedEntries()->where('product_id',$root->id)->where('non_regulated_offering',true)->lockForUpdate()->exists(), 'Este artículo es informativo y no admite solicitudes de adquisición desde el sitio.');
+                Data::assert($this->publishedEntries()->where('product_id', $root->id)->where('non_regulated_offering', true)->lockForUpdate()->exists(), 'Este artículo es informativo y no admite solicitudes de adquisición desde el sitio.');
             }
             Data::assert($p->active && $p->is_sellable && ! $p->tracks_individual_assets && $root->active && $root->is_sellable && ! $root->tracks_individual_assets, 'El artículo no está disponible.');
             $offer = app(PosPriceService::class)->offer($p, $v->id, 'unit', $type);
@@ -235,7 +254,7 @@ class PublicCatalogService
     public function updateItems(User $actor, int $id, array $input): array
     {
         app(InventoryAccess::class)->authorize($actor, 'sales.record_own');
-        $data = Validator::make($input, ['revision' => ['required', 'integer', 'min:0'], 'items' => ['required', 'array', 'min:1', 'max:50'], 'items.*.presentation_id' => ['required', 'integer', 'distinct'], 'items.*.quantity' => ['required', 'integer', 'min:1', 'max:999999']])->setCustomMessages(\App\Support\SpanishValidation::messages())->setAttributeNames(\App\Support\SpanishValidation::attributes())->validate();
+        $data = Validator::make($input, ['reason' => ['sometimes', 'string', 'min:5', 'max:1000'], 'revision' => ['required', 'integer', 'min:0'], 'items' => ['required', 'array', 'min:1', 'max:50'], 'items.*.presentation_id' => ['required', 'integer', 'distinct'], 'items.*.quantity' => ['required', 'integer', 'min:1', 'max:999999']])->setCustomMessages(\App\Support\SpanishValidation::messages())->setAttributeNames(\App\Support\SpanishValidation::attributes())->validate();
 
         return DB::transaction(function () use ($actor, $id, $data) {
             $r = Data::get('public_catalog_requests', $id, true);
@@ -257,6 +276,7 @@ class PublicCatalogService
             }
             $status = $r->status === 'pending_information' ? 'pending_information' : 'under_review';
             Data::update('public_catalog_requests', $id, ['items' => $items, 'status' => $status, 'assigned_to' => $actor->id, 'revision' => $r->revision + 1]);
+            app(RequestCollaboration::class)->recordExternal($r, $actor, 'propose', $data['reason'] ?? 'El equipo propone actualizar los productos solicitados. Revisa las cantidades y presentaciones antes de aceptar.', $items);
             app(AuditService::class)->record($actor->id, 'public_request_items_updated', 'public_catalog_request', $id, ['items' => $items, 'from' => $r->status, 'to' => $status], ['items' => $old]);
 
             return $this->detail($actor, $id);
@@ -332,6 +352,7 @@ class PublicCatalogService
                 Data::assert($r->draft_id && DB::table('pos_drafts')->where('id', $r->draft_id)->where('status', 'confirmed')->exists(), 'Confirma la venta en el POS para completar la solicitud.');
             }
             if (in_array($data['status'], ['confirmed', 'authorized_delivery'])) {
+                app(RequestCollaboration::class)->assertReady($id);
                 app(InventoryAccess::class)->authorize($actor, 'settings.manage');
                 Data::assert($data['regulatory_reviewed'] ?? false, 'Revisa los permisos y condiciones antes de confirmar.');
             }
@@ -346,6 +367,7 @@ class PublicCatalogService
                 Data::update('public_catalog_requests', $id, ['delivery_quote' => $q]);
             }
             Data::update('public_catalog_requests', $id, ['status' => $data['status'], 'assigned_to' => $actor->id, 'revision' => $r->revision + 1, 'review_notes' => $data['notes'] ?? null]);
+            app(RequestCollaboration::class)->recordExternal($r, $actor, 'status', $data['notes'] ?? ('Estado actualizado: '.PublicRequestWorkspace::LABELS[$data['status']]));
             app(AuditService::class)->record($actor->id, 'public_request_reviewed', 'public_catalog_request', $id, ['from' => $r->status, 'to' => $data['status'], 'notes' => $data['notes'] ?? null]);
 
             return $this->detail($actor, $id);
@@ -394,6 +416,7 @@ class PublicCatalogService
             $new['reviewed_by'] = $actor->id;
             $new['reason'] = $data['reason'];
             Data::update('public_catalog_requests', $id, ['delivery_quote' => $new, 'revision' => $r->revision + 1]);
+            app(RequestCollaboration::class)->recordExternal($r, $actor, 'delivery', $data['reason'], null, $new);
             app(AuditService::class)->record($actor->id, 'public_delivery_quote_reviewed', 'public_catalog_request', $id, $new, $old);
 
             return $this->detail($actor, $id);
@@ -433,6 +456,7 @@ class PublicCatalogService
 
                 return ['draft_uuid' => $draft->uuid, 'already_prepared' => true];
             }
+            app(RequestCollaboration::class)->assertReady($id);
             Data::assert(in_array($r->status, ['confirmed', 'preparing', 'ready', 'authorized_delivery', 'completed']), 'Confirma la revisión antes de preparar la operación.');
             $customer = json_decode(Crypt::decryptString($r->customer), true, flags: JSON_THROW_ON_ERROR);
             $service = app(PosDraftService::class);
