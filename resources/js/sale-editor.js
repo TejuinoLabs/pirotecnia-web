@@ -8,7 +8,7 @@ window.saleEditor=id=>({
  money(cents){const value=cents<0n?-cents:cents;return (cents<0n?'−':'')+'$'+(value/100n).toLocaleString('es-MX')+'.'+String(value%100n).padStart(2,'0')+' MXN';},
  lineAmount(line){return (this.decimal(line.quantity,3)*this.decimal(line.unit_price)+500n)/1000n;},subtotal(){return this.form.items.reduce((n,l)=>n+this.lineAmount(l),0n);},total(){return this.subtotal()-this.decimal(this.form.discount)+this.decimal(this.form.tax);},
  filteredProducts(line){const q=line.search.toLocaleLowerCase('es');const current=this.data.products.filter(p=>String(p.id)===String(line.product_id));return [...current,...this.data.products.filter(p=>String(p.id)!==String(line.product_id)&&(p.name+' '+(p.sku||'')).toLocaleLowerCase('es').includes(q)).slice(0,100)];},
- presentations(line){return this.data.presentations.filter(p=>String(p.inventory_product_id)===String(line.product_id));},
+ presentations(line){return this.data.presentations.filter(p=>String(p.inventory_product_id)===String(line.product_id)&&(Number(p.is_active??1)===1||String(p.id)===String(line.presentation_id)));},
  add(){this.form.items.push({key:crypto.randomUUID(),search:'',product_id:'',presentation_id:'',price_tier:'unit',quantity:'1',unit_price:''});},
  chooseProduct(line){line.price_tier='unit';const options=this.presentations(line);line.presentation_id=options.length===1?String(options[0].id):'';this.choosePrice(line);},
  choosePrice(line){line.price_tier='unit';const price=this.data.prices.find(p=>String(p.presentation_id)===String(line.presentation_id));line.unit_price=price?price.price:'';},
