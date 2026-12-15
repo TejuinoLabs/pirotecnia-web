@@ -113,8 +113,8 @@ Route::post('/pedido/{token}/challenge', [\App\Http\Controllers\PublicCatalog\Co
 Route::post('/pedido/{token}/verify', [\App\Http\Controllers\PublicCatalog\CollaborationController::class, 'verify'])->middleware('throttle:12,1');
 Route::match(['GET', 'POST'], '/pedido/{token}/collaboration', [\App\Http\Controllers\PublicCatalog\CollaborationController::class, 'customer'])->middleware('throttle:60,1');
 Route::get('/pedido/{token}', [\App\Http\Controllers\Website\PublicCatalogController::class, 'tracking'])->where('token', '[A-Za-z0-9_-]{80,2048}')->middleware('throttle:60,1')->name('public-request.tracking');
-Route::get('/pedido/{token}/editar', fn (string $token) => redirect('/catalogo?'.http_build_query(['solicitud'=>$token]).'#carrito')->header('Cache-Control','private, no-store'));
-Route::match(['GET','POST','DELETE'], '/pedido/{token}/borrador', [\App\Http\Controllers\PublicCatalog\CollaborationController::class, 'draft'])->middleware('throttle:90,1');
+Route::get('/pedido/{token}/editar', fn (string $token) => redirect('/catalogo?'.http_build_query(['solicitud' => $token]).'#carrito')->header('Cache-Control', 'private, no-store'));
+Route::match(['GET', 'POST', 'DELETE'], '/pedido/{token}/borrador', [\App\Http\Controllers\PublicCatalog\CollaborationController::class, 'draft'])->middleware('throttle:90,1');
 Route::get('/catalogo', [\App\Http\Controllers\Website\PublicCatalogController::class, 'index']);
 Route::match(['GET', 'POST'], '/catalogo/carrito', [\App\Http\Controllers\Website\PublicCatalogController::class, 'cart'])->middleware(['auth:web', 'auth.session', 'throttle:120,1']);
 Route::get('/catalogo/datos', [\App\Http\Controllers\Website\PublicCatalogController::class, 'data'])->middleware('throttle:60,1');
@@ -359,4 +359,15 @@ Route::middleware(['auth:web', 'auth.session'])->group(function () {
     Route::post('/technician-payments/bulk', [\App\Http\Controllers\Technicians\EarningsController::class, 'bulk'])->name('technicians.bulk');
     Route::post('/technician-payments/rates/{employee}', [\App\Http\Controllers\Technicians\EarningsController::class, 'defaultRate'])->whereNumber('employee')->name('technicians.rate');
     Route::get('/technician-payments/reconciliations/{review}/attachment', [\App\Http\Controllers\Technicians\EarningsController::class, 'reconciliationEvidence'])->whereNumber('review')->name('technicians.evidence');
+});
+
+Route::get('/promociones', [\App\Http\Controllers\Promotions\PublicPromotionController::class, 'index'])->name('promotions.public');
+Route::post('/promociones/codigo', [\App\Http\Controllers\Promotions\PublicPromotionController::class, 'send'])->middleware('throttle:5,1');
+Route::post('/promociones/verificar', [\App\Http\Controllers\Promotions\PublicPromotionController::class, 'verify'])->middleware('throttle:10,1');
+Route::post('/promociones/estimar', [\App\Http\Controllers\Promotions\PublicPromotionController::class, 'estimate'])->middleware('throttle:60,1');
+Route::middleware(['auth:web', 'auth.session'])->prefix('panel/promociones')->group(function () {
+    Route::get('/', [\App\Http\Controllers\Promotions\PromotionAdminController::class, 'index'])->name('promotions.admin');
+    foreach (['guardar' => 'save', 'clasificar' => 'classify', 'segmentos' => 'segment', 'grupos' => 'membership', 'simular' => 'simulate'] as $path => $method) {
+        Route::post('/'.$path, [\App\Http\Controllers\Promotions\PromotionAdminController::class, $method]);
+    }
 });
