@@ -36,7 +36,7 @@ class CustomerRequestDraft
         $state = app(RequestCollaboration::class)->state($request->id);
 
         $payload = json_decode(Crypt::decryptString($draft->payload), true, flags: JSON_THROW_ON_ERROR);
-        $restored = app(PublicCartService::class)->restore($payload['items']);
+        $restored = app(PublicCartService::class)->restore($payload['items'], $request);
         $payload['items'] = $restored['items'];
 
         return ['draft_token' => $this->token($draft), 'removed' => $restored['removed'], 'version' => (int) $draft->version, 'base_revision' => (int) $draft->base_revision, 'latest_revision' => $state['revision'], 'reference' => $request->reference, 'payload' => $payload, 'latest' => ['items' => $state['draft']['items'], 'customer' => [...$state['customer'], 'delivery' => $state['draft']['delivery'] !== null]], 'read_only' => $state['read_only'], 'local_key' => 'psr.request.draft.'.$request->uuid, 'encryption_key' => base64_encode(hash_hmac('sha256', 'customer-draft:'.$request->uuid, config('app.key'), true))];
@@ -96,7 +96,7 @@ class CustomerRequestDraft
         abort_unless($draft && hash_equals($this->token($draft), $input['draft_token']) && (int) $draft->version === $input['draft_version'] && (int) $draft->base_revision === $input['revision'], 409, 'Tu borrador o la propuesta cambiaron. Conservamos tu captura para que puedas revisarla.');
         abort_unless(app(PublicCatalogService::class)->settings()['enabled'], 422, 'El catálogo no admite solicitudes por el momento. Conservamos tu borrador.');
         $selection = app(PublicCatalogService::class)->validateCustomerRequest(array_replace($input['selection'], ['request_id' => $request->uuid]));
-        $items = app(PublicCatalogService::class)->quoteCollaborationItems($selection['items']);
+        $items = app(PublicCatalogService::class)->quoteCollaborationItems($selection['items'], $request);
         $customer = array_intersect_key($selection, array_flip(['name', 'phone', 'email', 'address', 'address_references', 'notes', 'latitude', 'longitude', 'privacy_consent']));
         $old = $request->delivery_quote ? json_decode($request->delivery_quote, true) : null;
         $previous = json_decode(Crypt::decryptString($request->customer), true);

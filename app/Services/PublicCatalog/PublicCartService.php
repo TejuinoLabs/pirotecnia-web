@@ -93,13 +93,13 @@ class PublicCartService
         return ['owner_id' => $user->id, 'revision' => (int) ($cart->revision ?? 0), ...$this->restore($lines)];
     }
 
-    public function restore(array $lines): array
+    public function restore(array $lines, ?object $catalogRequest = null): array
     {
         $ids = array_column($lines, 'presentation_id');
         $catalog = app(PublicCatalogService::class);
-        $allowed = DB::table('product_presentations as p')->join('products as s', 's.id', '=', 'p.inventory_product_id')->whereIn('p.id', $ids)->where('p.is_active', true)->where('s.active', true)->where('s.is_sellable', true)->where('s.tracks_individual_assets', false)->whereIn('p.product_id', $catalog->publishedEntries()->where('non_regulated_offering', true)->select('product_id'))->pluck('p.id')->all();
+        $allowed = $catalog->requestablePresentations($catalogRequest)->whereIn('p.id', $ids)->pluck('p.id')->all();
         $valid = array_values(array_filter($lines, fn ($line) => in_array($line['presentation_id'], $allowed)));
 
-        return ['items' => $valid ? $catalog->quoteCollaborationItems($valid) : [], 'removed' => array_values(array_diff($ids, $allowed))];
+        return ['items' => $valid ? $catalog->quoteCollaborationItems($valid, $catalogRequest) : [], 'removed' => array_values(array_diff($ids, $allowed))];
     }
 }

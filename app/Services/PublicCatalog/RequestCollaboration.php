@@ -134,7 +134,7 @@ class RequestCollaboration
                 $catalog = app(PublicCatalogService::class);
                 $snapshot['items'] = $actor
                     ? $catalog->quoteStaffItems($actor, $data['items'])
-                    : $catalog->quoteCollaborationItems($data['items']);
+                    : $catalog->quoteCollaborationItems($data['items'], $request);
                 $update += ['snapshot' => Crypt::encryptString(json_encode($snapshot, JSON_THROW_ON_ERROR)), 'proposal_revision' => $revision, 'accepted_revision' => null, 'accepted_at' => null];
             }
             if ($action === 'resubmit') {
