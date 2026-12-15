@@ -47,10 +47,11 @@ try {
     const wait=async expr=>{for(let i=0;i<100;i++){if(await evaluate(expr))return;await delay(100);}throw Error('No se cumplió: '+expr);};
     const shot=async name=>{const r=await command('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});await writeFile(join(output,name+'.png'),Buffer.from(r.data,'base64'));};
 
+    const layoutGroups=async()=>assert.ok(await evaluate(`document.documentElement.scrollWidth<=innerWidth+1`));
     const before=await (await fetch(root+'/__fixture/evidence')).json();
     for(const [name,width,height] of [['escritorio',1440,1000],['ipad',768,1024],['movil',390,844]]) {
       await command('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false});
-      await command('Page.navigate',{url:root+'/panel/promociones?edit=1'});
+      await command('Page.navigate',{url:root+'/panel/promociones?view=segmentos'});
       await wait(`document.readyState==='complete'&&document.querySelector('.promo-segment-form [data-rule-builder] button')`);
       await evaluate(`document.querySelector('.promo-segment-form [data-rule-builder] button').click()`);
       await wait(`document.querySelector('.promo-segment-form .promo-rule-row')`);
@@ -81,9 +82,10 @@ try {
       await assertLayout();await evaluate(`document.querySelector('.promo-segment-form [data-rule-builder]').scrollIntoView()`);await shot(name+'-baja-vision');
       await evaluate(`window.Alpine.$data(document.querySelector('.shell')).accessible=false;document.documentElement.style.fontSize='150%'`);
       await assertLayout();await evaluate(`document.querySelector('.promo-segment-form [data-rule-builder]').scrollIntoView()`);await shot(name+'-texto-grande');
-      await evaluate(`document.documentElement.style.fontSize='';document.querySelector('.promo-membership-form').scrollIntoView()`);await shot(name+'-grupos');
+      await evaluate(`document.documentElement.style.fontSize=''`);
       await evaluate(`[...document.querySelectorAll('.promo-segment-form .promo-rule-actions button')].find(e=>e.textContent==='Quitar grupo').click();document.querySelector('.promo-segment-form [name="name"]').value='Segmento de prueba';document.querySelector('.promo-segment-form').requestSubmit()`);
       assert.ok(await evaluate(`document.querySelector('.promo-segment-form .promo-builder-error')?.textContent.includes('Agrega al menos una condición')`),'Impide guardar un segmento vacío');
+      await command('Page.navigate',{url:root+'/panel/promociones?view=grupos'});await wait(`document.readyState==='complete'&&document.querySelector('.promo-membership-form')`);await layoutGroups();await shot(name+'-grupos');
       results.push({viewport:name,width,height,no_overlap:true,no_overflow:true,compact_actions:true,nested_rules:true,typed_values:true,spanish_account_values:true,large_text:true,low_vision:true,required_segment_feedback:true});
     }
     const after=await (await fetch(root+'/__fixture/evidence')).json();assert.deepEqual(after,before);

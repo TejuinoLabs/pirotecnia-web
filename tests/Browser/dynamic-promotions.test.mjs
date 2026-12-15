@@ -52,14 +52,15 @@ try {
      await command('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false});
      await command('Page.navigate',{url:root+'/panel/promociones?edit=1'});
      await wait(`document.readyState==='complete'&&document.querySelector('[data-rule-builder] button')`);
-     assert.ok(await evaluate(`document.body.innerText.includes('Bienvenida en decoración')`));
+     assert.ok(await evaluate(`document.querySelector('[name=name]').value.includes('Bienvenida en decoración')`));
      assert.ok(await evaluate(`document.documentElement.scrollWidth<=innerWidth+1`),'Administración sin desbordamiento horizontal');
      await shot(name+'-administracion');
      await evaluate(`document.querySelector('.promotion-editor').scrollIntoView()`);await shot(name+'-configuracion');
-     await evaluate(`document.querySelector('[data-rule-builder]').scrollIntoView()`);await shot(name+'-reglas');
+     await evaluate(`document.querySelector('[data-editor-step="1"]').click();document.querySelector('[data-rule-builder]').scrollIntoView()`);await shot(name+'-reglas');
      const count=await evaluate(`document.querySelectorAll('.promotion-editor .promo-rule-row').length`);
      await evaluate(`[...document.querySelectorAll('.promotion-editor [data-rule-builder] button')].find(b=>b.textContent==='Agregar condición').click()`);
      assert.equal(await evaluate(`document.querySelectorAll('.promotion-editor .promo-rule-row').length`),count+1);
+     await command('Page.navigate',{url:root+'/panel/promociones?view=simulador'});await wait(`document.readyState==='complete'&&document.querySelector('[data-promotion-simulator]')`);
      await evaluate(`document.querySelector('[data-promotion-simulator]').scrollIntoView();document.querySelector('[data-promotion-simulator]').requestSubmit()`);
      await wait(`document.querySelector('[data-simulation-result]').textContent.includes('No cumple')`);
      await shot(name+'-simulador');
