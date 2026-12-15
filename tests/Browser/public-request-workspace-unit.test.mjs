@@ -36,3 +36,15 @@ test('known amount preserves exact cents and excludes unknown subtotals',()=>{
  const model=window.publicRequestWorkspace(1);model.detail={items:[{subtotal:'0.10'},{subtotal:'0.20'},{subtotal:null}]};
  assert.equal(model.knownTotal(),'$0.30 MXN');assert.equal(model.money('0.00'),'$0.00 MXN');assert.equal(model.money(null),'Precio pendiente');
 });
+
+test('administrator cancellation is visible outside secondary options and requires confirmation',async()=>{
+ const model=window.publicRequestWorkspace(1),action={status:'cancelled',label:'Cancelar solicitud',reason:'',secondary:true};
+ model.detail={id:9,revision:3,can_manage:true,actions:[action]};
+ assert.equal(model.cancellationAction(),action);assert.deepEqual(model.secondaryActions(),[]);
+ const original=globalThis.confirm;let calls=0;
+ model.api=async(path,method,body)=>{calls++;assert.equal(path,'/public-requests/9/review');assert.equal(body.status,'cancelled');assert.equal(body.revision,3);return {status_label:'Cancelada',closed:true,actions:[]};};
+ try{globalThis.confirm=()=>false;await model.review(action);assert.equal(calls,0);
+ globalThis.confirm=()=>true;await model.review(action);assert.equal(calls,1);assert.match(model.message,/Cancelada/);
+ }finally{globalThis.confirm=original;}
+ model.detail={can_manage:false,actions:[action]};assert.equal(model.cancellationAction(),null);assert.deepEqual(model.secondaryActions(),[action]);
+});
