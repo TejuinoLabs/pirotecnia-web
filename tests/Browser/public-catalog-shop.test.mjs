@@ -81,7 +81,7 @@ try {
     const before=await evaluate(`fetch('/__fixture/evidence').then(r=>r.json())`);
     await evaluate(`localStorage.removeItem('psr.public.cart');localStorage.removeItem('psr.public.cart.1');location.reload()`);
     await wait(`document.readyState==='complete'&&document.querySelector('[data-public-add]')`);
-    await evaluate(`const keep=document.querySelector('[data-keep-public-cart]');keep.checked=true;keep.dispatchEvent(new Event('change'))`);
+    assert.equal(await evaluate(`document.querySelector('[data-keep-public-cart]')`),null);
     // Enable shipping in the disposable fixture only, without touching operational settings.
     await evaluate(`(async()=>{const base='/inventory/operations/cashier/public-requests/configuration',headers={'Content-Type':'application/json',Accept:'application/json','X-CSRF-TOKEN':document.querySelector('meta[name=csrf-token]').content};const d=(await(await fetch(base,{headers})).json()).data;const r=await fetch(base,{method:'PUT',headers,body:JSON.stringify({...d.configuration,revision:d.revision,delivery_enabled:true,origin_latitude:19.24,origin_longitude:-103.72,max_km:20,minimum_fee:'50.00',ranges:[{up_to_km:20,fee:'80.00'}]})});if(!r.ok)throw Error(await r.text());})()`);
     for(const [name,width,height] of [['escritorio',1280,800],['ipad-vertical',768,1024],['ipad-horizontal',1024,768],['telefono',390,844]]){
@@ -98,7 +98,7 @@ try {
       await wait(`document.activeElement===document.querySelector('[data-open-filters]')`);
 
       if(name==='escritorio'){
-        await evaluate(`const keep=document.querySelector('[data-keep-public-cart]');keep.checked=true;keep.dispatchEvent(new Event('change'))`);
+        assert.equal(await evaluate(`document.querySelector('[data-keep-public-cart]')`),null);
         await evaluate(`document.querySelectorAll('[data-public-add]')[0].click();document.querySelectorAll('[data-public-add]')[1].click()`);
         assert.equal(await evaluate(`document.querySelector('[data-cart-count]').textContent`),'2');
         await evaluate(`document.querySelector('[data-open-filters]').click()`);await wait(`document.querySelector('[data-filter-drawer]').open`);await delay(250);await shot('escritorio-filtros-abiertos');
@@ -140,7 +140,7 @@ try {
     await wait(`!document.querySelector('[data-shop-panel=confirmacion]').hidden&&document.querySelector('[data-request-reference]').textContent.includes('SOL-')`);
     await shot('telefono-confirmacion');
     assert.ok(await evaluate(`!document.querySelector('[data-tracking-link]').hidden&&document.querySelector('[data-tracking-link]').href.includes('/pedido/')`),'Enlace de seguimiento disponible al cliente');
-    assert.equal(await evaluate(`document.querySelector('[data-keep-public-cart]').checked`),false,'Nuevo carrito sin guardado activado');
+    assert.equal(await evaluate(`document.querySelector('[data-keep-public-cart]')`),null,'Guardado automático sin casilla');
     assert.equal(await evaluate(`document.querySelector('[data-cart-count]').textContent`),'0');
     const after=await evaluate(`fetch('/__fixture/evidence').then(r=>r.json())`);assert.equal(after.requests,before.requests+1);assert.equal(after.movements,before.movements);assert.equal(after.sales,before.sales);
     results.push({scenario:'Error de red conserva datos y UUID; reintento real crea una solicitud sin venta ni inventario',before,after});
