@@ -189,6 +189,63 @@ class PublicCatalogRequestTest extends TestCase
         $this->getJson('/api/cashier/public-requests/'.$raw->id)->assertOk()->assertJsonPath('data.customer.email', 'solicitud@example.test');
     }
 
+    public function test_public_promotion_quote_pos_confirmation_and_idempotent_redemption_agree(): void
+    {
+        $this->configure();
+        DB::table('product_presentations')->where('id', $this->presentation)->update(['cost' => '1.00']);
+        DB::table('promotion_items')->insert(['product_id' => $this->product, 'classification' => 'nonregulated_merchandise', 'reason' => 'Accesorio revisado', 'reviewed_by' => $this->admin->id, 'reviewed_at' => now()]);
+        DB::table('promotion_runtime')->insert(['key' => 'history_ready', 'value' => '1']);
+        app(\App\Services\Promotions\PromotionConfiguration::class)->save($this->admin, ['name' => 'Accesorios', 'version' => 0, 'publication_state' => 'active', 'priority' => 1, 'configuration' => ['title' => 'Ahorra en accesorios', 'channels' => ['online'], 'product_ids' => [$this->product], 'account_requirement' => 'any', 'discount_type' => 'percent', 'discount_value' => 1000, 'minimum_subtotal_cents' => 0, 'minimum_margin_bps' => 0, 'stacking' => 'exclusive', 'automatic' => true, 'with_manual_discount' => false, 'placements' => ['section', 'cart']]]);
+        $this->postJson('/promociones/estimar', ['items' => [['presentation_id' => $this->presentation, 'quantity' => 2]]])->assertOk()->assertJsonPath('discount_cents', 200)->assertJsonMissingPath('explanations')->assertJsonMissingPath('configuration');
+        $this->postJson('/catalogo/solicitudes', $this->body())->assertCreated();
+        $request = DB::table('public_catalog_requests')->first();
+        $this->assertSame(200, json_decode($request->promotion_estimate, true)['discount_cents']);
+        $this->actingAs($this->admin, 'api')->withHeader('X-POS-Device', (string) Str::uuid());
+        $url = '/api/cashier/public-requests/'.$request->id;
+        $this->postJson($url.'/review', ['revision' => 0, 'status' => 'under_review'])->assertOk();
+        $this->postJson($url.'/review', ['revision' => 1, 'status' => 'confirmed', 'regulatory_reviewed' => true])->assertOk();
+        $uuid = $this->postJson($url.'/prepare', ['location_id' => $this->location])->assertOk()->json('data.draft_uuid');
+        $draft = $this->postJson('/api/cashier/drafts/'.$uuid.'/resume')->assertOk()->assertJsonPath('data.promotion_summary.discount_cents', 200)->assertJsonPath('data.totals.known_total_cents', 1800)->json('data');
+        $payment = ['revision' => $draft['revision'], 'date' => now()->toDateString(), 'cash_received_cents' => 2000, 'expected_total_cents' => 1800, 'physical_stock_confirmed' => true];
+        $this->postJson('/api/cashier/drafts/'.$uuid.'/confirm', $payment)->assertOk();
+        $this->postJson('/api/cashier/drafts/'.$uuid.'/confirm', $payment)->assertOk();
+        $this->assertDatabaseCount('sales', 1);
+        $this->assertDatabaseCount('promotion_redemptions', 1);
+        $this->assertDatabaseHas('promotion_redemptions', ['discount_cents' => 200, 'status' => 'confirmed', 'channel' => 'online']);
+        $this->assertDatabaseHas('promotion_purchases', ['sale_id' => DB::table('sales')->value('id'), 'channel' => 'online']);
+    }
+
+    public function test_promotion_configuration_does_not_add_queries_to_pos_product_search(): void
+    {
+        $this->configure();
+        $this->actingAs($this->admin, 'api');
+        $measure = function () {
+            $times = [];
+            $counts = [];
+            for ($i = 0; $i < 40; $i++) {
+                gc_collect_cycles();
+                DB::flushQueryLog();
+                DB::enableQueryLog();
+                $start = hrtime(true);
+                $response = $this->getJson('/api/cashier/context?location_id='.$this->location.'&q=Art');
+                $times[] = (hrtime(true) - $start) / 1e6;
+                $counts[] = count(DB::getQueryLog());
+                DB::disableQueryLog();
+                $response->assertOk();
+            }sort($times);
+
+            return ['samples' => 40, 'p50_ms' => $times[20], 'p95_ms' => $times[37], 'max_queries' => max($counts)];
+        };
+        $baseline = $measure();
+        DB::table('promotion_items')->insert(['product_id' => $this->product, 'classification' => 'nonregulated_merchandise', 'reason' => 'Accesorio revisado', 'reviewed_by' => $this->admin->id, 'reviewed_at' => now()]);
+        for ($i = 0; $i < 20; $i++) {
+            app(\App\Services\Promotions\PromotionConfiguration::class)->save($this->admin, ['name' => 'Campaña '.$i, 'version' => 0, 'publication_state' => 'active', 'priority' => 1, 'configuration' => ['title' => 'Accesorios', 'channels' => ['online', 'pos'], 'product_ids' => [$this->product], 'account_requirement' => 'any', 'discount_type' => 'percent', 'discount_value' => 1000, 'minimum_subtotal_cents' => 0, 'minimum_margin_bps' => 0, 'stacking' => 'exclusive', 'automatic' => true, 'with_manual_discount' => false, 'placements' => ['section', 'cart']]]);
+        }
+        $configured = $measure();
+        $this->assertSame($baseline['max_queries'], $configured['max_queries']);
+        file_put_contents('/private/tmp/psr-promotions-search-benchmark.json', json_encode(['fixture' => 'HTTP POS /context, SQLite sintético, sin campañas frente a 20 activas', 'baseline' => $baseline, 'configured' => $configured], JSON_PRETTY_PRINT));
+    }
+
     public function test_admin_can_cancel_another_employees_request_without_reassignment(): void
     {
         $this->configure();
