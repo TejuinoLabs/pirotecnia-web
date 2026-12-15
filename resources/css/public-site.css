@@ -493,3 +493,5 @@
 @media(max-width:380px){.request-catalog [data-cart-summary] .shop-card-products li{grid-template-columns:minmax(0,1fr)}.request-catalog [data-cart-summary] .shop-card-line-amount{text-align:left}}
 .request-catalog [data-cart-summary]{scroll-margin-top:112px}
 .request-catalog [data-cart-summary] .shop-card-products li>div>strong{text-align:left}
+
+.request-catalog .shop-promotion-code{display:flex;flex-wrap:wrap;gap:.6rem;margin-top:.5rem}.request-catalog .shop-promotion-code input{flex:1 1 12rem;width:auto}.request-catalog .shop-promotion-code .shop-button{flex:1 0 auto}.request-catalog .shop-promotion-code input[aria-invalid=true]{border:2px solid #b42318}
