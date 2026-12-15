@@ -341,7 +341,7 @@ class PromotionEligibilityService
         $result = [];
         foreach ($this->active() as $p) {
             $c = json_decode($p->configuration, true);
-            if (! in_array($placement, $c['placements'] ?? [], true) || $this->eligibleProducts($c['product_ids'])->count() !== count($c['product_ids'])) {
+            if (! in_array($placement, $c['placements'] ?? [], true) ) {
                 continue;
             }
             $result[] = ['id' => $p->id, 'title' => $c['title'], 'description' => $c['description'] ?? '', 'image' => $c['image'] ?? null, 'personalized' => isset($c['conditions']) || ! empty($c['segment_ids']) || isset($c['customer_limit']) || ($c['account_requirement'] ?? 'any') !== 'any'];
