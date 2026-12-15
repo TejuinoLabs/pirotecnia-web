@@ -1,15 +1,24 @@
 import './public-navigation.js';
 import './public-analytics.js';
-// Cart storage is opt-in for administrators; personal data stays in memory.
-const retention=document.querySelector('[data-keep-public-cart]');
-const storageKey = 'psr.public.cart.'+(retention?.dataset.keepPublicCart||'disabled');
-let saved = [];
-try { localStorage.removeItem('psr.public.cart');if(retention){saved=JSON.parse(localStorage.getItem(storageKey)||'[]');retention.checked=Array.isArray(saved)&&saved.length>0;}} catch {}
-const validPrice = value => value === null || /^\d{1,9}(?:\.\d{1,2})?$/.test(String(value));
-const cart = new Map(Array.isArray(saved) ? saved.filter(e => Array.isArray(e) && Number.isInteger(e[0]) && e[0] > 0 && Number.isInteger(e[1]?.quantity) && e[1].quantity > 0 && e[1].quantity <= 999999 && typeof e[1].name === 'string' && validPrice(e[1].price)) : []);
+import {createPublicCart} from './public-cart-store.js';
+import {createRequestRevisionCart} from './request-revision-cart.js';
+let sending = false, confirmed = false, currentStep = 'catalogo', feedbackTimer;
+const cartContext=JSON.parse(document.querySelector('[data-public-cart-context]')?.textContent||'{}');
+const account=cartContext.account,revisionContext=cartContext.request;
+const storage={getItem:key=>localStorage.getItem(key),setItem:(key,value)=>localStorage.setItem(key,value),removeItem:key=>localStorage.removeItem(key)};
+const cartStatus=message=>document.querySelectorAll('[data-cart-save-status],[data-draft-save-status]').forEach(node=>node.textContent=message);
+async function draftRequest(path,method='GET',data){const response=await fetch(path,{method,credentials:'same-origin',headers:{Accept:'application/json','Content-Type':'application/json','X-CSRF-TOKEN':document.querySelector('meta[name=csrf-token]').content},body:data?JSON.stringify(data):undefined});const json=await response.json();if(!response.ok){const error=Error(Object.values(json.errors||{}).flat().join(' ')||json.message||'No pudimos guardar tus cambios.');error.status=response.status;throw error;}return json.data;}
+const cartStore = revisionContext ? createRequestRevisionCart({context:revisionContext,storage,request:draftRequest,onChange:()=>renderCart(),onNotice:notice,onStatus:cartStatus,
+ readCustomer:()=>{const values={};for(const name of ['name','phone','email','address','address_references','notes'])values[name]=form.elements[name].value;values.delivery=form.elements.delivery.type==='checkbox'&&form.elements.delivery.checked;values.privacy_consent=form.elements.privacy_consent.checked;return values;},
+ onCustomer:customer=>{for(const [name,value] of Object.entries(customer)){const input=form.elements[name];if(!input)continue;if(input.type==='checkbox')input.checked=!!value;else input.value=value??'';}updateAddressRequired();updateCustomerSummary();},
+ onConflict:remote=>{const node=document.querySelector('[data-draft-conflict]');node.hidden=!remote;node.querySelector('ul').replaceChildren();if(remote)for(const item of remote.latest.items){const li=document.createElement('li');li.textContent=item.name+' · '+item.presentation_label+' · '+item.quantity;node.querySelector('ul').append(li);}}
+}) : createPublicCart({account,storage, onChange:()=>renderCart(), onNotice:notice,
+ onStatus:cartStatus,isBusy:()=>sending,
+ request:async(method,data)=>{const response=await fetch('/catalogo/carrito',{method,credentials:'same-origin',headers:{Accept:'application/json','Content-Type':'application/json','X-CSRF-TOKEN':document.querySelector('meta[name=csrf-token]').content,'X-Public-Cart-Owner':String(account)},body:data?JSON.stringify(data):undefined});const json=await response.json();if(!response.ok){const error=Error(Object.values(json.errors||{}).flat().join(' ')||json.message||'No se pudo guardar el carrito.');error.status=response.status;throw error;}return json.data;}
+});
+const cart = cartStore.cart;
 const container = document.querySelector('[data-request-cart]');
 const form = document.querySelector('[data-public-request]');
-let sending = false, confirmed = false, currentStep = 'catalogo', feedbackTimer;
 const money = cents => '$' + (cents / 100n).toLocaleString('es-MX') + '.' + String(cents % 100n).padStart(2, '0') + ' MXN';
 const cents = price => { const [whole, fraction = ''] = String(price).split('.'); return BigInt(whole) * 100n + BigInt(fraction.padEnd(2, '0').slice(0, 2)); };
 function totals() {
@@ -17,13 +26,13 @@ function totals() {
  for (const line of cart.values()) { quantity += line.quantity; if (line.price === null) pending++; else known += cents(line.price) * BigInt(line.quantity); }
  return { known, pending, quantity };
 }
-function persist() { try { if(retention?.checked&&cart.size)localStorage.setItem(storageKey, JSON.stringify([...cart]));else localStorage.removeItem(storageKey); } catch {notice('No se pudo guardar el carrito en este navegador.');} }
-retention?.addEventListener('change',()=>{persist();notice(retention.checked?'Carrito guardado para continuar después.':'Guardado desactivado. El carrito se mantiene solo mientras uses esta página.');});
 function notice(message) {
  const node = document.querySelector('[data-cart-feedback]'); node.textContent = message; node.hidden = false;
  clearTimeout(feedbackTimer); feedbackTimer = setTimeout(() => { node.hidden = true; }, 3500);
 }
+function updateProductQuantities(){for(const article of document.querySelectorAll('.shop-product')){const select=article.querySelector('.public-presentation'),quantity=cart.get(Number(select?.value))?.quantity||0,control=article.querySelector('[data-product-quantity]'),add=article.querySelector('[data-public-add]');if(!control||!add)continue;control.hidden=quantity===0;add.hidden=quantity>0;control.querySelector('[data-public-quantity]').textContent=quantity;control.querySelector('[data-public-more]').disabled=quantity>=999999||sending;control.querySelector('[data-public-less]').disabled=sending;const name=select.selectedOptions[0]?.dataset.name||'producto';control.querySelector('[data-public-less]').setAttribute('aria-label','Quitar una unidad de '+name);control.querySelector('[data-public-more]').setAttribute('aria-label','Agregar una unidad de '+name);}}
 function updateSummary() {
+ updateProductQuantities();
  if (!form) return;
  const { known, pending, quantity } = totals();
  document.querySelectorAll('[data-cart-count]').forEach(node => { node.textContent = quantity; });
@@ -46,7 +55,7 @@ function updateSummary() {
 function changeQuantity(id, value) {
  const quantity = Number(value), line = cart.get(id);
  if (!line || !Number.isInteger(quantity) || quantity < 1 || quantity > 999999) return false;
- line.quantity = quantity; persist(); updateSummary(); renderCheckout(); return true;
+ return cartStore.set(id,quantity);
 }
 function renderCheckout() {
  const node = document.querySelector('[data-checkout-items]'); node.replaceChildren();
@@ -54,6 +63,7 @@ function renderCheckout() {
 }
 function renderCart() {
  if (!container) return;
+ const focus=document.activeElement?.dataset.cartFocus;
  container.replaceChildren();
  if (!cart.size) {
   const empty = document.createElement('div'); empty.className = 'shop-empty';
@@ -65,13 +75,14 @@ function renderCart() {
   const controls = document.createElement('div'); controls.className = 'shop-quantity';
   const less = document.createElement('button'), input = document.createElement('input'), more = document.createElement('button'), remove = document.createElement('button');
   less.type = more.type = remove.type = 'button'; less.textContent = '−'; more.textContent = '+'; less.setAttribute('aria-label', 'Disminuir cantidad de ' + line.name); more.setAttribute('aria-label', 'Aumentar cantidad de ' + line.name);
-  input.type = 'number'; input.min = '1'; input.max = '999999'; input.value = line.quantity; input.setAttribute('aria-label', 'Cantidad de ' + line.name); less.disabled = line.quantity === 1; more.disabled = line.quantity === 999999;
+  less.dataset.cartFocus='less-'+id;more.dataset.cartFocus='more-'+id;input.dataset.cartFocus='quantity-'+id;remove.dataset.cartFocus='remove-'+id;input.type = 'number'; input.min = '1'; input.max = '999999'; input.value = line.quantity; input.setAttribute('aria-label', 'Cantidad de ' + line.name); less.disabled = line.quantity === 1; more.disabled = line.quantity === 999999;
   const sync = value => { if (!changeQuantity(id, value)) { input.value = line.quantity; notice('Ingresa una cantidad entera entre 1 y 999999.'); return; } input.value = line.quantity; less.disabled = line.quantity === 1; more.disabled = line.quantity === 999999; };
   input.addEventListener('change', () => sync(input.value)); less.addEventListener('click', () => sync(line.quantity - 1)); more.addEventListener('click', () => sync(line.quantity + 1));
-  remove.className = 'shop-remove'; remove.textContent = 'Quitar'; remove.setAttribute('aria-label', 'Quitar ' + line.name); remove.addEventListener('click', () => { cart.delete(id); persist(); renderCart(); notice('Producto retirado del carrito.'); document.querySelector('#cart-title').focus({ preventScroll: true }); });
+  remove.className = 'shop-remove'; remove.textContent = 'Quitar'; remove.setAttribute('aria-label', 'Quitar ' + line.name); remove.addEventListener('click', () => { cartStore.set(id,0); notice('Producto retirado del carrito.'); document.querySelector('#cart-title').focus({ preventScroll: true }); });
   controls.append(less, input, more); row.append(info, controls, remove); container.append(row);
  }
  renderCheckout(); updateSummary();
+ if(focus)container.querySelector('[data-cart-focus="'+focus+'"]')?.focus({preventScroll:true});
 }
 function navigate() {
  clearTimeout(feedbackTimer); document.querySelector('[data-cart-feedback]').hidden = true;
@@ -88,7 +99,7 @@ function navigate() {
 }
 function bindCatalog(){
 const region=document.querySelector('[data-catalog-browser]'),drawer=region.querySelector('[data-filter-drawer]');
-const allowed=new Set(JSON.parse(region.querySelector('[data-public-eligibility]').dataset.publicEligibility));let removed=false;for(const id of cart.keys()){if(!allowed.has(id)){cart.delete(id);removed=true;}}if(removed){persist();renderCart();notice('Se retiraron artículos que ya no admiten solicitudes desde el sitio.');}
+cartStore.prune(new Set(JSON.parse(region.querySelector('[data-public-eligibility]').dataset.publicEligibility)));
 region.querySelector('[data-catalog-search]').addEventListener('submit',event=>{event.preventDefault();const data=new URLSearchParams(new FormData(event.target));updateCatalog('/catalogo?'+data);});
 region.querySelector('[data-open-filters]').addEventListener('click',()=>{drawer.showModal();document.body.classList.add('shop-drawer-open');});
 region.querySelector('[data-close-filters]').addEventListener('click',()=>drawer.close());
@@ -98,32 +109,35 @@ const filters=region.querySelector('[data-catalog-filters]'),maximum=filters.ele
 filters.addEventListener('input',()=>maximum.setCustomValidity(''));
 filters.addEventListener('submit',async event=>{event.preventDefault();maximum.setCustomValidity('');const min=filters.elements.min_price.value,max=maximum.value;if(min!==''&&max!==''&&Number(max)<Number(min)){maximum.setCustomValidity('El precio máximo debe ser mayor o igual al mínimo.');maximum.reportValidity();return;}if(!filters.reportValidity())return;const data=new URLSearchParams(new FormData(filters));drawer.close();await updateCatalog('/catalogo?'+data);document.querySelector('[data-open-filters]')?.focus({preventScroll:true});});
 for (const select of region.querySelectorAll('.public-presentation')) {
- select.addEventListener('change',()=>{const option=select.selectedOptions[0];if(option)select.closest('article').querySelector('[data-product-price]').textContent=option.dataset.price===''?'Precio por confirmar':money(cents(option.dataset.price));});
+ select.addEventListener('change',()=>{updateProductQuantities();const option=select.selectedOptions[0];if(option)select.closest('article').querySelector('[data-product-price]').textContent=option.dataset.price===''?'Precio por confirmar':money(cents(option.dataset.price));});
 }
+for(const article of region.querySelectorAll('.shop-product')){const select=article.querySelector('.public-presentation');for(const [selector,delta]of [['[data-public-less]',-1],['[data-public-more]',1]])article.querySelector(selector)?.addEventListener('click',()=>{if(sending)return;const option=select.selectedOptions[0],id=Number(option.value);if(delta>0&&(cart.get(id)?.quantity||0)>=999999)return;cartStore.adjust(id,delta,{name:option.dataset.name,price:option.dataset.price===''?null:option.dataset.price,quantity:0});if(delta<0&&!cart.has(id))article.querySelector('[data-public-add]')?.focus({preventScroll:true});});}
 for (const button of document.querySelectorAll('[data-public-add]')) {
  const select = button.closest('article').querySelector('select'), price = button.closest('article').querySelector('[data-product-price]');
  select.addEventListener('change', () => { const option = select.selectedOptions[0]; price.textContent = option.dataset.price === '' ? 'Precio por confirmar' : money(cents(option.dataset.price)); });
  button.addEventListener('click', () => {
   const option = select.selectedOptions[0]; if (!option || sending) return;
   const id = Number(option.value), previous = cart.get(id); if (previous?.quantity >= 999999) { notice('Alcanzaste la cantidad máxima de esta presentación.'); return; }
-  cart.set(id, { name: option.dataset.name, price: option.dataset.price === '' ? null : option.dataset.price, quantity: (previous?.quantity || 0) + 1 }); persist(); renderCart(); notice('Agregado al carrito. Puedes seguir eligiendo o revisar tu selección.');
+  if(cartStore.adjust(id,1,{name:option.dataset.name,price:option.dataset.price===''?null:option.dataset.price,quantity:0}))notice('Agregado al carrito. Puedes seguir eligiendo o ajustar la cantidad.');
  });
 }
+updateProductQuantities();
 }
 bindCatalog();
 let catalogController;
 let catalogQuery=location.pathname+location.search;
-async function updateCatalog(target,push=true){const url=new URL(target,location.origin);if(url.origin!==location.origin||url.pathname!=='/catalogo')return;catalogController?.abort();const controller=new AbortController();catalogController=controller;const region=document.querySelector('[data-catalog-browser]');region.setAttribute('aria-busy','true');try{const r=await fetch(url.pathname+url.search,{signal:controller.signal,headers:{Accept:'text/html'}});if(!r.ok)throw Error();const html=new DOMParser().parseFromString(await r.text(),'text/html').querySelector('[data-catalog-browser]');if(!html)throw Error();document.querySelector('[data-filter-drawer]')?.close();document.body.classList.remove('shop-drawer-open');region.replaceChildren(...html.childNodes);catalogQuery=url.pathname+url.search;bindCatalog();region.querySelector('#catalog-title')?.focus({preventScroll:true});if(push)history.pushState(null,'',url.pathname+url.search+'#catalogo');}catch(e){if(e.name!=='AbortError')notice('No se pudieron actualizar los productos. Tu carrito sigue disponible.');}finally{if(controller===catalogController)region.removeAttribute('aria-busy');}}
+async function updateCatalog(target,push=true){const url=new URL(target,location.origin);if(url.origin!==location.origin||url.pathname!=='/catalogo')return;if(revisionContext)url.searchParams.set('solicitud',new URL(revisionContext.tracking).pathname.split('/').pop());catalogController?.abort();const controller=new AbortController();catalogController=controller;const region=document.querySelector('[data-catalog-browser]');region.setAttribute('aria-busy','true');try{const r=await fetch(url.pathname+url.search,{signal:controller.signal,headers:{Accept:'text/html'}});if(!r.ok)throw Error();const html=new DOMParser().parseFromString(await r.text(),'text/html').querySelector('[data-catalog-browser]');if(!html)throw Error();document.querySelector('[data-filter-drawer]')?.close();document.body.classList.remove('shop-drawer-open');region.replaceChildren(...html.childNodes);catalogQuery=url.pathname+url.search;bindCatalog();region.querySelector('#catalog-title')?.focus({preventScroll:true});if(push)history.pushState(null,'',url.pathname+url.search+'#catalogo');}catch(e){if(e.name!=='AbortError')notice('No se pudieron actualizar los productos. Tu carrito sigue disponible.');}finally{if(controller===catalogController)region.removeAttribute('aria-busy');}}
 document.addEventListener('click',async event=>{const link=event.target.closest('[data-catalog-browser] a');if(link&&!event.metaKey&&!event.ctrlKey&&!event.shiftKey){const url=new URL(link.href);if(url.pathname==='/catalogo'&&url.origin===location.origin){event.preventDefault();const pagination=Boolean(link.closest('.shop-pagination'));await updateCatalog(url.href);if(pagination)document.querySelector('#catalog-title')?.scrollIntoView({block:'start'});}}});
 window.addEventListener('popstate',()=>{if(location.pathname+location.search!==catalogQuery)void updateCatalog(location.href,false);});
-try { const previous = localStorage.getItem('psr.public.request'); if (previous && /^[0-9a-f-]{36}$/i.test(previous)) form.elements.request_id.value = previous; else localStorage.setItem('psr.public.request', form.elements.request_id.value); } catch {}
+if(!revisionContext)try { const previous = localStorage.getItem('psr.public.request'); if (previous && /^[0-9a-f-]{36}$/i.test(previous)) form.elements.request_id.value = previous; else localStorage.setItem('psr.public.request', form.elements.request_id.value); } catch {}
 form?.addEventListener('submit', async event => {
  event.preventDefault(); if (sending) return;
  const error = form.querySelector('[data-request-error]'), button = form.querySelector('[type=submit]'); error.hidden = true;
  if (!cart.size) { location.hash = 'carrito'; notice('Agrega productos antes de enviar la solicitud.'); return; }
- const data = Object.fromEntries(new FormData(form)); data.items = [...cart].map(([id, line]) => ({ presentation_id: id, quantity: line.quantity })); data.delivery = form.elements.delivery.type === 'checkbox' && form.elements.delivery.checked; data.privacy_consent = form.elements.privacy_consent.checked;
+ const data = Object.fromEntries(new FormData(form)); data.items = [...cart].map(([id, line]) => ({ presentation_id: id, quantity: line.quantity })); data.delivery = form.elements.delivery.type === 'checkbox' && form.elements.delivery.checked; data.privacy_consent = form.elements.privacy_consent.checked; if (event.submitter?.name === 'assistance') data.assistance = true;
  sending = true; form.querySelectorAll('input,textarea,button').forEach(control => { control.disabled = true; }); button.disabled = true; button.textContent = 'Enviando solicitud…'; form.setAttribute('aria-busy', 'true');
  try {
+  if(revisionContext){await cartStore.submit();location.assign(revisionContext.tracking);return;}
   const response = await fetch('/catalogo/solicitudes', { method: 'POST', headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content }, body: JSON.stringify(data) });
   const json = await response.json();
   if (!response.ok) {
@@ -133,12 +147,30 @@ form?.addEventListener('submit', async event => {
   document.querySelector('[data-request-reference]').textContent = 'Tu referencia: ' + json.data.reference;
   document.querySelector('[data-request-result]').textContent = json.data.message || 'Nuestro equipo revisará tu solicitud antes de confirmar la operación.';
   const tracking=document.querySelector('[data-tracking-link]');tracking.href=json.data.tracking_url;tracking.hidden=!json.data.tracking_url;
-  confirmed = true; cart.clear(); if(retention)retention.checked=false; persist(); renderCart(); form.reset(); form.elements.request_id.value = crypto.randomUUID();
+  confirmed = true; cartStore.consume(data.items); form.reset(); form.elements.request_id.value = crypto.randomUUID();
   try { localStorage.setItem('psr.public.request', form.elements.request_id.value); } catch {}
   sending = false; location.hash = 'confirmacion';
  } catch (e) { error.textContent = e instanceof TypeError || e instanceof SyntaxError ? 'No se pudo confirmar el envío. Conservamos tu carrito y tus datos; revisa tu conexión y reintenta la misma solicitud.' : (e.message || 'No se pudo enviar la solicitud. Reintenta sin cambiar la referencia.'); error.hidden = false; error.focus(); }
- finally { sending = false; form.querySelectorAll('input,textarea,button').forEach(control => { control.disabled = false; }); button.disabled = false; button.textContent = 'Enviar mi solicitud →'; form.removeAttribute('aria-busy'); }
+ finally { sending = false; form.querySelectorAll('input,textarea,button').forEach(control => { control.disabled = false; }); button.disabled = false; button.textContent = revisionContext?'Volver a enviar solicitud':'Enviar mi solicitud →'; form.removeAttribute('aria-busy');if(revisionContext&&cartStore.submissionPending())form.querySelectorAll('input,textarea').forEach(control=>control.disabled=true);updateProductQuantities();void cartStore.sync(); }
 });
 window.addEventListener('hashchange', navigate);
-window.addEventListener('beforeunload', event => { if (sending) { event.preventDefault(); event.returnValue = ''; } });
-renderCart(); navigate();
+window.addEventListener('beforeunload', event => { if (sending||cartStore.hasPendingWrites?.()) { event.preventDefault(); event.returnValue = ''; } });
+renderCart(); navigate();queueMicrotask(()=>void cartStore.start());
+window.addEventListener('online',()=>void cartStore.sync());
+window.addEventListener('focus',()=>void cartStore.sync());
+let cartSyncTimer;
+function resumeCartSync(){clearInterval(cartSyncTimer);cartSyncTimer=setInterval(()=>{if(document.visibilityState!=='hidden')void cartStore.sync();},10000);}
+resumeCartSync();window.addEventListener('pageshow',event=>{if(event.persisted){resumeCartSync();void cartStore.sync();}});
+window.addEventListener('pagehide',()=>clearInterval(cartSyncTimer),{once:true});
+
+function updateCustomerSummary(){const node=document.querySelector('[data-existing-customer-summary]');if(node&&form)node.textContent='Datos de contacto: '+(form.elements.name.value||'por completar')+' · '+(form.elements.phone.value||'por completar');}
+function updateAddressRequired(){if(form)form.elements.address.required=form.elements.delivery.type==='checkbox'&&form.elements.delivery.checked;}
+form?.elements.delivery.addEventListener('change',updateAddressRequired);updateAddressRequired();
+if(revisionContext){
+ form.addEventListener('input',()=>{cartStore.customerChanged();updateCustomerSummary();});form.addEventListener('change',()=>{cartStore.customerChanged();updateCustomerSummary();});
+ form.addEventListener('invalid',()=>{location.hash='datos';},true);
+ const action=async operation=>{try{await operation();}catch(error){notice(error.message);}};
+ document.querySelector('[data-draft-keep]').addEventListener('click',()=>void action(()=>cartStore.resolve(true)));
+ document.querySelector('[data-draft-remote]').addEventListener('click',()=>void action(()=>cartStore.resolve(false)));
+ document.querySelector('[data-cancel-request-draft]').addEventListener('click',()=>{if(confirm('¿Descartar solo los cambios que todavía no enviaste? La solicitud y su historial se conservarán.'))void action(async()=>{await cartStore.cancel();location.assign(revisionContext.tracking);});});
+}
