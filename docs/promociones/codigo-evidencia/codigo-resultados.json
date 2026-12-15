@@ -1,0 +1,27 @@
+{
+  "required_code": true,
+  "persisted_mode": "code_only",
+  "without_code": 0,
+  "wrong_code": 0,
+  "correct_code": 100,
+  "before": {
+    "movements": 2,
+    "allocations": 0,
+    "pickings": 0,
+    "physical_items": 0,
+    "balances_hash": "d20f84c33394d3df8e668aee6564dfe47176bd523ac00e54bb7db8ca0940900f",
+    "sales": 0,
+    "requests": 0,
+    "checkouts": 0
+  },
+  "after": {
+    "movements": 2,
+    "allocations": 0,
+    "pickings": 0,
+    "physical_items": 0,
+    "balances_hash": "d20f84c33394d3df8e668aee6564dfe47176bd523ac00e54bb7db8ca0940900f",
+    "sales": 0,
+    "requests": 0,
+    "checkouts": 0
+  }
+}
