@@ -39,7 +39,7 @@ function renderRequestCard() {
  for(const line of cart.values()){
   const item=document.createElement('li'),info=document.createElement('div'),name=document.createElement('strong'),price=document.createElement('span'),amount=document.createElement('strong');
   name.textContent=line.name;price.textContent=line.price==null?`${line.quantity} × Precio por confirmar`:`${line.quantity} × ${money(cents(line.price))}`;
-  amount.textContent=line.price==null?'Pendiente':money(cents(line.price)*BigInt(line.quantity));amount.className='shop-card-line-amount';info.append(name,price);item.append(info,amount);list.append(item);
+  amount.textContent=line.price==null?'Pendiente':money(cents(line.price)*BigInt(line.quantity));amount.className='shop-card-line-amount';info.className='shop-card-product-meta';info.append(price,amount);item.append(name,info);list.append(item);
  }
  const {known,pending}=totals(),details=document.createElement('dl');details.className='shop-card-totals';
  const row=(label,value,className='')=>{const r=document.createElement('div'),dt=document.createElement('dt'),dd=document.createElement('dd');r.className=className;dt.textContent=label;dd.textContent=value;r.append(dt,dd);details.append(r);};
@@ -218,7 +218,7 @@ function scheduleBenefits(delay=350){
  const items=[...cart].map(([presentation_id,line])=>({presentation_id:Number(presentation_id),quantity:Number(line.quantity)}));
  if(!items.length){benefitState='ready';benefitQuote={discount_cents:0,benefits:[]};renderRequestCard();out.textContent='Agrega artículos para consultar tus beneficios.';return;}
  const code=appliedPromotionCode;
- try{const response=await fetch('/promociones/estimar',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json',Accept:'application/json','X-CSRF-TOKEN':document.querySelector('meta[name="csrf-token"]')?.content||''},body:JSON.stringify({items,code,...(revisionContext?.token?{request_token:revisionContext.token}:{})})});const data=await response.json();if(generation!==benefitGeneration)return;if(!response.ok)throw Error();benefitQuote=data;benefitState='ready';renderRequestCard();out.textContent=data.message;showPromotionCodeStatus(data.code_feedback?.message||(code?'Código consultado. Revisa los descuentos del resumen.':'Sin código promocional aplicado.'),data.code_feedback?.status==='rejected');}
+ try{const response=await fetch('/promociones/estimar',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json',Accept:'application/json','X-CSRF-TOKEN':document.querySelector('meta[name="csrf-token"]')?.content||''},body:JSON.stringify({items,code,...(revisionContext?.token?{request_token:revisionContext.token}:{})})});const data=await response.json();if(generation!==benefitGeneration)return;if(!response.ok)throw Error();benefitQuote=data;benefitState='ready';renderRequestCard();out.textContent=data.discount_cents>0?'Descuento incluido en el total.':'Sin promociones aplicadas.';showPromotionCodeStatus(data.code_feedback?.message||(code?'Código consultado. Revisa los descuentos del resumen.':'Sin código promocional aplicado.'),data.code_feedback?.status==='rejected');}
  catch{if(generation===benefitGeneration){benefitQuote=null;benefitState='error';renderRequestCard();out.textContent='No fue posible confirmar los beneficios. Tu carrito se conserva.';showPromotionCodeStatus('No se pudo validar el código. Pulsa Aplicar promoción para reintentar.');}}
  },delay);
 }

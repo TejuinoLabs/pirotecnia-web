@@ -65,7 +65,36 @@
         </section>
         @if($catalog['requests_enabled'])<section data-shop-panel="carrito" aria-labelledby="cart-title" hidden>
             <div class="shop-page-heading"><div><p class="shop-eyebrow">Tu selección</p><h1 id="cart-title" tabindex="-1">Mi carrito</h1><p>Revisa las presentaciones y cantidades antes de continuar.</p></div><a href="#catalogo" class="shop-text-link">← Seguir eligiendo productos</a></div>
-            <p class="shop-field-help" data-cart-save-status role="status" aria-live="polite">El carrito se guarda automáticamente.</p><div class="shop-checkout-layout"><div data-request-cart></div><aside class="shop-summary" data-cart-summary aria-label="Resumen del carrito"><h2>Resumen de tu solicitud</h2><div data-public-summary aria-live="polite"></div><p>Los precios pendientes se confirmarán al revisar tu solicitud.</p><section class="shop-summary__benefits" data-promotion-summary aria-live="polite"><h2>Beneficios de tu carrito</h2><details><summary>¿Tienes un código promocional?</summary><label for="catalog-promotion-code">Código promocional</label><div class="shop-promotion-code"><input id="catalog-promotion-code" class="shop-input" data-promotion-code maxlength="40" autocomplete="off" enterkeyhint="done" aria-describedby="catalog-promotion-code-status"><button type="button" class="shop-button" data-apply-promotion>Aplicar promoción</button></div><p id="catalog-promotion-code-status" class="shop-field-help" data-promotion-code-status role="status">Presiona Enter o pulsa Aplicar promoción para validar el código. Para retirarlo, borra el campo y vuelve a aplicar.</p></details><p data-promotion-result>Los beneficios se calculan con los artículos elegibles.</p><a class="web-text-link web-text-link--dark" href="/promociones">Verificar mi correo para beneficios personales</a></section>@if($revisionContext??null)<p data-existing-customer-summary></p><button type="submit" form="public-request-form" class="shop-button shop-button--wide" data-checkout-link>Volver a enviar solicitud</button><a href="#datos" class="shop-text-link">Revisar o actualizar mis datos</a>@else<a href="#datos" class="shop-button shop-button--wide" data-checkout-link>Continuar con mis datos <span aria-hidden="true">→</span></a>@endif<p class="shop-summary__footnote">Todavía no se confirma una venta ni se realiza ningún cobro.</p></aside></div>
+            <p class="shop-field-help" data-cart-save-status role="status" aria-live="polite">El carrito se guarda automáticamente.</p><div class="shop-checkout-layout"><div data-request-cart></div><aside class="shop-summary" data-cart-summary aria-label="Resumen del carrito">
+                <h2>Resumen de tu solicitud</h2>
+                <div data-public-summary aria-live="polite"></div>
+                <section class="shop-summary__benefits" data-promotion-summary aria-labelledby="cart-promotions-title">
+                    <h3 id="cart-promotions-title">Promociones</h3>
+                    <details class="shop-summary__disclosure">
+                        <summary>Aplicar código promocional</summary>
+                        <div class="shop-summary__disclosure-body">
+                            <label for="catalog-promotion-code">Código promocional</label>
+                            <div class="shop-promotion-code"><input id="catalog-promotion-code" class="shop-input" data-promotion-code maxlength="40" autocomplete="off" enterkeyhint="done" aria-describedby="catalog-promotion-code-status"><button type="button" class="shop-button" data-apply-promotion>Aplicar promoción</button></div>
+                            <p id="catalog-promotion-code-status" class="shop-field-help" data-promotion-code-status role="status">Confirma con Enter o Aplicar promoción. Para retirarlo, borra el código y confirma.</p>
+                        </div>
+                    </details>
+                    <p class="shop-field-help shop-summary__promotion-status" data-promotion-result role="status">Los descuentos se muestran en el resumen.</p>
+                    <details class="shop-summary__disclosure shop-summary__personal-benefits">
+                        <summary>Beneficios para clientes</summary>
+                        <div class="shop-summary__disclosure-body"><p class="shop-field-help">Verifica tu correo para consultar beneficios personales.</p><a class="web-text-link web-text-link--dark" href="/promociones">Verificar mi correo <span aria-hidden="true">→</span></a></div>
+                    </details>
+                </section>
+                <div class="shop-summary__actions">
+                    @if($revisionContext??null)
+                        <p class="shop-field-help" data-existing-customer-summary></p>
+                        <button type="submit" form="public-request-form" class="shop-button shop-button--wide" data-checkout-link>Volver a enviar solicitud</button>
+                        <a href="#datos" class="shop-text-link">Revisar o actualizar mis datos</a>
+                    @else
+                        <a href="#datos" class="shop-button shop-button--wide" data-checkout-link>Continuar con mis datos <span aria-hidden="true">→</span></a>
+                    @endif
+                    <p class="shop-summary__footnote">Solicitud sujeta a confirmación. No se realiza ningún cobro.</p>
+                </div>
+            </aside></div>
         </section>
         <section data-shop-panel="datos" aria-labelledby="checkout-title" hidden>
             <div class="shop-page-heading"><div><p class="shop-eyebrow">Datos de contacto</p><h1 id="checkout-title" tabindex="-1">Tus datos y dirección de envío</h1><p>{{ ($revisionContext??null) ? 'Conservamos los datos que ya nos compartiste. Actualiza únicamente lo necesario.' : 'Déjanos tus datos para revisar la solicitud y coordinar la entrega contigo.' }}</p></div><a href="#carrito" class="shop-text-link">← Volver al carrito</a></div>
