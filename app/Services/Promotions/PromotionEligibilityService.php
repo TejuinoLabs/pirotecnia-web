@@ -3,23 +3,34 @@
 namespace App\Services\Promotions;
 
 use App\Models\Product;
+use App\Models\Promotion;
+use App\Models\PromotionRedemption;
+use App\Models\PromotionSegment;
 use App\Services\Cashier\PosDiscountService;
 use App\Services\Commercial\Fixed;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 class PromotionEligibilityService
 {
-    public function active(bool $lock = false)
+    public function active(bool $lock = false): Collection
     {
         if (! app(CustomerIdentityResolver::class)->available()) {
             return collect();
         }
-        $query = fn () => DB::table('promotions')->where('publication_state', 'active')->where(fn ($q) => $q->whereNull('starts_at')->orWhere('starts_at', '<=', now()))->where(fn ($q) => $q->whereNull('ends_at')->orWhere('ends_at', '>', now()))->orderByDesc('priority')->orderBy('id');
+        $activePromotionsQuery = fn () => Promotion::query()
+            ->where('publication_state', 'active')
+            ->where(fn ($query) => $query->whereNull('starts_at')->orWhere('starts_at', '<=', now()))
+            ->where(fn ($query) => $query->whereNull('ends_at')->orWhere('ends_at', '>', now()))
+            ->orderByDesc('priority')
+            ->orderBy('id');
+        $promotions = $lock
+            ? $activePromotionsQuery()->lockForUpdate()->get()
+            : Cache::remember('promotions.active.v1', 30, fn () => $activePromotionsQuery()->get());
 
-        $rows = $lock ? $query()->lockForUpdate()->get() : Cache::remember('promotions.active.v1', 30, fn () => $query()->get());
-
-        return $rows->filter(fn ($p) => (! $p->starts_at || now()->gte($p->starts_at)) && (! $p->ends_at || now()->lt($p->ends_at)))->values();
+        return $promotions->filter(fn ($promotion) => (! $promotion->starts_at || now()->gte($promotion->starts_at))
+            && (! $promotion->ends_at || now()->lt($promotion->ends_at)))->values();
     }
 
     public function forget(): void
@@ -42,147 +53,241 @@ class PromotionEligibilityService
         return $r ? ['online', $r->promotion_identity_id ? DB::table('promotion_identities')->find($r->promotion_identity_id) : null] : ['pos', null];
     }
 
-    /** Lines contain authoritative prices in cents; the caller never accepts submitted prices. */
+    /**
+     * Evaluate authoritative cart amounts in cents, preserving the existing public arguments.
+     * Passing $only evaluates that saved promotion for the authorized simulator.
+     */
     public function evaluate(array $lines, ?object $identity, string $channel, ?string $code = null, bool $lock = false, bool $manualDiscount = false, ?object $only = null): array
     {
-        $empty = ['discount_cents' => 0, 'lines' => array_fill_keys(array_keys($lines), 0), 'promotions' => [], 'explanations' => []];
-        if (! app(CustomerIdentityResolver::class)->available() || ! $lines) {
-            return $empty;
+        $discountByLine = array_fill_keys(array_keys($lines), 0);
+        $emptyResult = ['discount_cents' => 0, 'lines' => $discountByLine, 'promotions' => [], 'explanations' => []];
+        $identityResolver = app(CustomerIdentityResolver::class);
+        if (! $identityResolver->available() || ! $lines) {
+            return $emptyResult;
         }
-        $rows = $only ? collect([$only]) : $this->active($lock);
-        if ($rows->isEmpty()) {
-            return $empty;
+
+        $promotions = $only ? collect([$only]) : $this->active($lock);
+        if ($promotions->isEmpty()) {
+            return $emptyResult;
         }
-        $configs = $rows->mapWithKeys(fn ($row) => [$row->id => json_decode($row->configuration, true)]);
-        $segments = DB::table('promotion_segments')->whereIn('id', $configs->flatMap(fn ($c) => $c['segment_ids'] ?? [])->unique())->get()->keyBy('id');
-        $usageIds = $configs->filter(fn ($c) => isset($c['global_limit']) || isset($c['customer_limit']))->keys();
-        $usageQuery = DB::table('promotion_redemptions')->whereIn('promotion_id', $usageIds);
-        $globalUsage = $usageIds->isEmpty() ? collect() : (clone $usageQuery)->groupBy('promotion_id')->selectRaw('promotion_id,COUNT(*) as uses')->pluck('uses', 'promotion_id');
-        $personalUsage = $identity && ! $usageIds->isEmpty() ? (clone $usageQuery)->where(function ($q) use ($identity) {
-            $q->where('identity_id', $identity->id ?? 0);
-            if ($identity->client_id) {
-                $q->orWhere('client_id', $identity->client_id);
-            }
-        })->groupBy('promotion_id')->selectRaw('promotion_id,COUNT(*) as uses')->pluck('uses', 'promotion_id') : collect();
-        $products = $this->eligibleProducts(array_column($lines, 'product_id'));
-        $remaining = array_column($lines, 'gross_cents');
-        $discount = $empty['lines'];
-        $applied = [];
+
+        $configurationByPromotion = $promotions->mapWithKeys(fn ($promotion) => [
+            $promotion->id => json_decode($promotion->configuration, true, flags: JSON_THROW_ON_ERROR),
+        ]);
+        $segmentIds = $configurationByPromotion->flatMap(fn ($configuration) => $configuration['segment_ids'] ?? [])->unique();
+        $segmentsById = PromotionSegment::query()->whereIn('id', $segmentIds)->get()->keyBy('id');
+        $limitedPromotionIds = $configurationByPromotion
+            ->filter(fn ($configuration) => isset($configuration['global_limit']) || isset($configuration['customer_limit']))
+            ->keys();
+        $usageCounts = $this->loadUsageCounts($limitedPromotionIds, $identity);
+        $eligibleProductsById = $this->eligibleProducts(array_column($lines, 'product_id'));
+        $remainingAmountByLine = array_column($lines, 'gross_cents');
+        $appliedPromotions = [];
         $explanations = [];
-        $facts = app(CustomerIdentityResolver::class)->facts($identity);
-        foreach ($rows as $row) {
-            $c = json_decode($row->configuration, true, flags: JSON_THROW_ON_ERROR);
-            $reason = null;
-            if (! $only && ($row->publication_state !== 'active' || ($row->starts_at && now()->lt($row->starts_at)) || ($row->ends_at && now()->gte($row->ends_at)))) {
+        $customerFacts = $identityResolver->facts($identity);
+
+        foreach ($promotions as $promotion) {
+            $configuration = $configurationByPromotion[$promotion->id];
+            if (! $only && ($promotion->publication_state !== 'active'
+                || ($promotion->starts_at && now()->lt($promotion->starts_at))
+                || ($promotion->ends_at && now()->gte($promotion->ends_at)))) {
                 continue;
-            }
-            $when = now('America/Mexico_City');
-            if (! in_array($channel, $c['channels'])) {
-                $reason = 'No aplica a este canal.';
-            } elseif ($manualDiscount && ! ($c['with_manual_discount'] ?? false)) {
-                $reason = 'No se combina con descuentos manuales.';
-            } elseif (! empty($c['weekdays']) && ! in_array((int) $when->dayOfWeekIso, $c['weekdays'], true)) {
-                $reason = 'Fuera de los días configurados.';
-            } elseif (! empty($c['hours']) && ($when->format('H:i') < $c['hours'][0] || $when->format('H:i') >= $c['hours'][1])) {
-                $reason = 'Fuera del horario configurado.';
-            } elseif (! ($c['automatic'] ?? true) && (! $code || ! hash_equals($c['code'] ?? '', mb_strtoupper(trim($code))))) {
-                $reason = 'Requiere el código promocional correcto.';
-            } elseif (($c['account_requirement'] ?? 'any') !== 'any' && $facts('account_status') !== $c['account_requirement']) {
-                $reason = $identity ? 'No corresponde al tipo de cuenta.' : 'Verifica tu correo para confirmar este beneficio.';
-            }
-            $trace = isset($c['conditions']) ? app(CustomerSegmentEvaluator::class)->evaluate($c['conditions'], $facts) : ['passed' => true, 'label' => 'Oferta pública'];
-            if (! $trace['passed']) {
-                $reason ??= $identity ? 'No se cumplen las condiciones.' : 'Verifica tu correo para confirmar este beneficio.';
-            }
-            foreach ($c['segment_ids'] ?? [] as $segmentId) {
-                $segment = $segments[$segmentId] ?? null;
-                $segmentTrace = $segment ? app(CustomerSegmentEvaluator::class)->evaluate(json_decode($segment->conditions, true), $facts) : ['passed' => false, 'label' => 'Segmento no disponible'];
-                $trace = ['passed' => $trace['passed'] && $segmentTrace['passed'], 'label' => 'Segmentos y condiciones', 'children' => [$trace, $segmentTrace]];
-                if (! $segmentTrace['passed']) {
-                    $reason ??= 'No pertenece al segmento.';
-                }
-            }
-            if (isset($c['global_limit']) && ($globalUsage[$row->id] ?? 0) >= $c['global_limit']) {
-                $reason = 'Se alcanzó el límite de usos.';
-            }
-            if (isset($c['customer_limit'])) {
-                if (! $identity) {
-                    $reason ??= 'Verifica tu correo para confirmar este beneficio.';
-                } elseif (($personalUsage[$row->id] ?? 0) >= $c['customer_limit']) {
-                    $reason = 'Ya utilizaste este beneficio.';
-                }
-            }
-            $eligible = [];
-            $costs = [];
-            foreach ($lines as $i => $line) {
-                $p = $products[$line['product_id']] ?? null;
-                if (! $p || ! in_array((int) $p->id, $c['product_ids'], true) || $remaining[$i] <= 0) {
-                    continue;
-                }
-                $cost = $line['cost_cents'] ?? null;
-                $eligible[$i] = $remaining[$i];
-                $costs[$i] = $cost;
-            }
-            $subtotal = array_sum($eligible);
-            $minimumSubtotal = $c['minimum_subtotal_cents'] ?? 0;
-            if (! $subtotal) {
-                $reason ??= 'No hay artículos elegibles con precio de venta conocido.';
-            } elseif ($subtotal < $minimumSubtotal) {
-                $reason ??= 'El subtotal elegible es $'.Fixed::money($subtotal).'; se requieren al menos $'.Fixed::money($minimumSubtotal).'.';
-            }
-            $minimumMargin = $c['minimum_margin_bps'] ?? 0;
-            $costKnown = ! in_array(null, $costs, true);
-            if ($subtotal && $minimumMargin > 0 && ! $costKnown) {
-                $reason ??= 'Falta registrar el costo de adquisición para validar el margen mínimo configurado.';
             }
 
-            $amount = 0;
-            $shares = [];
-            if (! $reason) {
-                $amount = $c['discount_type'] === 'percent' ? PosDiscountService::proportion($subtotal, $c['discount_value'], 10000) : min($subtotal, $c['discount_value']);
-                $amount = min($amount, $c['maximum_discount_cents'] ?? $amount);
-                $allocated = 0;
-                foreach ($eligible as $i => $gross) {
-                    $shares[$i] = PosDiscountService::proportion($amount, $gross, $subtotal);
-                    $allocated += $shares[$i];
-                }
-                $rest = $amount - $allocated;
-                foreach ($eligible as $i => $gross) {
-                    if ($rest > 0 && $shares[$i] < $gross) {
-                        $shares[$i]++;
-                        $rest--;
-                    }
-                }
-                foreach ($minimumMargin > 0 ? $shares : [] as $i => $share) {
-                    $net = $eligible[$i] - $share;
-                    $minimum = $c['minimum_margin_bps'] ?? 0;
-                    if ($net < $costs[$i] || ($net && PosDiscountService::proportion($net, 10000 - $minimum, 10000) < $costs[$i])) {
-                        $reason = 'El beneficio no cumple el margen mínimo.';
-                        break;
-                    }
+            $rejectionReason = $this->initialRejectionReason($configuration, $identity, $customerFacts, $channel, $code, $manualDiscount);
+            $audienceEvaluation = $this->evaluateAudience($configuration, $segmentsById, $customerFacts, $identity !== null);
+            $rejectionReason ??= $audienceEvaluation['rejection_reason'];
+
+            // Preserve limit precedence and count cancelled uses, as the existing policy requires.
+            if (isset($configuration['global_limit']) && ($usageCounts['global'][$promotion->id] ?? 0) >= $configuration['global_limit']) {
+                $rejectionReason = 'Se alcanzó el límite de usos.';
+            }
+            if (isset($configuration['customer_limit'])) {
+                if (! $identity) {
+                    $rejectionReason ??= 'Verifica tu correo para confirmar este beneficio.';
+                } elseif (($usageCounts['customer'][$promotion->id] ?? 0) >= $configuration['customer_limit']) {
+                    $rejectionReason = 'Ya utilizaste este beneficio.';
                 }
             }
-            if ($applied && ($c['stacking'] ?? 'exclusive') === 'exclusive') {
-                $reason ??= 'Otra promoción de mayor prioridad impide combinar este beneficio.';
+
+            $eligibleAmountByLine = [];
+            $acquisitionCostByLine = [];
+            foreach ($lines as $lineIndex => $cartLine) {
+                $product = $eligibleProductsById[$cartLine['product_id']] ?? null;
+                if (! $product || $remainingAmountByLine[$lineIndex] <= 0) {
+                    continue;
+                }
+                $eligibleAmountByLine[$lineIndex] = $remainingAmountByLine[$lineIndex];
+                $acquisitionCostByLine[$lineIndex] = $cartLine['cost_cents'] ?? null;
             }
-            $explanations[] = ['id' => $row->id, 'name' => $row->name, 'passed' => ! $reason, 'reason' => $reason ?? 'Beneficio disponible.', 'conditions' => $trace, 'eligible_subtotal_cents' => $subtotal, 'discount_cents' => $reason ? 0 : $amount];
-            if ($reason || $amount === 0) {
+
+            $eligibleSubtotalCents = array_sum($eligibleAmountByLine);
+            $minimumSubtotalCents = $configuration['minimum_subtotal_cents'] ?? 0;
+            if (! $eligibleSubtotalCents) {
+                $rejectionReason ??= 'No hay artículos elegibles con precio de venta conocido.';
+            } elseif ($eligibleSubtotalCents < $minimumSubtotalCents) {
+                $rejectionReason ??= 'El subtotal elegible es $'.Fixed::money($eligibleSubtotalCents).'; se requieren al menos $'.Fixed::money($minimumSubtotalCents).'.';
+            }
+
+            $minimumMarginBasisPoints = $configuration['minimum_margin_bps'] ?? 0;
+            $allCostsKnown = ! in_array(null, $acquisitionCostByLine, true);
+            if ($eligibleSubtotalCents && $minimumMarginBasisPoints > 0 && ! $allCostsKnown) {
+                $rejectionReason ??= 'Falta registrar el costo de adquisición para validar el margen mínimo configurado.';
+            }
+
+            $promotionDiscountCents = 0;
+            $promotionDiscountByLine = [];
+            if (! $rejectionReason) {
+                $promotionDiscountCents = $configuration['discount_type'] === 'percent'
+                    ? PosDiscountService::proportion($eligibleSubtotalCents, $configuration['discount_value'], 10000)
+                    : min($eligibleSubtotalCents, $configuration['discount_value']);
+                $promotionDiscountCents = min($promotionDiscountCents, $configuration['maximum_discount_cents'] ?? $promotionDiscountCents);
+                $promotionDiscountByLine = $this->allocateDiscount($eligibleAmountByLine, $eligibleSubtotalCents, $promotionDiscountCents);
+                if ($minimumMarginBasisPoints > 0 && ! $this->meetsMinimumMargin($eligibleAmountByLine, $promotionDiscountByLine, $acquisitionCostByLine, $minimumMarginBasisPoints)) {
+                    $rejectionReason = 'El beneficio no cumple el margen mínimo.';
+                }
+            }
+
+            $isExclusive = ($configuration['stacking'] ?? 'exclusive') === 'exclusive';
+            if ($appliedPromotions && $isExclusive) {
+                $rejectionReason ??= 'Otra promoción de mayor prioridad impide combinar este beneficio.';
+            }
+            $explanations[] = [
+                'id' => $promotion->id,
+                'name' => $promotion->name,
+                'passed' => ! $rejectionReason,
+                'reason' => $rejectionReason ?? 'Beneficio disponible.',
+                'conditions' => $audienceEvaluation['trace'],
+                'eligible_subtotal_cents' => $eligibleSubtotalCents,
+                'discount_cents' => $rejectionReason ? 0 : $promotionDiscountCents,
+            ];
+            if ($rejectionReason || $promotionDiscountCents === 0) {
                 continue;
             }
-            if ($applied && ($c['stacking'] ?? 'exclusive') === 'exclusive') {
-                continue;
+
+            foreach ($promotionDiscountByLine as $lineIndex => $lineDiscountCents) {
+                $discountByLine[$lineIndex] += $lineDiscountCents;
+                $remainingAmountByLine[$lineIndex] -= $lineDiscountCents;
             }
-            foreach ($shares as $i => $share) {
-                $discount[$i] += $share;
-                $remaining[$i] -= $share;
-            }
-            $applied[] = ['id' => (int) $row->id, 'version' => (int) $row->version, 'title' => $c['title'], 'discount_cents' => $amount, 'lines' => $shares, 'cost_cents' => $costKnown ? array_sum($costs) : null, 'margin_known' => $costKnown, 'eligible_subtotal_cents' => $subtotal, 'configuration' => $c, 'audience' => ['account_status' => $facts('account_status'), 'previous_eligible_purchases' => $facts('completed_eligible_purchases')]];
-            if (($c['stacking'] ?? 'exclusive') === 'exclusive') {
+            $appliedPromotions[] = [
+                'id' => (int) $promotion->id,
+                'version' => (int) $promotion->version,
+                'title' => $configuration['title'],
+                'discount_cents' => $promotionDiscountCents,
+                'lines' => $promotionDiscountByLine,
+                'cost_cents' => $allCostsKnown ? array_sum($acquisitionCostByLine) : null,
+                'margin_known' => $allCostsKnown,
+                'eligible_subtotal_cents' => $eligibleSubtotalCents,
+                'configuration' => $configuration,
+                'audience' => [
+                    'account_status' => $customerFacts('account_status'),
+                    'previous_eligible_purchases' => $customerFacts('completed_eligible_purchases'),
+                ],
+            ];
+            if ($isExclusive) {
                 break;
             }
         }
 
-        return ['discount_cents' => array_sum($discount), 'lines' => $discount, 'promotions' => $applied, 'explanations' => $explanations];
+        return ['discount_cents' => array_sum($discountByLine), 'lines' => $discountByLine, 'promotions' => $appliedPromotions, 'explanations' => $explanations];
+    }
+
+    /** Load all usage totals in batches, avoiding queries inside the promotion loop. */
+    private function loadUsageCounts(Collection $promotionIds, ?object $identity): array
+    {
+        if ($promotionIds->isEmpty()) {
+            return ['global' => collect(), 'customer' => collect()];
+        }
+        $redemptions = PromotionRedemption::query()->whereIn('promotion_id', $promotionIds);
+        $globalUsage = (clone $redemptions)->groupBy('promotion_id')->selectRaw('promotion_id, COUNT(*) as uses')->pluck('uses', 'promotion_id');
+        $customerUsage = $identity
+            ? (clone $redemptions)->where(function ($query) use ($identity) {
+                $query->where('identity_id', $identity->id ?? 0);
+                if ($identity->client_id) {
+                    $query->orWhere('client_id', $identity->client_id);
+                }
+            })->groupBy('promotion_id')->selectRaw('promotion_id, COUNT(*) as uses')->pluck('uses', 'promotion_id')
+            : collect();
+
+        return ['global' => $globalUsage, 'customer' => $customerUsage];
+    }
+
+    private function initialRejectionReason(array $configuration, ?object $identity, callable $customerFacts, string $channel, ?string $code, bool $manualDiscount): ?string
+    {
+        $mexicoTime = now('America/Mexico_City');
+        if (! in_array($channel, $configuration['channels'])) {
+            return 'No aplica a este canal.';
+        }
+        if ($manualDiscount && ! ($configuration['with_manual_discount'] ?? false)) {
+            return 'No se combina con descuentos manuales.';
+        }
+        if (! empty($configuration['weekdays']) && ! in_array((int) $mexicoTime->dayOfWeekIso, $configuration['weekdays'], true)) {
+            return 'Fuera de los días configurados.';
+        }
+        if (! empty($configuration['hours']) && ($mexicoTime->format('H:i') < $configuration['hours'][0] || $mexicoTime->format('H:i') >= $configuration['hours'][1])) {
+            return 'Fuera del horario configurado.';
+        }
+        if (! ($configuration['automatic'] ?? true) && (! $code || ! hash_equals($configuration['code'] ?? '', mb_strtoupper(trim($code))))) {
+            return 'Requiere el código promocional correcto.';
+        }
+        if (($configuration['account_requirement'] ?? 'any') !== 'any' && $customerFacts('account_status') !== $configuration['account_requirement']) {
+            return $identity ? 'No corresponde al tipo de cuenta.' : 'Verifica tu correo para confirmar este beneficio.';
+        }
+
+        return null;
+    }
+
+    private function evaluateAudience(array $configuration, Collection $segmentsById, callable $customerFacts, bool $hasIdentity): array
+    {
+        $segmentEvaluator = app(CustomerSegmentEvaluator::class);
+        $trace = isset($configuration['conditions'])
+            ? $segmentEvaluator->evaluate($configuration['conditions'], $customerFacts)
+            : ['passed' => true, 'label' => 'Oferta pública'];
+        $rejectionReason = $trace['passed'] ? null : ($hasIdentity ? 'No se cumplen las condiciones.' : 'Verifica tu correo para confirmar este beneficio.');
+        foreach ($configuration['segment_ids'] ?? [] as $segmentId) {
+            $segment = $segmentsById[$segmentId] ?? null;
+            $segmentTrace = $segment
+                ? $segmentEvaluator->evaluate(json_decode($segment->conditions, true), $customerFacts)
+                : ['passed' => false, 'label' => 'Segmento no disponible'];
+            $trace = ['passed' => $trace['passed'] && $segmentTrace['passed'], 'label' => 'Segmentos y condiciones', 'children' => [$trace, $segmentTrace]];
+            if (! $segmentTrace['passed']) {
+                $rejectionReason ??= 'No pertenece al segmento.';
+            }
+        }
+
+        return ['trace' => $trace, 'rejection_reason' => $rejectionReason];
+    }
+
+    private function allocateDiscount(array $eligibleAmountByLine, int $subtotalCents, int $discountCents): array
+    {
+        $discountByLine = [];
+        $allocatedCents = 0;
+        foreach ($eligibleAmountByLine as $lineIndex => $lineAmountCents) {
+            $discountByLine[$lineIndex] = PosDiscountService::proportion($discountCents, $lineAmountCents, $subtotalCents);
+            $allocatedCents += $discountByLine[$lineIndex];
+        }
+        $unallocatedCents = $discountCents - $allocatedCents;
+        foreach ($eligibleAmountByLine as $lineIndex => $lineAmountCents) {
+            if ($unallocatedCents > 0 && $discountByLine[$lineIndex] < $lineAmountCents) {
+                $discountByLine[$lineIndex]++;
+                $unallocatedCents--;
+            }
+        }
+
+        return $discountByLine;
+    }
+
+    private function meetsMinimumMargin(array $eligibleAmountByLine, array $discountByLine, array $costByLine, int $minimumMarginBasisPoints): bool
+    {
+        foreach ($discountByLine as $lineIndex => $discountCents) {
+            $netAmountCents = $eligibleAmountByLine[$lineIndex] - $discountCents;
+            if ($netAmountCents < $costByLine[$lineIndex]
+                || ($netAmountCents && PosDiscountService::proportion($netAmountCents, 10000 - $minimumMarginBasisPoints, 10000) < $costByLine[$lineIndex])) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     public function lines(array $items): array
