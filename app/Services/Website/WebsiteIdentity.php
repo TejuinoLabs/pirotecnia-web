@@ -55,6 +55,7 @@ class WebsiteIdentity
                 return; // Historical identity always requires the explicit administrator link.
             }
             $id = DB::table('clients')->insertGetId(['name' => $user->name, 'email' => $user->email, 'phone' => $user->phone, 'pos_phone_key' => $phone, 'client_type_id' => $type, 'active' => true, 'created_at' => now(), 'updated_at' => now()]);
+            app(\App\Services\Promotions\CustomerIdentityResolver::class)->syncContact(DB::table('clients')->find($id));
             DB::table('website_customer_links')->insert(['user_id' => $user->id, 'client_id' => $id, 'granted_by' => $user->id, 'created_at' => now(), 'updated_at' => now()]);
         }, 3);
     }

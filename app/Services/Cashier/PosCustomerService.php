@@ -83,6 +83,7 @@ class PosCustomerService
             if ($id) {
                 Data::update('clients', $id, $data);
             }
+            app(\App\Services\Promotions\CustomerIdentityResolver::class)->syncContact(DB::table('clients')->find($key));
             app(AuditService::class)->record($actor->id, 'pos_customer_saved', 'client', $key, ['client_type_id' => $data['client_type_id'], 'active' => $data['active']]);
 
             return ['id' => $key, 'name' => $data['name'], 'client_type_id' => $data['client_type_id']];

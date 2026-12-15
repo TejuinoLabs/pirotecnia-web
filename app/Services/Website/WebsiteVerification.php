@@ -18,7 +18,7 @@ class WebsiteVerification
 
     public function issue(string $purpose, string $email, ?string $reference = null, ?User $user = null): string
     {
-        abort_unless(in_array($purpose, ['guest_tracking', 'email_verification'], true), 422);
+        abort_unless(in_array($purpose, ['guest_tracking', 'email_verification', 'promotion_identity'], true), 422);
         $email = mb_strtolower(trim($email));
         $identity = $this->identity($purpose.'|'.$email.'|'.($reference ?? $user?->id));
 
@@ -34,6 +34,8 @@ class WebsiteVerification
             if ($purpose === 'guest_tracking' && preg_match('/^EVT-0*([1-9][0-9]*)$/Di', trim($reference ?? ''), $match)) {
                 $request = WebsiteEventRequest::find((int) $match[1]);
                 $valid = $request && ! empty($request->contact['email']) && hash_equals($this->identity($request->contact['email']), $this->identity($email));
+            } elseif ($purpose === 'promotion_identity') {
+                $valid = true;
             } elseif ($purpose === 'email_verification') {
                 $valid = $user && ! $user->email_verified_at && hash_equals($this->identity($user->email), $this->identity($email));
             }
@@ -63,7 +65,7 @@ class WebsiteVerification
                 return null;
             }
             DB::table('website_verifications')->where('id', $id)->increment('attempts');
-            if (! preg_match('/^[0-9]{6}$/D', $code) || ! hash_equals($row->secret_hash, $this->identity($id.'|'.$purpose.'|'.$code)) || (! $row->request_id && ! $row->user_id)) {
+            if (! preg_match('/^[0-9]{6}$/D', $code) || ! hash_equals($row->secret_hash, $this->identity($id.'|'.$purpose.'|'.$code)) || (! $row->request_id && ! $row->user_id && $purpose !== 'promotion_identity')) {
                 return null;
             }
             DB::table('website_verifications')->where('id', $id)->update(['used_at' => now(), 'delivery' => null, 'updated_at' => now()]);

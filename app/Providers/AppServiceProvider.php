@@ -29,6 +29,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        $this->app->scoped(\App\Services\Promotions\CustomerIdentityResolver::class);
         $this->app->singleton(\App\Services\Inventory\InventoryTransaction::class);
         $this->app->bind(\App\Services\Commercial\CommercialInterpreter::class, \App\Services\Commercial\OpenAiCommercialInterpreter::class);
         $this->app->bind(\App\Services\IntelligentInventory\CaptureTranscriber::class, \App\Services\IntelligentInventory\OpenAiCaptureInterpreter::class);
