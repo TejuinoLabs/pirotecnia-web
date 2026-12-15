@@ -392,6 +392,7 @@ window.cashierPOS = (user, review, own, record) => ({
     },
     get locked() {
         return (
+            this.promotionApplying ||
             this.recoveryRequired ||
             !this.draftReady ||
             this.catalogLoading ||
@@ -406,6 +407,12 @@ window.cashierPOS = (user, review, own, record) => ({
         return this.form.items.some(
             (l) => l.price_pending === true || l.unit_price == null,
         );
+    },
+    get cartSubtotal() {
+        return this.discountSummary.gross.reduce((sum, amount) => sum + amount, 0n);
+    },
+    get cartDiscount() {
+        return this.discountSummary.discount.reduce((sum, amount) => sum + amount, 0n);
     },
     get total() {
         return this.discountSummary.total;
