@@ -121,6 +121,8 @@ class SaleService
             }
             app(AuditService::class)->record($actor, $old ? 'sale_updated' : 'sale_created', 'sale', $id, $values, $old ? (array) $old : []);
 
+            app(\App\Services\Promotions\PromotionRedemptionService::class)->purchase($id);
+
             return $this->show($id);
         });
     }
@@ -173,6 +175,8 @@ class SaleService
             }
             InventoryData::assert((bool) $sale->uses_operational_inventory, 'La venta anterior requiere conciliación manual.');
             if ($sale->status === 'cancelled') {
+                app(\App\Services\Promotions\PromotionRedemptionService::class)->purchase($id);
+
                 return $this->show($id);
             }
             InventoryData::assert(in_array($sale->status, ['draft', 'completed'], true), 'La venta no admite cancelación.');
@@ -182,6 +186,8 @@ class SaleService
             }
             InventoryData::update('sales', $id, ['status' => 'cancelled']);
             app(AuditService::class)->record($actor, 'sale_cancelled', 'sale', $id, [], (array) $sale);
+
+            app(\App\Services\Promotions\PromotionRedemptionService::class)->purchase($id);
 
             return $this->show($id);
         });

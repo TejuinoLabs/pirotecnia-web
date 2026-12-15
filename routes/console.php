@@ -257,3 +257,8 @@ Artisan::command('website:maintain', function () {
     $this->info('Solicitudes pendientes revisadas: '.app(\App\Services\PublicCatalog\RequestAttention::class)->reminders());
 });
 \Illuminate\Support\Facades\Schedule::command('public-requests:remind')->everyMinute()->withoutOverlapping();
+
+\Illuminate\Support\Facades\Artisan::command('promotions:reindex', function () {
+    $result = app(\App\Services\Promotions\PromotionRedemptionService::class)->rebuild();
+    $this->info('Índice actualizado: '.$result['clients'].' clientes y '.$result['sales'].' ventas revisadas.');
+})->purpose('Actualizar contactos normalizados e historial de compras elegibles, sin modificar ventas.');
