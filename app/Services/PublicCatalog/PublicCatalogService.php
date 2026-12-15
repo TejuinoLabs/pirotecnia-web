@@ -152,7 +152,7 @@ class PublicCatalogService
         return $this->resolveItems($lines);
     }
 
-    public function catalog(array $input): array
+    public function catalog(array $input, ?object $catalogRequest = null): array
     {
         abort_unless($this->settings()['enabled'], 404, 'El catálogo público aún no está habilitado.');
         $f = Validator::make($input, ['q' => ['nullable', 'string', 'max:100'], 'page' => ['nullable', 'integer', 'min:1'], 'tipo' => ['nullable', 'integer', 'min:1'], 'min_price' => ['nullable', 'regex:/^\d{1,9}(?:\.\d{1,2})?$/D'], 'max_price' => ['nullable', 'regex:/^\d{1,9}(?:\.\d{1,2})?$/D']])->setCustomMessages(\App\Support\SpanishValidation::messages())->setAttributeNames(\App\Support\SpanishValidation::attributes())->validate();
@@ -164,12 +164,27 @@ class PublicCatalogService
         $type = app(PosPriceService::class)->defaultClientTypeId();
         $query = Product::query()->whereNull('catalog_parent_id')->where('active', true)->where('is_sellable', true)->where('tracks_individual_assets', false);
         // Editorial publication is independent of POS eligibility. Existing operations remain unchanged.
-        $query->whereIn('products.id', $this->publishedEntries()->select('product_id'));
-        $hiddenFamilies = app(\App\Services\Website\WebsiteSettings::class)->read()['configuration']['hidden_family_ids'];
+        $access = app(RequestCatalogAccess::class);
+        $query->where(function ($visibility) use ($catalogRequest, $access) {
+            $visibility->whereIn('products.id', $this->publishedEntries()->select('product_id'));
+            if ($catalogRequest) {
+                $visibility->orWhereIn('products.id', $access->privatePresentations($catalogRequest)->select('grant_p.product_id'));
+            }
+        });
+        $hiddenFamilies = array_values(array_diff(app(\App\Services\Website\WebsiteSettings::class)->read()['configuration']['hidden_family_ids'], $access->familyIds($catalogRequest)));
         $query->whereNotIn('products.id', DB::table('product_family_product')->whereIn('family_id', $hiddenFamilies)->select('product_id'));
         $visibleRoots = (clone $query)->select('products.id');
         $visibleReferences = Product::query()->where('active', true)->where('is_sellable', true)->where('tracks_individual_assets', false)
             ->where(fn ($q) => $q->whereIn('id', clone $visibleRoots)->orWhereIn('id', DB::table('product_presentations')->where('is_active', true)->whereIn('product_id', clone $visibleRoots)->select('inventory_product_id')))->select('products.id');
+        if ($catalogRequest) {
+            // Filter options must use the same authorized variants as the product cards.
+            $visibleReferences->where(function ($references) use ($catalogRequest, $access) {
+                $references->whereIn('id', $this->publishedEntries()->select('product_id'))
+                    ->orWhereIn('catalog_parent_id', $this->publishedEntries()->select('product_id'))
+                    ->orWhereIn('id', $access->privatePresentations($catalogRequest)->select('grant_p.product_id'))
+                    ->orWhereIn('id', $access->privatePresentations($catalogRequest)->select('grant_p.inventory_product_id'));
+            });
+        }
         $types = DB::table('product_families as f')->where('f.active', true)->whereNotIn('f.id', $hiddenFamilies)->whereIn('f.id', DB::table('product_family_product')->whereIn('product_id', clone $visibleReferences)->select('family_id'))->orderBy('f.name')->get(['f.id', 'f.name']);
         $matchReferences = function ($q, $references) {
             $q->where(fn ($where) => $where->whereIn('products.id', clone $references)->orWhereIn('products.id', Product::whereIn('id', clone $references)->whereNotNull('catalog_parent_id')->select('catalog_parent_id')));
@@ -180,7 +195,11 @@ class PublicCatalogService
         }
         $query = app(\App\Services\Products\ProductSearch::class)->apply($query, $f['q'] ?? '', true);
         if ($minimum !== null || $maximum !== null) {
-            $query->whereExists(function ($prices) use ($type, $minimum, $maximum) {
+            $query->whereExists(function ($prices) use ($type, $minimum, $maximum, $catalogRequest, $access) {
+                if ($catalogRequest) {
+                    $prices->where(fn ($visible) => $visible->whereIn('fp.product_id', $this->publishedEntries()->select('product_id'))
+                        ->orWhereIn('fp.id', $access->privatePresentations($catalogRequest)->select('grant_p.id')));
+                }
                 $prices->selectRaw('1')->from('product_presentations as fp')
                     ->join('products as fs', 'fs.id', '=', 'fp.inventory_product_id')
                     ->join('price_list_items as fl', 'fl.product_presentetion_id', '=', 'fp.id')
@@ -193,6 +212,11 @@ class PublicCatalogService
         }
         $page = $query->orderBy('name')->paginate(24);
         $presentations = DB::table('product_presentations as p')->join('products as s', 's.id', '=', 'p.inventory_product_id')->whereIn('p.product_id', $page->pluck('id'))->where('p.is_active', true)->where('s.active', true)->where('s.is_sellable', true)->where('s.tracks_individual_assets', false)->select('p.id', 'p.product_id', 'p.name', 'p.inventory_product_id', 's.unit')->get();
+        $allowedIds = $this->requestablePresentations($catalogRequest)->whereIn('p.product_id', $page->pluck('id'))->pluck('p.id')->all();
+        $requestableRoots = $presentations->whereIn('id', $allowedIds)->pluck('product_id')->unique()->all();
+        if ($catalogRequest) {
+            $presentations = $presentations->filter(fn ($presentation) => ! in_array($presentation->product_id, $requestableRoots) || in_array($presentation->id, $allowedIds));
+        }
         $prices = $type ? DB::table('price_list_items')->where('client_type_id', $type)->where('currency', 'MXN')->whereIn('product_presentetion_id', $presentations->pluck('id'))->get()->keyBy('product_presentetion_id') : collect();
         if ($minimum !== null || $maximum !== null) {
             $presentations = $presentations->filter(fn ($v) => isset($prices[$v->id]) && $prices[$v->id]->price !== null
@@ -201,10 +225,10 @@ class PublicCatalogService
         }
         $families = DB::table('product_family_product as p')->join('product_families as f', 'f.id', '=', 'p.family_id')->whereIn('p.product_id', $page->pluck('id'))->where('f.active', true)->get(['p.product_id', 'f.name'])->groupBy('product_id');
         $entries = $this->publishedEntries()->whereIn('product_id', $page->pluck('id'))->get()->keyBy('product_id');
-        $images = DB::table('public_catalog_entries')->whereIn('product_id', $page->pluck('id'))->where('active', true)->where('image_approved', true)->pluck('approved_image_url', 'product_id');
-        $page->setCollection($page->getCollection()->map(fn ($p) => ['id' => $p->id, 'name' => $p->catalog_name ?: $p->display_name, 'description' => $entries[$p->id]->public_description ?? '', 'can_request' => (bool) ($entries[$p->id]->non_regulated_offering ?? false), 'image_url' => isset($images[$p->id]) && $images[$p->id] === $p->image_url ? '/catalogo/productos/'.$p->id.'/imagen' : null, 'families' => ($families[$p->id] ?? collect())->pluck('name'), 'presentations' => $presentations->where('product_id', $p->id)->map(fn ($v) => ['id' => $v->id, 'name' => $v->name, 'unit' => $v->unit, 'price' => isset($prices[$v->id]) && $prices[$v->id]->price !== null ? \App\Services\Commercial\Fixed::money((int) $prices[$v->id]->price) : null])->values()]));
+        $images = $this->publishedEntries()->whereIn('product_id', $page->pluck('id'))->where('image_approved', true)->pluck('approved_image_url', 'product_id');
+        $page->setCollection($page->getCollection()->map(fn ($p) => ['id' => $p->id, 'name' => $p->catalog_name ?: $p->display_name, 'description' => $entries[$p->id]->public_description ?? '', 'can_request' => in_array($p->id, $requestableRoots), 'image_url' => isset($images[$p->id]) && $images[$p->id] === $p->image_url ? '/catalogo/productos/'.$p->id.'/imagen' : null, 'families' => ($families[$p->id] ?? collect())->pluck('name'), 'presentations' => $presentations->where('product_id', $p->id)->map(fn ($v) => ['id' => $v->id, 'name' => $v->name, 'unit' => $v->unit, 'price' => isset($prices[$v->id]) && $prices[$v->id]->price !== null ? \App\Services\Commercial\Fixed::money((int) $prices[$v->id]->price) : null])->values()]));
 
-        return ['requestable_presentations' => DB::table('product_presentations as ep')->join('products as es', 'es.id', '=', 'ep.inventory_product_id')->where('ep.is_active', true)->where('es.active', true)->where('es.is_sellable', true)->where('es.tracks_individual_assets', false)->whereIn('ep.product_id', $this->publishedEntries()->where('non_regulated_offering', true)->select('product_id'))->pluck('ep.id')->map(fn ($id) => (int) $id)->all(), 'requests_enabled' => $this->publishedEntries()->where('non_regulated_offering', true)->whereIn('product_id', Product::where('active', true)->where('is_sellable', true)->where('tracks_individual_assets', false)->select('id'))->exists(), 'products' => $page, 'filters' => ['types' => $types], 'delivery_enabled' => $this->settings()['delivery_enabled']];
+        return ['requestable_presentations' => $this->requestablePresentations($catalogRequest)->pluck('p.id')->map(fn ($id) => (int) $id)->all(), 'requests_enabled' => $catalogRequest ? true : $this->publishedEntries()->where('non_regulated_offering', true)->whereIn('product_id', Product::where('active', true)->where('is_sellable', true)->where('tracks_individual_assets', false)->select('id'))->exists(), 'products' => $page, 'filters' => ['types' => $types], 'delivery_enabled' => $this->settings()['delivery_enabled']];
     }
 
     public function receive(array $input): array
@@ -270,12 +294,26 @@ class PublicCatalogService
             ->where(fn ($q) => $q->whereNull('visible_until')->orWhere('visible_until', '>', now()));
     }
 
-    public function quoteCollaborationItems(array $lines): array
+    public function requestablePresentations(?object $catalogRequest = null): \Illuminate\Database\Query\Builder
     {
-        return $this->resolveItems($lines, true);
+        return DB::table('product_presentations as p')->join('products as stock', 'stock.id', '=', 'p.inventory_product_id')
+            ->join('products as root', 'root.id', '=', 'p.product_id')
+            ->whereNull('root.catalog_parent_id')->where('root.active', true)->where('root.is_sellable', true)->where('root.tracks_individual_assets', false)
+            ->where('p.is_active', true)->where('stock.active', true)->where('stock.is_sellable', true)->where('stock.tracks_individual_assets', false)
+            ->where(function ($query) use ($catalogRequest) {
+                $query->whereIn('p.product_id', $this->publishedEntries()->where('non_regulated_offering', true)->select('product_id'));
+                if ($catalogRequest) {
+                    $query->orWhereIn('p.id', app(RequestCatalogAccess::class)->privatePresentations($catalogRequest)->select('grant_p.id'));
+                }
+            });
     }
 
-    private function resolveItems(array $lines, bool $publicRequest = false): array
+    public function quoteCollaborationItems(array $lines, ?object $catalogRequest = null): array
+    {
+        return $this->resolveItems($lines, true, $catalogRequest);
+    }
+
+    private function resolveItems(array $lines, bool $publicRequest = false, ?object $catalogRequest = null): array
     {
         $items = [];
         $type = app(PosPriceService::class)->defaultClientTypeId();
@@ -286,7 +324,7 @@ class PublicCatalogService
             $root = Product::findOrFail($v->product_id);
 
             if ($publicRequest) {
-                Data::assert($this->publishedEntries()->where('product_id', $root->id)->where('non_regulated_offering', true)->lockForUpdate()->exists(), 'Este artículo es informativo y no admite solicitudes de adquisición desde el sitio.');
+                Data::assert($this->requestablePresentations($catalogRequest)->where('p.id', $v->id)->lockForUpdate()->exists(), 'Este artículo es informativo y no admite solicitudes de adquisición desde el sitio.');
             }
             Data::assert($p->active && $p->is_sellable && ! $p->tracks_individual_assets && $root->active && $root->is_sellable && ! $root->tracks_individual_assets, 'El artículo no está disponible.');
             $offer = app(PosPriceService::class)->offer($p, $v->id, 'unit', $type);
