@@ -1,4 +1,4 @@
-let benefitTimer,benefitGeneration=0,benefitQuote=null,benefitState='pending';
+let benefitTimer,benefitGeneration=0,benefitQuote=null,benefitState='pending',appliedPromotionCode='';
 import './public-navigation.js';
 import './public-analytics.js';
 import {createPublicCart} from './public-cart-store.js';
@@ -156,7 +156,7 @@ form?.addEventListener('submit', async event => {
  event.preventDefault(); if (sending) return;
  const error = form.querySelector('[data-request-error]'), button = form.querySelector('[type=submit]'); error.hidden = true;
  if (!cart.size) { location.hash = 'carrito'; notice('Agrega productos antes de enviar la solicitud.'); return; }
- const data = Object.fromEntries(new FormData(form)); data.promotion_code=document.querySelector('[data-promotion-code]')?.value||null; data.items = [...cart].map(([id, line]) => ({ presentation_id: id, quantity: line.quantity })); data.delivery = form.elements.delivery.type === 'checkbox' && form.elements.delivery.checked; data.privacy_consent = form.elements.privacy_consent.checked; if (event.submitter?.name === 'assistance') data.assistance = true;
+ const data = Object.fromEntries(new FormData(form)); data.promotion_code=appliedPromotionCode||null; data.items = [...cart].map(([id, line]) => ({ presentation_id: id, quantity: line.quantity })); data.delivery = form.elements.delivery.type === 'checkbox' && form.elements.delivery.checked; data.privacy_consent = form.elements.privacy_consent.checked; if (event.submitter?.name === 'assistance') data.assistance = true;
  sending = true; form.querySelectorAll('input,textarea,button').forEach(control => { control.disabled = true; }); button.disabled = true; button.textContent = 'Enviando solicitud…'; form.setAttribute('aria-busy', 'true');
  try {
   if(revisionContext){await cartStore.submit();location.assign(revisionContext.tracking);return;}
@@ -211,15 +211,34 @@ document.querySelector('[data-copy-tracking]')?.addEventListener('click',async e
 });
 
 
-function scheduleBenefits(){
+function scheduleBenefits(delay=350){
  clearTimeout(benefitTimer);const generation=++benefitGeneration;benefitQuote=null;benefitState='pending';renderRequestCard();
  benefitTimer=setTimeout(async()=>{
  const out=document.querySelector('[data-promotion-result]');if(!out)return;
  const items=[...cart].map(([presentation_id,line])=>({presentation_id:Number(presentation_id),quantity:Number(line.quantity)}));
  if(!items.length){benefitState='ready';benefitQuote={discount_cents:0,benefits:[]};renderRequestCard();out.textContent='Agrega artículos para consultar tus beneficios.';return;}
- const code=document.querySelector('[data-promotion-code]')?.value||'';
- try{const response=await fetch('/promociones/estimar',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json',Accept:'application/json','X-CSRF-TOKEN':document.querySelector('meta[name="csrf-token"]')?.content||''},body:JSON.stringify({items,code,...(revisionContext?.token?{request_token:revisionContext.token}:{})})});const data=await response.json();if(generation!==benefitGeneration)return;if(!response.ok)throw Error();benefitQuote=data;benefitState='ready';renderRequestCard();out.textContent=data.message;}
- catch{if(generation===benefitGeneration){benefitQuote=null;benefitState='error';renderRequestCard();out.textContent='No fue posible confirmar los beneficios. Tu carrito se conserva.';}}
- },350);
+ const code=appliedPromotionCode;
+ try{const response=await fetch('/promociones/estimar',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json',Accept:'application/json','X-CSRF-TOKEN':document.querySelector('meta[name="csrf-token"]')?.content||''},body:JSON.stringify({items,code,...(revisionContext?.token?{request_token:revisionContext.token}:{})})});const data=await response.json();if(generation!==benefitGeneration)return;if(!response.ok)throw Error();benefitQuote=data;benefitState='ready';renderRequestCard();out.textContent=data.message;showPromotionCodeStatus(data.code_feedback?.message||(code?'Código consultado. Revisa los descuentos del resumen.':'Sin código promocional aplicado.'),data.code_feedback?.status==='rejected');}
+ catch{if(generation===benefitGeneration){benefitQuote=null;benefitState='error';renderRequestCard();out.textContent='No fue posible confirmar los beneficios. Tu carrito se conserva.';showPromotionCodeStatus('No se pudo validar el código. Pulsa Aplicar promoción para reintentar.');}}
+ },delay);
 }
-document.querySelector('[data-promotion-code]')?.addEventListener('input',scheduleBenefits);
+function showPromotionCodeStatus(message='',invalid=false){
+ const input=document.querySelector('[data-promotion-code]'),status=document.querySelector('[data-promotion-code-status]');
+ if(!input||!status)return;
+ const edited=input.value.trim()!==appliedPromotionCode;
+ status.textContent=edited?'Tienes cambios sin aplicar. Presiona Enter o pulsa Aplicar promoción.':message||'Presiona Enter o pulsa Aplicar promoción para validar el código.';
+ input.setAttribute('aria-invalid',String(!edited&&invalid));
+}
+function applyPromotionCode(){
+ if(sending)return;
+ const input=document.querySelector('[data-promotion-code]');if(!input)return;
+ appliedPromotionCode=input.value.trim();input.value=appliedPromotionCode;
+ showPromotionCodeStatus(cart.size?'Validando promoción…':'Agrega productos al carrito para validar tu código.');
+ scheduleBenefits(0);
+}
+document.querySelector('[data-promotion-code]')?.addEventListener('input',()=>showPromotionCodeStatus());
+document.querySelector('[data-promotion-code]')?.addEventListener('keydown',event=>{
+ if(event.key!=='Enter'||event.isComposing||event.repeat)return;
+ event.preventDefault();applyPromotionCode();
+});
+document.querySelector('[data-apply-promotion]')?.addEventListener('click',applyPromotionCode);
