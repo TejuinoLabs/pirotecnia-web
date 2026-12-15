@@ -163,7 +163,9 @@ form?.addEventListener('submit', async event => {
   const response = await fetch('/catalogo/solicitudes', { method: 'POST', headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content }, body: JSON.stringify(data) });
   const json = await response.json();
   if (!response.ok) {
-   const messages = { 403: 'No se puede enviar esta solicitud. Consulta a nuestro equipo.', 404: 'El catálogo cambió o dejó de estar disponible. Conservamos tu carrito para que puedas revisarlo.', 419: 'La sesión del formulario venció. Conserva tus datos y recarga el catálogo antes de reintentar.', 429: 'Se recibieron varias solicitudes. Espera un momento y vuelve a intentar.', 500: 'No se pudo confirmar la solicitud. Reintenta la misma operación.' };
+   const retryHeader=Number(response.headers.get('Retry-After'));
+   const retrySeconds=Number.isFinite(retryHeader)&&retryHeader>0?Math.ceil(retryHeader):60;
+   const messages = { 403: 'No se puede enviar esta solicitud. Consulta a nuestro equipo.', 404: 'El catálogo cambió o dejó de estar disponible. Conservamos tu carrito para que puedas revisarlo.', 419: 'La sesión del formulario venció. Conserva tus datos y recarga el catálogo antes de reintentar.', 429: 'Se alcanzó el límite de envíos. Espera '+retrySeconds+' segundos y vuelve a intentar. Tu carrito se conserva.', 500: 'No se pudo confirmar la solicitud. Reintenta la misma operación.' };
    throw Error(response.status === 422 ? (Object.values(json.errors || {}).flat().join(' ') || json.message || 'Revisa los datos de tu solicitud.') : (messages[response.status] || 'No se pudo registrar la solicitud. Reintenta la misma operación.'));
   }
   document.querySelector('[data-request-reference]').textContent = 'Tu referencia: ' + json.data.reference;
