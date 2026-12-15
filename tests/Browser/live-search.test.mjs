@@ -42,3 +42,4 @@ test('disposing prevents timers and in-flight results from touching a replaced v
  const pending=search.run('old');search.schedule('new');search.dispose();timers.tick();old.resolve('old');await pending;
  assert.deepEqual(results,[]);assert.equal(timers.size(),0);assert.equal(await search.run('ignored'),false);
 });
+test('typing and disposal abort the previous transport without changing focus ownership',async()=>{const timers=clock(),old=deferred(),signals=[];const search=createLiveSearch({...timers,request:(q,{signal})=>{signals.push(signal);return old.promise;},apply:()=>{}});const p=search.run('primero');search.schedule('segundo');assert.equal(signals[0].aborted,true);search.dispose();old.resolve('primero');assert.equal(await p,false);});

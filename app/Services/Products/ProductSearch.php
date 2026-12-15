@@ -10,8 +10,14 @@ use Illuminate\Support\Str;
 /** A scoped, batched catalog projection. No commercial state is changed by a match. */
 class ProductSearch
 {
+    private array $normalizedTexts = [];
+
     public static function normalize(string $value): string
     {
+        // Most catalog references/names are ASCII. Avoid Unicode transliteration for these values.
+        if (preg_match('/^[\x00-\x7f]*$/D', $value)) {
+            return trim(preg_replace('/[^a-z0-9]+/', ' ', strtolower($value)));
+        }
         if (class_exists(\Normalizer::class)) {
             $value = \Normalizer::normalize($value, \Normalizer::FORM_C);
         }
@@ -41,6 +47,7 @@ class ProductSearch
 
     public function apply(Builder $query, ?string $term, bool $grouped = false, bool $recordMiss = false): Builder
     {
+        $this->normalizedTexts = [];
         $term = trim($term ?? '');
         if ($term === '') {
             return $query;
@@ -63,11 +70,11 @@ class ProductSearch
         $rootIds = $products->map(fn ($p) => $p->catalog_parent_id ?: $p->id)->unique();
         $ids = $products->keys()->merge($rootIds)->unique();
         $roots = $grouping ? \App\Models\Product::whereIn('id', $rootIds)->get($columns)->keyBy('id') : $products;
-        $aliases = Schema::hasTable('inventory_product_aliases') ? DB::table('inventory_product_aliases')->whereIn('product_id', $ids)->get()->groupBy('product_id') : collect();
+        $aliases = Schema::hasTable('inventory_product_aliases') ? DB::table('inventory_product_aliases')->whereIn('product_id', $ids)->get(['product_id', 'kind', 'alias', 'normalized', 'active'])->groupBy('product_id') : collect();
         $categories = DB::table('categories')->whereIn('id', $products->pluck('category_id')->merge($roots->pluck('category_id'))->filter())->pluck('name', 'id');
         $families = Schema::hasTable('product_families') ? DB::table('product_family_product as link')->join('product_families as family', 'family.id', '=', 'link.family_id')->where('family.active', true)->whereIn('link.product_id', $ids)->select('link.product_id', 'family.name', 'family.aliases')->get()->groupBy('product_id') : collect();
-        $presentations = $grouping ? DB::table('product_presentations')->whereIn('inventory_product_id', $ids)->where('is_active', true)->get()->groupBy('inventory_product_id') : collect();
-        $variants = Schema::hasTable('product_csv_variants') ? DB::table('product_csv_variants')->whereIn('product_id', $ids)->get()->groupBy('product_id') : collect();
+        $presentations = $grouping ? DB::table('product_presentations')->whereIn('inventory_product_id', $ids)->where('is_active', true)->get(['id', 'inventory_product_id', 'name', 'sku', 'barcode', 'qr_code'])->groupBy('inventory_product_id') : collect();
+        $variants = Schema::hasTable('product_csv_variants') ? DB::table('product_csv_variants')->whereIn('product_id', $ids)->get(['product_id', 'presentation_id', 'reference', 'barcode'])->groupBy('product_id') : collect();
         $matches = [];
         $ranks = [];
         foreach ($products as $p) {
@@ -160,14 +167,21 @@ class ProductSearch
         if ($needle === '') {
             return null;
         }
-        $text = self::words($value);
+        $text = $this->normalizedTexts[$value] ??= self::words($value);
         if ($text === $needle) {
             return match ($kind) {
                 'name' => 100, 'alias' => 200, 'family' => 300, 'presentation' => 400, default => 500
             };
         }
         $words = explode(' ', $needle);
-        if (collect($words)->every(fn ($word) => str_contains($text, $word))) {
+        $containsAll = true;
+        foreach ($words as $word) {
+            if (! str_contains($text, $word)) {
+                $containsAll = false;
+                break;
+            }
+        }
+        if ($containsAll) {
             return in_array($kind, ['name', 'alias', 'presentation', 'family']) ? 450 : 550;
         }
         // Never fuzzy-match identifiers; one typo for short words, at most two for longer words.

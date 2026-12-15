@@ -567,7 +567,7 @@ window.cashierPOS = (user, review, own, record) => ({
     searchController() {
         if (!this.catalogSearch)
             this.catalogSearch = createLiveSearch({
-                request: (query) =>
+                request: (query, {signal}) =>
                     this.api(
                         "/context?" +
                             new URLSearchParams({
@@ -585,7 +585,7 @@ window.cashierPOS = (user, review, own, record) => ({
                                 ...(query.clientType
                                     ? { client_type_id: query.clientType }
                                     : {}),
-                            }),
+                            }), 'GET', undefined, signal,
                     ),
                 apply: (c, query) => {
                     this.context = c.data;

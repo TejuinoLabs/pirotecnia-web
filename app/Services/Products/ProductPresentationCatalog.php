@@ -197,6 +197,9 @@ class ProductPresentationCatalog
 
     public function cashier(User $actor, array $f, $locations, ?int $location, ?int $exactRoot = null): array
     {
+        // A local projection for this response only. Every new call re-reads effective permissions.
+        $permissions = array_fill_keys(app(\App\Services\Authorization\AuthorizationService::class)->effective($actor), true);
+        $can = fn (string $permission) => isset($permissions[$permission]);
         $q = Product::where('active', true)->when($exactRoot, fn ($q) => $q->whereKey($exactRoot));
         if ($f['category_id'] ?? null) {
             $q->where('category_id', $f['category_id']);
@@ -248,7 +251,7 @@ class ProductPresentationCatalog
         });
         $page->setCollection($rows);
 
-        return ['locations' => $locations, 'selected_location_id' => $location, 'products' => $page, 'categories' => DB::table('categories')->orderBy('name')->get(['id', 'name']), 'can_configure_products' => app(InventoryAccess::class)->allows($actor, 'products.manage'), 'can_capture_products' => app(InventoryAccess::class)->allows($actor, 'products.manage') || app(InventoryAccess::class)->allows($actor, 'sales.catalog.capture'), 'capture_product_roles' => (app(InventoryAccess::class)->allows($actor, 'products.manage') || app(InventoryAccess::class)->allows($actor, 'sales.catalog.capture')) ? DB::table('product_roles')->orderBy('name')->get(['id', 'name']) : [], 'can_request_stock' => app(InventoryAccess::class)->allows($actor, 'inventory.adjustments.request'), 'can_save_prices' => app(InventoryAccess::class)->allows($actor, 'products.manage'), 'can_override_prices' => app(InventoryAccess::class)->allows($actor, 'products.manage') || app(InventoryAccess::class)->allows($actor, 'sales.price.override'), 'can_regularize_inventory' => (app(InventoryAccess::class)->allows($actor, 'inventory.adjust') && app(InventoryAccess::class)->allows($actor, 'inventory.view')) || app(InventoryAccess::class)->allows($actor, 'inventory.adjustments.request'), 'location_notice' => $locations->isEmpty() ? 'Asigna un punto de venta autorizado a este usuario.' : ($location === null ? 'Selecciona el punto de venta para comenzar.' : null), 'empty_reason' => 'No hay productos o presentaciones que coincidan con la búsqueda.'];
+        return ['locations' => $locations, 'selected_location_id' => $location, 'products' => $page, 'categories' => DB::table('categories')->orderBy('name')->get(['id', 'name']), 'can_configure_products' => $can('products.manage'), 'can_capture_products' => $can('products.manage') || $can('sales.catalog.capture'), 'capture_product_roles' => ($can('products.manage') || $can('sales.catalog.capture')) ? DB::table('product_roles')->orderBy('name')->get(['id', 'name']) : [], 'can_request_stock' => $can('inventory.adjustments.request'), 'can_save_prices' => $can('products.manage'), 'can_override_prices' => $can('products.manage') || $can('sales.price.override'), 'can_regularize_inventory' => ($can('inventory.adjust') && $can('inventory.view')) || $can('inventory.adjustments.request'), 'location_notice' => $locations->isEmpty() ? 'Asigna un punto de venta autorizado a este usuario.' : ($location === null ? 'Selecciona el punto de venta para comenzar.' : null), 'empty_reason' => 'No hay productos o presentaciones que coincidan con la búsqueda.'];
     }
 
     private function blockers(Product $p, ?int $location): array
