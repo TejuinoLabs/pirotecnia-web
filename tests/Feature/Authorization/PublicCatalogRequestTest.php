@@ -205,7 +205,7 @@ class PublicCatalogRequestTest extends TestCase
         $this->postJson($url.'/review', ['revision' => 0, 'status' => 'under_review'])->assertOk();
         $this->postJson($url.'/review', ['revision' => 1, 'status' => 'confirmed', 'regulatory_reviewed' => true])->assertOk();
         $uuid = $this->postJson($url.'/prepare', ['location_id' => $this->location])->assertOk()->json('data.draft_uuid');
-        $draft = $this->postJson('/api/cashier/drafts/'.$uuid.'/resume')->assertOk()->assertJsonPath('data.promotion_summary.discount_cents', 200)->assertJsonPath('data.totals.known_total_cents', 1800)->json('data');
+        $draft = $this->postJson('/api/cashier/drafts/'.$uuid.'/resume')->assertOk()->assertJsonPath('data.promotion_summary.discount_cents', 200)->assertJsonPath('data.promotion_summary.benefits.0.percentage', 10)->assertJsonPath('data.promotion_summary.benefits.0.discount_type', 'percent')->assertJsonPath('data.promotion_summary.benefits.0.name', 'Accesorios')->assertJsonPath('data.totals.known_total_cents', 1800)->json('data');
         $payment = ['revision' => $draft['revision'], 'date' => now()->toDateString(), 'cash_received_cents' => 2000, 'expected_total_cents' => 1800, 'physical_stock_confirmed' => true];
         $this->postJson('/api/cashier/drafts/'.$uuid.'/confirm', $payment)->assertOk();
         $this->postJson('/api/cashier/drafts/'.$uuid.'/confirm', $payment)->assertOk();

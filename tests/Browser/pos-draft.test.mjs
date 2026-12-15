@@ -57,3 +57,11 @@ test('promotion application prevents repeated submissions and clears stale amoun
  m.keepCart=false;m.locked=false;m.form.sale_mode='cash';m.form.promotion_code='DECORA';m.draftPromotion={discount_cents:200};m.draftPromotionSummary={total_cents:1800};
  const pending=m.applyPromotion();await new Promise(resolve=>setTimeout(resolve,0));assert.equal(m.promotionApplying,true);await m.applyPromotion();assert.equal(m.draftPromotion,null);assert.equal(m.draftPromotionSummary,null);release();await pending;assert.equal(m.promotionFeedback.status,'error');assert.equal(m.promotionApplying,false);
 });
+
+test('promotion labels show the configured name and percentage only for the current valid quote',()=>{
+ const m=model(async()=>{});m.form.sale_mode='cash';m.money=value=>'$'+(Number(value)/100).toFixed(2);
+ m.draftPromotion={discount_cents:200,benefits:[{name:'Bienvenida',title:'Oferta pública',discount_type:'percent',percentage:12.5,discount_cents:200}]};m.draftPromotionSummary={total_cents:1800};m.draftSavedJson=JSON.stringify(m.draftSnapshot());
+ assert.equal(m.appliedPromotions().length,1);assert.equal(m.promotionBenefitLabel(m.appliedPromotions()[0]),'Bienvenida · 12.5% de descuento');
+ assert.equal(m.promotionBenefitLabel({title:'Descuento fijo',discount_type:'fixed',percentage:null,discount_cents:150}),'Descuento fijo · $1.50 de descuento');
+ m.form.items[0].count=4;assert.deepEqual(m.appliedPromotions(),[]);
+});
