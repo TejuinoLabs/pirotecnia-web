@@ -1,3 +1,5 @@
+import './request-collaboration.js';
+import './request-attention.js';
 import './product-identification-page.js';
 import './technician-payments.js';
 import './sale-editor.js';

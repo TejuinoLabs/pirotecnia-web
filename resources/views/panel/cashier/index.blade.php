@@ -34,12 +34,12 @@
             <button class="header-access" @click="toggleAccessibility()" :aria-pressed="prefs.enabled"
                 aria-label="Activar o desactivar accesibilidad"><span aria-hidden="true">Aa</span><span
                     class="desktop-label">Accesibilidad</span></button>
-            <button @click="openPublicInbox()" :hidden="!canRecord"
+            <button @click="openPublicInbox()" :hidden="!canRecord" :class="{'pos-requests-urgent':publicInbox?.unread||publicInbox?.overdue}" :title="(publicInbox?.unassigned||0)+' sin asignar · '+(publicInbox?.awaiting_customer||0)+' esperando al cliente · '+(publicInbox?.overdue||0)+' con demora'"
                 :aria-label="'Solicitudes sin leer: ' + (publicInbox?.unread || 0)"><svg width="20" height="20"
                     viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                     <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 8h18c0-1-3-1-3-8M10 20h4" />
                 </svg><span class="desktop-label">Solicitudes</span> <span
-                    x-text="publicInbox?.unread||0"></span></button><button class="pos-menu"
+                    role="status" aria-live="polite" x-text="(publicInbox?.unread||0)+' nuevas · '+(publicInbox?.pending||0)+' pendientes'"></span></button><button class="pos-menu"
                 @click="showDialog('operationDialog')" aria-haspopup="dialog" aria-label="Más opciones">•••</button>
         </header>
         <div class="pos-feedback draft-problem" role="status" :hidden="!canRecord || (!draftError && draftReady)"><span

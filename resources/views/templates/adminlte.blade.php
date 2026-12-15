@@ -3,7 +3,7 @@
 <html class="dark" lang="es">
 
 <head>
-    <meta charset="utf-8" />
+    <meta charset="utf-8" /><meta name="csrf-token" content="{{ csrf_token() }}">
     <meta content="width=device-width, initial-scale=1.0" name="viewport" />
     <link href="https://fonts.googleapis.com" rel="preconnect" />
     <link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect" />
@@ -29,7 +29,7 @@
             font-family: 'Manrope', sans-serif;
         }
     </style>
-    @vite(['resources/css/app.css', 'resources/js/app.js'])
+    @vite(['resources/css/app.css', 'resources/js/app.js', 'resources/css/request-collaboration.css'])
     @stack('styles')
     @livewireStyles
 </head>
@@ -73,10 +73,7 @@
             </form>
 
             <div class="ml-auto flex items-center gap-2 sm:gap-4">
-                <button class="relative rounded-full p-2 text-on-primary transition-all hover:bg-primary-700/60">
-                    <span class="material-symbols-outlined">notifications</span>
-                    <span class="absolute right-2 top-2 h-2 w-2 rounded-full bg-primary"></span>
-                </button>
+                @include('components.request-attention')
                 <div class="mx-1 hidden h-8 w-px bg-primary-600/40 sm:block"></div>
                 <div class="flex items-center gap-3">
                     <span class="hidden text-sm text-on-primary lg:inline">Pirotecnia San Rafael</span>
