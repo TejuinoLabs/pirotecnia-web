@@ -257,7 +257,7 @@ class PosDraftService
                 'revision' => (int) $draft->revision + 1,
                 'last_save_id' => $data['request_id'], 'last_save_hash' => $hash,
                 'location_id' => $data['location_id'] ?? null,
-                'sale_mode' => $data['sale_mode'] ?? 'cash', 'mode_amounts' => $data['mode_amounts'] ?? null, 'discounts' => $data['discounts'] ?? null, 'client_type_id' => $data['client_type_id'] ?? null, 'customer_id' => $data['customer_id'] ?? null, 'season_id' => $data['season_id'] ?? null,
+                ...(app(\App\Services\Promotions\CustomerIdentityResolver::class)->available() ? ['promotion_code' => $data['promotion_code'] ?? null] : []), 'sale_mode' => $data['sale_mode'] ?? 'cash', 'mode_amounts' => $data['mode_amounts'] ?? null, 'discounts' => $data['discounts'] ?? null, 'client_type_id' => $data['client_type_id'] ?? null, 'customer_id' => $data['customer_id'] ?? null, 'season_id' => $data['season_id'] ?? null,
                 'preserve_cart' => $data['preserve_cart'] ?? $draft->preserve_cart,
                 'label' => $data['label'] ?? $draft->label,
                 'client_name' => $data['client_name'] ?? '',
@@ -278,7 +278,7 @@ class PosDraftService
             'preserve_cart' => ['sometimes', 'boolean'],
             'date' => ['required', 'date_format:Y-m-d'],
             'sale_mode' => ['sometimes', 'in:cash,credit,consignment,mixed'], 'mode_amounts' => ['sometimes', 'nullable', 'array:cash,credit,consignment'], 'mode_amounts.*' => ['nullable', 'string', 'regex:/^\d{1,9}(?:\.\d{1,2})?$/D'],
-            'discounts' => ['sometimes', 'nullable', 'array:total'], 'discounts.lines' => ['prohibited'],
+            'promotion_code' => ['nullable', 'string', 'max:40'], 'discounts' => ['sometimes', 'nullable', 'array:total'], 'discounts.lines' => ['prohibited'],
             'client_type_id' => ['nullable', 'integer', 'exists:client_types,id'], 'customer_id' => ['nullable', 'integer', 'exists:clients,id'], 'season_id' => ['nullable', 'integer', 'exists:commercial_seasons,id'],
             'revision' => ['required', 'integer', 'min:0'],
             'location_id' => ['nullable', 'integer'],
@@ -505,7 +505,7 @@ class PosDraftService
                 $projection = $this->presenter->present($actor, $draft);
                 InventoryData::assert(! $projection['blockers'], implode(' ', $projection['blockers']), 'DRAFT_BLOCKED');
                 $payload = [
-                    'request_id' => $draft->uuid, 'date' => $data['date'],
+                    'promotion_code' => $draft->promotion_code ?? null, 'request_id' => $draft->uuid, 'date' => $data['date'],
                     'client_name' => trim($draft->client_name) ?: 'Venta al público',
                     'client_address' => $draft->client_address, 'client_phone' => $draft->client_phone, 'client_permit' => $draft->client_permit,
                     'customer_id' => $draft->customer_id, 'client_type_id' => $draft->client_type_id, 'warehouse_location_id' => (int) $draft->location_id, 'method' => $data['method'] ?? 'cash', 'transfer_received_cents' => $data['transfer_received_cents'] ?? 0, 'transfer_reference' => $data['transfer_reference'] ?? null,
@@ -514,7 +514,7 @@ class PosDraftService
                     'items' => array_map(fn (array $item) => $this->saleLine($item), $projection['items']),
                 ];
                 $mixed = $draft->sale_mode !== 'cash';
-                $sale = $mixed ? app(PosCheckoutService::class)->create($actor, $draft, $projection, $data, $payload) : app(CashierService::class)->create($actor, $payload, array_values($projection['discount_summary']['lines']));
+                $sale = $mixed ? app(PosCheckoutService::class)->create($actor, $draft, $projection, $data, $payload) : app(CashierService::class)->create($actor, $payload, array_values($projection['manual_discount_summary']['lines']));
                 InventoryData::update('pos_drafts', $draft->id, ['status' => 'confirmed', 'active_device_key' => null, 'sale_id' => $sale['sale']['id'] ?? null, 'revision' => (int) $draft->revision + 1, 'last_activity_at' => now()]);
                 app(\App\Services\PublicCatalog\PublicCatalogService::class)->saleConfirmed($actor, $draft->id);
                 app(AuditService::class)->record($actor->id, 'pos_draft_confirmed', 'pos_draft', $draft->id, ['sale_id' => $sale['sale']['id'] ?? null, 'uuid' => $draft->uuid]);

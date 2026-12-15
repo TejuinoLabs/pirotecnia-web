@@ -177,7 +177,7 @@ class CashierService
     {
         $this->permit($actor, 'sales.record_own');
         $this->permit($actor, 'prices.view');
-        $data = Validator::make($input, ['request_id' => ['required', 'uuid'], 'date' => ['required', 'date_format:Y-m-d', 'before_or_equal:'.now(config('mobile.event_timezone'))->toDateString()],
+        $data = Validator::make($input, ['promotion_code' => ['nullable', 'string', 'max:40'], 'request_id' => ['required', 'uuid'], 'date' => ['required', 'date_format:Y-m-d', 'before_or_equal:'.now(config('mobile.event_timezone'))->toDateString()],
             'customer_id' => ['nullable', 'integer', 'exists:clients,id'], 'client_type_id' => ['nullable', 'integer', 'exists:client_types,id'], 'client_name' => ['required', 'string', 'max:255'], 'client_address' => ['nullable', 'string', 'max:255'], 'client_phone' => ['nullable', 'string', 'max:100'], 'client_permit' => ['nullable', 'string', 'max:100'], 'warehouse_location_id' => ['required', 'integer'], 'notes' => ['nullable', 'string', 'max:2000'],
             'physical_stock_confirmed' => ['sometimes', 'boolean'], 'method' => ['required', 'in:cash,transfer,mixed'], 'transfer_received_cents' => ['sometimes', 'integer', 'min:0', 'max:999999999999'], 'transfer_reference' => ['nullable', 'string', 'max:255'], 'cash_received_cents' => ['sometimes', 'integer', 'min:0', 'max:999999999999'], 'expected_total_cents' => ['nullable', 'integer', 'min:0'], 'items' => ['required', 'array', 'min:1', 'max:50'],
             'items.*' => ['required', 'array:product_id,quantity,price_tier,entered_price,presentation_id,unit_weight_kg,price_override,expected_unit_price'], 'items.*.product_id' => ['required', 'integer'], 'items.*.price_tier' => ['sometimes', 'in:unit,package,wholesale_package,distributor'], 'items.*.presentation_id' => ['sometimes', 'integer', 'exists:product_presentations,id'], 'items.*.entered_price' => ['sometimes', 'string', 'regex:/^\d{1,9}(?:\.\d{1,2})?$/D'], 'items.*.price_override' => ['sometimes', 'boolean'], 'items.*.expected_unit_price' => ['sometimes', 'string', 'regex:/^\d{1,9}(?:\.\d{1,2})?$/D'], 'items.*.unit_weight_kg' => ['nullable', 'string', 'regex:/^\d{1,5}(?:\.\d{1,3})?$/D'], 'items.*.quantity' => ['required', 'string', 'regex:/^\d{1,6}(?:\.\d{1,3})?$/D'],
@@ -238,6 +238,16 @@ class CashierService
                 $total += $lineGross - ($discounts[$index] ?? 0);
                 $items[] = ['product_id' => $p->id, 'quantity' => Fixed::quantity($quantity), 'unit_price' => Fixed::money($price), 'price_tier' => $tier, ...(isset($offer['presentation_id']) ? ['presentation_id' => $offer['presentation_id']] : [])];
             }
+            $engine = app(\App\Services\Promotions\PromotionEligibilityService::class);
+            [$promotionChannel, $promotionIdentity] = $engine->channel($data['request_id']);
+            $promotionIdentity ??= app(\App\Services\Promotions\CustomerIdentityResolver::class)->forClient($data['customer_id'] ?? null);
+            $promotionItems = array_map(fn ($line, $index) => $line + ['manual_discount_cents' => $discounts[$index] ?? 0], $items, array_keys($items));
+            $promotionResult = $engine->evaluate($engine->lines($promotionItems), $promotionIdentity, $promotionChannel, $data['promotion_code'] ?? $engine->requestCode($data['request_id']), lock: true, manualDiscount: array_sum($discounts) > 0);
+            foreach ($items as $index => $line) {
+                $discounts[$index] = ($discounts[$index] ?? 0) + ($promotionResult['lines'][$index] ?? 0);
+                $priceContexts[$line['product_id'].':'.$line['price_tier']]['discount_cents'] = $discounts[$index];
+            }
+            $total -= $promotionResult['discount_cents'];
             // A visual quote is not authority to set prices; reject a changed quote before charging.
             if (isset($data['expected_total_cents'])) {
                 Data::assert($total === (int) $data['expected_total_cents'], 'El precio cambió. Busca de nuevo, quita y vuelve a agregar los artículos antes de confirmar. No se registró el cobro.', 'PRICE_CHANGED');
@@ -249,6 +259,7 @@ class CashierService
             Data::assert($data['method'] !== 'mixed' || ($cash > 0 && $transfer > 0), 'Identifica ambos importes del pago mixto.');
             Data::assert($transfer <= $total && $cash + $transfer >= $total, 'El dinero recibido no cubre el total o la transferencia lo excede.', 'CASH_INSUFFICIENT');
             $saved = app(SaleService::class)->save(['customer_id' => $data['customer_id'] ?? null, 'client_type_id' => $data['client_type_id'] ?? null, 'date' => $data['date'], 'client_name' => $data['client_name'], 'client_address' => $data['client_address'] ?? null, 'client_phone' => $data['client_phone'] ?? '', 'warehouse_location_id' => $data['warehouse_location_id'], 'status' => 'completed', 'discount' => Fixed::money(array_sum($discounts)), 'tax' => '0.00', 'notes' => $data['notes'] ?? null, 'items' => $items], $actor->id, allowUnrecordedStock: true);
+            app(\App\Services\Promotions\PromotionRedemptionService::class)->confirm($saved['sale']['id'], $promotionResult, $promotionIdentity, $promotionChannel);
             $type = isset($data['client_type_id']) ? DB::table('client_types')->where('id', $data['client_type_id'])->first() : null;
             foreach ($saved['items'] as $item) {
                 $item = (array) $item;
