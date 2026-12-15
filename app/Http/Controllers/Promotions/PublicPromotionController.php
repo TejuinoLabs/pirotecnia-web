@@ -57,6 +57,11 @@ class PublicPromotionController extends Controller
 
         $engine->recordEvaluation($result, 'online', 'estimate');
 
-        return response()->json($engine->publicResult($result) + ['identity_verified' => (bool) $identity, 'message' => $identity ? 'Beneficio estimado; se verifica nuevamente al confirmar la venta.' : 'Las ofertas públicas están disponibles. Verifica tu correo para consultar beneficios personales.'])->header('Cache-Control', 'private, no-store');
+        $codeFeedback = $engine->codeFeedback($result, $d['code'] ?? null);
+        if (($codeFeedback['status'] ?? null) === 'rejected') {
+            $codeFeedback['message'] = 'El código no es válido o no cumple las condiciones de este carrito.';
+        }
+
+        return response()->json($engine->publicResult($result) + ['code_feedback' => $codeFeedback, 'identity_verified' => (bool) $identity, 'message' => $identity ? 'Beneficio estimado; se verifica nuevamente al confirmar la venta.' : 'Las ofertas públicas están disponibles. Verifica tu correo para consultar beneficios personales.'])->header('Cache-Control', 'private, no-store');
     }
 }
