@@ -209,6 +209,28 @@ class DynamicPromotionsTest extends TestCase
         $this->assertNull($engine->codeFeedback($validQuote, ''));
     }
 
+    public function test_public_catalog_code_feedback_distinguishes_confirmed_codes_from_automatic_benefits(): void
+    {
+        $this->promotion(['automatic' => false, 'code' => 'DECORA10', 'stacking' => 'stack']);
+        $catalog = app(\App\Services\PublicCatalog\PublicCatalogService::class);
+        $catalog->approveProduct($this->admin, $this->product->id, ['active' => true, 'image_approved' => false, 'publication_state' => 'published', 'non_regulated_offering' => true, 'non_regulated_confirmed' => true, 'authorization_reference' => 'Accesorio sintético revisado']);
+        $presentation = app(\App\Services\Cashier\PosPriceService::class)->presentation($this->product);
+        $type = DB::table('client_types')->insertGetId(['name' => 'Público', 'description' => 'Prueba']);
+        $list = DB::table('price_lists')->insertGetId(['name' => 'Precios de prueba', 'description' => 'Prueba', 'currency' => 'MXN', 'is_active' => true, 'default_markup_percent' => 0]);
+        DB::table('client_types')->where('id', $type)->update(['price_list_id' => $list]);
+        DB::table('price_list_items')->insert(['price_list_id' => $list, 'product_presentetion_id' => $presentation, 'client_type_id' => $type, 'currency' => 'MXN', 'price' => 1000]);
+        $items = [['presentation_id' => $presentation, 'quantity' => 1]];
+        $this->postJson('/promociones/estimar', ['items' => $items])->assertOk()->assertJsonPath('discount_cents', 0)->assertJsonPath('code_feedback', null);
+        $this->postJson('/promociones/estimar', ['items' => $items, 'code' => 'OTRO'])->assertOk()->assertJsonPath('discount_cents', 0)->assertJsonPath('code_feedback.status', 'rejected');
+        $this->postJson('/promociones/estimar', ['items' => $items, 'code' => ' decora10 '])->assertOk()->assertJsonPath('discount_cents', 100)->assertJsonPath('code_feedback.status', 'applied');
+        $this->promotion(['stacking' => 'stack']);
+        $this->postJson('/promociones/estimar', ['items' => $items, 'code' => 'OTRO'])->assertOk()->assertJsonPath('discount_cents', 100)->assertJsonPath('code_feedback.status', 'rejected')->assertJsonPath('code_feedback.message', 'El código no es válido o no cumple las condiciones de este carrito.');
+        $this->postJson('/promociones/estimar', ['items' => $items, 'code' => ''])->assertOk()->assertJsonPath('discount_cents', 100)->assertJsonPath('code_feedback', null);
+        foreach (['sales', 'inventory_movements', 'public_catalog_requests'] as $table) {
+            $this->assertDatabaseCount($table, 0);
+        }
+    }
+
     public function test_duplicate_contacts_are_not_merged_or_exposed_to_guest(): void
     {
         $type = DB::table('client_types')->insertGetId(['description' => 'Tipo público', 'name' => 'Público', 'created_at' => now(), 'updated_at' => now()]);
