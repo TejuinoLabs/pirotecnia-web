@@ -124,6 +124,16 @@ class PosDraftPresenter
         $identity ??= app(\App\Services\Promotions\CustomerIdentityResolver::class)->forClient($draft->customer_id);
         $promoItems = array_map(fn ($line) => $line + ['manual_discount_cents' => $discountSummary['lines'][$line['line_uuid']] ?? 0], $items);
         $promotionResult = $draft->sale_mode === 'cash' ? $engine->evaluate($engine->lines($promoItems), $identity, $channel, $draft->promotion_code ?? $engine->requestCode($draft->uuid), manualDiscount: $manualDiscountSummary['discount_cents'] > 0) : ['discount_cents' => 0, 'lines' => [], 'promotions' => []];
+        $promotionNamesById = collect($promotionResult['explanations'] ?? [])->pluck('name', 'id');
+        $promotionSummary = $engine->publicResult($promotionResult);
+        foreach ($promotionResult['promotions'] as $index => $appliedPromotion) {
+            $configuration = $appliedPromotion['configuration'];
+            $promotionSummary['benefits'][$index]['name'] = $promotionNamesById[$appliedPromotion['id']] ?? $appliedPromotion['title'];
+            $promotionSummary['benefits'][$index]['discount_type'] = $configuration['discount_type'];
+            $promotionSummary['benefits'][$index]['percentage'] = $configuration['discount_type'] === 'percent'
+                ? $configuration['discount_value'] / 100
+                : null;
+        }
         $promotionCodeResult = $draft->sale_mode === 'cash' ? $engine->codeFeedback($promotionResult, $draft->promotion_code ?? $engine->requestCode($draft->uuid)) : null;
         foreach ($items as $index => $line) {
             $amount = $promotionResult['lines'][$index] ?? 0;
@@ -154,7 +164,7 @@ class PosDraftPresenter
             'client_type_id' => $draft->client_type_id, 'customer_id' => $draft->customer_id, 'season_id' => $draft->season_id, 'checkout_uuid' => $draft->status === 'confirmed' && DB::table('pos_checkouts')->where('draft_id', $draft->id)->exists() ? $draft->uuid : null, 'location_id' => $allowed ? (int) $draft->location_id : null, 'sale_date' => $draft->sale_date,
             'client_name' => $draft->client_name, 'client_address' => $draft->client_address,
             'client_phone' => $draft->client_phone, 'client_email' => $draft->client_email, 'client_permit' => $draft->client_permit,
-            'pricing_status' => $pendingPrices === 0 ? 'valued' : ($pendingPrices === count($items) ? 'pending' : 'partial'), 'pending_prices' => $pendingPrices, 'sale_mode' => $draft->sale_mode, 'mode_amounts' => $amounts ?: (object) [], 'allocations' => $allocations, 'discounts' => $discounts ?: (object) [], 'discount_summary' => $discountSummary, 'manual_discount_summary' => $manualDiscountSummary, 'promotion_summary' => $engine->publicResult($promotionResult), 'promotion_code_result' => $promotionCodeResult, 'promotion_code' => $draft->promotion_code ?? null, 'items' => $items, 'totals' => ['known_total_cents' => $discountSummary['total_cents']], 'blockers' => array_values(array_unique($blockers)),
+            'pricing_status' => $pendingPrices === 0 ? 'valued' : ($pendingPrices === count($items) ? 'pending' : 'partial'), 'pending_prices' => $pendingPrices, 'sale_mode' => $draft->sale_mode, 'mode_amounts' => $amounts ?: (object) [], 'allocations' => $allocations, 'discounts' => $discounts ?: (object) [], 'discount_summary' => $discountSummary, 'manual_discount_summary' => $manualDiscountSummary, 'promotion_summary' => $promotionSummary, 'promotion_code_result' => $promotionCodeResult, 'promotion_code' => $draft->promotion_code ?? null, 'items' => $items, 'totals' => ['known_total_cents' => $discountSummary['total_cents']], 'blockers' => array_values(array_unique($blockers)),
             'can_confirm' => ! $blockers && in_array($draft->status, PosDraftService::EDITABLE, true),
             'sale_id' => $draft->sale_id, 'confirmation' => $draft->payment_request ? json_decode(Crypt::decryptString($draft->payment_request), true, flags: JSON_THROW_ON_ERROR) : null];
     }
