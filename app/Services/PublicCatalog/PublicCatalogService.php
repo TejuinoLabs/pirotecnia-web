@@ -184,6 +184,7 @@ class PublicCatalogService
             $customer = array_intersect_key($data, array_flip(['name', 'phone', 'email', 'address', 'address_references', 'notes', 'latitude', 'longitude', 'privacy_consent']));
             $reference = 'SOL-'.strtoupper(substr(str_replace('-', '', $data['request_id']), 0, 16));
             $id = Data::insert('public_catalog_requests', ['uuid' => $data['request_id'], 'reference' => $reference, 'payload_hash' => $hash, 'customer' => Crypt::encryptString(json_encode($customer, JSON_THROW_ON_ERROR)), 'items' => $items, 'delivery_quote' => $quote, 'status' => 'received']);
+            app(\App\Services\Promotions\PromotionEligibilityService::class)->refreshRequest($id, request()->hasSession() ? app(\App\Services\Promotions\CustomerIdentityResolver::class)->current(request()) : null, $data['promotion_code'] ?? null);
             app(RequestCollaboration::class)->initialize(Data::get('public_catalog_requests', $id), ! empty($data['assistance']) ? 'draft' : 'submitted');
             app(RequestCollaboration::class)->notifyCustomer(Data::get('public_catalog_requests', $id));
             foreach (User::where('status', 'active')->cursor() as $user) {
@@ -200,7 +201,7 @@ class PublicCatalogService
 
     public function validateCustomerRequest(array $input): array
     {
-        $data = Validator::make($input, [
+        $data = Validator::make($input, ['promotion_code' => ['nullable', 'string', 'max:40'],
             'request_id' => ['required', 'uuid'], 'name' => ['required', 'string', 'max:255'], 'phone' => ['required', 'string', 'max:100'],
             'assistance' => ['sometimes', 'boolean'], 'email' => ['required_if:assistance,true', 'nullable', 'email', 'max:255'], 'address' => ['required_if:delivery,true', 'nullable', 'string', 'max:255'], 'address_references' => ['nullable', 'string', 'max:500'], 'notes' => ['nullable', 'string', 'max:1000'], 'privacy_consent' => ['accepted'],
             'delivery' => ['required', 'boolean'], 'latitude' => ['nullable', 'numeric', 'between:-90,90'], 'longitude' => ['nullable', 'numeric', 'between:-180,180'],

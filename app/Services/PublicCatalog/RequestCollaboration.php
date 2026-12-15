@@ -138,6 +138,7 @@ class RequestCollaboration
                 $revised = app(CustomerRequestDraft::class)->prepareSubmission($request, $data);
                 $snapshot = ['items' => $revised['items'], 'customer' => $revised['customer'], 'delivery' => $this->publicDelivery($revised['quote'])];
                 DB::table('public_catalog_requests')->where('id', $id)->update(['items' => json_encode($revised['items'], JSON_THROW_ON_ERROR), 'customer' => Crypt::encryptString(json_encode($revised['customer'], JSON_THROW_ON_ERROR)), 'delivery_quote' => $revised['quote'] ? json_encode($revised['quote'], JSON_THROW_ON_ERROR) : null, 'status' => 'under_review', 'review_notes' => null, 'revision' => $request->revision + 1, 'updated_at' => now()]);
+                app(\App\Services\Promotions\PromotionEligibilityService::class)->refreshRequest($id);
                 $update += ['snapshot' => Crypt::encryptString(json_encode($snapshot, JSON_THROW_ON_ERROR)), 'proposal_revision' => $revision, 'accepted_revision' => null, 'accepted_at' => null, 'phase' => 'submitted'];
                 DB::table('public_request_customer_drafts')->where('request_id', $id)->delete();
             }
@@ -145,6 +146,7 @@ class RequestCollaboration
                 abort_unless($hub->proposal_revision && (int) $hub->proposal_revision === $data['proposal_revision'], 409, 'La propuesta cambió. Revisa la versión más reciente.');
                 abort_unless(DB::table('public_request_activities')->where('request_id', $id)->where('revision', $hub->proposal_revision)->where('actor_kind', 'staff')->exists(), 409, 'El equipo debe revisar tu propuesta antes de solicitar tu aceptación.');
                 DB::table('public_catalog_requests')->where('id', $id)->update(['items' => json_encode($snapshot['items'], JSON_THROW_ON_ERROR), 'revision' => $request->revision + 1, 'status' => 'under_review', 'updated_at' => now()]);
+                app(\App\Services\Promotions\PromotionEligibilityService::class)->refreshRequest($id);
                 $update += ['accepted_revision' => $hub->proposal_revision, 'accepted_at' => now()];
             }
             if ($action === 'request_changes') {
@@ -195,6 +197,7 @@ class RequestCollaboration
         }
         DB::table('public_request_collaborations')->where('id', $hub->id)->update($changes);
         DB::table('public_request_activities')->insert(['request_id' => $request->id, 'revision' => $revision, 'operation_id' => $operation, 'payload_hash' => hash('sha256', $operation), 'actor_kind' => 'staff', 'actor_id' => $actor->id, 'action' => ($items !== null || $delivery !== null) ? 'propose' : $action, 'payload' => Crypt::encryptString(json_encode(['message' => $message, 'before' => $before, 'snapshot' => $snapshot], JSON_THROW_ON_ERROR)), 'created_at' => now(), 'updated_at' => now()]);
+        app(\App\Services\Promotions\PromotionEligibilityService::class)->refreshRequest($request->id);
         $this->notifyCustomer($request);
     }
 
