@@ -157,7 +157,7 @@ class PublicRequestWorkspace
             if ($target === 'authorized_delivery' && ! $quote) {
                 continue;
             }
-            $reason = ! $owner ? 'Otra persona está atendiendo esta solicitud. Solicita una reasignación al administrador.' : '';
+            $reason = ! $owner && ! ($target === 'cancelled' && $manage) ? 'Otra persona está atendiendo esta solicitud. Solicita una reasignación al administrador.' : '';
             if (in_array($target, ['confirmed', 'authorized_delivery']) && ! $manage) {
                 $reason = 'Requiere autorización del administrador.';
             }
@@ -173,6 +173,9 @@ class PublicRequestWorkspace
         $r['sale_confirmed'] = $draft?->status === 'confirmed';
         if ($r['sale_confirmed']) {
             foreach ($r['actions'] as &$action) {
+                if ($action['status'] === 'cancelled') {
+                    $action['reason'] = 'La solicitud tiene una venta confirmada. La cancelación de la venta se gestiona desde el POS.';
+                }
                 if ($action['status'] === 'completed') {
                     $action['label'] = 'Completar pedido';
                 }

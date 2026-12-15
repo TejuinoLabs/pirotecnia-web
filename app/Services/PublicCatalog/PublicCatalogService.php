@@ -345,7 +345,11 @@ class PublicCatalogService
             $r = DB::table('public_catalog_requests')->where('id', $id)->lockForUpdate()->first();
             abort_unless($r, 404);
             Data::assert((int) $r->revision === $data['revision'], 'Otra persona actualizó la solicitud. Recarga antes de continuar.', 'REQUEST_REVISION_CONFLICT');
-            Data::assert($r->assigned_to === null || $r->assigned_to === $actor->id, 'Otra persona está atendiendo esta solicitud.', 'REQUEST_ALREADY_ASSIGNED');
+            $adminCancellation = $data['status'] === 'cancelled' && app(InventoryAccess::class)->allows($actor, 'settings.manage');
+            Data::assert($adminCancellation || $r->assigned_to === null || (int) $r->assigned_to === (int) $actor->id, 'Otra persona está atendiendo esta solicitud.', 'REQUEST_ALREADY_ASSIGNED');
+            if ($data['status'] === 'cancelled') {
+                Data::assert(! $r->draft_id || ! DB::table('pos_drafts')->where('id', $r->draft_id)->where('status', 'confirmed')->exists(), 'La solicitud tiene una venta confirmada. La cancelación de la venta se gestiona desde el POS.');
+            }
 
             Data::assert(in_array($data['status'], self::TRANSITIONS[$r->status] ?? [], true), 'La transición no está disponible para este estado.');
             if ($data['status'] === 'completed') {
@@ -366,7 +370,7 @@ class PublicCatalogService
                 $q['authorized_at'] = now()->toIso8601String();
                 Data::update('public_catalog_requests', $id, ['delivery_quote' => $q]);
             }
-            Data::update('public_catalog_requests', $id, ['status' => $data['status'], 'assigned_to' => $actor->id, 'revision' => $r->revision + 1, 'review_notes' => $data['notes'] ?? null]);
+            Data::update('public_catalog_requests', $id, ['status' => $data['status'], 'assigned_to' => $adminCancellation ? $r->assigned_to : $actor->id, 'revision' => $r->revision + 1, 'review_notes' => $data['notes'] ?? null]);
             app(RequestCollaboration::class)->recordExternal($r, $actor, 'status', $data['notes'] ?? ('Estado actualizado: '.PublicRequestWorkspace::LABELS[$data['status']]));
             app(AuditService::class)->record($actor->id, 'public_request_reviewed', 'public_catalog_request', $id, ['from' => $r->status, 'to' => $data['status'], 'notes' => $data['notes'] ?? null]);
 

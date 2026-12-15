@@ -189,6 +189,55 @@ class PublicCatalogRequestTest extends TestCase
         $this->getJson('/api/cashier/public-requests/'.$raw->id)->assertOk()->assertJsonPath('data.customer.email', 'solicitud@example.test');
     }
 
+    public function test_admin_can_cancel_another_employees_request_without_reassignment(): void
+    {
+        $this->configure();
+        $this->postJson('/catalogo/solicitudes', $this->body())->assertCreated();
+        $id = DB::table('public_catalog_requests')->value('id');
+        $owner = User::factory()->create(['role_id' => 1, 'phone' => '3125550002']);
+        $url = '/api/cashier/public-requests/'.$id;
+        $this->actingAs($owner, 'api')->postJson($url.'/review', ['revision' => 0, 'status' => 'under_review'])->assertOk();
+        $this->actingAs($this->admin, 'api')->getJson($url)->assertOk()->assertJsonPath('data.owns_request', false)->assertJsonFragment(['status' => 'cancelled', 'label' => 'Cancelar solicitud', 'reason' => '', 'secondary' => true]);
+        $this->postJson($url.'/review', ['revision' => 0, 'status' => 'cancelled'])->assertUnprocessable()->assertJsonPath('code', 'REQUEST_REVISION_CONFLICT');
+        $this->postJson($url.'/review', ['revision' => 1, 'status' => 'cancelled', 'notes' => 'Cancelación solicitada por el cliente'])->assertOk()->assertJsonPath('data.status', 'cancelled')->assertJsonPath('data.closed', true)->assertJsonPath('data.assigned_to', $owner->id)->assertJsonPath('data.actions', []);
+        $this->assertDatabaseHas('inventory_audits', ['actor_id' => $this->admin->id, 'action' => 'public_request_reviewed', 'entity_id' => $id]);
+        $this->getJson('/api/cashier/public-requests?group=history')->assertOk()->assertJsonPath('data.requests.total', 1)->assertJsonPath('data.pending', 0);
+        $this->postJson($url.'/review', ['revision' => 2, 'status' => 'under_review'])->assertUnprocessable();
+        $this->assertDatabaseCount('sales', 0);
+        $this->assertDatabaseCount('inventory_movements', 0);
+    }
+
+    public function test_sales_permission_cannot_cancel_another_employees_request(): void
+    {
+        $this->configure();
+        $this->postJson('/catalogo/solicitudes', $this->body())->assertCreated();
+        $id = DB::table('public_catalog_requests')->value('id');
+        $url = '/api/cashier/public-requests/'.$id;
+        $this->actingAs($this->admin, 'api')->postJson($url.'/review', ['revision' => 0, 'status' => 'under_review'])->assertOk();
+        $role = \App\Models\Role::create(['name' => 'request-cancellation-test', 'description' => 'Prueba', 'active' => true, 'permissions_configured' => true]);
+        DB::table('role_permissions')->insert(['role_id' => $role->id, 'permission' => 'sales.record_own']);
+        $seller = User::factory()->create(['role_id' => $role->id, 'phone' => '3125550003']);
+        $this->actingAs($seller, 'api')->postJson($url.'/review', ['revision' => 1, 'status' => 'cancelled'])->assertUnprocessable()->assertJsonPath('code', 'REQUEST_ALREADY_ASSIGNED');
+        $this->assertDatabaseHas('public_catalog_requests', ['id' => $id, 'status' => 'under_review', 'revision' => 1]);
+    }
+
+    public function test_cancelled_request_cannot_be_charged_from_its_prepared_draft(): void
+    {
+        $this->configure();
+        $this->postJson('/catalogo/solicitudes', $this->body())->assertCreated();
+        $id = DB::table('public_catalog_requests')->value('id');
+        $url = '/api/cashier/public-requests/'.$id;
+        $this->actingAs($this->admin, 'api')->withHeader('X-POS-Device', (string) Str::uuid());
+        $this->postJson($url.'/review', ['revision' => 0, 'status' => 'under_review'])->assertOk();
+        $this->postJson($url.'/review', ['revision' => 1, 'status' => 'confirmed', 'regulatory_reviewed' => true])->assertOk();
+        $uuid = $this->postJson($url.'/prepare', ['location_id' => $this->location])->assertOk()->json('data.draft_uuid');
+        $revision = DB::table('public_catalog_requests')->where('id', $id)->value('revision');
+        $this->postJson($url.'/review', ['revision' => $revision, 'status' => 'cancelled'])->assertOk();
+        $draft = $this->postJson('/api/cashier/drafts/'.$uuid.'/resume')->assertOk()->json('data');
+        $this->postJson('/api/cashier/drafts/'.$uuid.'/confirm', ['revision' => $draft['revision'], 'date' => now()->toDateString(), 'cash_received_cents' => 2000, 'expected_total_cents' => 2000, 'physical_stock_confirmed' => true])->assertUnprocessable();
+        $this->assertDatabaseCount('sales', 0);
+    }
+
     public function test_review_lock_and_conversion_prepare_one_suspended_draft_only(): void
     {
         $this->configure();
@@ -378,6 +427,14 @@ class PublicCatalogRequestTest extends TestCase
         $this->assertDatabaseCount('sales', 1);
         $this->getJson($url)->assertOk()->assertJsonPath('data.status', 'completed')->assertJsonPath('data.sale_confirmed', true);
         $this->assertSame(1, DB::table('inventory_audits')->where('action', 'public_request_sale_confirmed')->count());
+        $revision = DB::table('public_catalog_requests')->where('id', $id)->value('revision');
+        $this->postJson($url.'/review', ['revision' => $revision, 'status' => 'cancelled'])->assertUnprocessable();
+        // Even a legacy request with an outdated status cannot cancel a confirmed sale.
+        DB::table('public_catalog_requests')->where('id', $id)->update(['status' => 'ready']);
+        $this->getJson($url)->assertOk()->assertJsonFragment(['status' => 'cancelled', 'label' => 'Cancelar solicitud', 'reason' => 'La solicitud tiene una venta confirmada. La cancelación de la venta se gestiona desde el POS.', 'secondary' => true]);
+        $this->postJson($url.'/review', ['revision' => $revision, 'status' => 'cancelled'])->assertUnprocessable();
+        $this->assertDatabaseCount('sales', 1);
+
     }
 
     public function test_workspace_inbox_search_filters_unread_and_customer_names_are_private(): void
