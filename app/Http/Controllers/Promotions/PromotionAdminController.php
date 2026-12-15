@@ -45,9 +45,12 @@ class PromotionAdminController extends Controller
         if ($selected) {
             foreach (DB::table('promotions')->where('id', '!=', $selected->id)->where('publication_state', 'active')->get() as $other) {
                 $c = json_decode($other->configuration, true);
-                if (array_intersect($c['product_ids'], $configuration['product_ids']) && array_intersect($c['channels'], $configuration['channels']) && (! $selected->starts_at || ! $other->ends_at || $selected->starts_at < $other->ends_at) && (! $other->starts_at || ! $selected->ends_at || $other->starts_at < $selected->ends_at)) {
-                    $overlaps[] = $other->name;
+                if (key_exists('product_ids',$configuration)) {
+                    if (array_intersect($c['product_ids'], $configuration['product_ids']) && array_intersect($c['channels'], $configuration['channels']) && (! $selected->starts_at || ! $other->ends_at || $selected->starts_at < $other->ends_at) && (! $other->starts_at || ! $selected->ends_at || $other->starts_at < $selected->ends_at)) {
+                        $overlaps[] = $other->name;
+                    }
                 }
+                
             }
         }
 
