@@ -39,3 +39,9 @@ El código del POS dependía del guardado del borrador. Con «Guardar este carri
 [Escritorio](pos-codigo-evidencia/escritorio-codigo-aplicado.png) · [iPad](pos-codigo-evidencia/ipad-codigo-aplicado.png) · [Móvil](pos-codigo-evidencia/movil-codigo-aplicado.png) · [Código rechazado](pos-codigo-evidencia/movil-codigo-rechazado.png) · [Resultados e integridad](pos-codigo-evidencia/pos-codigo-resultados.json).
 
 Sin cambios en datos operativos ni cobros de prueba. La interacción con teclado virtual en iPad/Safari físico queda por validar; las capturas son de emulación adaptable en Chrome.
+
+## Nombre y porcentaje de la promoción aplicada
+
+El POS muestra cada promoción vigente del cálculo como **«Nombre · 10% de descuento»** en verde, encima del desglose. La respuesta del borrador incluye el nombre y porcentaje configurados; no se deduce un porcentaje sobre el total del carrito. Las promociones de importe fijo muestran su monto aplicado. La leyenda desaparece si la captura cambia o si la promoción deja de aplicarse. Se conserva contraste con un verde más oscuro en el tema claro.
+
+Verificación de esta mejora: **48 pruebas PHP y 15 pruebas JavaScript correctas**; navegador en escritorio, iPad y móvil comprobando nombre, porcentaje, color verde y desaparición al rechazar el código. [Captura móvil](pos-nombre-evidencia/movil-codigo-aplicado.png).
