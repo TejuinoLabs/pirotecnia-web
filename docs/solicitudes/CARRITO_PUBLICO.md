@@ -32,3 +32,11 @@ Frontend: `public-cart-store.js` concentra persistencia y reconciliación; `publ
 - Vite y compilación Blade correctos; permanece la advertencia previa de chunk grande.
 
 Las pruebas de concurrencia son lógicas y SQLite; no acreditan contención MySQL en producción. Falta la comprobación física en Safari/iPad. Un visitante sin sesión conserva su carrito solo en ese navegador; para recuperarlo en otro dispositivo debe iniciar sesión con la misma cuenta. Borrar el almacenamiento del navegador elimina una selección de visitante y los cambios que todavía no llegaron al servidor.
+
+## Guardar el enlace después del envío
+
+La confirmación indica que es importante conservar el enlace para dar seguimiento o actualizar el pedido, y recuerda que es privado. «Copiar enlace de seguimiento» copia la URL exacta devuelta por el servidor; «Dar seguimiento a mi pedido» permite abrirla directamente. El aviso y el botón tienen prioridad visual y quedan visibles al confirmar en móvil.
+
+Si el portapapeles está bloqueado o no está disponible, se muestra el enlace seleccionado en un campo de solo lectura para copiarlo manualmente, dejando claro que la solicitud ya se envió. Un fallo al copiar no reenvía ni duplica la solicitud.
+
+Se ejecutó `public-catalog-shop.test.mjs`: cuatro tamaños, tres etapas, 22 capturas, URL copiada correcta, alternativa manual y ausencia de desbordamiento. La prueba simula aceptación/rechazo del portapapeles y no modifica el portapapeles real del equipo. Vite/Blade compilan y `git diff --check` pasa. Sin migraciones ni cambios de backend. [Confirmación móvil](carrito-evidencia/confirmacion-enlace.png) y [resultados](carrito-evidencia/confirmacion-enlace-resultados.json).
