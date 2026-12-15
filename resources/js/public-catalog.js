@@ -2,7 +2,7 @@ import './public-navigation.js';
 import './public-analytics.js';
 import {createPublicCart} from './public-cart-store.js';
 import {createRequestRevisionCart} from './request-revision-cart.js';
-let sending = false, confirmed = false, currentStep = 'catalogo', feedbackTimer;
+let sending = false, confirmed = false, currentStep = 'catalogo', feedbackTimer, trackingUrl = '';
 const cartContext=JSON.parse(document.querySelector('[data-public-cart-context]')?.textContent||'{}');
 const account=cartContext.account,revisionContext=cartContext.request;
 const storage={getItem:key=>localStorage.getItem(key),setItem:(key,value)=>localStorage.setItem(key,value),removeItem:key=>localStorage.removeItem(key)};
@@ -146,7 +146,10 @@ form?.addEventListener('submit', async event => {
   }
   document.querySelector('[data-request-reference]').textContent = 'Tu referencia: ' + json.data.reference;
   document.querySelector('[data-request-result]').textContent = json.data.message || 'Nuestro equipo revisará tu solicitud antes de confirmar la operación.';
-  const tracking=document.querySelector('[data-tracking-link]');tracking.href=json.data.tracking_url;tracking.hidden=!json.data.tracking_url;
+  trackingUrl=typeof json.data.tracking_url==='string'?json.data.tracking_url:'';
+  const tracking=document.querySelector('[data-tracking-link]');tracking.href=trackingUrl;tracking.hidden=!trackingUrl;
+  const copyTracking=document.querySelector('[data-copy-tracking]');copyTracking.hidden=!trackingUrl;copyTracking.textContent='Copiar enlace de seguimiento';
+  document.querySelector('[data-copy-tracking-status]').textContent='';document.querySelector('[data-copy-tracking-fallback]').hidden=true;document.querySelector('[data-copy-tracking-value]').value=trackingUrl;
   confirmed = true; cartStore.consume(data.items); form.reset(); form.elements.request_id.value = crypto.randomUUID();
   try { localStorage.setItem('psr.public.request', form.elements.request_id.value); } catch {}
   sending = false; location.hash = 'confirmacion';
@@ -174,3 +177,11 @@ if(revisionContext){
  document.querySelector('[data-draft-remote]').addEventListener('click',()=>void action(()=>cartStore.resolve(false)));
  document.querySelector('[data-cancel-request-draft]').addEventListener('click',()=>{if(confirm('¿Descartar solo los cambios que todavía no enviaste? La solicitud y su historial se conservarán.'))void action(async()=>{await cartStore.cancel();location.assign(revisionContext.tracking);});});
 }
+
+document.querySelector('[data-copy-tracking]')?.addEventListener('click',async event=>{
+ const button=event.currentTarget,status=document.querySelector('[data-copy-tracking-status]'),fallback=document.querySelector('[data-copy-tracking-fallback]'),value=document.querySelector('[data-copy-tracking-value]');
+ if(!trackingUrl||button.disabled)return;button.disabled=true;
+ try{await navigator.clipboard.writeText(trackingUrl);button.textContent='Enlace copiado';status.textContent='Enlace de seguimiento copiado. Guárdalo para consultar o actualizar tu pedido.';fallback.hidden=true;}
+ catch{button.textContent='Copiar enlace de seguimiento';status.textContent='Tu solicitud ya se envió. No se pudo copiar automáticamente; selecciona y copia el enlace de abajo.';fallback.hidden=false;value.value=trackingUrl;value.focus();value.select();}
+ finally{button.disabled=false;}
+});
