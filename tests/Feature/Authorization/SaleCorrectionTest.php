@@ -181,6 +181,34 @@ class SaleCorrectionTest extends TestCase
         $this->assertDatabaseCount('sale_revisions', 0);
     }
 
+    public function test_editor_keeps_registered_inactive_product_and_presentation_without_changing_the_sale(): void
+    {
+        $presentation = app(\App\Services\Cashier\PosPriceService::class)->presentation($this->first);
+        $id = $this->postJson('/api/cashier/sales', ['request_id' => (string) Str::uuid(), 'date' => now()->toDateString(), 'client_name' => 'Venta al público', 'warehouse_location_id' => $this->location, 'cash_received_cents' => 2000, 'method' => 'cash', 'items' => [['product_id' => $this->first->id, 'presentation_id' => $presentation, 'quantity' => '2']]])->assertCreated()->json('data.sale.id');
+        $this->assertSame($presentation, (int) DB::table('operational_sale_items')->where('sale_id', $id)->value('presentation_id'));
+        $unused = DB::table('product_presentations')->where('id', $presentation)->first();
+        $extra = (array) $unused;
+        unset($extra['id']);
+        $extra['name'] = 'Otra presentación retirada';
+        $extra['is_active'] = false;
+        $extra['sku'] = 'COR-UNUSED';
+        $extra['inventory_product_id'] = $this->second->id;
+        $other = DB::table('product_presentations')->insertGetId($extra);
+        DB::table('product_presentations')->where('id', $presentation)->update(['is_active' => false]);
+        DB::table('products')->where('id', $this->first->id)->update(['active' => false]);
+        $before = DB::table('sales')->find($id);
+        $movements = DB::table('inventory_movements')->count();
+        $editor = $this->getJson('/api/sales/'.$id.'/editor')->assertOk()->json('data');
+        $this->assertTrue(collect($editor['products'])->contains('id', $this->first->id));
+        $this->assertTrue(collect($editor['presentations'])->contains('id', $presentation));
+        $this->assertFalse(collect($editor['presentations'])->contains('id', $other));
+        $this->assertSame($presentation, (int) $editor['items'][0]['presentation_id']);
+        $this->assertSame($this->first->id, (int) $editor['items'][0]['product_id']);
+        $this->assertEquals($before, DB::table('sales')->find($id));
+        $this->assertSame($movements, DB::table('inventory_movements')->count());
+        $this->assertDatabaseCount('sale_revisions', 0);
+    }
+
     public function test_general_administrative_sale_has_printable_pdf_without_a_fake_payment(): void
     {
         $id = $this->postJson('/api/sales', ['date' => now()->toDateString(), 'client_name' => 'Cliente de documento', 'status' => 'completed', 'warehouse_location_id' => $this->location, 'items' => [['product_id' => $this->first->id, 'quantity' => '1', 'unit_price' => '10.00']]])->assertCreated()->json('sale.id');

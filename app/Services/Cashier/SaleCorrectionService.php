@@ -35,7 +35,10 @@ class SaleCorrectionService
         Data::assert($data['sale']['uses_operational_inventory'] && in_array($data['sale']['status'], ['draft', 'completed']), 'La venta no está activa o requiere conciliación histórica.');
         $data['products'] = Product::where(fn ($q) => $q->where(fn ($active) => $active->where('active', true)->where('is_sellable', true)->where('tracks_individual_assets', false))->orWhereIn('id', collect($data['items'])->pluck('product_id')))->orderBy('name')->get(['id', 'name', 'sale_price', 'catalog_parent_id', 'inventory_pack_size', 'sku']);
         $ids = $data['products']->pluck('id');
-        $data['presentations'] = DB::table('product_presentations')->where('is_active', true)->whereIn('inventory_product_id', $ids)->orderBy('name')->get(['id', 'product_id', 'inventory_product_id', 'name']);
+        $registeredPresentations = collect($data['items'])->pluck('presentation_id')->filter()->unique();
+        $data['presentations'] = DB::table('product_presentations')->whereIn('inventory_product_id', $ids)
+            ->where(fn ($query) => $query->where('is_active', true)->orWhereIn('id', $registeredPresentations))
+            ->orderBy('name')->get(['id', 'product_id', 'inventory_product_id', 'name', 'is_active']);
         $data['pending_cancellation'] = DB::table('sale_cancellation_requests')->where('sale_id', $id)->where('status', 'pending')->exists();
         $data['prices'] = $data['sale']['client_type_id'] ? DB::table('price_list_items')->where('client_type_id', $data['sale']['client_type_id'])->where('currency', 'MXN')->whereIn('product_presentetion_id', $data['presentations']->pluck('id'))->get()->map(fn ($p) => ['presentation_id' => $p->product_presentetion_id, 'price' => Fixed::money((int) $p->price)]) : [];
         $data['history'] = DB::table('sale_revisions as r')->leftJoin('users as u', 'u.id', '=', 'r.actor_id')->where('sale_id', $id)->orderByDesc('revision')->get(['r.revision', 'r.created_at', 'r.reason', 'u.name as actor']);
