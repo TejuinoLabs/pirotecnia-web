@@ -1,0 +1,51 @@
+{
+  "results": [
+    {
+      "viewport": "escritorio",
+      "width": 1440,
+      "height": 1000,
+      "no_overflow": true,
+      "nested_rule_builder": true,
+      "simulator_explains_unverified_identity": true,
+      "public_privacy": true
+    },
+    {
+      "viewport": "ipad",
+      "width": 768,
+      "height": 1024,
+      "no_overflow": true,
+      "nested_rule_builder": true,
+      "simulator_explains_unverified_identity": true,
+      "public_privacy": true
+    },
+    {
+      "viewport": "movil",
+      "width": 390,
+      "height": 844,
+      "no_overflow": true,
+      "nested_rule_builder": true,
+      "simulator_explains_unverified_identity": true,
+      "public_privacy": true
+    }
+  ],
+  "before": {
+    "movements": 2,
+    "allocations": 0,
+    "pickings": 0,
+    "physical_items": 0,
+    "balances_hash": "a96832c9b8f8d81eee7d506b17fb273a5942f5ab4be3054e9baf2b1ee00991d8",
+    "sales": 0,
+    "requests": 0,
+    "checkouts": 0
+  },
+  "after": {
+    "movements": 2,
+    "allocations": 0,
+    "pickings": 0,
+    "physical_items": 0,
+    "balances_hash": "a96832c9b8f8d81eee7d506b17fb273a5942f5ab4be3054e9baf2b1ee00991d8",
+    "sales": 0,
+    "requests": 0,
+    "checkouts": 0
+  }
+}

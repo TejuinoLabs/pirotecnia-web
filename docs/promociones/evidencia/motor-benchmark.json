@@ -1,0 +1,15 @@
+{
+    "fixture": "SQLite sint\u00e9tico, motor sin campa\u00f1as frente a 20 campa\u00f1as, sin I\/O externo",
+    "baseline": {
+        "samples": 30,
+        "p50_ms": 0.008167,
+        "p95_ms": 0.013792,
+        "max_queries": 2
+    },
+    "configured": {
+        "samples": 30,
+        "p50_ms": 0.285833,
+        "p95_ms": 0.33725,
+        "max_queries": 3
+    }
+}

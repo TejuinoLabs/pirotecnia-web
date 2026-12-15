@@ -1,0 +1,15 @@
+{
+    "fixture": "HTTP POS \/context, SQLite sint\u00e9tico, sin campa\u00f1as frente a 20 activas",
+    "baseline": {
+        "samples": 40,
+        "p50_ms": 13.934208,
+        "p95_ms": 15.868584,
+        "max_queries": 105
+    },
+    "configured": {
+        "samples": 40,
+        "p50_ms": 14.0575,
+        "p95_ms": 16.573042,
+        "max_queries": 105
+    }
+}
