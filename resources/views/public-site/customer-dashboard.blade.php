@@ -2,6 +2,7 @@
 @section('title',$sections[$section])
 @section('private','1')
 @section('content')
+@include('public-site.partials.promotions',['placement'=>'account'])
 <div class="web-platform-heading"><p class="web-eyebrow web-eyebrow--dark">Mi cuenta</p><h1>{{ $section==='home'?'Hola, '.auth()->user()->name.'.':$sections[$section] }}</h1><p>Tu información y tus servicios, en un solo lugar.</p></div>
 <div class="web-customer-layout"><nav class="web-customer-nav" aria-label="Secciones de mi cuenta">@foreach($sections as $key=>$label)<a href="{{ route('website.portal',['section'=>$key]) }}" @if($key===$section) aria-current="page" @endif>{{ $label }}</a>@endforeach<a href="{{ route('logout') }}">Cerrar sesión</a></nav><div class="web-stack">
 @if(!$client)<p class="web-notice">El acceso a tu historial existente requiere que nuestro equipo verifique y vincule tu cuenta con el cliente correcto.</p>@endif
