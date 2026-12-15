@@ -1,0 +1,18 @@
+PHPUnit 13.0.5 by Sebastian Bergmann and contributors.
+
+Runtime:       PHP 8.5.10
+Configuration: /Users/sergiolopez/Projects/TejuinoLabs/Pirotecnia_san_rafel/pirotecnia-sr-web/phpunit.xml
+
+F                                                                   1 / 1 (100%)
+
+Time: 00:00.828, Memory: 67.00 MB
+
+There was 1 failure:
+
+1) Tests\Feature\DynamicPromotionsTest::test_products_unknown_regulated_or_requiring_documents_are_excluded
+Failed asserting that 100 is identical to 0.
+
+/private/tmp/psr-promotion-baseline/DynamicPromotionsTest.php:105
+
+FAILURES!
+Tests: 1, Assertions: 2, Failures: 1.

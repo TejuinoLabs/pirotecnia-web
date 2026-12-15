@@ -1,0 +1,1 @@
+Promociones: 3 tamaños, constructor visual, simulación y publicación correctos.
