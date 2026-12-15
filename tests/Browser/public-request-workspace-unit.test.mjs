@@ -48,3 +48,12 @@ test('administrator cancellation is visible outside secondary options and requir
  }finally{globalThis.confirm=original;}
  model.detail={can_manage:false,actions:[action]};assert.equal(model.cancellationAction(),null);assert.deepEqual(model.secondaryActions(),[action]);
 });
+
+test('internal product pagination preserves selections and ignores outdated search pages',async()=>{
+ const model=window.publicRequestWorkspace(1),pending=[];model.itemDraft=[{presentation_id:77,quantity:'2'}];model.api=path=>new Promise(resolve=>pending.push({path,resolve}));
+ const older=model.searchProducts(2);model.productQuery='Nuevo';const current=model.searchProducts();
+ assert.match(pending[0].path,/page=2/);assert.match(pending[1].path,/q=Nuevo&page=1/);
+ pending[1].resolve({data:[{id:9}],current_page:1,last_page:3});await current;
+ pending[0].resolve({data:[{id:4}],current_page:2,last_page:4});await older;
+ assert.deepEqual(model.productRows,[{id:9}]);assert.equal(model.productPage,1);assert.equal(model.productLastPage,3);assert.equal(model.itemDraft[0].presentation_id,77);
+});

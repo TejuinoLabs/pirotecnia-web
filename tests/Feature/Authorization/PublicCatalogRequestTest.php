@@ -53,6 +53,68 @@ class PublicCatalogRequestTest extends TestCase
         return ['request_id' => (string) Str::uuid(), 'name' => 'Solicitante de prueba', 'phone' => '3125551234', 'email' => 'solicitud@example.test', 'address' => 'Dirección de prueba', 'privacy_consent' => true, 'delivery' => false, 'items' => [['presentation_id' => $this->presentation, 'quantity' => 2]]];
     }
 
+    public function test_catalog_reads_do_not_exhaust_the_order_submission_limit(): void
+    {
+        $this->configure();
+        for ($read = 0; $read < 8; $read++) {
+            $this->getJson('/catalogo/datos')->assertOk();
+        }
+        $this->postJson('/catalogo/solicitudes', $this->body())->assertCreated();
+        $this->assertDatabaseCount('public_catalog_requests', 1);
+    }
+
+    public function test_order_submission_limit_still_blocks_abuse_and_recovers_after_one_minute(): void
+    {
+        $this->configure();
+        for ($attempt = 0; $attempt < 6; $attempt++) {
+            $this->postJson('/catalogo/solicitudes', [])->assertUnprocessable();
+        }
+        $response = $this->postJson('/catalogo/solicitudes', $this->body())->assertTooManyRequests()->assertHeader('Retry-After');
+        $this->assertGreaterThan(0, (int) $response->headers->get('Retry-After'));
+        $this->assertDatabaseCount('public_catalog_requests', 0);
+        $this->travel(61)->seconds();
+        $this->postJson('/catalogo/solicitudes', $this->body())->assertCreated();
+        $this->assertDatabaseCount('public_catalog_requests', 1);
+    }
+
+    public function test_staff_product_search_includes_unpublished_products_without_exposing_them_publicly(): void
+    {
+        $this->configure();
+        $private = Product::findOrFail($this->product)->replicate();
+        $private->forceFill(['name' => 'Solo interno', 'sku' => 'INTERNAL-1', 'catalog_handle' => 'internal-only', 'catalog_name' => 'Solo interno'])->save();
+        $presentation = app(\App\Services\Cashier\PosPriceService::class)->presentation($private);
+        $this->getJson('/api/cashier/public-requests/products?q=Solo')->assertUnauthorized();
+        $this->actingAs($this->admin, 'api')->getJson('/api/cashier/public-requests/products?q=Solo')->assertOk()
+            ->assertJsonPath('data.data.0.id', $private->id)->assertJsonPath('data.data.0.can_request', true)
+            ->assertJsonPath('data.data.0.presentations.0.id', $presentation)->assertJsonPath('data.data.0.presentations.0.price', null);
+        $this->getJson('/catalogo/datos?q=Solo')->assertOk()->assertJsonPath('data.products.total', 0);
+        $this->postJson('/catalogo/solicitudes', array_replace($this->body(), ['items' => [['presentation_id' => $presentation, 'quantity' => 1]]]))->assertUnprocessable();
+        $settings = json_decode(DB::table('public_catalog_settings')->value('configuration'), true);
+        $settings['enabled'] = false;
+        DB::table('public_catalog_settings')->update(['configuration' => json_encode($settings)]);
+        $this->getJson('/api/cashier/public-requests/products?q=Solo')->assertOk()->assertJsonCount(1, 'data.data');
+        $this->postJson('/catalogo/solicitudes', array_replace($this->body(), ['items' => [['presentation_id' => $presentation, 'quantity' => 1]]]))->assertNotFound();
+    }
+
+    public function test_staff_product_search_excludes_unsellable_products_and_supports_pagination(): void
+    {
+        for ($index = 0; $index < 26; $index++) {
+            $product = Product::findOrFail($this->product)->replicate();
+            $product->forceFill(['name' => 'Interno '.str_pad((string) $index, 2, '0', STR_PAD_LEFT), 'sku' => 'INT-'.$index, 'catalog_handle' => 'internal-'.$index, 'catalog_name' => 'Interno '.str_pad((string) $index, 2, '0', STR_PAD_LEFT)])->save();
+            app(\App\Services\Cashier\PosPriceService::class)->presentation($product);
+        }
+        foreach (['active', 'is_sellable', 'tracks_individual_assets'] as $field) {
+            $product = Product::findOrFail($this->product)->replicate();
+            $product->forceFill(['name' => 'Interno excluido '.$field, 'sku' => 'EX-'.$field, 'catalog_handle' => 'excluded-'.$field, 'catalog_name' => 'Interno excluido '.$field, $field => $field === 'tracks_individual_assets'])->save();
+        }
+        $this->actingAs($this->admin, 'api')->getJson('/api/cashier/public-requests/products?q=Interno')->assertOk()
+            ->assertJsonPath('data.total', 26)->assertJsonCount(24, 'data.data')->assertJsonPath('data.last_page', 2);
+        $this->getJson('/api/cashier/public-requests/products?q=Interno&page=2')->assertOk()->assertJsonCount(2, 'data.data');
+        $this->getJson('/api/cashier/public-requests/products?page=0')->assertUnprocessable();
+        $this->assertDatabaseCount('sales', 0);
+        $this->assertDatabaseCount('inventory_movements', 0);
+    }
+
     public function test_price_range_uses_only_public_prices_and_preserves_zero_and_pending(): void
     {
         $this->configure();
@@ -436,6 +498,7 @@ class PublicCatalogRequestTest extends TestCase
         $presentation = app(\App\Services\Cashier\PosPriceService::class)->presentation($second);
         $price = DB::table('price_list_items')->first();
         Data::insert('price_list_items', ['price_list_id' => $price->price_list_id, 'product_presentetion_id' => $presentation, 'client_type_id' => $price->client_type_id, 'price' => 250, 'currency' => 'MXN']);
+        $this->actingAs($this->admin, 'api')->getJson('/api/cashier/public-requests/products?q=sustituto')->assertOk()->assertJsonPath('data.data.0.id', $second->id);
         $this->actingAs($this->admin, 'api')->putJson('/api/cashier/public-requests/'.$id.'/items', ['revision' => 0, 'items' => [['presentation_id' => $presentation, 'quantity' => 3, 'unit_price' => '0.00']]])->assertOk()->assertJsonPath('data.items.0.product_id', $second->id)->assertJsonPath('data.items.0.unit_price', '2.50')->assertJsonPath('data.items.0.subtotal', '7.50');
         $audit = DB::table('inventory_audits')->where('action', 'public_request_items_updated')->first();
         $this->assertSame($this->product, Data::json($audit->old_values)['items'][0]['product_id']);

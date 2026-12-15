@@ -69,6 +69,20 @@ class PublicRequestCollaborationTest extends TestCase
         return $this->withSession(['request_access' => [$this->uuid => now()->addHour()->timestamp]]);
     }
 
+    public function test_only_staff_can_propose_an_unpublished_internal_product(): void
+    {
+        $original = DB::table('product_presentations')->find($this->presentation);
+        $product = Product::findOrFail($original->product_id)->replicate();
+        $product->forceFill(['name' => 'Accesorio interno', 'catalog_name' => 'Accesorio interno', 'catalog_handle' => 'staff-internal', 'sku' => 'STAFF-PRIVATE'])->save();
+        $presentation = app(\App\Services\Cashier\PosPriceService::class)->presentation($product);
+        $items = [['presentation_id' => $presentation, 'quantity' => 1]];
+        $this->verified()->postJson($this->customerUrl(), $this->operation('propose', 0, ['items' => $items]))->assertUnprocessable();
+        $this->actingAs($this->admin, 'api')->postJson($this->staffUrl(), $this->operation('propose', 0, ['items' => $items]))->assertOk()
+            ->assertJsonPath('data.draft.items.0.presentation_id', $presentation)->assertJsonPath('data.accepted_revision', null);
+        $this->assertDatabaseCount('sales', 0);
+        $this->assertDatabaseCount('inventory_movements', 0);
+    }
+
     public function test_proposal_history_exact_acceptance_and_new_revision_invalidation_have_no_transaction_side_effects(): void
     {
         $this->actingAs($this->admin, 'api');
