@@ -327,6 +327,11 @@
                                 :aria-busy="promotionApplying" x-text="promotionApplying?'Aplicando…':'Aplicar promoción'"></button>
                         </div>
                         <p id="pos-promotion-feedback" role="status" aria-live="polite" x-show="promotionMessage()" x-text="promotionMessage()"></p>
+                        <ul class="pos-applied-promotions" aria-label="Promociones aplicadas" aria-live="polite" x-show="appliedPromotions().length">
+                            <template x-for="(benefit, index) in appliedPromotions()" :key="index">
+                                <li x-text="promotionBenefitLabel(benefit)"></li>
+                            </template>
+                        </ul>
                         <dl class="pos-checkout-breakdown" aria-label="Desglose de la venta">
                             <div><dt x-text="hasPendingPrices?'Subtotal conocido':'Subtotal'"></dt><dd data-pos-subtotal x-text="money(cartSubtotal)"></dd></div>
                             <div><dt>Descuento</dt><dd data-pos-discount x-text="money(cartDiscount)"></dd></div>

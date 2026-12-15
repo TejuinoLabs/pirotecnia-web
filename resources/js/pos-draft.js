@@ -5,6 +5,8 @@ export function posDraft() {
   priceReason:'',keepCart:false,
   promotionApplying:false,promotionFeedback:null,promotionFeedbackSnapshot:'',draftPromotionCodeResult:null,
   promotionMessage(){if(!this.promotionFeedback)return '';return this.promotionFeedbackSnapshot&&JSON.stringify(this.draftSnapshot())!==this.promotionFeedbackSnapshot?'El carrito o el código cambió. Aplica la promoción de nuevo.':this.promotionFeedback.message;},
+  appliedPromotions(){return this.form.sale_mode==='cash'&&this.draftPromotionSummary&&this.draftPromotion?.discount_cents>0&&JSON.stringify(this.draftSnapshot())===this.draftSavedJson?this.draftPromotion.benefits||[]:[];},
+  promotionBenefitLabel(benefit){const name=benefit.name||benefit.title;return benefit.discount_type==='percent'&&benefit.percentage!=null?name+' · '+new Intl.NumberFormat('es-MX',{maximumFractionDigits:2}).format(benefit.percentage)+'% de descuento':name+' · '+this.money(BigInt(benefit.discount_cents))+' de descuento';},
   async applyPromotion(){
    if(this.promotionApplying||this.locked)return;
    if(!this.form.items.length){this.promotionFeedback={status:'rejected',message:'Agrega al menos un producto para aplicar una promoción.'};this.promotionFeedbackSnapshot='';return;}
