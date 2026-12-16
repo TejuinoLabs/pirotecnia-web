@@ -54,6 +54,46 @@ class DynamicPromotionsTest extends TestCase
         return [['product_id' => $this->product->id, 'gross_cents' => $gross, 'cost_cents' => $cost]];
     }
 
+    public function test_admin_can_create_an_automatic_promotion_exclusively_for_point_of_sale(): void
+    {
+        $input = $this->configuration(['channels' => ['pos']]);
+        $this->actingAs($this->admin)->post('/panel/promociones/guardar', $input)
+            ->assertSessionHasNoErrors()->assertRedirect();
+
+        $promotion = DB::table('promotions')->sole();
+        $this->assertSame(['pos'], json_decode($promotion->configuration, true)['channels']);
+        $engine = app(PromotionEligibilityService::class);
+        $this->assertSame(100, $engine->evaluate($this->lines(), null, 'pos')['discount_cents']);
+        $online = $engine->evaluate($this->lines(), null, 'online');
+        $this->assertSame(0, $online['discount_cents']);
+        $this->assertSame([], $online['promotions']);
+        $this->assertSame('No aplica a este canal.', $online['explanations'][0]['reason']);
+    }
+
+    public function test_point_of_sale_only_code_is_rejected_by_the_public_catalog_even_when_channel_is_spoofed(): void
+    {
+        $this->promotion(['channels' => ['pos'], 'automatic' => false, 'code' => 'SOLOCAJA']);
+        $catalog = app(\App\Services\PublicCatalog\PublicCatalogService::class);
+        $catalog->approveProduct($this->admin, $this->product->id, ['active' => true, 'image_approved' => false, 'publication_state' => 'published', 'non_regulated_offering' => true, 'non_regulated_confirmed' => true, 'authorization_reference' => 'Accesorio sintético revisado']);
+        $presentation = app(\App\Services\Cashier\PosPriceService::class)->presentation($this->product);
+        $type = DB::table('client_types')->insertGetId(['name' => 'Público', 'description' => 'Prueba']);
+        $list = DB::table('price_lists')->insertGetId(['name' => 'Precios de prueba', 'description' => 'Prueba', 'currency' => 'MXN', 'is_active' => true, 'default_markup_percent' => 0]);
+        DB::table('client_types')->where('id', $type)->update(['price_list_id' => $list]);
+        DB::table('price_list_items')->insert(['price_list_id' => $list, 'product_presentetion_id' => $presentation, 'client_type_id' => $type, 'currency' => 'MXN', 'price' => 1000]);
+
+        $engine = app(PromotionEligibilityService::class);
+        $this->assertSame(0, $engine->evaluate($this->lines(), null, 'pos')['discount_cents']);
+        $this->assertSame(100, $engine->evaluate($this->lines(), null, 'pos', 'SOLOCAJA')['discount_cents']);
+        $this->postJson('/promociones/estimar', [
+            'items' => [['presentation_id' => $presentation, 'quantity' => 1]],
+            'code' => 'SOLOCAJA',
+            'channel' => 'pos',
+        ])->assertOk()->assertJsonPath('discount_cents', 0)
+            ->assertJsonPath('benefits', [])->assertJsonPath('code_feedback.status', 'rejected');
+        $this->assertDatabaseCount('promotion_redemptions', 0);
+        $this->assertDatabaseCount('sales', 0);
+    }
+
     public function test_nested_typed_rules_explain_results_and_reject_expressions(): void
     {
         $s = app(CustomerSegmentEvaluator::class);
