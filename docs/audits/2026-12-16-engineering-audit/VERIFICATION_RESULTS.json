@@ -1,0 +1,151 @@
+{
+  "date": "2026-12-16",
+  "timezone": "America/Mexico_City",
+  "branch": "sergio/new-design",
+  "head": "fdda323fbd0ddfb284e59d4f812da741449ba522",
+  "scope": "baseline del árbol de trabajo; no certificación completa",
+  "source_files_snapshot": 1071,
+  "inventory_status": {
+    "revisado_secciones": 86,
+    "pendiente_manual": 944,
+    "revisado_completo": 55,
+    "excluido_generado": 2
+  },
+  "findings_severity": {
+    "HIGH": 4,
+    "MEDIUM": 13,
+    "LOW": 2
+  },
+  "php_syntax": {
+    "files": 727,
+    "errors": 0
+  },
+  "js_syntax": {
+    "files": 64,
+    "errors": 0
+  },
+  "pint": {
+    "files_with_differences": 107,
+    "exit_code": 1
+  },
+  "phpunit": {
+    "totals": {
+      "name": "/Users/sergiolopez/Projects/TejuinoLabs/Pirotecnia_san_rafel/pirotecnia-sr-web/phpunit.xml",
+      "tests": "821",
+      "assertions": "9911",
+      "errors": "0",
+      "failures": "8",
+      "skipped": "0",
+      "time": "98.856132"
+    },
+    "issues": [
+      {
+        "kind": "failure",
+        "class": "Tests\\Feature\\Authorization\\PosCameraScannerTest",
+        "name": "test_scanner_cart_lookup_requires_explicit_non_pyrotechnic_classification_and_no_document_review",
+        "type": "PHPUnit\\Framework\\ExpectationFailedException",
+        "excerpt": "Failed asserting that two strings are identical. --- Expected",
+        "trace": [
+          "/Users/sergiolopez/Projects/TejuinoLabs/Pirotecnia_san_rafel/pirotecnia-sr-web/tests/Feature/Authorization/PosCameraScannerTest.php:47"
+        ]
+      },
+      {
+        "kind": "failure",
+        "class": "Tests\\Feature\\Authorization\\ProductIdentificationTest",
+        "name": "test_read_only_identity_is_independent_of_sales_prices_and_stock",
+        "type": "PHPUnit\\Framework\\ExpectationFailedException",
+        "excerpt": "Failed asserting that false is identical to true. ",
+        "trace": [
+          "/Users/sergiolopez/Projects/TejuinoLabs/Pirotecnia_san_rafel/pirotecnia-sr-web/tests/Feature/Authorization/ProductIdentificationTest.php:45"
+        ]
+      },
+      {
+        "kind": "failure",
+        "class": "Tests\\Feature\\Authorization\\ProductIdentificationTest",
+        "name": "test_unknown_ambiguous_and_inactive_identifiers_do_not_create_or_modify_records",
+        "type": "PHPUnit\\Framework\\ExpectationFailedException",
+        "excerpt": "Failed asserting that false is identical to true. ",
+        "trace": [
+          "/Users/sergiolopez/Projects/TejuinoLabs/Pirotecnia_san_rafel/pirotecnia-sr-web/tests/Feature/Authorization/ProductIdentificationTest.php:58"
+        ]
+      },
+      {
+        "kind": "failure",
+        "class": "Tests\\Feature\\Authorization\\ProductIdentificationTest",
+        "name": "test_non_pyrotechnic_classification_is_explicit_permission_protected_and_never_changes_identifiers",
+        "type": "PHPUnit\\Framework\\ExpectationFailedException",
+        "excerpt": "Failed asserting that true is identical to false. ",
+        "trace": [
+          "/Users/sergiolopez/Projects/TejuinoLabs/Pirotecnia_san_rafel/pirotecnia-sr-web/tests/Feature/Authorization/ProductIdentificationTest.php:79"
+        ]
+      },
+      {
+        "kind": "failure",
+        "class": "Tests\\Feature\\DynamicPromotionsTest",
+        "name": "test_products_unknown_regulated_or_requiring_documents_are_excluded",
+        "type": "PHPUnit\\Framework\\ExpectationFailedException",
+        "excerpt": "Failed asserting that 100 is identical to 0. ",
+        "trace": [
+          "/Users/sergiolopez/Projects/TejuinoLabs/Pirotecnia_san_rafel/pirotecnia-sr-web/tests/Feature/DynamicPromotionsTest.php:145"
+        ]
+      },
+      {
+        "kind": "failure",
+        "class": "Tests\\Feature\\DynamicPromotionsTest",
+        "name": "test_promotion_workspace_renders_only_the_requested_task",
+        "type": "PHPUnit\\Framework\\ExpectationFailedException",
+        "excerpt": "Failed asserting that '<!DOCTYPE html>\\n \\n",
+        "trace": [
+          "/Users/sergiolopez/Projects/TejuinoLabs/Pirotecnia_san_rafel/pirotecnia-sr-web/tests/Feature/DynamicPromotionsTest.php:467"
+        ]
+      },
+      {
+        "kind": "failure",
+        "class": "Tests\\Feature\\Products\\ProductAdminCatalogTest",
+        "name": "test_bulk_publication_is_independent_from_product_activation_and_is_idempotent",
+        "type": "PHPUnit\\Framework\\ExpectationFailedException",
+        "excerpt": "Failed asserting that a row in the table [public_catalog_entries] matches the attributes {     \"product_id\": 1,",
+        "trace": [
+          "/Users/sergiolopez/Projects/TejuinoLabs/Pirotecnia_san_rafel/pirotecnia-sr-web/tests/Feature/Products/ProductAdminCatalogTest.php:289"
+        ]
+      },
+      {
+        "kind": "failure",
+        "class": "Tests\\Feature\\Website\\WebsitePlatformTest",
+        "name": "test_contract_reuses_existing_pdf_and_explicit_event_revocation_blocks_it",
+        "type": "PHPUnit\\Framework\\ExpectationFailedException",
+        "excerpt": "Expected response status code [200] but received 500. Failed asserting that 500 is identical to 200.",
+        "trace": [
+          "ErrorException: fopen(/private/tmp/psr-engineering-audit/storage/app/templates/plantilla_contrato_original.pdf): Failed to open stream: No such file or directory in /Users/sergiolopez/Projects/TejuinoLabs/Pirotecnia_san_rafel/pirotecnia-sr-web/vendor/setasign/fpdi/src/PdfParser/StreamReader.php:42",
+          "#68 /Users/sergiolopez/Projects/TejuinoLabs/Pirotecnia_san_rafel/pirotecnia-sr-web/tests/Feature/Website/WebsitePlatformTest.php(213): Illuminate\\Foundation\\Testing\\TestCase->get('/mi-cuenta/even...')",
+          "/Users/sergiolopez/Projects/TejuinoLabs/Pirotecnia_san_rafel/pirotecnia-sr-web/tests/Feature/Website/WebsitePlatformTest.php:213"
+        ]
+      }
+    ]
+  },
+  "contract_template_rerun": {
+    "tests": 1,
+    "assertions": 4,
+    "failures": 0
+  },
+  "js_tests": {
+    "tests": 16,
+    "passed": 16,
+    "failed": 0
+  },
+  "build": {
+    "exit_code": 0,
+    "out_dir": "/private/tmp/psr-engineering-audit/build",
+    "seconds": 2.46,
+    "warning": "chunk app 578.99 kB > 500 kB"
+  },
+  "dependency_advisories": "no verificados: DNS restringido; escalación Composer rechazada automáticamente por divulgación de metadatos; pendiente autorización",
+  "source_changes_after_snapshot": [],
+  "audit_document_checks": {
+    "required_markdown_files": 15,
+    "local_links": "ok",
+    "code_fences": "paired",
+    "finding_ranges": "exist",
+    "source_hashes_compared": 1071
+  }
+}
