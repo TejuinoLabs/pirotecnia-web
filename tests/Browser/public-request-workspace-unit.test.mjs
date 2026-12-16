@@ -3,6 +3,40 @@ import assert from 'node:assert/strict';
 globalThis.window={};
 await import('../../resources/js/public-request-workspace.js');
 
+test('WhatsApp prepares the requested message with saved products and delivery options',()=>{
+ const model=window.publicRequestWorkspace(1);
+ model.itemDraft=[{display_name:'Producto sin guardar',quantity:'9'}];
+ const request={customer:{phone:'(312) 123-4567',email:'privado@example.test',notes:'Nota interna'},items:[
+  {display_name:'Luces & celebración + color',presentation_label:'Caja c/25',quantity:'2'},
+  {name:'Accesorio',quantity:'1'},
+ ]};
+ const url=new URL(model.generateWhatsAppUrl(request));
+ assert.equal(url.origin,'https://wa.me');
+ assert.equal(url.pathname,'/523121234567');
+ assert.equal(url.searchParams.get('text'),[
+  'Hola nos comunicamos de Pirotecnia San Rafael hemos recibido tu pedido',
+  '',
+  'Productos:',
+  '- 2 × Luces & celebración + color (Caja c/25)',
+  '- 1 × Accesorio',
+  '',
+  '1.- Puedes pasar a recoger',
+  '2.- Envío a domicilio programado $70 (8:00pm - 10:00pm)',
+  '3.- Envío prioritario $120 (1hr)',
+ ].join('\n'));
+ assert.deepEqual([...url.searchParams.keys()],['text']);
+});
+
+test('WhatsApp preserves international numbers and omits links for missing or invalid phones',()=>{
+ const model=window.publicRequestWorkspace(1);
+ for(const [phone,expected] of [['+52 312 123 4567','523121234567'],['+1 (202) 555-0123','12025550123']]){
+  assert.equal(new URL(model.generateWhatsAppUrl({customer:{phone},items:[]})).pathname,'/'+expected);
+ }
+ for(const request of [null,{}, {customer:{phone:''}}, {customer:{phone:'sin teléfono'}}, {customer:{phone:'123'}}]){
+  assert.equal(model.generateWhatsAppUrl(request),null);
+ }
+});
+
 test('request errors remain Spanish and never expose server implementation details',async()=>{
  const model=window.publicRequestWorkspace(1);model.$root={dataset:{workflowCsrf:'token-de-prueba'}};
  const original=globalThis.fetch;
