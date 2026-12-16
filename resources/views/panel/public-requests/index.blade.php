@@ -90,7 +90,11 @@
                                 </div>
                                 <div>
                                     <dt>Teléfono</dt>
-                                    <dd x-text="detail.customer.phone"></dd>
+                                    <dd>
+                                        <a :href="generateWhatsAppUrl(detail)" x-text="detail.customer.phone || 'No proporcionado'"
+                                            :aria-label="'Escribir por WhatsApp a ' + detail.customer.name"
+                                            target="_blank" rel="noopener noreferrer"></a>
+                                    </dd>
                                 </div>
                                 <div>
                                     <dt>Correo</dt>

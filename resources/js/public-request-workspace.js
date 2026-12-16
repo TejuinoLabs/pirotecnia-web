@@ -525,6 +525,31 @@ window.publicRequestWorkspace = (user) => ({
                 "No se pudo copiar. Selecciona y copia el enlace de seguimiento.";
         }
     },
+    generateWhatsAppUrl(request) {
+        let phone = String(request?.customer?.phone || "").replace(/\D/g, "");
+        if (phone.length === 10) phone = "52" + phone;
+        if (!/^[1-9]\d{7,14}$/.test(phone)) return null;
+
+        const products = (request.items || []).map((item) => {
+            const name = item.display_name || item.name;
+            const presentation = item.presentation_label
+                ? " (" + item.presentation_label + ")"
+                : "";
+            return "- " + this.quantity(item.quantity) + " × " + name + presentation;
+        });
+        const message = [
+            "Hola nos comunicamos de Pirotecnia San Rafael hemos recibido tu pedido",
+            "",
+            "Productos:",
+            ...products,
+            "",
+            "1.- Puedes pasar a recoger",
+            "2.- Envío a domicilio programado $70 (8:00pm - 10:00pm)",
+            "3.- Envío prioritario $120 (1hr)",
+        ].join("\n");
+
+        return "https://wa.me/" + phone + "?text=" + encodeURIComponent(message);
+    },
     checkLabel(state) {
         return (
             {
