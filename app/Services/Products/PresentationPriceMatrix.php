@@ -23,7 +23,7 @@ class PresentationPriceMatrix
     public function index(User $actor, array $input): array
     {
         $this->permit($actor);
-        $f = Validator::make($input, ['matrix' => ['sometimes', 'boolean'], 'product_id' => ['nullable', 'integer', 'exists:products,id'], 'include_inactive' => ['sometimes', 'boolean'], 'q' => ['nullable', 'string', 'max:100'], 'client_type_id' => ['nullable', 'integer', 'exists:client_types,id'], 'missing' => ['sometimes', 'boolean'], 'quick' => ['sometimes', 'boolean'], 'page' => ['sometimes', 'integer', 'min:1']])->validate();
+        $f = Validator::make($input, ['matrix' => ['sometimes', 'boolean'], 'product_id' => ['nullable', 'integer', 'exists:products,id'], 'include_inactive' => ['sometimes', 'boolean'], 'q' => ['nullable', 'string', 'max:100'], 'client_type_id' => ['nullable', 'integer', 'exists:client_types,id'], 'missing' => ['sometimes', 'boolean'], 'price_status' => ['sometimes', 'in:all,missing,zero,incomplete'], 'quick' => ['sometimes', 'boolean'], 'page' => ['sometimes', 'integer', 'min:1']])->validate();
         $q = DB::table('product_presentations as p')->join('products as s', 's.id', '=', 'p.inventory_product_id')->join('products as r', 'r.id', '=', 'p.product_id')->crossJoin('client_types as t')->leftJoin('price_list_items as v', fn ($j) => $j->on('v.product_presentetion_id', '=', 'p.id')->on('v.client_type_id', '=', 't.id'));
         if (empty($f['include_inactive'])) {
             $q->where('p.is_active', true)->where('s.active', true)->where('r.active', true);
@@ -39,7 +39,18 @@ class PresentationPriceMatrix
             $q->where('t.id', $f['client_type_id']);
         }
         if (! empty($f['missing'])) {
-            $q->whereNull('v.id');
+            $q->whereNull('v.price');
+        }
+        switch ($f['price_status'] ?? 'all') {
+            case 'missing':
+                $q->whereNull('v.price');
+                break;
+            case 'zero':
+                $q->where('v.price', 0);
+                break;
+            case 'incomplete':
+                $q->where(fn ($query) => $query->whereNull('v.price')->orWhere('v.price', 0));
+                break;
         }
         if (! empty($f['quick'])) {
             $q->whereIn('s.id', DB::table('inventory_audits')->where('action', 'pos_catalog_captured')->where('entity_type', 'product')->select('entity_id'));
