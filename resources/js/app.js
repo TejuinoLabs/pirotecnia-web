@@ -27,3 +27,4 @@ import './cashier-pos.js';
 import './product-csv.js';
 
 import './price-matrix.js';
+import './price-workbook.js';
