@@ -1,0 +1,59 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><title>Presentación básica desde productos</title>
+<pre id="result">RUNNING</pre><div id="toolbar"></div><section id="catalog"></section>
+<script type="module">
+import {productCatalogTable} from '../../resources/js/product-catalog-table.js';
+const host=document.querySelector('#catalog'),toolbar=document.querySelector('#toolbar'),result=document.querySelector('#result');
+let assertions=0,lose=false,reject=false;
+const assert=(condition,message)=>{if(!condition)throw Error(message);assertions++;};
+const tick=()=>new Promise(resolve=>setTimeout(resolve,20));
+const wait=async check=>{for(let i=0;i<200;i++){if(check())return;await tick();}throw Error('Tiempo agotado');};
+const rows=Array.from({length:16},(_,i)=>({id:i+1,name:'Producto '+String(i+1).padStart(2,'0'),sku:'REF-'+i,sales_group:'toy',families:[],presentations:[],presentation_count:0,inventory:null,price_state:'restricted',active:true,publication_state:'draft',version:'a'.repeat(64)}));
+const sent=[],queries=[],responses=new Map();
+const api=async(path,method='GET',body)=>{
+ if(path.endsWith('/options'))return {data:{summary:{total:16,active:16,inactive:0},families:[]}};
+ if(method==='POST'){
+  assert(path.endsWith('/basic-presentation'),'Usa el endpoint de creación de presentación');sent.push(structuredClone(body));
+  if(reject){const error=Error('Revisa la unidad desde el detalle');error.status=409;throw error;}
+  const id=Number(path.split('/').at(-2)),row=rows.find(row=>row.id===id);
+  if(!responses.has(body.request_id)){row.presentation_count=1;responses.set(body.request_id,{product_id:id,created:true,presentation_id:id,presentation_count:1});}
+  if(lose){lose=false;throw Error('Respuesta perdida');}
+  return {data:responses.get(body.request_id)};
+ }
+ const params=new URLSearchParams(path.split('?')[1]);queries.push(params);
+ const filtered=rows.filter(row=>params.get('presentation_state')==='missing'?row.presentation_count===0:params.get('presentation_state')==='registered'?row.presentation_count>0:true);
+ const page=Number(params.get('page')||1),last=Math.max(1,Math.ceil(filtered.length/15));
+ return {data:structuredClone(filtered.slice((page-1)*15,page*15)),total:filtered.length,current_page:page,last_page:last,prev_page_url:page>1?'previous':null,next_page_url:page<last?'next':null};
+};
+const filter=()=>[...toolbar.querySelectorAll('label')].find(label=>label.textContent.startsWith('Presentaciones')).querySelector('select');
+const change=async value=>{filter().value=value;filter().dispatchEvent(new Event('change'));await tick();};
+const create=id=>host.querySelector(`[data-basic-presentation="${id}"]`);
+const args={api,host,toolbar,permissions:new Set(['products.view','products.manage']),userId:7102,base:'/inventory/operations',csrf:'test'};
+let table;
+try {
+ localStorage.removeItem('psr:catalog-table:v1:7102');table=await productCatalogTable(args);
+ assert(!!create(1),'La acción está en la columna obligatoria de producto');
+ await change('missing');assert(queries.at(-1).get('presentation_state')==='missing','Filtro enviado al servidor');
+ assert(host.querySelector('.pc-active-filters').textContent.includes('Sin presentaciones'),'Filtro activo visible');
+ const next=[...host.querySelectorAll('.pc-pagination button')].find(button=>button.textContent==='Siguiente');next.click();await wait(()=>!!create(16));
+ host.querySelector('tbody input').click();assert(table.selected.size===1,'Selecciona el producto antes del cambio');
+ const button=create(16);button.click();button.click();await wait(()=>host.textContent.includes('Presentación pza creada'));
+ assert(sent.length===1,'Doble clic envía una sola creación');
+ assert(queries.at(-1).get('page')==='1','Vuelve a la última página válida tras completar la última fila');
+ assert(!create(16)&&!!create(1),'Producto creado deja el filtro y quedan los otros pendientes');
+ assert(table.selected.size===0,'Selección anterior se invalida tras el cambio');
+ assert(document.activeElement.dataset.productName==='1','Foco vuelve a un producto visible');
+ lose=true;create(1).click();await wait(()=>host.textContent.includes('Respuesta perdida'));
+ assert(create(1).textContent==='Reintentar presentación pza','Respuesta incierta permite recuperar la operación');
+ create(1).click();await wait(()=>host.textContent.includes('Presentación pza creada'));
+ assert(sent.at(-1).request_id===sent.at(-2).request_id,'Reintento conserva UUID de la misma creación');
+ assert(!create(1),'No ofrece crear otra presentación tras confirmar');
+ reject=true;create(2).click();await wait(()=>host.textContent.includes('Revisa la unidad'));
+ assert(create(2).textContent==='Crear presentación pza','Conflicto definitivo permite volver a intentar sin clave pendiente');
+ assert(document.activeElement===create(2),'Error conserva foco en la acción');reject=false;
+ await change('registered');assert(queries.at(-1).get('presentation_state')==='registered','Filtro con presentaciones disponible');
+ assert(!host.querySelector('[data-basic-presentation]'),'No ofrece duplicar presentaciones registradas');
+ table.dispose();toolbar.replaceChildren();table=await productCatalogTable({...args,permissions:new Set(['products.view'])});
+ assert(!host.querySelector('[data-basic-presentation]'),'Lectura no muestra acciones de creación');
+ result.textContent=`PASS ${assertions} assertions: filtros, creación, paginación, doble clic, reintentos, permisos y foco`;
+} catch(error){result.textContent='FAIL '+error.stack;} finally {table?.dispose();}
+</script></html>
