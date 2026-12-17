@@ -6,6 +6,7 @@ use App\Models\Product;
 use App\Models\User;
 use App\Services\Cashier\ProductPresentationService;
 use App\Services\Inventory\AuditService;
+use App\Services\Inventory\IdempotencyService;
 use App\Services\Inventory\InventoryAccess;
 use App\Services\Inventory\InventoryData;
 use App\Services\Inventory\InventoryTransaction;
@@ -16,6 +17,37 @@ use Illuminate\Validation\Rule;
 
 class ProductPresentationCatalog
 {
+    /** Explicit quick action: one piece presentation on the original stock identity. */
+    public function createBasic(User $actor, int $root, array $input): array
+    {
+        app(InventoryAccess::class)->authorize($actor, 'products.manage');
+        $data = Validator::make($input, ['request_id' => ['required', 'uuid']])->validate();
+
+        return app(IdempotencyService::class)->run($actor->id, $data['request_id'], 'catalog:basic-presentation:'.$root, ['product_id' => $root], function () use ($actor, $root, $data) {
+            $product = Product::whereKey($root)->lockForUpdate()->firstOrFail();
+            abort_if($product->catalog_parent_id !== null, 422, 'Crea la presentación desde el producto principal del catálogo.');
+            $existing = DB::table('product_presentations')->where('product_id', $root)->orderBy('id')->lockForUpdate()->get();
+            if ($existing->isNotEmpty()) {
+                return ['product_id' => $root, 'created' => false, 'presentation_id' => $existing->first()->id, 'presentation_count' => $existing->count()];
+            }
+            abort_if(DB::table('product_presentations')->where('inventory_product_id', $root)->exists(), 409, 'La referencia física pertenece a otro producto. Revisa sus presentaciones desde el detalle.');
+            abort_unless(in_array(mb_strtolower(trim((string) $product->unit)), ['', 'pz', 'pza', 'pieza', 'piezas'], true), 409, 'La unidad registrada no es pieza. Revisa la unidad y sus presentaciones desde el detalle del producto.');
+            $metadata = DB::table('product_csv_variants')->where('product_id', $root)->lockForUpdate()->first();
+            $handle = $product->catalog_handle ?: $metadata?->handle ?: 'product-'.$root;
+            abort_if(Product::where('catalog_handle', $handle)->whereNull('catalog_parent_id')->where('id', '!=', $root)->exists(), 409, 'El identificador del catálogo pertenece a otro producto. Revisa sus presentaciones desde el detalle.');
+            if (blank(trim((string) $product->sku))) {
+                app(ProductSkuService::class)->assign($actor, $root, $data);
+                $product->refresh();
+            }
+            if ($product->unit !== 'pza') {
+                app(ProductCatalogService::class)->save(['unit' => 'pza'], $actor->id, $root);
+            }
+            $result = $this->save($actor, $root, ['name' => 'pza', 'sku' => $product->sku, 'unit' => 'pza', 'is_active' => (bool) $product->active, 'use_base_reference' => true]);
+
+            return ['product_id' => $root, 'created' => true, 'presentation_id' => $result['presentations'][0]['id'], 'presentation_count' => 1];
+        });
+    }
+
     public function index(User $actor, array $input = [])
     {
         app(InventoryAccess::class)->authorize($actor, 'products.view');

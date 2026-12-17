@@ -35,7 +35,7 @@ class ProductAdminCatalog
     public function page(User $actor, array $input)
     {
         app(InventoryAccess::class)->authorize($actor, 'products.view');
-        $f = Validator::make($input, ['record_miss' => ['sometimes', 'boolean'], 'q' => ['nullable', 'string', 'max:255'], 'category_id' => ['nullable', 'integer', 'exists:categories,id'], 'sales_group' => ['nullable', 'in:toy,event,unclassified'], 'family_id' => ['nullable', 'integer', 'exists:product_families,id'], 'active' => ['nullable', 'in:0,1'], 'price_state' => ['nullable', 'in:complete,partial,unconfigured'], 'sort' => ['nullable', 'in:name,sku,category,sales_group,active,presentations,prices'], 'direction' => ['nullable', 'in:asc,desc'], 'per_page' => ['nullable', 'integer', 'in:15,30,50'], 'page' => ['nullable', 'integer', 'min:1']])->validate();
+        $f = Validator::make($input, ['record_miss' => ['sometimes', 'boolean'], 'q' => ['nullable', 'string', 'max:255'], 'category_id' => ['nullable', 'integer', 'exists:categories,id'], 'sales_group' => ['nullable', 'in:toy,event,unclassified'], 'family_id' => ['nullable', 'integer', 'exists:product_families,id'], 'active' => ['nullable', 'in:0,1'], 'presentation_state' => ['nullable', 'in:missing,registered'], 'price_state' => ['nullable', 'in:complete,partial,unconfigured'], 'sort' => ['nullable', 'in:name,sku,category,sales_group,active,presentations,prices'], 'direction' => ['nullable', 'in:asc,desc'], 'per_page' => ['nullable', 'integer', 'in:15,30,50'], 'page' => ['nullable', 'integer', 'min:1']])->validate();
         $canPrices = app(InventoryAccess::class)->allows($actor, 'prices.view');
         abort_if(! $canPrices && (! empty($f['price_state']) || ($f['sort'] ?? '') === 'prices'), 403);
         $q = Product::query()->whereNull('catalog_parent_id')
@@ -47,6 +47,10 @@ class ProductAdminCatalog
         }
         if (isset($f['active'])) {
             $q->where('products.active', (bool) $f['active']);
+        }
+        if (! empty($f['presentation_state'])) {
+            $presentations = fn ($s) => $s->selectRaw('1')->from('product_presentations as v')->whereColumn('v.product_id', 'products.id');
+            $f['presentation_state'] === 'missing' ? $q->whereNotExists($presentations) : $q->whereExists($presentations);
         }
         if (! empty($f['category_id'])) {
             $q->where('products.category_id', $f['category_id']);
