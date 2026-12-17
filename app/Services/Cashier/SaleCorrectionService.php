@@ -139,7 +139,7 @@ class SaleCorrectionService
                             $row['unit_weight_kg'] = $previous['unit_weight_kg'];
                             $row['total_weight_kg'] = Fixed::quantity(intdiv(Fixed::parse($this->decimal($row['quantity'], 3), 3) * Fixed::parse((string) $row['unit_weight_kg'], 3) + 500, 1000));
                         }
-                        Data::update('operational_sale_items', $row['id'], ['discount_cents' => $discount, 'client_type_id' => $sale->client_type_id, 'client_type_name' => $typeName, 'reference_unit_price' => $row['reference_unit_price'], 'price_origin' => 'administrative_correction']);
+                        Data::update('operational_sale_items', $row['id'], ['discount_cents' => $discount, 'client_type_id' => $sale->client_type_id, 'client_type_name' => $typeName, 'reference_unit_price' => $row['reference_unit_price'], 'price_origin' => 'admin_correction']);
                         $lines[] = $row;
                     }
                     $receipt['items'] = $lines;
