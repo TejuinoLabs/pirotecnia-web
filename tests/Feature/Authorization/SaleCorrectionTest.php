@@ -81,6 +81,41 @@ class SaleCorrectionTest extends TestCase
         $this->assertStringContainsString('CANCELADA', $parser->parseContent($cancelled->getContent())->getText());
     }
 
+    public function test_web_editor_changes_only_quantity_with_blank_customer_contacts_and_retries_safely(): void
+    {
+        $presentation = app(\App\Services\Cashier\PosPriceService::class)->presentation($this->first);
+        $id = $this->postJson('/api/cashier/sales', [
+            'request_id' => (string) Str::uuid(), 'date' => now()->toDateString(),
+            'client_name' => 'Venta al público', 'warehouse_location_id' => $this->location,
+            'cash_received_cents' => 2000, 'method' => 'cash',
+            'items' => [['product_id' => $this->first->id, 'presentation_id' => $presentation, 'quantity' => '2']],
+        ])->assertCreated()->json('data.sale.id');
+        $this->actingAs($this->admin, 'web');
+        $url = '/inventory/operations/sales/'.$id;
+        $editor = $this->getJson($url.'/editor')->assertOk()->json('data');
+        $line = $editor['items'][0];
+        $body = [
+            'expected_revision' => $editor['sale']['edit_revision'],
+            'client_name' => $editor['sale']['client_name'], 'client_phone' => '', 'client_email' => '',
+            'client_address' => '', 'client_permit' => '', 'notes' => '', 'reason' => '',
+            'discount' => '0.00', 'tax' => '0.00', 'physical_stock_confirmed' => false,
+            'items' => [[
+                'product_id' => $line['product_id'], 'presentation_id' => $line['presentation_id'],
+                'price_tier' => $line['price_tier'], 'quantity' => '3', 'unit_price' => (string) $line['unit_price'],
+            ]],
+        ];
+        $key = (string) Str::uuid();
+        $this->withHeader('Idempotency-Key', $key)->putJson($url.'/correction', $body)
+            ->assertOk()->assertJsonPath('data.sale.edit_revision', 1)
+            ->assertJsonPath('data.sale.total', 30)->assertJsonPath('data.sale.client_phone', '')
+            ->assertJsonPath('data.sale.client_email', '')
+            ->assertJsonPath('data.items.0.price_origin', 'admin_correction');
+        $this->withHeader('Idempotency-Key', $key)->putJson($url.'/correction', $body)->assertOk();
+        $this->assertDatabaseCount('sale_revisions', 1);
+        $this->assertSame(17.0, (float) DB::table('inventory_balances')->where('product_id', $this->first->id)->value('quantity'));
+        $this->assertSame(2000, (int) DB::table('cashier_receipts')->where('sale_id', $id)->value('amount_cents'));
+    }
+
     public function test_admin_recalculates_new_total_up_and_down_and_pdf_uses_latest_amount(): void
     {
         $id = $this->sale();
