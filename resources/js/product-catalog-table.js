@@ -60,6 +60,26 @@ const node = (tag, text, cls = "") => {
     return e;
 };
 
+export function createProductSkuGenerator(request, uuid = () => crypto.randomUUID()) {
+    const pending = new Map();
+    return {
+        state: id => pending.get(id),
+        async assign(id) {
+            if (pending.get(id)?.busy) return null;
+            const operation = pending.get(id) || {request_id: uuid(), busy: false};
+            pending.set(id, operation); operation.busy = true;
+            try {
+                const result = await request(id, {request_id: operation.request_id});
+                pending.delete(id);
+                return result;
+            } catch (error) {
+                if ([400,403,404,409,422].includes(error.status)) pending.delete(id);
+                throw error;
+            } finally { operation.busy = false; }
+        },
+    };
+}
+
 export async function productCatalogTable({
     api,
     host,
@@ -93,6 +113,28 @@ export async function productCatalogTable({
             per_page: "30",
             page: "1",
         };
+    const skuGenerator = createProductSkuGenerator(async (id, body) => (await api(`products/admin-table/${id}/sku`, 'POST', body)).data);
+    async function generateRowSku(row, button) {
+        if (loading || working || pending || skuGenerator.state(row.id)?.busy) return;
+        button.disabled = true; button.textContent = 'Generando…';
+        try {
+            const result = await skuGenerator.assign(row.id);
+            if (!result) return;
+            const current = page?.data.find(product => product.id === row.id);
+            if (current) current.sku = result.sku;
+            const wasSelected = selected.delete(row.id);
+            const refreshed = await controller.run(query());
+            const message = `SKU ${result.sku} asignado a ${row.name}.` + (wasSelected ? ' Vuelve a seleccionar el producto si deseas aplicar otras acciones.' : '');
+            if (refreshed) status.textContent = message;
+            else status.prepend(node('span', message+' '));
+            tableHost.querySelector(`[data-product-name="${row.id}"]`)?.focus();
+        } catch (error) {
+            render();
+            status.textContent = error.message;
+            onError(error);
+            tableHost.querySelector(`[data-generate-sku="${row.id}"]`)?.focus();
+        }
+    }
     const persist = () => {
         try {
             localStorage.setItem(storageKey, JSON.stringify(preferences));
@@ -1127,6 +1169,7 @@ export async function productCatalogTable({
                         "pc-product-open",
                     );
                     open.title = row.name;
+                    open.dataset.productName = String(row.id);
                     open.setAttribute(
                         "aria-label",
                         "Consultar nombre completo: " + row.name,
@@ -1139,6 +1182,13 @@ export async function productCatalogTable({
                             "pc-sku",
                         ),
                     );
+                    if (canManage && !String(row.sku ?? '').trim()) {
+                        const operation = skuGenerator.state(row.id);
+                        const generate = action(operation?.busy ? 'Generando…' : operation ? 'Reintentar SKU' : 'Generar SKU', () => generateRowSku(row, generate), text, 'pc-generate-sku');
+                        generate.dataset.generateSku = String(row.id);
+                        generate.setAttribute('aria-label', 'Generar SKU para '+row.name);
+                        generate.disabled = loading || working || !!pending || !!operation?.busy;
+                    }
                     media.append(text);
                     cell.append(media);
                 } else if (key === "sales_group")

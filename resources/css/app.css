@@ -389,6 +389,7 @@
 .pc-button.pc-product-open { display:block; width:100%; border:0; padding:0; min-height:var(--pc-target); min-width:0; text-align:left; font-weight:600; }
 .pc-name,.pc-clamp { display:-webkit-box !important; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; }
 .pc-sku { display:block; color:var(--color-primary-200); margin-top:.1rem; font-size:.85em; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.product-catalog .pc-generate-sku { margin-top:.25rem; min-height:2.75rem; padding:.35rem .6rem; font-size:.75rem; color:var(--color-secondary-200); }
 .pc-row-actions { display:flex; align-items:center; gap:.25rem; }
 .pc-state { white-space:nowrap; display:inline-flex; border:1px solid var(--color-primary-500); padding:.15rem .35rem; border-radius:99px; }
 .pc-state[data-active=true] { border-color:var(--color-primary-300); }
