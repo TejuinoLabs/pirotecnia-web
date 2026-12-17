@@ -60,7 +60,7 @@ const node = (tag, text, cls = "") => {
     return e;
 };
 
-export function createProductSkuGenerator(request, uuid = () => crypto.randomUUID()) {
+export function createCatalogRowOperation(request, uuid = () => crypto.randomUUID()) {
     const pending = new Map();
     return {
         state: id => pending.get(id),
@@ -113,7 +113,35 @@ export async function productCatalogTable({
             per_page: "30",
             page: "1",
         };
-    const skuGenerator = createProductSkuGenerator(async (id, body) => (await api(`products/admin-table/${id}/sku`, 'POST', body)).data);
+    const skuGenerator = createCatalogRowOperation(async (id, body) => (await api(`products/admin-table/${id}/sku`, 'POST', body)).data);
+    const presentationCreator = createCatalogRowOperation(async (id, body) => (await api(`products/admin-table/${id}/basic-presentation`, 'POST', body)).data);
+    async function createRowPresentation(row, button) {
+        if (loading || working || pending || presentationCreator.state(row.id)?.busy) return;
+        working = true;
+        button.disabled = true; button.textContent = 'Creando…';
+        try {
+            const result = await presentationCreator.assign(row.id);
+            if (!result) return;
+            const current = page?.data.find(product => product.id === row.id);
+            if (current) current.presentation_count = result.presentation_count;
+            const wasSelected = selected.delete(row.id);
+            let refreshed = await controller.run(query());
+            if (refreshed && !page.data.length && page.current_page > page.last_page) {
+                filters.page = String(Math.max(1, page.last_page));
+                refreshed = await controller.run(query());
+            }
+            const message = (result.created ? `Presentación pza creada para ${row.name}.` : `${row.name} ya tiene presentaciones; no se agregó otra.`) + (wasSelected ? ' Vuelve a seleccionar el producto si deseas aplicar otras acciones.' : '');
+            if (refreshed) status.textContent = message;
+            else status.prepend(node('span', message+' '));
+        } catch (error) {
+            status.textContent = error.message;
+            onError(error);
+        } finally {
+            working = false;
+            render();
+            (tableHost.querySelector(`[data-basic-presentation="${row.id}"]`) || tableHost.querySelector(`[data-product-name="${row.id}"]`) || tableHost.querySelector('[data-product-name]') || search).focus();
+        }
+    }
     async function generateRowSku(row, button) {
         if (loading || working || pending || skuGenerator.state(row.id)?.busy) return;
         button.disabled = true; button.textContent = 'Generando…';
@@ -265,6 +293,11 @@ export async function productCatalogTable({
         ["", "Todos"],
         ["1", "Activos"],
         ["0", "Inactivos"],
+    ]);
+    select("Presentaciones", "presentation_state", [
+        ["", "Todos"],
+        ["missing", "Sin presentaciones registradas"],
+        ["registered", "Con presentaciones registradas"],
     ]);
     if (canPrices)
         select("Precios por tipo", "price_state", [
@@ -826,6 +859,7 @@ export async function productCatalogTable({
             ["family_id", "Familia"],
             ["active", "Estado"],
             ["price_state", "Precios"],
+            ["presentation_state", "Presentaciones"],
         ]) {
             if (filters[key] === undefined || filters[key] === "") continue;
             const value =
@@ -855,6 +889,7 @@ export async function productCatalogTable({
                         "family_id",
                         "active",
                         "price_state",
+                        "presentation_state",
                     ]) {
                         filters[key] = "";
                         if (key === "q") search.value = "";
@@ -1188,6 +1223,13 @@ export async function productCatalogTable({
                         generate.dataset.generateSku = String(row.id);
                         generate.setAttribute('aria-label', 'Generar SKU para '+row.name);
                         generate.disabled = loading || working || !!pending || !!operation?.busy;
+                    }
+                    if (canManage && row.presentation_count === 0) {
+                        const operation = presentationCreator.state(row.id);
+                        const create = action(operation?.busy ? 'Creando…' : operation ? 'Reintentar presentación pza' : 'Crear presentación pza', () => createRowPresentation(row, create), text, 'pc-create-presentation');
+                        create.dataset.basicPresentation = String(row.id);
+                        create.setAttribute('aria-label', 'Crear presentación pza para '+row.name);
+                        create.disabled = loading || working || !!pending || !!operation?.busy;
                     }
                     media.append(text);
                     cell.append(media);
