@@ -372,3 +372,9 @@ Route::middleware(['auth:web', 'auth.session'])->prefix('panel/promociones')->gr
         Route::post('/'.$path, [\App\Http\Controllers\Promotions\PromotionAdminController::class, $method]);
     }
 });
+
+Route::middleware(['auth:web', 'auth.session'])->prefix('panel/clientes')->group(function () {
+    Route::get('/', [\App\Http\Controllers\Panel\CustomerCatalogController::class, 'index'])->name('customers.admin.index');
+    Route::post('/', [\App\Http\Controllers\Panel\CustomerCatalogController::class, 'store'])->name('customers.admin.store');
+    Route::put('/{id}', [\App\Http\Controllers\Panel\CustomerCatalogController::class, 'update'])->whereNumber('id')->name('customers.admin.update');
+});
