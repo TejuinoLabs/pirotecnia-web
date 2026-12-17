@@ -29,6 +29,13 @@
                 <section class="col-lg-12 connectedSortable">
                     <x-card title="{{ $product->name }}" icon="fas fa-box">
                         <x-slot:tools>
+                            @if(app(\App\Services\Inventory\InventoryAccess::class)->allows(auth()->user(), 'products.manage'))
+                                <form method="POST" action="{{ route('products.destroy', $product->id) }}" class="inline-block" onsubmit="return window.confirm('¿Eliminar este producto? Quedará inactivo y conservará sus ventas, precios e historial.');">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button type="submit" class="pc-button text-error" @disabled(!$product->active)>Eliminar producto</button>
+                                </form>
+                            @endif
                             <a href="{{ route('products.edit', $product->id) }}" class="btn btn-primary btn-sm">
                                 <i class="fas fa-edit"></i>
                             </a>

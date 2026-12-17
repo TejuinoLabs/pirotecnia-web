@@ -350,6 +350,19 @@ if (root) {
         if (section === 'products') if(permissions.has('products.manage'))link('Editar artículo',`/settings/products/${id}/edit`,dialogContent);
         if(section==='products'&&permissions.has('products.manage'))button('Administrar presentaciones',()=>{dialog.close();presentations(id);},dialogContent);
         button('Kardex', async () => { const ledger = await api(`inventory/movements?product_id=${id}`); paged(ledger, [['occurred_at', 'Fecha'], ['movement_type', 'Tipo'], ['origin', 'Origen'], ['destination', 'Destino'], ['quantity', 'Cantidad'], ['balance', 'Saldo total']], dialogContent, null, `inventory/movements?product_id=${id}`); }, dialogContent);
+        if(section==='products'&&permissions.has('products.manage')){
+            const removalError=el('p');removalError.setAttribute('role','alert');dialogContent.append(removalError);
+            const remove=button('Eliminar producto',async()=>{
+                if(!window.confirm(`¿Eliminar «${product.display_name||product.name}»? El producto quedará inactivo; se conservarán sus ventas, precios e historial.`))return;
+                removalError.textContent='';
+                try{await api(`products/catalog/${id}`,'PUT',{active:false});}
+                catch(error){removalError.textContent=error.message;return;}
+                dialog.close();msg('Producto eliminado del catálogo activo. Su historial se conserva.');
+                try{await productsSearch?.refresh();}catch(error){msg('Producto eliminado. No se pudo actualizar el catálogo: '+error.message,true);}
+            },dialogContent);
+            remove.disabled=product.active===false||product.active===0;
+            if(remove.disabled)dialogContent.append(el('p','Este producto ya está inactivo.'));
+        }
         dialog.showModal();
     }
     async function presentations(id){

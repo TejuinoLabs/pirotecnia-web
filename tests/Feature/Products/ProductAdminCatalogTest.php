@@ -39,6 +39,37 @@ class ProductAdminCatalogTest extends TestCase
         return DB::table('product_presentations')->insertGetId(['product_id' => $product, 'inventory_product_id' => $product, 'name' => 'Pieza', 'sku' => $sku, 'barcode' => '', 'price' => 0, 'cost' => null, 'multiplier_to_base' => 1, 'is_active' => true, 'inventory_mode' => 'independent', 'equivalence_verified' => false]);
     }
 
+    public function test_product_details_expose_logical_removal_and_preserve_presentations_and_prices(): void
+    {
+        $id = $this->product('Producto para retirar');
+        $presentation = $this->presentation($id);
+        $type = DB::table('client_types')->value('id');
+        app(\App\Services\Products\PresentationPriceMatrix::class)->save($this->admin, ['request_id' => (string) Str::uuid(), 'rows' => [['presentation_id' => $presentation, 'client_type_id' => $type, 'price' => '12.34', 'expected_price' => null]]]);
+        $prices = DB::table('price_list_items')->get()->toJson();
+        $presentations = DB::table('product_presentations')->get()->toJson();
+        $this->actingAs($this->admin)->get('/settings/products/'.$id.'/edit')->assertOk()->assertSee('Eliminar producto');
+        $this->get('/settings/products/'.$id)->assertOk()->assertSee('Eliminar producto');
+        $this->actingAs($this->admin, 'api')->putJson('/api/products/catalog/'.$id, ['active' => false])->assertOk();
+        $this->assertDatabaseHas('products', ['id' => $id, 'active' => false]);
+        $this->assertSame($prices, DB::table('price_list_items')->get()->toJson());
+        $this->assertSame($presentations, DB::table('product_presentations')->get()->toJson());
+        $this->putJson('/api/products/catalog/'.$id, ['active' => false])->assertOk();
+        $this->assertDatabaseHas('products', ['id' => $id, 'active' => false]);
+    }
+
+    public function test_product_removal_rechecks_permission_and_pending_returns(): void
+    {
+        $id = $this->product('Con devolución pendiente');
+        DB::table('user_permission_denials')->insert(['user_id' => $this->admin->id, 'permission' => 'products.manage']);
+        $this->putJson('/api/products/catalog/'.$id, ['active' => false])->assertForbidden();
+        DB::table('user_permission_denials')->where('user_id', $this->admin->id)->delete();
+        $draft = DB::table('inventory_capture_drafts')->insertGetId(['user_id' => $this->admin->id, 'request_id' => (string) Str::uuid(), 'conversation' => '[]']);
+        DB::table('inventory_capture_custodies')->insert(['draft_id' => $draft, 'product_id' => $id, 'responsible_id' => $this->admin->id, 'quantity' => 1, 'returned_quantity' => 0]);
+        $this->putJson('/api/products/catalog/'.$id, ['active' => false])->assertUnprocessable()->assertJsonPath('message', 'El artículo tiene entregas pendientes de devolución.');
+        $this->assertDatabaseHas('products', ['id' => $id, 'active' => true]);
+        $this->assertDatabaseCount('inventory_capture_custodies', 1);
+    }
+
     private function versions(): array
     {
         return collect($this->getJson($this->base)->assertOk()->json('data'))->pluck('version', 'id')->all();

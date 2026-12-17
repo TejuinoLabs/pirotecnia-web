@@ -1367,6 +1367,10 @@ export async function productCatalogTable({
     await controller.run(query());
     return {
         refreshOptions,
+        async refresh() {
+            await refreshOptions();
+            await controller.run(query());
+        },
         dispose() {
             if (overflowFrame !== null) cancelAnimationFrame(overflowFrame);
             scrollObserver.disconnect();

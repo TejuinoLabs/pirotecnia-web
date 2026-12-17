@@ -30,3 +30,26 @@ test('single presentation is explicitly prepared from the base identity without 
 test('changing display mode preserves row identities and captured prices, never collapses multiple references',()=>{const m=model(5);m.sections.general.unit='pz';m.prepareSingle();m.sections.presentations[0].prices[43]='12.34';const first=JSON.stringify(m.sections.presentations[0]);m.setPresentationMode('multiple');assert.equal(JSON.stringify(m.sections.presentations[0]),first);m.setPresentationMode('single');assert.equal(JSON.stringify(m.sections.presentations[0]),first);m.addPresentation();m.setPresentationMode('single');assert.equal(m.presentationMode,'multiple');assert.equal(m.sections.presentations.length,2);assert.equal(JSON.stringify(m.sections.presentations[0]),first);assert.ok(m.presentationFeedback.includes('historial'));});
 test('an unknown base unit cannot prepare or verify a single presentation',()=>{const m=model(5);m.prepareSingle();assert.equal(m.sections.presentations.length,0);assert.ok(m.presentationFeedback.includes('unidad base'));});
 test('single display mode survives private draft recovery without becoming operational product data',async()=>{const m=model(5);m.sections.general.unit='pz';m.prepareSingle();m.setPresentationMode('multiple');let payload;m.api=async(path,method,body)=>{if(body){payload=structuredClone(body.payload);return {revision:1};}return {uuid:m.uuid,status:'open',revision:1,step:1,payload};};await m.saveDraft();assert.equal(payload._presentationMode,'multiple');m.presentationMode='single';m.sections.presentations=[];await m.resume({uuid:m.uuid});assert.equal(m.presentationMode,'multiple');assert.equal(m.sections.presentations.length,1);assert.equal('_presentationMode' in m.sections,false);});
+
+test('product removal requires confirmation and sends only logical deactivation',async()=>{
+ const m=model(5), previousConfirm=window.confirm, previousAssign=window.location.assign;
+ const requests=[], destinations=[];m.base.general.name='Producto guardado';m.sections.general.name='Cambio pendiente';
+ window.confirm=message=>{assert.match(message,/Producto guardado/);assert.match(message,/sin guardar/);return false;};
+ m.api=async(...args)=>requests.push(args);window.location.assign=url=>destinations.push(url);
+ try{
+  await m.removeProduct();assert.equal(requests.length,0);assert.equal(m.ready,true);
+  window.confirm=()=>true;await m.removeProduct();
+  assert.deepEqual(requests,[['catalog/5','PUT',{active:false}]]);
+  assert.deepEqual(destinations,['/settings/products']);assert.equal(m.unsafe,false);
+ }finally{window.confirm=previousConfirm;window.location.assign=previousAssign;}
+});
+test('blocked removal retains the product and unsaved capture and does not redirect',async()=>{
+ const m=model(5),previousAssign=window.location.assign;m.sections.general.name='Captura pendiente';let redirected=false;
+ m.api=async()=>{throw Error('El artículo tiene entregas pendientes de devolución.');};window.location.assign=()=>redirected=true;
+ try{await m.removeProduct();assert.match(m.error,/devolución/);assert.equal(m.ready,true);assert.equal(m.sections.general.name,'Captura pendiente');assert.equal(redirected,false);}finally{window.location.assign=previousAssign;}
+});
+test('new products and pending saves cannot be removed',async()=>{
+ for(const m of [model(),Object.assign(model(5),{pending:{}}),Object.assign(model(5),{busy:true})]){
+  m.api=async()=>assert.fail('Unexpected removal');await m.removeProduct();
+ }
+});
