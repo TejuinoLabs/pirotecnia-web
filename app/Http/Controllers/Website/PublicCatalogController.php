@@ -32,6 +32,7 @@ class PublicCatalogController extends Controller
                 $token = basename(parse_url($service->trackingUrl($request), PHP_URL_PATH));
             }
             $catalogRequest = $request;
+            app(\App\Services\PublicCatalog\CustomerCatalogAccess::class)->assertViewer($request);
             $draft = app(\App\Services\PublicCatalog\CustomerRequestDraft::class)->open($request);
             $revisionContext = ['token' => $token, 'endpoint' => url('/pedido/'.$token.'/borrador'), 'submit' => url('/pedido/'.$token.'/collaboration'), 'tracking' => url('/pedido/'.$token).'#request-collaboration', 'draft' => $draft];
         }
@@ -42,7 +43,7 @@ class PublicCatalogController extends Controller
             $catalog['delivery_enabled'] = $catalog['delivery_enabled'] || $revisionContext['draft']['payload']['customer']['delivery'];
         }
 
-        return response()->view('public-site.catalog', ['catalog' => $catalog, 'revisionContext' => $revisionContext, 'personalCatalogs' => $familyAccess->accountRequests($r->user())])->header('Cache-Control', 'private, no-store')->header('Referrer-Policy', 'no-referrer')->header('X-Robots-Tag', $catalogRequest ? 'noindex, nofollow' : 'index, follow');
+        return response()->view('public-site.catalog', ['catalog' => $catalog, 'revisionContext' => $revisionContext, 'personalCatalogs' => $familyAccess->accountRequests($r->user())])->header('Cache-Control', 'private, no-store')->header('Referrer-Policy', 'no-referrer')->header('X-Robots-Tag', ($catalogRequest || $catalog['pricing']['personalized']) ? 'noindex, nofollow' : 'index, follow');
     }
 
     public function data(Request $r, PublicCatalogService $service)

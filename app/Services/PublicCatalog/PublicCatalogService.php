@@ -145,23 +145,24 @@ class PublicCatalogService
         return $products;
     }
 
-    public function quoteStaffItems(User $actor, array $lines): array
+    public function quoteStaffItems(User $actor, array $lines, ?object $catalogRequest = null): array
     {
         app(InventoryAccess::class)->authorize($actor, 'sales.record_own');
 
-        return $this->resolveItems($lines);
+        return $this->resolveItems($lines, false, $catalogRequest);
     }
 
     public function catalog(array $input, ?object $catalogRequest = null): array
     {
         abort_unless($this->settings()['enabled'], 404, 'El catálogo público aún no está habilitado.');
+        app(CustomerCatalogAccess::class)->assertViewer($catalogRequest);
         $f = Validator::make($input, ['q' => ['nullable', 'string', 'max:100'], 'page' => ['nullable', 'integer', 'min:1'], 'tipo' => ['nullable', 'integer', 'min:1'], 'min_price' => ['nullable', 'regex:/^\d{1,9}(?:\.\d{1,2})?$/D'], 'max_price' => ['nullable', 'regex:/^\d{1,9}(?:\.\d{1,2})?$/D']])->setCustomMessages(\App\Support\SpanishValidation::messages())->setAttributeNames(\App\Support\SpanishValidation::attributes())->validate();
         $minimum = isset($f['min_price']) ? \App\Services\Commercial\Fixed::parse($f['min_price']) : null;
         $maximum = isset($f['max_price']) ? \App\Services\Commercial\Fixed::parse($f['max_price']) : null;
         if ($minimum !== null && $maximum !== null && $minimum > $maximum) {
             throw \Illuminate\Validation\ValidationException::withMessages(['max_price' => 'El precio máximo debe ser mayor o igual al mínimo.']);
         }
-        $type = app(PosPriceService::class)->defaultClientTypeId();
+        $type = app(CustomerCatalogAccess::class)->priceType($catalogRequest);
         $query = Product::query()->whereNull('catalog_parent_id')->where('active', true)->where('is_sellable', true)->where('tracks_individual_assets', false);
         // Editorial publication is independent of POS eligibility. Existing operations remain unchanged.
         $access = app(RequestCatalogAccess::class);
@@ -228,7 +229,7 @@ class PublicCatalogService
         $images = $this->publishedEntries()->whereIn('product_id', $page->pluck('id'))->where('image_approved', true)->pluck('approved_image_url', 'product_id');
         $page->setCollection($page->getCollection()->map(fn ($p) => ['id' => $p->id, 'name' => $p->catalog_name ?: $p->display_name, 'description' => $entries[$p->id]->public_description ?? '', 'can_request' => in_array($p->id, $requestableRoots), 'image_url' => isset($images[$p->id]) && $images[$p->id] === $p->image_url ? '/catalogo/productos/'.$p->id.'/imagen' : null, 'families' => ($families[$p->id] ?? collect())->pluck('name'), 'presentations' => $presentations->where('product_id', $p->id)->map(fn ($v) => ['id' => $v->id, 'name' => $v->name, 'unit' => $v->unit, 'price' => isset($prices[$v->id]) && $prices[$v->id]->price !== null ? \App\Services\Commercial\Fixed::money((int) $prices[$v->id]->price) : null])->values()]));
 
-        return ['requestable_presentations' => $this->requestablePresentations($catalogRequest)->pluck('p.id')->map(fn ($id) => (int) $id)->all(), 'requests_enabled' => $catalogRequest ? true : $this->publishedEntries()->where('non_regulated_offering', true)->whereIn('product_id', Product::where('active', true)->where('is_sellable', true)->where('tracks_individual_assets', false)->select('id'))->exists(), 'products' => $page, 'filters' => ['types' => $types], 'delivery_enabled' => $this->settings()['delivery_enabled']];
+        return ['pricing' => ['personalized' => $catalogRequest ? (bool) ($catalogRequest->catalog_client_id ?? null) : (bool) app(CustomerCatalogAccess::class)->forUser(request()->user()), 'label' => DB::table('client_types')->where('id', $type)->value('name')], 'requestable_presentations' => $this->requestablePresentations($catalogRequest)->pluck('p.id')->map(fn ($id) => (int) $id)->all(), 'requests_enabled' => $catalogRequest ? true : $this->publishedEntries()->where('non_regulated_offering', true)->whereIn('product_id', Product::where('active', true)->where('is_sellable', true)->where('tracks_individual_assets', false)->select('id'))->exists(), 'products' => $page, 'filters' => ['types' => $types], 'delivery_enabled' => $this->settings()['delivery_enabled']];
     }
 
     public function receive(array $input): array
@@ -236,11 +237,13 @@ class PublicCatalogService
         abort_unless($this->settings()['enabled'], 404);
         $data = $this->validateCustomerRequest($input);
         Data::assert(empty($data['assistance']) || app(RequestCollaboration::class)->available(), 'La asistencia colaborativa no está habilitada. Puedes enviar una solicitud normal.');
-        $hash = hash('sha256', json_encode($data, JSON_THROW_ON_ERROR));
 
-        return DB::transaction(function () use ($data, $hash) {
+        return DB::transaction(function () use ($data) {
             // Serialize request UUID creation without storing any network/device fingerprint.
             DB::table('public_catalog_settings')->where('id', 1)->lockForUpdate()->first();
+            $grant = app(CustomerCatalogAccess::class)->forUser(request()->user(), true);
+            $pricing = $grant ? ['catalog_client_id' => $grant->client_id, 'catalog_client_type_id' => $grant->client_type_id] : [];
+            $hash = hash('sha256', json_encode($data + $pricing, JSON_THROW_ON_ERROR));
             $old = DB::table('public_catalog_requests')->where('uuid', $data['request_id'])->first();
             if ($old) {
                 Data::assert(hash_equals($old->payload_hash, $hash), 'La referencia ya corresponde a otra solicitud.');
@@ -251,7 +254,7 @@ class PublicCatalogService
             $quote = $data['delivery'] ? app(DeliveryFeeService::class)->quote($this->settings(), $data) : null;
             $customer = array_intersect_key($data, array_flip(['name', 'phone', 'email', 'address', 'address_references', 'notes', 'latitude', 'longitude', 'privacy_consent']));
             $reference = 'SOL-'.strtoupper(substr(str_replace('-', '', $data['request_id']), 0, 16));
-            $id = Data::insert('public_catalog_requests', ['uuid' => $data['request_id'], 'reference' => $reference, 'payload_hash' => $hash, 'customer' => Crypt::encryptString(json_encode($customer, JSON_THROW_ON_ERROR)), 'items' => $items, 'delivery_quote' => $quote, 'status' => 'received']);
+            $id = Data::insert('public_catalog_requests', ['uuid' => $data['request_id'], 'reference' => $reference, 'payload_hash' => $hash, 'customer' => Crypt::encryptString(json_encode($customer, JSON_THROW_ON_ERROR)), 'items' => $items, 'delivery_quote' => $quote, 'status' => 'received'] + $pricing);
             app(\App\Services\Promotions\PromotionEligibilityService::class)->refreshRequest($id, request()->hasSession() ? app(\App\Services\Promotions\CustomerIdentityResolver::class)->current(request()) : null, $data['promotion_code'] ?? null);
             app(RequestCollaboration::class)->initialize(Data::get('public_catalog_requests', $id), ! empty($data['assistance']) ? 'draft' : 'submitted');
             app(RequestCollaboration::class)->notifyCustomer(Data::get('public_catalog_requests', $id));
@@ -310,13 +313,15 @@ class PublicCatalogService
 
     public function quoteCollaborationItems(array $lines, ?object $catalogRequest = null): array
     {
+        app(CustomerCatalogAccess::class)->assertViewer($catalogRequest);
+
         return $this->resolveItems($lines, true, $catalogRequest);
     }
 
     private function resolveItems(array $lines, bool $publicRequest = false, ?object $catalogRequest = null): array
     {
         $items = [];
-        $type = app(PosPriceService::class)->defaultClientTypeId();
+        $type = app(CustomerCatalogAccess::class)->priceType($catalogRequest);
         foreach ($lines as $line) {
             $v = DB::table('product_presentations')->where('id', $line['presentation_id'])->where('is_active', true)->first();
             Data::assert($v !== null, 'Una presentación ya no está disponible.');
@@ -345,7 +350,7 @@ class PublicCatalogService
             Data::assert($r->assigned_to === null || (int) $r->assigned_to === (int) $actor->id, 'Otra persona está atendiendo esta solicitud.', 'REQUEST_ALREADY_ASSIGNED');
             Data::assert(! $r->draft_id && in_array($r->status, ['received', 'under_review', 'pending_information', 'confirmed', 'preparing', 'ready']), 'Cambia los productos de la venta preparada desde el POS; esta solicitud ya no permite cambios.');
             $old = Data::json($r->items);
-            $items = $this->resolveItems($data['items']);
+            $items = $this->resolveItems($data['items'], false, $r);
             $previous = collect($old)->keyBy('presentation_id');
             foreach ($items as &$line) {
                 if (isset($previous[$line['presentation_id']])) {
@@ -549,8 +554,18 @@ class PublicCatalogService
             $service = app(PosDraftService::class);
             $this->suspendCurrentForRequest($actor);
             $d = $service->open($actor, ['uuid' => (string) \Illuminate\Support\Str::uuid(), 'location_id' => $data['location_id']]);
+            if ($r->catalog_client_id ?? null) {
+                // Select the approved customer before loading quoted lines. Otherwise the POS
+                // treats this as a public-to-wholesale type change and replaces agreed prices.
+                $d = $service->save($actor, $d['uuid'], [
+                    'request_id' => (string) \Illuminate\Support\Str::uuid(), 'revision' => $d['revision'],
+                    'date' => now(config('mobile.event_timezone'))->toDateString(),
+                    'location_id' => $data['location_id'], 'customer_id' => $r->catalog_client_id,
+                    'client_type_id' => $r->catalog_client_type_id, 'items' => [],
+                ]);
+            }
             $items = array_map(fn ($l) => ['line_uuid' => (string) \Illuminate\Support\Str::uuid(), 'product_id' => $l['product_id'], 'presentation_id' => $l['presentation_id'], 'captured_name' => $l['name'], 'presentation_label' => $l['presentation_label'], 'quantity' => $l['quantity'], 'unit_price' => $l['unit_price'], 'price_state' => $l['unit_price'] === null ? 'pending' : 'registered'], Data::json($r->items));
-            $service->save($actor, $d['uuid'], ['request_id' => (string) \Illuminate\Support\Str::uuid(), 'revision' => $d['revision'], 'date' => now(config('mobile.event_timezone'))->toDateString(), 'location_id' => $data['location_id'], 'client_type_id' => app(PosPriceService::class)->defaultClientTypeId(), 'client_name' => $customer['name'], 'client_phone' => $customer['phone'], 'client_address' => $customer['address'] ?? '', 'sale_mode' => collect($items)->contains(fn ($l) => $l['unit_price'] === null) ? 'consignment' : 'cash', 'items' => $items]);
+            $service->save($actor, $d['uuid'], ['request_id' => (string) \Illuminate\Support\Str::uuid(), 'revision' => $d['revision'], 'date' => now(config('mobile.event_timezone'))->toDateString(), 'location_id' => $data['location_id'], 'customer_id' => $r->catalog_client_id ?? null, 'client_type_id' => app(CustomerCatalogAccess::class)->priceType($r), 'client_name' => $customer['name'], 'client_phone' => $customer['phone'], 'client_address' => $customer['address'] ?? '', 'sale_mode' => collect($items)->contains(fn ($l) => $l['unit_price'] === null) ? 'consignment' : 'cash', 'items' => $items]);
             $service->suspend($actor, $d['uuid']);
             $draftId = DB::table('pos_drafts')->where('uuid', $d['uuid'])->value('id');
             Data::update('public_catalog_requests', $id, ['draft_id' => $draftId, 'status' => in_array($r->status, ['confirmed', 'preparing']) ? 'preparing' : $r->status, 'revision' => $r->revision + 1]);

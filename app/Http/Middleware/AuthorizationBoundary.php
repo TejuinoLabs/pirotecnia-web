@@ -56,7 +56,7 @@ class AuthorizationBoundary
             // These controllers project explicitly reviewed website content only.
             return $next($r);
         }
-        if ($short === 'WebsiteAdminController') {
+        if (in_array($short, ['WebsiteAdminController', 'CustomerCatalogController'])) {
             $permission = 'settings.manage';
         } elseif ($short === 'PerformanceController') {
             $permission = 'platform.admin';
