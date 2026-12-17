@@ -22,6 +22,7 @@ return function (string $auth, string $prefix = '') {
         $adminCatalog = \App\Http\Controllers\API\ProductAdminCatalogController::class;
         Route::get('products/admin-table', [$adminCatalog, 'index']);
         Route::get('products/admin-table/options', [$adminCatalog, 'options']);
+        Route::post('products/admin-table/{product}/sku', [$adminCatalog, 'generateSku'])->whereNumber('product');
         Route::post('products/admin-table/bulk', [$adminCatalog, 'bulk']);
         Route::post('products/admin-table/export', [$adminCatalog, 'export']);
         Route::post('products/admin-table/labels', [$adminCatalog, 'labels']);

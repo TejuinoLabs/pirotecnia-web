@@ -23,6 +23,11 @@ class ProductAdminCatalogController extends Controller
         return ['data' => app(ProductAdminCatalog::class)->options($r->user())];
     }
 
+    public function generateSku(Request $r, int $product)
+    {
+        return response()->json(['data' => app(\App\Services\Products\ProductSkuService::class)->assign($r->user(), $product, $r->all())])->header('Cache-Control', 'private, no-store');
+    }
+
     public function bulk(Request $r)
     {
         return ['data' => app(ProductAdminCatalog::class)->bulk($r->user(), $r->all())];
