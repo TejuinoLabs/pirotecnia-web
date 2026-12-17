@@ -4,6 +4,7 @@ namespace App\Http\Controllers\API;
 
 use App\Http\Controllers\Controller;
 use App\Services\Products\PresentationPriceMatrix;
+use App\Services\Products\PriceWorkbookImport;
 use Illuminate\Http\Request;
 
 class PresentationPriceMatrixController extends Controller
@@ -33,5 +34,30 @@ class PresentationPriceMatrixController extends Controller
         app(\App\Services\Inventory\InventoryAccess::class)->authorize($r->user(), 'products.manage');
 
         return view('panel.products.price-matrix');
+    }
+
+    public function workbookPage(Request $r, PriceWorkbookImport $import)
+    {
+        $import->permit($r->user());
+
+        return response()->view('panel.products.price-workbook')->header('Cache-Control', 'private, no-store');
+    }
+
+    public function workbookPreview(Request $r, PriceWorkbookImport $import)
+    {
+        $import->permit($r->user());
+        $r->validate(['file' => ['required', 'file', 'extensions:xlsx', 'max:2048']]);
+
+        return response()->json(['data' => $import->preview($r->user(), $r->file('file')->getRealPath())])->header('Cache-Control', 'private, no-store');
+    }
+
+    public function workbookReview(Request $r, PriceWorkbookImport $import)
+    {
+        return response()->json(['data' => $import->review($r->user(), $r->all())])->header('Cache-Control', 'private, no-store');
+    }
+
+    public function workbookConfirm(Request $r, PriceWorkbookImport $import)
+    {
+        return response()->json(['data' => $import->confirm($r->user(), $r->all())])->header('Cache-Control', 'private, no-store');
     }
 }

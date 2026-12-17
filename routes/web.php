@@ -155,6 +155,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/settings/menu', [MenuController::class, 'index'])->name('settings.menu.index');
     Route::get('/settings/packages', [PackageController::class, 'index'])->name('settings.packages.index');
     Route::get('/settings/product-price-matrix', [\App\Http\Controllers\API\PresentationPriceMatrixController::class, 'page'])->name('settings.products.price-matrix');
+    Route::get('/settings/product-price-matrix/import', [\App\Http\Controllers\API\PresentationPriceMatrixController::class, 'workbookPage'])->name('settings.products.price-import');
     Route::get('/settings/products', [\App\Http\Controllers\Panel\InventorySettingsController::class, 'index'])->defaults('section', 'products')->name('settings.products.index');
     Route::get('/settings/products/labels', [\App\Http\Controllers\API\ProductAdminCatalogController::class, 'labels'])->name('products.labels');
     Route::get('/settings/equipments', [equipmentController::class, 'index'])->name('settings.equipments.index');

@@ -51,6 +51,9 @@ return function (string $auth, string $prefix = '') {
         Route::put('products/price-matrix', [$matrix, 'save']);
         Route::post('products/price-matrix/preview', [$matrix, 'preview']);
         Route::post('products/price-matrix/legacy-preview', [$matrix, 'legacyPreview']);
+        Route::post('products/price-matrix/workbook-preview', [$matrix, 'workbookPreview']);
+        Route::post('products/price-matrix/workbook-review', [$matrix, 'workbookReview']);
+        Route::post('products/price-matrix/workbook-confirm', [$matrix, 'workbookConfirm']);
         $search = \App\Http\Controllers\API\ProductSearchController::class;
         Route::get('products/search/options', [$search, 'options']);
         Route::get('products/search/families', [$search, 'families']);
