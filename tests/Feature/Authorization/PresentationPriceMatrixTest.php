@@ -162,4 +162,50 @@ class PresentationPriceMatrixTest extends TestCase
         $this->getJson('/api/products/price-matrix?matrix=1')->assertForbidden();
         $this->putJson('/api/products/price-matrix', ['request_id' => (string) Str::uuid(), 'rows' => [$this->row(17, '15.00', '0.00')]])->assertForbidden();
     }
+
+    public function test_price_status_filters_products_by_type_and_returns_all_their_presentations(): void
+    {
+        $root = Product::first();
+        $stock = $root->replicate();
+        $stock->forceFill(['sku' => 'BOX-REAL', 'catalog_parent_id' => $root->id])->save();
+        $box = Data::insert('product_presentations', ['product_id' => $root->id, 'inventory_product_id' => $stock->id, 'name' => 'Caja real', 'multiplier_to_base' => 10, 'barcode' => '', 'sku' => 'BOX-REAL', 'is_active' => true]);
+        $this->putJson('/api/products/price-matrix', ['request_id' => (string) Str::uuid(), 'rows' => [
+            $this->row(17, '10.00'), $this->row(43, '8.00'),
+            ['presentation_id' => $box, 'client_type_id' => 17, 'price' => '90.00', 'expected_price' => null],
+        ]])->assertOk();
+        $url = '/api/products/price-matrix?matrix=1';
+        $this->getJson($url.'&price_status=missing')->assertOk()->assertJsonPath('data.products.total', 1)->assertJsonCount(4, 'data.rows.data');
+        $this->getJson($url.'&price_status=missing&client_type_id=17')->assertOk()->assertJsonPath('data.products.total', 0);
+        $this->getJson($url.'&price_status=missing&client_type_id=43')->assertOk()->assertJsonCount(2, 'data.rows.data')->assertJsonPath('data.rows.data.0.price', '8.00')->assertJsonPath('data.rows.data.1.price', null);
+        DB::table('price_list_items')->where('client_type_id', 17)->where('product_presentetion_id', $this->presentation)->update(['price' => 0]);
+        $this->getJson($url.'&price_status=zero&client_type_id=17')->assertOk()->assertJsonPath('data.products.total', 1)->assertJsonCount(2, 'data.rows.data')->assertJsonPath('data.rows.data.0.price', '0.00')->assertJsonPath('data.rows.data.1.price', '90.00');
+        $this->getJson($url.'&price_status=missing&client_type_id=17')->assertOk()->assertJsonPath('data.products.total', 0);
+        $this->getJson($url.'&price_status=incomplete')->assertOk()->assertJsonCount(4, 'data.rows.data');
+        $this->getJson($url.'&missing=1')->assertOk()->assertJsonPath('data.products.total', 1);
+        $this->getJson($url.'&price_status=invalid')->assertUnprocessable();
+        $this->assertDatabaseCount('price_list_items', 3);
+    }
+
+    public function test_completing_all_customer_types_removes_product_from_missing_filter_and_preserves_retry(): void
+    {
+        $url = '/api/products/price-matrix';
+        $rows = $this->getJson($url.'?matrix=1&price_status=missing')->assertOk()->json('data.rows.data');
+        $body = ['request_id' => (string) Str::uuid(), 'rows' => array_map(fn ($row) => [
+            'presentation_id' => $row['presentation_id'], 'client_type_id' => $row['client_type_id'],
+            'price' => $row['client_type_id'] === 17 ? '12.34' : '10.00', 'expected_price' => $row['expected_price'],
+        ], $rows)];
+        $this->putJson($url, $body)->assertOk()->assertJsonPath('data.updated', 2);
+        $this->putJson($url, $body)->assertOk()->assertJsonPath('data.updated', 2);
+        $this->getJson($url.'?matrix=1&price_status=incomplete')->assertOk()->assertJsonPath('data.products.total', 0);
+        $this->getJson($url.'?matrix=1')->assertOk()->assertJsonPath('data.rows.data.0.price', '12.34')->assertJsonPath('data.rows.data.1.price', '10.00');
+        $this->assertDatabaseCount('price_list_items', 2);
+        $this->assertDatabaseCount('sales', 0);
+    }
+
+    public function test_admin_page_exposes_price_status_and_product_save_actions(): void
+    {
+        $this->actingAs($this->admin)->get('/settings/product-price-matrix')->assertOk()
+            ->assertSee('Sin precio (vacíos)')->assertSee('Precios en cero')
+            ->assertSee('Por completar (vacíos o cero)')->assertSee('Guardar precios del producto');
+    }
 }
