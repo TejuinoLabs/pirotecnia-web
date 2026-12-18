@@ -61,6 +61,29 @@ class CashierReceiptPdfTest extends TestCase
         $this->assertDatabaseCount('sales', 1);
     }
 
+    public function test_current_notice_and_rfc_appear_on_old_and_new_receipts_without_replacing_the_recorded_issuer(): void
+    {
+        $sale = $this->sale();
+        $receipt = $sale['receipt'];
+        unset($receipt['issuer']['rfc']);
+        $receipt['issuer']['name'] = 'Emisor registrado';
+        DB::table('cashier_receipts')->where('sale_id', $sale['sale']['id'])->update(['receipt' => json_encode($receipt)]);
+        foreach ([false, true] as $newReceipt) {
+            if ($newReceipt) {
+                $sale = $this->sale();
+            }
+            $response = $this->get('/api/cashier/sales/'.$sale['sale']['id'].'/receipt.pdf')->assertOk();
+            $pdf = (new Parser)->parseContent($response->getContent());
+            foreach ($pdf->getPages() as $page) {
+                $text = preg_replace('/\s+/u', ' ', $page->getText());
+                $this->assertStringContainsString('RFC: '.config('cashier_receipt.issuer.rfc'), $text);
+                $this->assertStringContainsString(config('cashier_receipt.notice'), $text);
+            }
+            $this->assertStringContainsString($newReceipt ? config('cashier_receipt.issuer.name') : 'Emisor registrado', $pdf->getText());
+            file_put_contents('/private/tmp/psr-cashier-receipt-'.($newReceipt ? 'new' : 'old').'.pdf', $response->getContent());
+        }
+    }
+
     public function test_pdf_uses_same_owner_and_location_scope_and_rejects_missing_receipts(): void
     {
         $sale = $this->sale();

@@ -2,7 +2,7 @@
 <html lang="es">
 <head><meta charset="utf-8"><title>Nota de venta {{ $receipt['folio'] }}</title>
 <style>
-@page { size: A4; margin: {{ $topMargin }}pt 38pt 148pt; }
+@page { size: A4; margin: {{ $topMargin }}pt 38pt 164pt; }
 body { margin: 0; font-family: 'DejaVu Sans', sans-serif; font-size: 9pt; color: #111; }
 .header { position: fixed; top: -{{ $topMargin - 24 }}pt; left: 0; right: 0; height: 132pt; }
 .brand { width: 108pt; height: 78pt; object-fit: contain; }
@@ -25,7 +25,7 @@ body { margin: 0; font-family: 'DejaVu Sans', sans-serif; font-size: 9pt; color:
 .total td { padding: 4pt; text-align: right; }
 .total .amount { border: .6pt solid #111; width: 100pt; font-weight: bold; }
 .note { font-size: 7pt; margin-top: 5pt; }
-.footer { position: fixed; bottom: -122pt; left: 0; right: 0; height: 114pt; text-align: center; }
+.footer { position: fixed; bottom: -138pt; left: 0; right: 0; height: 130pt; text-align: center; }
 .footer h2 { font-size: 8pt; margin: 0 0 7pt; }
 .footer .notice { font-family: 'DejaVu Serif', serif; font-size: 8pt; margin: 0 0 9pt; line-height: 1.3; }
 .contact { font-size: 9pt; line-height: 1.4; }
@@ -41,7 +41,7 @@ body { margin: 0; font-family: 'DejaVu Sans', sans-serif; font-size: 9pt; color:
 </table></header>
 <img class="watermark" src="{{ $watermark }}" alt="">
 @if($sale['status'] === 'cancelled')<div class="cancelled">CANCELADA</div>@endif
-<footer class="footer"><h2>{{ config('cashier_receipt.notice_title') }}</h2><p class="notice">{{ config('cashier_receipt.notice') }}</p><div class="contact">{{ $issuer['name'] }}<br>Tel. {{ $issuer['phone'] }}<br>{{ $issuer['permit'] }}<br>{{ $issuer['address'] }}</div></footer>
+<footer class="footer"><h2>{{ config('cashier_receipt.notice_title') }}</h2><p class="notice">{{ config('cashier_receipt.notice') }}</p><div class="contact">{{ $issuer['name'] }}@if(!empty($issuer['rfc']))<br>RFC: {{ $issuer['rfc'] }}@endif<br>Tel. {{ $issuer['phone'] }}<br>{{ $issuer['permit'] }}<br>{{ $issuer['address'] }}</div></footer>
 <table class="items"><colgroup><col style="width:11%"><col style="width:42%"><col style="width:9%"><col style="width:17%"><col style="width:21%"></colgroup>
 <thead><tr><th style="width:11%">Piezas</th><th style="width:42%">Producto</th><th style="width:9%">Kg</th><th style="width:17%">Peso total Kg</th><th style="width:21%">Precio</th></tr></thead>
 <tbody>@foreach($lines as $line)<tr>
