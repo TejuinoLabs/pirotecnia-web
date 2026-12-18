@@ -1,0 +1,177 @@
+{
+  "phase": 2,
+  "date": "2026-12-18",
+  "status": "implemented and verified locally; business database installation not performed",
+  "next_phase": 3,
+  "future_phases_started": false,
+  "laravel": {
+    "php": "8.5.10",
+    "framework": "12.53.0",
+    "storage": "synthetic temporary storage and keys; SQLite :memory:; array session/cache/mail; sync queue",
+    "baseline": {
+      "tests": 63,
+      "assertions": 622,
+      "failures": 0
+    },
+    "final_directed": {
+      "tests": 183,
+      "assertions": 2475,
+      "failures": 0,
+      "new_phase_test_methods": 17,
+      "command": "env APP_ENV=testing APP_DEBUG=false DB_CONNECTION=sqlite DB_DATABASE=:memory: CACHE_STORE=array SESSION_DRIVER=array QUEUE_CONNECTION=sync MAIL_MAILER=array LARAVEL_STORAGE_PATH=/private/tmp/psr-engineering-audit/storage APP_CONFIG_CACHE=/private/tmp/psr-engineering-audit/no-config-cache.php '/Users/sergiolopez/Library/Application Support/Herd/bin/php85' -d memory_limit=768M vendor/bin/phpunit tests/Feature/Authorization/UserAccessManagementTest.php tests/Feature/Authorization/ScopedAuthorizationTest.php tests/Feature/Authorization/AuthorizationTest.php tests/Feature/Authorization/PanelNavigationTest.php tests/Feature/Admin/AdminIntegrationTest.php tests/Feature/Mobile tests/Feature/CustomerCatalogAccessTest.php tests/Feature/Website/WebsiteCustomerPlatformTest.php tests/Feature/Commercial/CommercialTest.php --cache-directory /private/tmp/psr-phase2-final-tests"
+    },
+    "final_full_suite": {
+      "tests": 949,
+      "assertions": 11498,
+      "failures": 8,
+      "same_failure_names_as_phase_1": true,
+      "failure_names": [
+        "Tests\\Feature\\Authorization\\PosCameraScannerTest::test_scanner_cart_lookup_requires_explicit_non_pyrotechnic_classification_and_no_document_review",
+        "Tests\\Feature\\Authorization\\ProductIdentificationTest::test_read_only_identity_is_independent_of_sales_prices_and_stock",
+        "Tests\\Feature\\Authorization\\ProductIdentificationTest::test_unknown_ambiguous_and_inactive_identifiers_do_not_create_or_modify_records",
+        "Tests\\Feature\\Authorization\\ProductIdentificationTest::test_non_pyrotechnic_classification_is_explicit_permission_protected_and_never_changes_identifiers",
+        "Tests\\Feature\\DynamicPromotionsTest::test_products_unknown_regulated_or_requiring_documents_are_excluded",
+        "Tests\\Feature\\DynamicPromotionsTest::test_promotion_workspace_renders_only_the_requested_task",
+        "Tests\\Feature\\Inventory\\InventorySupplyTest::test_web_inventory_needs_transfers_and_event_supply_render_with_original_shell",
+        "Tests\\Feature\\Products\\ProductAdminCatalogTest::test_bulk_publication_is_independent_from_product_activation_and_is_idempotent"
+      ]
+    }
+  },
+  "javascript": {
+    "tests": 8,
+    "failures": 0,
+    "command": "node --test tests/Browser/authorization-panel.test.mjs"
+  },
+  "browser": {
+    "passed": true,
+    "checks": [
+      "brotherA: reviewed, confirmed, two roles, no preview writes",
+      "brotherB: reviewed, confirmed, two roles, no preview writes",
+      "consolidation preview: source/target references and shared-account block, no execution",
+      "desktop/mobile rendering and keyboard focus passed",
+      "brotherA: invitation accepted once, session active, direct admin access denied",
+      "brotherB: one login, cashier and coordination modules, direct admin access denied"
+    ],
+    "real_login": true,
+    "csrf_enabled": true,
+    "forced_user_headers": false,
+    "runtime_errors": 0,
+    "evidence_data": "synthetic identities only",
+    "screenshots": [
+      "fase-2-escritorio.png",
+      "fase-2-movil.png"
+    ]
+  },
+  "web_build": {
+    "passed": true,
+    "command": "npm run build -- --base=/qa-access-build/ --outDir /private/tmp/psr-access-phase2-build --emptyOutDir",
+    "output": "temporary directory only",
+    "warnings": [
+      "Existing large chunks warning (>500 kB)"
+    ]
+  },
+  "flutter": {
+    "tests": 13,
+    "failures": 0,
+    "command": ".fvm/flutter_sdk/bin/flutter test test/core/authorization/authorization_test.dart test/features/employee_menus_test.dart",
+    "dart_changes": false
+  },
+  "mysql": {
+    "phase": 2,
+    "engine": "9.2.0",
+    "database_scope": "disposable synthetic database only",
+    "eloquent_pdo_checked_before_ddl": true,
+    "migration": "passed",
+    "legacy_identity_and_access_unchanged": true,
+    "preview_rollback": true,
+    "confirmation_and_replay": true,
+    "two_roles": true,
+    "invitation_after_commit": true,
+    "invitation_acceptance": true,
+    "session_epoch_increment": true,
+    "business_database_modified": false,
+    "temporary_database_removed": true
+  },
+  "checks": {
+    "pint": {
+      "files": 27,
+      "result": "passed"
+    },
+    "php_syntax": {
+      "files": 27,
+      "result": "passed"
+    },
+    "diff_check": "passed",
+    "documentation_links": "passed",
+    "scope": "passed initial SHA-256 comparison; pre-existing unrelated files unchanged"
+  },
+  "business_database": {
+    "migrations_applied": false,
+    "role_seeding": false,
+    "account_activation": false,
+    "identity_changes": false
+  },
+  "production_accessed": false,
+  "commits_or_push": false,
+  "decisions": [
+    "Reuse central resolver, lifecycle writers, website links and audit service",
+    "Transactionally simulate then roll back; encrypted review bound to actor, target, payload and state",
+    "Audit confirmation nonce serializes safe retries with existing role/user locks",
+    "One-use hashed invitations sent after commit to saved contact on canonical app URL",
+    "Per-user epoch invalidates web sessions across session drivers without changing mobile authorization contract",
+    "Consolidation has no execution endpoint; shared and uncertain identities never auto-merge"
+  ],
+  "limitations": [
+    "No real-mail provider delivery",
+    "No production restore, volume or cross-process contention test",
+    "Last-login date unavailable in current sample",
+    "No real identity classification or Root bootstrap",
+    "No real-device Flutter build or context isolation acceptance",
+    "Scoped domain operations, consolidated navigation and actual merging remain later phases"
+  ],
+  "changed_files_web": [
+    "app/Http/Controllers/API/AuthorizationController.php",
+    "app/Http/Controllers/Auth/AccessInvitationController.php",
+    "app/Http/Controllers/Auth/AuthController.php",
+    "app/Http/Middleware/AuthorizationBoundary.php",
+    "app/Models/User.php",
+    "app/Notifications/AccessInvitation.php",
+    "app/Providers/AppServiceProvider.php",
+    "app/Services/Admin/AdminEmployeeService.php",
+    "app/Services/Authorization/AccessInvitations.php",
+    "app/Services/Authorization/AccountConsolidationPreview.php",
+    "app/Services/Authorization/AssignmentAdministration.php",
+    "app/Services/Authorization/AuthorizationAdmin.php",
+    "app/Services/Authorization/SessionRevocation.php",
+    "app/Services/Authorization/UserAccessEditor.php",
+    "app/Services/Authorization/UserAccessView.php",
+    "app/Services/Website/WebsitePlatformService.php",
+    "config/panel-navigation.php",
+    "database/migrations/2027_01_12_000001_create_access_invitations.php",
+    "docs/accesos/avance.md",
+    "docs/accesos/evidencia/fase-2-escritorio.png",
+    "docs/accesos/evidencia/fase-2-movil.png",
+    "docs/accesos/evidencia/fase-2-mysql.json",
+    "docs/accesos/evidencia/fase-2-verificacion.json",
+    "docs/accesos/fase-2.md",
+    "docs/accesos/matriz-fase-2.md",
+    "docs/adr/0002-revision-e-invitaciones-de-acceso.md",
+    "resources/css/access-management.css",
+    "resources/css/app.css",
+    "resources/js/authorization-panel.js",
+    "resources/views/auth/access-invitation.blade.php",
+    "resources/views/auth/login.blade.php",
+    "resources/views/panel/authorization/index.blade.php",
+    "routes/authorization.php",
+    "routes/web.php",
+    "tests/Browser/authorization-panel.test.mjs",
+    "tests/Browser/create-user-access-fixture.php",
+    "tests/Browser/rehearse-user-access.php",
+    "tests/Browser/serve-user-access.php",
+    "tests/Browser/user-access-connected.test.mjs",
+    "tests/Feature/Authorization/UserAccessManagementTest.php"
+  ],
+  "changed_files_flutter": [
+    "docs/accesos/FASE_2.md"
+  ]
+}
