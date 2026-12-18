@@ -9,6 +9,21 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
+Artisan::command('event-operations:maintain {--actor=}', function () {
+    $actor = $this->option('actor') ? \App\Models\User::findOrFail((int) $this->option('actor')) : app(\App\Services\Authorization\AuthorizationService::class)->usersWithPermission('inventory.return')->orderBy('users.id')->get()->first(fn ($user) => ! app(\App\Services\AuthorizationScopes\WarehouseScope::class)->restricted($user));
+    if (! $actor) {
+        $this->error('Configura una cuenta operativa activa con alcance global o indica --actor.');
+
+        return 1;
+    }
+    $this->line(json_encode(app(\App\Services\Inventory\EventOperationReminderService::class)->scan($actor), JSON_THROW_ON_ERROR));
+    if (! app(\App\Services\AuthorizationScopes\WarehouseScope::class)->restricted($actor)) {
+        $day = now(config('event_operations.timezone'))->subDay()->toDateString();
+        $result = app(\App\Services\Inventory\EventOperationCutService::class)->freeze($actor, ['request_id' => (string) \Ramsey\Uuid\Uuid::uuid5(\Ramsey\Uuid\Uuid::NAMESPACE_URL, 'event-cut:'.$actor->id.':'.$day), 'day' => $day]);
+        $this->info('Corte histórico conservado: '.$result['cut']['id']);
+    }
+})->purpose('Actualizar pendientes por etapa, vencer propuestas y conservar el corte anterior')->everyFifteenMinutes()->withoutOverlapping();
+
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote')->everyMinute();
@@ -262,3 +277,14 @@ Artisan::command('website:maintain', function () {
     $result = app(\App\Services\Promotions\PromotionRedemptionService::class)->rebuild();
     $this->info('Índice actualizado: '.$result['clients'].' clientes y '.$result['sales'].' ventas revisadas.');
 })->purpose('Actualizar contactos normalizados e historial de compras elegibles, sin modificar ventas.');
+
+Artisan::command('event-operations:audit-history {--actor=} {--warehouse=}', function () {
+    $id = filter_var($this->option('actor'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+    if (! $id) {
+        $this->error('Indica --actor con una cuenta operativa autorizada.');
+
+        return 1;
+    }
+    $location = $this->option('warehouse') ? (int) $this->option('warehouse') : null;
+    $this->line(json_encode(app(\App\Services\Inventory\EventOperationHistoryAudit::class)->report(\App\Models\User::findOrFail($id), $location), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
+})->purpose('Simulación y conciliación antes/después de migrar; solo lectura, sin convertir históricos ambiguos');
