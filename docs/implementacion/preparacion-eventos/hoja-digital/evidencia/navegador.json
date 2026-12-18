@@ -1,0 +1,20 @@
+[
+  {
+    "viewport": "escritorio",
+    "no_horizontal_overflow": true
+  },
+  {
+    "viewport": "ipad",
+    "no_horizontal_overflow": true
+  },
+  {
+    "viewport": "movil",
+    "no_horizontal_overflow": true
+  },
+  {
+    "same_authoritative_sheet": true,
+    "validated_state": true,
+    "warehouse_cannot_sign_for_technician": true,
+    "history_loaded": true
+  }
+]

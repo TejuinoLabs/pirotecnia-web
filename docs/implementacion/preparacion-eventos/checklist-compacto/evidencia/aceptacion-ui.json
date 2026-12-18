@@ -1,0 +1,42 @@
+[
+  {
+    "complete_with_inventory_pending": true
+  },
+  {
+    "articles": 2,
+    "compact_rows": true,
+    "no_overflow": true
+  },
+  {
+    "articles": 10,
+    "compact_rows": true,
+    "no_overflow": true
+  },
+  {
+    "articles": 30,
+    "compact_rows": true,
+    "no_overflow": true
+  },
+  {
+    "articles": 100,
+    "compact_rows": true,
+    "no_overflow": true
+  },
+  {
+    "filters_work": true,
+    "missing_and_pending_persist": true,
+    "pdf_downloads": true,
+    "history_deep_link": true,
+    "large_text_no_overflow": true
+  },
+  {
+    "one_tap": true,
+    "manual_prepared_without_link_prompt": true,
+    "identified_manual_selection": true,
+    "notes_persist": true,
+    "assignment_and_time_prefilled": true,
+    "search_retained": true,
+    "other_rows_preserved": true,
+    "stock_unchanged": true
+  }
+]

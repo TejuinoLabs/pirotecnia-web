@@ -1,0 +1,9 @@
+{
+  "physical_fingerprint_before": "5093385a679c8f8f0d7c1d6fd1069f5f6f68b04cd8bfb7b463b6d438ab019b09",
+  "physical_fingerprint_after": "5093385a679c8f8f0d7c1d6fd1069f5f6f68b04cd8bfb7b463b6d438ab019b09",
+  "physical_fingerprint_repeated": "5093385a679c8f8f0d7c1d6fd1069f5f6f68b04cd8bfb7b463b6d438ab019b09",
+  "ambiguous_dispatches_reported": 1,
+  "invented_custody_movements": 0,
+  "quantity": "20.000",
+  "result": "passed"
+}

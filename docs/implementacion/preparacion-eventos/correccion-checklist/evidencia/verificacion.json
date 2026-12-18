@@ -1,0 +1,44 @@
+{
+  "scope": "Corrección funcional checklist equipos; local aislado",
+  "php": {
+    "selected_tests": 102,
+    "assertions": 1358,
+    "passed": true,
+    "database": "SQLite temporal"
+  },
+  "flutter": {
+    "suite_passed": 251,
+    "skipped_without_fixture": 2,
+    "final_widgets_and_outbox_passed": 13,
+    "connected_preparation_passed": 1,
+    "analysis_errors": 0,
+    "preexisting_analysis_issues": 34
+  },
+  "builds": {
+    "vite": "passed_with_existing_bundle_size_warning",
+    "android_debug": "passed",
+    "ios_simulator_arm64": "passed"
+  },
+  "browser": {
+    "checklist_manual_quantity_and_assets": "passed",
+    "product_checklist_regression": "passed",
+    "viewports": [
+      "desktop",
+      "ipad",
+      "phone"
+    ],
+    "reload_persistence": "passed"
+  },
+  "inventory": {
+    "physical_hash_unchanged": true,
+    "no_new_movements_reservations_or_picking": true
+  },
+  "new_schema_migrations": 0,
+  "production_modified": false,
+  "commits_created": false,
+  "limits": [
+    "NFC físico no requerido ni probado en esta corrección manual",
+    "Concurrencia ejecutada en SQLite; no se afirma MySQL",
+    "Suite comercial completa no repetida en esta corrección"
+  ]
+}

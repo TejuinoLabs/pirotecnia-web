@@ -1,0 +1,162 @@
+{
+  "departure": "SAL-261218-ZR9AXTGG",
+  "handoff": "ENT-QGXSR5TPLF",
+  "transfer": "TRC-S3DPESGNQVHU",
+  "collection": "REC-EGFZCD7FBOOX",
+  "intake": "ING-BSIR8GFDDRWJ",
+  "expected_radio_warehouse": "19.000",
+  "expected_goggles_warehouse": "19.000",
+  "observed_balances": [
+    {
+      "id": 4,
+      "product_id": 114,
+      "location_id": 2,
+      "quantity": 19,
+      "created_at": "2026-12-18 10:00:00",
+      "updated_at": "2026-12-19 10:00:00"
+    },
+    {
+      "id": 10,
+      "product_id": 114,
+      "location_id": 4,
+      "quantity": 1,
+      "created_at": "2026-12-18 10:00:00",
+      "updated_at": "2026-12-19 10:00:00"
+    },
+    {
+      "id": 5,
+      "product_id": 115,
+      "location_id": 2,
+      "quantity": 19,
+      "created_at": "2026-12-18 10:00:00",
+      "updated_at": "2026-12-19 10:00:00"
+    },
+    {
+      "id": 9,
+      "product_id": 115,
+      "location_id": 4,
+      "quantity": 1,
+      "created_at": "2026-12-18 10:00:00",
+      "updated_at": "2026-12-19 10:00:00"
+    },
+    {
+      "id": 6,
+      "product_id": 116,
+      "location_id": 2,
+      "quantity": 18,
+      "created_at": "2026-12-18 10:00:00",
+      "updated_at": "2026-12-18 10:00:00"
+    },
+    {
+      "id": 7,
+      "product_id": 116,
+      "location_id": 4,
+      "quantity": 1,
+      "created_at": "2026-12-18 10:00:00",
+      "updated_at": "2026-12-18 10:00:00"
+    },
+    {
+      "id": 8,
+      "product_id": 116,
+      "location_id": 5,
+      "quantity": 1,
+      "created_at": "2026-12-18 10:00:00",
+      "updated_at": "2026-12-18 10:00:00"
+    }
+  ],
+  "technician_custody": [
+    {
+      "kit_loan_id": null,
+      "dispatch_item_id": 1,
+      "event_id": 545,
+      "departure_id": 1,
+      "product_id": 116,
+      "name": "Cinta de montaje",
+      "sku": "2975249115",
+      "unit": "pza",
+      "serial_number": null,
+      "is_returnable": false,
+      "stage": "field",
+      "custodian_id": 2,
+      "quantity": "1.000",
+      "quantity_held": "0.000",
+      "quantity_available": "1.000"
+    },
+    {
+      "kit_loan_id": null,
+      "dispatch_item_id": 2,
+      "event_id": 546,
+      "departure_id": 1,
+      "product_id": 116,
+      "name": "Cinta de montaje",
+      "sku": "2975249115",
+      "unit": "pza",
+      "serial_number": null,
+      "is_returnable": false,
+      "stage": "field",
+      "custodian_id": 2,
+      "quantity": "1.000",
+      "quantity_held": "0.000",
+      "quantity_available": "1.000"
+    },
+    {
+      "kit_loan_id": 1,
+      "dispatch_item_id": 3,
+      "event_id": 545,
+      "departure_id": 1,
+      "product_id": 115,
+      "name": "Lentes de protección",
+      "sku": "8034602435",
+      "unit": "pza",
+      "serial_number": null,
+      "is_returnable": true,
+      "stage": "field",
+      "custodian_id": 2,
+      "quantity": "1.000",
+      "quantity_held": "0.000",
+      "quantity_available": "1.000"
+    }
+  ],
+  "recipient_custody": [
+    {
+      "kit_loan_id": 1,
+      "dispatch_item_id": 4,
+      "event_id": 545,
+      "departure_id": 1,
+      "product_id": 114,
+      "name": "Radio compartido",
+      "sku": "5054741938",
+      "unit": "pza",
+      "serial_number": null,
+      "is_returnable": true,
+      "stage": "field",
+      "custodian_id": 3,
+      "quantity": "1.000",
+      "quantity_held": "0.000",
+      "quantity_available": "1.000"
+    }
+  ],
+  "historic_cut_unchanged": true,
+  "outbox_operations": [
+    {
+      "id": "f7aabc9a-3f41-4f5b-9d5e-0baf7f94b1ea",
+      "status": "synced"
+    },
+    {
+      "id": "7215b8c5-6764-46c4-8524-9e6ce801d06b",
+      "status": "synced"
+    },
+    {
+      "id": "ca21a891-3a22-4bf8-8a38-1d2cffde5ed0",
+      "status": "synced"
+    },
+    {
+      "id": "ec42918e-366c-4786-b4c0-182920db1059",
+      "status": "synced"
+    },
+    {
+      "id": "260ed495-b12d-4e3d-839e-de759496a214",
+      "status": "synced"
+    }
+  ]
+}
