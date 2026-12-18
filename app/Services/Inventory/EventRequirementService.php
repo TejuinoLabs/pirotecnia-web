@@ -108,10 +108,11 @@ class EventRequirementService
             $row = InventoryData::activeEvent($event);
             $product = InventoryData::get('products', $data['product_id']);
             InventoryData::assert($product->active && $product->tracks_inventory && $product->is_event_usable, 'El artículo no puede asignarse al evento.');
-            $this->insert($event, ['requirement_type' => 'specific_product', 'product_id' => $product->id, 'quantity_required' => $data['quantity'], 'allow_substitution' => false, 'metadata' => ['operational_addition' => true]], [], ['product_name' => (new \App\Models\Product((array) $product))->display_name, 'operational_addition' => true]);
+            $this->insert($event, ['requirement_type' => 'specific_product', 'product_id' => $product->id, 'quantity_required' => $data['quantity'], 'allow_substitution' => false, 'metadata' => ['operational_addition' => true]], [], ['product_name' => (new \App\Models\Product((array) $product))->display_name, 'operational_addition' => true, 'reason' => $data['reason'] ?? null, 'notes' => $data['notes'] ?? null, 'added_by' => $actor, 'return_suggested' => (bool) $product->is_returnable]);
+            $added = (int) DB::table('event_requirements')->where('event_id', $event)->max('id');
             app(AuditService::class)->record($actor, 'event_operational_requirement_added', 'event', $event, $data);
 
-            return app(InventorySupplyService::class)->synchronize(Event::findOrFail($event), $actor, $row->inventory_location_id);
+            return app(InventorySupplyService::class)->synchronize(Event::findOrFail($event), $actor, $row->inventory_location_id) + ['added_requirement_id' => $added];
         });
     }
 
@@ -205,7 +206,7 @@ class EventRequirementService
             ], [['attribute_code' => 'legacy_equipment_id', 'operator' => '=', 'value' => $equipment->id, 'is_hard_constraint' => true]], ['product_name' => $equipment->name]);
         }
 
-return $blueprints;
+        return $blueprints;
     }
 
     private function blueprint(array $data, array $constraints, array $source): array
@@ -231,10 +232,13 @@ return $blueprints;
 
     public function list(int $eventId): array
     {
-        return DB::table('event_requirements')->where('event_id', $eventId)->get()->map(function ($row) {
+        $rows = DB::table('event_requirements')->where('event_id', $eventId)->orderBy('id')->get();
+        $constraints = app(PackageRequirementService::class)->constraintsFor('event_requirement', $rows->pluck('id'));
+
+        return $rows->map(function ($row) use ($constraints) {
             $result = (array) $row;
             $result['snapshot'] = InventoryData::json($row->snapshot);
-            $result['constraints'] = app(PackageRequirementService::class)->constraints('event_requirement', $row->id);
+            $result['constraints'] = $constraints[$row->id] ?? [];
 
             return $result;
         })->all();

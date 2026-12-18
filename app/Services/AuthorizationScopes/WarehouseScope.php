@@ -12,11 +12,24 @@ class WarehouseScope
     {
         $roles = app(AuthorizationService::class)->roles($u)->pluck('name')->all();
 
-        return in_array('warehouse_manager', $roles) && ! array_intersect($roles, ['root', 'admin', 'warehouse', 'supervisor', 'management', 'purchasing', 'sales']);
+        $restricted = in_array('warehouse_manager', $roles) && ! array_intersect($roles, ['root', 'admin', 'warehouse', 'supervisor', 'management', 'purchasing', 'sales']);
+        if ($restricted && app(AuthorizationService::class)->scoped($u)) {
+            return ! app(AuthorizationService::class)->allows($u, 'inventory.view');
+        }
+
+        return $restricted;
     }
 
     public function ids(User $u): array
     {
+        if (app(AuthorizationService::class)->scoped($u)) {
+            if (app(AuthorizationService::class)->allows($u, 'inventory.view')) {
+                return DB::table('inventory_locations')->where('active', true)->pluck('id')->map(fn ($id) => (int) $id)->all();
+            }
+
+            return collect(app(\App\Services\Authorization\AssignmentResolver::class)->assignments($u))->filter(fn ($entry) => $entry['assignment']->scope_type === 'warehouse' && in_array('inventory.view', app(AuthorizationService::class)->filterPermissions($u, $entry['permissions']), true))->map(fn ($entry) => (int) $entry['assignment']->scope_id)->unique()->values()->all();
+        }
+
         return DB::table('authorization_scopes')->where('user_id', $u->id)->where('kind', 'warehouse')->pluck('resource_id')->map(fn ($i) => (int) $i)->all();
     }
 

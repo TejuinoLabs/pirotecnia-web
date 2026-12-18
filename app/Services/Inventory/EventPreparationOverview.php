@@ -86,6 +86,7 @@ class EventPreparationOverview
             // Scoped by explicit event/warehouse permissions at the transport boundary.
             $contexts[$id] = app(InventoryAvailabilityService::class)->context((int) $id, productIds: $products->keys(), applyUserScope: false);
         }
+        $adjustments = DB::table('inventory_adjustment_requests')->where('status', 'pending')->where('location_id', $defaultLocation)->whereIn('product_id', $products->keys())->get()->keyBy('product_id');
         $rows = [];
         $issues = [];
         $fractions = 0;
@@ -101,6 +102,12 @@ class EventPreparationOverview
             if ($defaultLocation && in_array($defaultLocation, $visibleLocations, true) && isset($products[$r['product_id']])) {
                 $stock = app(InventoryAvailabilityService::class)->stock($products[$r['product_id']], (int) $defaultLocation, $event, demandProjection: [], context: $contexts[$defaultLocation]);
                 $inventory = $this->stockState($stock, $need) + ['warehouse_id' => $defaultLocation, 'warehouse' => $locations[$defaultLocation]->name ?? 'Almacén'];
+            }
+            if ($inventory && isset($products[$r['product_id']]) && ! $products[$r['product_id']]->tracks_inventory) {
+                $inventory = array_replace($inventory, ['code' => 'untracked', 'label' => 'Artículo sin control de existencias configurado']);
+            }
+            if ($inventory && isset($adjustments[$r['product_id']])) {
+                $inventory = array_replace($inventory, ['code' => 'adjustment_pending', 'label' => 'Ajuste pendiente de autorización', 'request_id' => $adjustments[$r['product_id']]->id]);
             }
             foreach ($allocations->where('event_requirement_id', $r['id']) as $a) {
                 $product = $products[$a->product_id];

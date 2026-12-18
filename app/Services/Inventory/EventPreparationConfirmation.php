@@ -53,7 +53,7 @@ class EventPreparationConfirmation
 
     public function confirm(int $eventId, array $ids, string $fingerprint, User $actor): array
     {
-        app(InventoryAccess::class)->authorize($actor, 'events.prepare');
+        app(InventoryAccess::class)->authorize($actor, 'events.preparation.finalize');
         app(WarehouseScope::class)->event($actor, $eventId);
 
         return app(InventoryTransaction::class)->run(function () use ($eventId, $ids, $fingerprint, $actor) {
