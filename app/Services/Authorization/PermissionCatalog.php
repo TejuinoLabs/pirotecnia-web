@@ -11,6 +11,7 @@ class PermissionCatalog
             $names = array_merge($names, $permissions);
         }
         $names = array_merge($names, ['inventory.capture.regulated', 'inventory.capture.confirm', 'inventory.override_protected', 'rules.manage', 'mobile.override', 'mobile.protocol.manage']);
+        $names = array_merge($names, array_keys(PreparationPermissions::COMPATIBILITY));
         $result = [];
         foreach (array_unique($names) as $name) {
             $result[$name] = ['name' => $name, 'module' => explode('.', $name)[0], 'sensitive' => in_array($name, ['technicians.reconcile', 'technicians.configure', 'technicians.pay', 'technicians.reverse', 'platform.admin', 'roles.manage', 'permissions.assign', 'inventory.adjust', 'inventory.adjustments.approve', 'inventory.capture.regulated', 'commercial.finance', 'commercial.prices', 'sales.cancel.approve', 'rules.manage'])];
