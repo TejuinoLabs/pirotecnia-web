@@ -306,26 +306,37 @@ class OperationalInventoryController extends Controller
         return $this->idempotent($request, 'allocation:'.$allocation.':replace', $data, fn () => app(RequirementAllocationService::class)->replace($allocation, $data, $request->user()));
     }
 
-    public function preparations()
+    public function preparations(Request $request)
     {
-        $scope = app(\App\Services\AuthorizationScopes\WarehouseScope::class);
-        $actor = request()->user();
-        $query = DB::table('events')->whereNotIn('logistics_status', ['closed']);
-        if ($scope->restricted($actor)) {
-            $ids = $scope->ids($actor);
-            $default = (int) DB::table('inventory_locations')->where('active', true)->where('type', 'warehouse')->min('id');
-            $query->where(fn ($q) => $q->whereIn('inventory_location_id', $ids)->when(in_array($default, $ids, true), fn ($q) => $q->orWhereNull('inventory_location_id'))->orWhereIn('id', DB::table('requirement_allocations as a')->join('event_requirements as r', 'r.id', '=', 'a.event_requirement_id')->whereIn('a.warehouse_location_id', $ids)->select('r.event_id')));
+        return app(\App\Services\Inventory\EventPreparationBoard::class)->page($request->user(), $request->all());
+    }
+
+    public function preparationConsolidated(Request $request)
+    {
+        return app(\App\Services\Inventory\EventPreparationBoard::class)->consolidated($request->user(), $request->all());
+    }
+
+    public function preparationOperation(Request $request, int $event, string $action)
+    {
+        $rules = ['request_id' => ['required', 'uuid'], 'expected_version' => ['required', 'string', 'size:64']];
+        if ($action === 'assign') {
+            $rules += ['technician_id' => ['nullable', 'integer', 'exists:users,id'], 'planned_departure_at' => ['nullable', 'date'], 'expected_return_at' => ['nullable', 'date', 'after_or_equal:planned_departure_at']];
+        } elseif ($action === 'capture') {
+            $rules += ['items' => ['required', 'array', 'min:1', 'max:500'], 'items.*.requirement_id' => ['required', 'integer', 'distinct'], 'items.*.status' => ['required', 'in:ready,unavailable,pending'], 'items.*.expected_fingerprint' => ['required', 'string', 'size:64'], 'items.*.product_id' => ['nullable', 'integer', 'exists:products,id'], 'items.*.quantity' => ['nullable', 'numeric', 'gt:0', 'decimal:0,3'], 'items.*.notes' => ['nullable', 'string', 'max:2000'], 'items.*.asset_ids' => ['sometimes', 'array', 'max:200'], 'items.*.asset_ids.*' => ['integer', 'distinct', 'exists:inventory_assets,id'], 'items.*.asset_codes' => ['sometimes', 'array', 'max:200'], 'items.*.asset_codes.*' => ['string', 'distinct', 'max:150']];
+        } elseif ($action === 'extra') {
+            $rules += ['product_id' => ['required', 'integer', 'exists:products,id'], 'quantity' => ['required', 'numeric', 'gt:0', 'decimal:0,3'],
+                'scope' => ['sometimes', 'in:event,departure'], 'reason' => ['required', 'in:technician_request,particular,replacement,authorized_change,complement,other'], 'notes' => ['nullable', 'string', 'max:2000']];
         }
-        $page = $query->orderBy('event_date')->paginate(15)->withQueryString();
-        $supplies = app(\App\Services\Inventory\InventorySupplyService::class)->events($page->pluck('id')->all(), false, false);
+        $data = $request->validate($rules);
+        foreach (['planned_departure_at', 'expected_return_at'] as $field) {
+            if (! empty($data[$field])) {
+                $data[$field] = \Carbon\CarbonImmutable::parse($data[$field], config('event_operations.timezone'))->setTimezone(config('app.timezone'))->toDateTimeString();
+            }
+        }
 
-        return $page->through(function ($event) use ($actor, $supplies) {
-            $row = app(InventoryAccess::class)->allows($actor, 'events.financial.manage') ? (array) $event : app(\App\Services\AuthorizationScopes\EventResourceAccess::class)->operational($event);
-            $row['inventory_supply'] = $supplies[$event->id];
-            $row['physical_preparation'] = app(\App\Services\Inventory\EventPhysicalPreparation::class)->show($event->id)['summary'];
+        $result = app(\App\Services\Inventory\EventPreparationOperations::class)->mutate($request->user(), $event, $action === 'finalize' ? 'complete' : $action, $data);
 
-            return $row;
-        });
+        return $request->route('operation_contract') ? response()->json(['data' => $result, 'operation_id' => $data['request_id']])->header('Cache-Control', 'private, no-store') : $result;
     }
 
     public function preparation(int $event)
@@ -333,9 +344,23 @@ class OperationalInventoryController extends Controller
         return request()->boolean('physical_only') ? app(\App\Services\Inventory\EventPhysicalPreparation::class)->show($event) : app(EventPreparationService::class)->show($event);
     }
 
+    public function physicalPreparationOptions(Request $request, int $event, int $requirement)
+    {
+        return app(\App\Services\Inventory\EventPhysicalPreparation::class)->options($event, $requirement, $request->user()) + ['resolution' => app(\App\Services\Inventory\PreparationInventoryResolution::class)->show($request->user(), $event, $requirement)];
+    }
+
+    public function resolvePreparationInventory(Request $request, int $event, int $requirement)
+    {
+        app(\App\Services\Inventory\PreparationInventoryResolution::class)->authorizeResolution($request->user(), $event, $requirement, $request->all());
+
+        return $this->idempotent($request, 'event:'.$event.':inventory-resolution:'.$requirement, $request->all(), fn () => app(\App\Services\Inventory\PreparationInventoryResolution::class)->resolve($request->user(), $event, $requirement, $request->all()));
+    }
+
     public function savePhysicalPreparation(Request $request, int $event, int $requirement)
     {
-        $data = $request->validate(['status' => ['required', 'in:ready,unavailable,pending'], 'expected_fingerprint' => ['required', 'string', 'size:64'], 'product_id' => ['nullable', 'integer', 'exists:products,id'], 'quantity' => ['nullable', 'numeric', 'gt:0']]);
+        $data = $request->validate(['status' => ['required', 'in:ready,unavailable,pending'], 'expected_fingerprint' => ['required', 'string', 'size:64'], 'product_id' => ['nullable', 'integer', 'exists:products,id'], 'quantity' => ['nullable', 'numeric', 'gt:0', 'decimal:0,3'], 'notes' => ['nullable', 'string', 'max:2000'], 'asset_ids' => ['sometimes', 'array', 'max:200'], 'asset_ids.*' => ['integer', 'distinct', 'exists:inventory_assets,id'], 'asset_codes' => ['sometimes', 'array', 'max:200'], 'asset_codes.*' => ['string', 'distinct', 'max:150']]);
+
+        app(\App\Services\Inventory\EventPhysicalPreparation::class)->authorizeCapture($request->user(), $data, $requirement);
 
         return $this->idempotent($request, 'event:'.$event.':physical-preparation:'.$requirement, $data, fn () => app(\App\Services\Inventory\EventPhysicalPreparation::class)->save($event, $requirement, $data, $request->user()));
     }

@@ -37,7 +37,7 @@ class EventController extends Controller
         $id = $request->user()->employee->id;
         $events = app(GetEventsByEmployee::class)->execute($id, $request->get('page', 1));
         $events['events'] = collect($events['events'])->map(function ($event) use ($request) {
-            return (array) $event + ['materials_status' => app(\App\Services\Mobile\MobileMaterialsService::class)->summary($event->id, $request->user())['materials_status']];
+            return (array) $event + ['materials_status' => app(\App\Services\Mobile\MobileMaterialsService::class)->summary($event->id, $request->user(), false)['materials_status']];
         });
 
         return response()->success(app(\App\Services\AuthorizationScopes\EventResourceAccess::class)->operational($events), 200);

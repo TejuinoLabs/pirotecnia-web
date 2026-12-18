@@ -226,6 +226,7 @@
                         </span>
                         <span class="material-symbols-outlined text-primary-200">arrow_outward</span>
                     </a>
+                    <a href="{{ route('events.technician-sheet',$event->id) }}" class="ep-link">Abrir hoja digital · preparación y revisión del técnico</a>
 
                     @can('events.view')
                     @php

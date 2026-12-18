@@ -76,11 +76,15 @@ Route::middleware(['auth:web', 'auth.session'])->group(function () {
 
 // Auth
 Route::get('/login', [AuthController::class, 'login'])->name('login');
+Route::get('/acceso/invitacion/{invitation}', [\App\Http\Controllers\Auth\AccessInvitationController::class, 'show'])->whereUuid('invitation')->middleware('throttle:20,1')->name('access.invitation.show');
+Route::post('/acceso/invitacion/{invitation}', [\App\Http\Controllers\Auth\AccessInvitationController::class, 'accept'])->whereUuid('invitation')->middleware('throttle:10,1')->name('access.invitation.accept');
 Route::post('/login', [AuthController::class, 'loginSubmit'])->name('login.submit');
 Route::get('/register', [AuthController::class, 'register'])->name('register');
 Route::post('/register', [AuthController::class, 'registerSubmit'])->name('register.submit');
 
 // Older mobile apps open PDF URLs in an external browser without Passport headers.
+Route::get('documentos/operacion/revisiones/{document}', [\App\Http\Controllers\EventOperationPdfController::class, 'revision'])->whereNumber('document')->withoutMiddleware(\App\Http\Middleware\AuthorizationBoundary::class)->middleware(['auth', \App\Http\Middleware\EventOperationErrors::class, 'throttle:60,1'])->name('events.operations.revision');
+Route::get('documentos/operacion/{token}.pdf', \App\Http\Controllers\EventOperationPdfController::class)->where('token', '[A-Za-z0-9_-]{80,2048}')->withoutMiddleware(\App\Http\Middleware\AuthorizationBoundary::class)->middleware([\App\Http\Middleware\EventOperationErrors::class, 'throttle:60,1'])->name('events.operations.document');
 Route::get('documentos/eventos/{token}.pdf', \App\Http\Controllers\MobileEventPdfController::class)
     ->where('token', '[A-Za-z0-9_-]{80,2048}')
     ->withoutMiddleware(\App\Http\Middleware\AuthorizationBoundary::class)
@@ -180,6 +184,8 @@ Route::middleware('auth')->group(function () {
     Route::delete('panel/employees/{id}', [UserController::class, 'destroyEmployee'])->name('employees.destroy');
     Route::get('panel/employees/{id}', [UserController::class, 'showEmployee'])->name('employees.show');
 
+    Route::get('/panel/events/preparations/consolidated', [\App\Http\Controllers\Panel\OperationalInventoryPanelController::class, 'consolidated'])->name('inventory.preparations.consolidated');
+    Route::get('/panel/events/operations', [\App\Http\Controllers\Panel\OperationalInventoryPanelController::class, 'index'])->defaults('section', 'event-operations')->name('events.operation-workspace');
     Route::get('/panel/events/preparations', [\App\Http\Controllers\Panel\OperationalInventoryPanelController::class, 'index'])->defaults('section', 'events')->name('inventory.preparations');
 
     // Events
@@ -293,11 +299,13 @@ Route::middleware('auth')->group(function () {
     Route::get('/inventory', fn (\Illuminate\Http\Request $request) => redirect()->route('inventories.index', $request->only(['q', 'inventory_area', 'location_id', 'stock_state', 'page', 'preparation_event', 'preparation_requirement'])))->name('inventory.operations');
     Route::get('/inventory/needs', [\App\Http\Controllers\Panel\OperationalInventoryPanelController::class, 'index'])->defaults('section', 'needs')->name('inventory.needs');
     Route::get('/inventory/transfers', [\App\Http\Controllers\Panel\OperationalInventoryPanelController::class, 'index'])->defaults('section', 'transfers')->name('inventory.transfers');
+    Route::get('/inventory/event-equipment', [\App\Http\Controllers\Panel\OperationalInventoryPanelController::class, 'index'])->defaults('section', 'physical-equipment')->name('inventory.event-equipment');
     Route::get('/inventory/kardex', [\App\Http\Controllers\Panel\OperationalInventoryPanelController::class, 'index'])->defaults('section', 'kardex')->name('inventory.kardex');
     Route::get('/inventory/purchases', fn () => redirect()->route('purchases.index'))->name('inventory.purchases');
     Route::get('/inventory/catalogs', fn () => redirect()->route('settings.index'))->name('inventory.catalogs');
     Route::get('/inventory/preparations', fn () => redirect()->route('inventory.preparations'));
     Route::get('/inventory/requirements', fn () => redirect()->route('settings.package-requirements'))->name('inventory.requirements');
+    Route::get('/events/{event}/technician-sheet', [\App\Http\Controllers\Panel\EventTechnicianSheetController::class, 'show'])->whereNumber('event')->name('events.technician-sheet');
     Route::get('/events/{event}/preparation', [\App\Http\Controllers\Panel\OperationalInventoryPanelController::class, 'index'])->name('events.preparation');
     Route::get('/settings/inventory-rules', [\App\Http\Controllers\Panel\InventorySettingsController::class, 'index'])->defaults('section', 'rules')->name('inventory.rules');
     Route::get('/settings/package-requirements', [\App\Http\Controllers\Panel\InventorySettingsController::class, 'index'])->defaults('section', 'requirements')->name('settings.package-requirements');

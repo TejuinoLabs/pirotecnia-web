@@ -3,7 +3,7 @@
 @section('main-content')
 @php
     $compactInventory = $area === 'inventory';
-    $preparationWorkspace = $section === 'preparation';
+    $preparationWorkspace = in_array($section, ['preparation', 'events', 'event-operations','sheet'], true);
 @endphp
 <div class="{{ $preparationWorkspace ? 'preparation-workspace' : ($compactInventory ? 'inventory-workspace' : 'mx-auto mt-16 max-w-[1680px] space-y-6 px-4 py-8 sm:px-8') }}" id="inventory-panel"
     data-area="{{ $area }}" data-catalog="{{ $selectedCatalog }}" data-package="{{ $selectedPackage }}" data-section="{{ $inventoryOverview && $summary ? 'summary' : $section }}" data-event="{{ $eventId }}" data-base="{{ url('/inventory/operations') }}">
@@ -15,13 +15,15 @@
         $pageTitle = match ($section) {
             'products' => 'Productos', 'catalogs' => $catalogLabels[$selectedCatalog] ?? 'Catálogos',
             'rules' => 'Reglas de inventario', 'requirements' => 'Requerimientos de paquetes',
-            'purchases' => 'Compras y recepciones', 'events' => 'Preparación de eventos',
-            'preparation' => 'Preparación del evento #'.$eventId, 'audit' => 'Auditoría de inventario',
+            'purchases' => 'Compras y recepciones', 'events' => 'Preparación de eventos', 'event-operations' => 'Salidas, mi equipo y devoluciones', 'physical-equipment' => 'Kits y activos físicos',
+            'sheet'=>'Hoja digital del técnico #'.$eventId,'preparation' => 'Preparación del evento #'.$eventId, 'audit' => 'Auditoría de inventario',
             'needs' => 'Necesidades de inventario', 'transfers' => 'Transferencias', 'kardex' => 'Kardex', default => $inventoryOverview && $summary ? 'Resumen de inventario' : (request('stock_state') === 'reconciliation' ? 'Conciliación' : 'Existencias'),
         };
     @endphp
-    @if($preparationWorkspace)
-    <x-panel.page-header title="Preparación del evento" context="Marca los productos listos y registra los cambios que hiciste al preparar."><x-slot:breadcrumb>EVENTOS / PREPARACIÓN</x-slot:breadcrumb><x-slot:actions><a href="{{ route('inventory.preparations') }}" class="ep-link">Volver a preparación de eventos</a></x-slot:actions></x-panel.page-header>
+    @if($section === 'preparation')
+    <a href="{{ route('inventory.preparations') }}" class="ep-link">← Preparación de eventos</a>
+    @elseif($preparationWorkspace)
+    <x-panel.page-header :title="$pageTitle" context="Prepara, verifica entregas y distingue el equipo en campo de lo recogido y lo ingresado."><x-slot:breadcrumb>EVENTOS / PREPARACIÓN</x-slot:breadcrumb><x-slot:actions>@if(in_array('events.prepare', $permissions, true))<a href="{{ route('inventory.preparations') }}" class="ep-link">Preparación de eventos</a>@endif</x-slot:actions></x-panel.page-header>
     @elseif($compactInventory)
     <header class="iw-header settings-header-compact">
         <div><nav aria-label="Ruta de navegación">INVENTARIO</nav><h1>{{ $pageTitle }}</h1><p data-inventory-area-context>{{ $inventoryOverview ? 'Vista general · todas las áreas' : 'Ubicaciones autorizadas' }}</p></div>
@@ -50,7 +52,7 @@
     <section class="{{ $preparationWorkspace ? '' : ($compactInventory ? 'iw-surface' : 'rounded-3xl bg-primary-800 p-4 sm:p-6') }}" @if($summary) hidden @endif>
         <h2 class="{{ $compactInventory || $preparationWorkspace ? 'sr-only' : 'text-xl font-bold' }}" id="inventory-title">Cargando módulo…</h2>
         <div id="inventory-toolbar" class="{{ $compactInventory ? 'iw-toolbar' : 'my-5 flex flex-wrap gap-3' }}"></div>
-        <div id="inventory-content" class="{{ $compactInventory ? 'iw-content' : 'space-y-5' }}" aria-busy="true"></div>
+        <div id="inventory-content" class="{{ $compactInventory ? 'iw-content' : ($section === 'preparation' ? '' : 'space-y-5') }}" aria-busy="true"></div>
     </section>
     <dialog aria-labelledby="inventory-dialog-title" id="inventory-dialog" class="m-auto max-h-[90dvh] overflow-y-auto w-[min(95vw,760px)] rounded-2xl border border-primary-600 bg-primary-800 p-6 text-on-primary backdrop:bg-black/70">
         <div class="flex items-center justify-between gap-4"><h2 id="inventory-dialog-title" class="text-xl font-bold"></h2><button type="button" id="inventory-dialog-close" aria-label="Cerrar formulario" class="min-h-16 rounded-lg border px-4 py-3 text-lg">Cerrar</button></div>

@@ -20,7 +20,8 @@ return [
             ['id' => 'events', 'module' => 'events', 'label' => 'Listado de eventos'],
             ['id' => 'website-requests', 'label' => 'Solicitudes del sitio', 'icon' => 'contact_mail', 'route' => 'website.platform', 'query' => ['tab' => 'requests'], 'all' => ['events.manage']],
             ['id' => 'packages', 'module' => 'packages', 'label' => 'Paquetes de eventos', 'all' => ['packages.view']],
-            ['id' => 'preparations', 'label' => 'Entregas y recepciones', 'icon' => 'local_shipping', 'route' => 'inventory.preparations', 'all' => ['events.prepare']],
+            ['id' => 'event-operations', 'module' => 'event-operations', 'label' => 'Salidas y mi equipo'],
+            ['id' => 'preparations', 'label' => 'Preparación de eventos', 'icon' => 'local_shipping', 'route' => 'inventory.preparations', 'all' => ['events.prepare']],
         ]],
         'inventory' => ['label' => 'Inventario', 'icon' => 'inventory_2', 'items' => [
             ['id' => 'inventory', 'module' => 'inventory', 'label' => 'Existencias', 'route' => 'inventories.index', 'aliases' => ['/inventory']],
@@ -30,6 +31,7 @@ return [
             ['id' => 'transfers', 'label' => 'Transferencias', 'icon' => 'compare_arrows', 'route' => 'inventory.transfers', 'all' => ['inventory.view']],
             ['id' => 'adjustments', 'module' => 'adjustments'],
             ['id' => 'capture', 'module' => 'capture', 'description' => 'Capturas, identificación y activos físicos existentes.'],
+            ['id' => 'physical-equipment', 'label' => 'Kits y activos físicos', 'icon' => 'qr_code_scanner', 'route' => 'inventory.event-equipment', 'all' => ['inventory.view']],
             ['id' => 'equipment', 'module' => 'equipment', 'label' => 'Equipos de catálogo', 'description' => 'Catálogo técnico de eventos; conserva su identidad y relaciones.'],
         ]],
         'catalogue' => ['label' => 'Catálogo', 'icon' => 'category', 'items' => [
@@ -47,13 +49,14 @@ return [
             ['id' => 'employees', 'label' => 'Empleados', 'icon' => 'badge', 'route' => 'employees.index', 'all' => ['employees.manage']],
         ]],
         'administration' => ['label' => 'Administración', 'icon' => 'admin_panel_settings', 'items' => [
-            ['id' => 'users', 'module' => 'users', 'label' => 'Usuarios y permisos', 'aliases' => ['/panel/users']],
+            ['id' => 'users', 'module' => 'users', 'label' => 'Usuarios y accesos', 'aliases' => ['/panel/users']],
             ['id' => 'audit', 'module' => 'audit'],
             ['id' => 'settings', 'module' => 'settings'],
         ]],
     ],
     'settings' => [
         'general' => ['label' => 'General', 'icon' => 'settings', 'items' => [
+            ['id' => 'user-access', 'label' => 'Usuarios y accesos', 'description' => 'Identidades, concesiones, invitaciones y sesiones.', 'icon' => 'manage_accounts', 'path' => '/authorization', 'all' => ['users.view']],
             ['id' => 'website', 'label' => 'Sitio web público', 'description' => 'Contenido, medios autorizados y publicación del sitio institucional.', 'icon' => 'language', 'route' => 'settings.website.index', 'aliases' => ['/panel/website'], 'all' => ['settings.manage']],
             ['id' => 'setup', 'label' => 'Asistente de configuración inicial', 'description' => 'Asistente existente para preparar el sistema.', 'icon' => 'tune', 'route' => 'settings.setup', 'all' => ['settings.manage', 'system.setup']],
         ]],

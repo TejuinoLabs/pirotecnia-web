@@ -14,12 +14,26 @@ class AuthorizationBoundary
     public function handle(Request $r, Closure $next)
     {
         $r->attributes->set('authorization_request_id', (string) Str::uuid());
-        $user = $r->user();
-        if ($user) {
-            abort_unless(DB::table('users')->where('id', $user->id)->where('status', 'active')->exists(), 403, 'La cuenta está desactivada.');
-        }
         $class = $r->route()?->getControllerClass();
         $action = $r->route()?->getActionMethod();
+        $credentialRoute = $class && str_contains($class, '\\Auth\\');
+        $user = $r->user();
+        if ($user) {
+            $identity = DB::table('users')->where('id', $user->id)->first();
+            $active = $identity && $identity->status === 'active';
+            $invalidSession = $r->hasSession() && (! $active || (int) $r->session()->get('authorization_session_version', 0) !== (int) ($identity->session_version ?? 0));
+            if ($invalidSession) {
+                \Illuminate\Support\Facades\Auth::guard('web')->logout();
+                $r->session()->invalidate();
+                $r->session()->regenerateToken();
+                $user = null;
+                if (! $credentialRoute) {
+                    abort($active ? 401 : 403, 'Tu sesión fue revocada o la cuenta está desactivada. Inicia sesión nuevamente.');
+                }
+            } else {
+                abort_unless($active, 403, 'La cuenta está desactivada.');
+            }
+        }
         if (! $class || ! str_starts_with($class, 'App\\')) {
             return $next($r);
         }
@@ -43,7 +57,7 @@ class AuthorizationBoundary
             return $next($r);
         }
         // These surfaces enforce action+resource scopes in their services.
-        if (in_array($short, ['CollaborationController', 'ProductIdentificationController', 'EarningsController', 'ProductPresentationController', 'ProductCsvController', 'InventoryOperationsController', 'CommercialController', 'IntelligentInventoryController', 'OperationalInventoryController', 'InventoryCatalogController', 'DeparturePassController', 'TechnicianMobileController', 'MobileEventController', 'MobileController', 'CashierController', 'PublicRequestController', 'AdjustmentRequestController', 'AuthorizationController'])) {
+        if (in_array($short, ['EventTechnicianSheetController', 'EventOperationEvidenceController', 'EventOperationDocumentController', 'EventOperationControlController', 'EventEquipmentController', 'EventCustodyController', 'EventDepartureController', 'CollaborationController', 'ProductIdentificationController', 'EarningsController', 'ProductPresentationController', 'ProductCsvController', 'InventoryOperationsController', 'CommercialController', 'IntelligentInventoryController', 'OperationalInventoryController', 'InventoryCatalogController', 'DeparturePassController', 'TechnicianMobileController', 'MobileEventController', 'MobileController', 'CashierController', 'PublicRequestController', 'AdjustmentRequestController', 'AuthorizationController'])) {
             return $next($r);
         }
         if (str_contains($class, '\\Auth\\') || $short === 'AuthController') {
@@ -94,7 +108,7 @@ class AuthorizationBoundary
         } elseif ($short === 'AdminMediaController') {
             $permission = $action === 'download' ? null : 'events.manage';
         } elseif ($short === 'OperationalInventoryPanelController') {
-            $permission = $r->route('section') === 'audit' ? 'audit.view' : ($r->route('section') === 'events' ? 'events.prepare' : 'inventory.view');
+            $permission = $r->route('section') === 'event-operations' ? null : ($r->route('section') === 'audit' ? 'audit.view' : (($action === 'consolidated' || in_array($r->route('section'), ['events', 'preparation'], true) || $r->route('event')) ? 'events.prepare' : 'inventory.view'));
         } elseif ($short === 'InventorySettingsController') {
             $permission = 'products.view';
         } elseif (in_array($short, ['SettingsController', 'SetupWizardController', 'MenuController', 'ProductRoleController', 'EventTypeController', 'ExperienceLevelController', 'ClientTypeController', 'MobileProtocolUpgradeController'])) {
