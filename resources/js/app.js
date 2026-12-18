@@ -1,3 +1,4 @@
+import '../css/event-preparation.css';
 import './request-collaboration.js';
 import './request-attention.js';
 import './product-identification-page.js';
