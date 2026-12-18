@@ -77,7 +77,7 @@
     <p><strong>Dirección de cliente:</strong> {{ $event->client_address }}</p>
     @endif
     <p><strong>Dirección del evento:</strong> {{ $event->event_address }}</p>
-    <p><strong>Fecha del evento:</strong> {{ date('j \d\e F \d\e Y \a \l\a\s g:ia', strtotime($event->event_date)) }}
+    <p><strong>Fecha del evento:</strong> {{ \Carbon\CarbonImmutable::parse($event->event_date, config('mobile.event_timezone'))->locale('es')->translatedFormat('j \d\e F \d\e Y \a \l\a\s g:ia') }}
     </p>
     <p><strong>Configuración:</strong> {{ $event->package ?: 'Sin paquete asignado' }}</p>
     @if(!($operational ?? false))
