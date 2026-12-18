@@ -56,6 +56,11 @@ class PresentationPriceMatrixController extends Controller
         return response()->json(['data' => $import->review($r->user(), $r->all())])->header('Cache-Control', 'private, no-store');
     }
 
+    public function workbookProgress(Request $r, PriceWorkbookImport $import)
+    {
+        return response()->json(['data' => $import->saveProgress($r->user(), $r->all())])->header('Cache-Control', 'private, no-store');
+    }
+
     public function workbookConfirm(Request $r, PriceWorkbookImport $import)
     {
         return response()->json(['data' => $import->confirm($r->user(), $r->all())])->header('Cache-Control', 'private, no-store');
