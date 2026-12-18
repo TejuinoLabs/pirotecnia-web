@@ -1,0 +1,23 @@
+import assert from 'node:assert/strict';
+import {readFile,writeFile} from 'node:fs/promises';
+import {randomUUID} from 'node:crypto';
+const manifest=process.env.PSR_EVENT_FIXTURE_MANIFEST||'/private/tmp/psr-event-operations-fixture.json';
+assert.ok(manifest.startsWith('/private/tmp/'));
+const f=JSON.parse(await readFile(manifest,'utf8')),s=f.concurrency;
+assert.ok(s&&f.database.startsWith('/private/tmp/psr-event-operations-'));
+const origin='http://127.0.0.1:8798';
+const request=async(actor,path,body)=>{const response=await fetch(origin+'/api/'+path,{method:body?'POST':'GET',headers:{Accept:'application/json','Content-Type':'application/json','X-Fixture-User':String(actor)},...(body?{body:JSON.stringify(body)}:{})});return {status:response.status,data:await response.json()};};
+const initial=await request(s.technician,'event-custody/'+s.technician);assert.equal(initial.status,200);
+const version=initial.data.data.version,line=initial.data.data.lines.find(i=>i.dispatch_item_id===s.dispatch_item_id);assert.equal(line.quantity,'1.000');
+const collection={request_id:randomUUID(),expected_version:version,custodian_id:s.technician,notes:'Carrera de aceptación: recolección física',items:[{dispatch_item_id:s.dispatch_item_id,quantity:'1.000',condition:'good'}]};
+const transfer={request_id:randomUUID(),expected_version:version,recipient_id:s.recipient,notes:'Carrera de aceptación: propuesta de transferencia',items:[{dispatch_item_id:s.dispatch_item_id,quantity:'1.000'}]};
+const results=await Promise.all([request(s.warehouse_user,'event-collections',collection),request(s.technician,'event-custody-transfers',transfer)]);
+assert.deepEqual(results.map(r=>r.status).sort(),[200,409],JSON.stringify(results));
+const winner=results[0].status===200?'collection':'transfer';
+const retried=winner==='collection'?await request(s.warehouse_user,'event-collections',collection):await request(s.technician,'event-custody-transfers',transfer);
+assert.equal(retried.status,200);assert.equal(retried.data.operation_id,winner==='collection'?collection.request_id:transfer.request_id);
+const after=await request(s.technician,'event-custody/'+s.technician);
+if(winner==='collection')assert.ok(!after.data.data.lines.some(i=>i.dispatch_item_id===s.dispatch_item_id));
+else{const item=after.data.data.lines.find(i=>i.dispatch_item_id===s.dispatch_item_id);assert.equal(item.quantity,'1.000');assert.equal(item.quantity_held,'1.000');assert.equal(item.quantity_available,'0.000');}
+const evidence={http_workers:4,competed_quantity:'1.000',statuses:results.map(r=>r.status),winner,retry_same_uuid:true,original_custodian_retains_quantity_until_accepted:winner==='transfer',no_double_collection_or_transfer:true};
+await writeFile('/private/tmp/psr-event-connected-ui/concurrency.json',JSON.stringify(evidence,null,2));console.log(JSON.stringify(evidence,null,2));

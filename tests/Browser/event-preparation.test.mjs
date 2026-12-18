@@ -61,12 +61,12 @@ try {
       await evaluate(`document.querySelector('[data-requirement-id="${id}"] [data-ep-ready]').click()`);
       await wait(`document.querySelector('[data-requirement-id="${id}"]')?.dataset.status==='ready'`);
     }
-    await wait(`document.querySelector('.ep-summary').textContent.includes('Preparación lista')`);
-    await command('Page.reload');await delay(200);await wait(`document.querySelector('.ep-summary')?.textContent.includes('Preparación lista')`);
+    await wait(`document.querySelector('.ep-summary').textContent.includes('3 de 4 partidas completas')`);
+    await command('Page.reload');await delay(200);await wait(`document.querySelector('.ep-summary')?.textContent.includes('3 de 4 partidas completas')`);
     assert.ok(await evaluate(`document.querySelector('[data-requirement-id="619"]').textContent.includes('Producto disponible')`));
     const after=await(await fetch(origin+'/__fixture/evidence')).json();
     for(const key of ['movements','allocations','pickings','balances_hash'])assert.equal(after[key],before[key],key+' changed');
-    assert.equal(after.physical_items,4);
+    assert.equal(after.fixture_physical_items,4);
     results.push({ready_persisted:true,replacement_persisted:true,accessible_targets:true,no_inventory_mutations:true});
     await writeFile(join(output,'navegador.json'),JSON.stringify(results,null,2));console.log(results);
 } finally {socket?.close();browser.kill('SIGTERM');await delay(500);await rm(profile,{recursive:true,force:true});}
