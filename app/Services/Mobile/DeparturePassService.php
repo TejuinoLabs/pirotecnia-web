@@ -18,6 +18,9 @@ class DeparturePassService
 
     public function blockers(int $event, int $technician): array
     {
+        if (DB::table('events')->where('id', $event)->whereNotNull('active_departure_id')->exists()) {
+            return ['La carga pertenece a una salida consolidada. Consulta el pase de esa orden.'];
+        }
         $reasons = [];
         $dispatches = $this->dispatches($event, $technician);
         if ($dispatches->isEmpty()) {
@@ -70,7 +73,7 @@ class DeparturePassService
     public function show(int $event, User $actor): array
     {
         $row = app(TechnicianEventService::class)->authorize($actor, $event);
-        $pass = DB::table('event_departure_passes')->where('event_id', $event)->where('technician_id', $actor->id)->orderByDesc('version')->first();
+        $pass = DB::table('event_departure_passes')->where('event_id', $event)->whereNull('departure_id')->where('technician_id', $actor->id)->orderByDesc('version')->first();
         $reasons = $this->blockers($event, $actor->id);
         $status = $reasons ? 'blocked' : 'not_issued';
         if ($pass) {
@@ -147,9 +150,9 @@ class DeparturePassService
         });
     }
 
-    public function invalidate(int $event, int $actor, string $reason, ?int $technician = null): void
+    public function invalidate(int $event, int $actor, string $reason, ?int $technician = null, ?int $exceptDeparture = null): void
     {
-        foreach (DB::table('event_departure_passes')->where('event_id', $event)->whereNull('revoked_at')->when($technician, fn ($q) => $q->where('technician_id', $technician))->lockForUpdate()->get() as $pass) {
+        foreach (DB::table('event_departure_passes')->where('event_id', $event)->whereNull('revoked_at')->when($exceptDeparture, fn ($q) => $q->where(fn ($p) => $p->whereNull('departure_id')->orWhere('departure_id', '!=', $exceptDeparture)))->when($technician, fn ($q) => $q->where('technician_id', $technician))->lockForUpdate()->get() as $pass) {
             $this->revokeRow($pass, $actor, $reason);
         }
     }
