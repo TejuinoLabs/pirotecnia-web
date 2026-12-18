@@ -175,6 +175,7 @@
             });
         });
     </script>
+    @livewireScriptConfig
 </body>
 
 </html>

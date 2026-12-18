@@ -161,7 +161,9 @@ class WebsitePlatformService
         app(AuthorizationService::class)->authorize($actor, 'users.update');
         $data = Validator::make($input, ['user_id' => ['required', 'integer', 'exists:users,id'], 'client_id' => ['nullable', 'integer', 'exists:clients,id']])->validate();
         DB::transaction(function () use ($actor, $data) {
-            User::whereKey($data['user_id'])->lockForUpdate()->firstOrFail();
+            DB::table('roles')->orderBy('id')->lockForUpdate()->get();
+            $target = User::whereKey($data['user_id'])->lockForUpdate()->firstOrFail();
+            app(\App\Services\Authorization\AuthorizationAdmin::class)->assertCanManage($actor, $target);
             $old = DB::table('website_customer_links')->where('user_id', $data['user_id'])->first();
             if (! empty($data['client_id'])) {
                 DB::table('clients')->where('id', $data['client_id'])->lockForUpdate()->firstOrFail();
