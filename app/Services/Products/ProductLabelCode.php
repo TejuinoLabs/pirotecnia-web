@@ -9,12 +9,12 @@ use Picqer\Barcode\Types\TypeCode128;
 /** Encodes existing strings only; all geometry includes the required quiet zone. */
 class ProductLabelCode
 {
-    public function geometry(string $value, string $format): ?array
+    public function geometry(string $value, string $format, int $maximumLength = 255): ?array
     {
         if ($format === 'code39') {
             return app(ProductBarcode::class)->geometry($value);
         }
-        if ($value === '' || strlen($value) > 255 || preg_match('/[\x00-\x1F\x7F]/', $value)) {
+        if ($value === '' || strlen($value) > $maximumLength || preg_match('/[\x00-\x1F\x7F]/', $value)) {
             return null;
         }
         if ($format === 'qr') {

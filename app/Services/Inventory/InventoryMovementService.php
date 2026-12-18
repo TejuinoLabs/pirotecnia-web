@@ -10,7 +10,7 @@ class InventoryMovementService
 {
     public const TYPES = ['purchase_receipt', 'event_dispatch', 'event_return', 'sale', 'transfer', 'adjustment_in', 'adjustment_out', 'damage', 'loss', 'correction', 'stand_transfer', 'stand_return', 'consumption'];
 
-    public function record(int $productId, float $quantity, ?int $from, ?int $to, string $type, int $actor, string $notes, ?string $source = null, ?int $sourceId = null, ?string $reference = null): int
+    public function record(int $productId, float $quantity, ?int $from, ?int $to, string $type, int $actor, string $notes, ?string $source = null, ?int $sourceId = null, ?string $reference = null, ?int $assetId = null): int
     {
         $scope = app(\App\Services\AuthorizationScopes\WarehouseScope::class);
         $cashierSale = in_array($source, ['sale', 'sale_open_package'], true) && $type === 'sale' && $from && ! $to && $scope->saleLocation(\App\Models\User::findOrFail($actor), $from) && DB::table('sales')->where('id', $sourceId)->where('created_by', $actor)->where('warehouse_location_id', $from)->exists();
@@ -20,7 +20,7 @@ class InventoryMovementService
         InventoryData::assert($quantity > 0 && round($quantity, 3) === $quantity, 'Cantidad inválida; máximo tres decimales.');
         InventoryData::assert(in_array($type, self::TYPES, true) && trim($notes) !== '' && ($from || $to) && $from !== $to, 'Movimiento inválido.');
 
-        return app(InventoryTransaction::class)->run(function () use ($productId, $quantity, $from, $to, $type, $actor, $notes, $source, $sourceId, $reference, $cashierSale) {
+        return app(InventoryTransaction::class)->run(function () use ($productId, $quantity, $from, $to, $type, $actor, $notes, $source, $sourceId, $reference, $cashierSale, $assetId) {
             $product = Product::whereKey($productId)->lockForUpdate()->firstOrFail();
             $identifiedEvent = false;
             if ($product->tracks_individual_assets && in_array($source, ['event_dispatch', 'event_return'], true)) {
@@ -29,12 +29,27 @@ class InventoryMovementService
                 $identifiedEvent = $quantity === 1.0 && DB::table($table)->where($foreign, $sourceId)->where('product_id', $productId)->whereNotNull('serial_number')->exists();
             }
             $identifiedTransfer = false;
-            if ($product->tracks_individual_assets && in_array($source, ['inventory_transfer_send', 'inventory_transfer_receive'], true)) {
+            if ($product->tracks_individual_assets && $source === 'event_intake') {
+                $identifiedEvent = $quantity === 1.0 && DB::table('event_intake_items')->where('intake_id', $sourceId)->where('product_id', $productId)->whereNotNull('serial_number')->exists();
+            }
+            if ($product->tracks_individual_assets && $source === 'event_custody_adjustment') {
+                $identifiedEvent = $quantity === 1.0 && DB::table('event_custody_adjustment_items')->where('adjustment_id', $sourceId)->where('product_id', $productId)->whereNotNull('serial_number')->exists();
+            }
+            if (($product->tracks_individual_assets || $product->hybrid_asset_tracking) && in_array($source, ['inventory_transfer_send', 'inventory_transfer_receive'], true)) {
                 $item = DB::table('inventory_transfer_items')->where('transfer_id', $sourceId)->where('product_id', $productId)->first();
                 $identifiedTransfer = $item && count(InventoryData::json($item->asset_ids)) == $quantity;
             }
-            InventoryData::assert(! $product->tracks_individual_assets || $identifiedEvent || $identifiedTransfer || in_array($source, ['intelligent_capture', 'intelligent_capture_correction'], true), 'Los activos individuales requieren identificación de cada unidad.');
+            InventoryData::assert(! $product->tracks_individual_assets || $identifiedEvent || $identifiedTransfer || ($assetId && $source === 'asset_maintenance' && $quantity === 1.0) || in_array($source, ['intelligent_capture', 'intelligent_capture_correction'], true), 'Los activos individuales requieren identificación de cada unidad.');
             InventoryData::assert((bool) $product->tracks_inventory, 'El artículo no controla inventario.');
+            if ($product->hybrid_asset_tracking && $from) {
+                $identified = DB::table('inventory_assets')->where('product_id', $productId)->where('location_id', $from)->lockForUpdate()->get();
+                if ($assetId) {
+                    InventoryData::assert($quantity === 1.0 && DB::table('inventory_assets')->where('id', $assetId)->where('product_id', $productId)->whereIn('location_id', array_filter([$from, $to]))->exists() && in_array($source, ['event_dispatch', 'event_intake', 'event_custody_adjustment', 'asset_maintenance'], true), 'La identidad no corresponde al movimiento autorizado.');
+                } elseif (! $identifiedTransfer) {
+                    $physical = DB::table('inventory_balances')->where('product_id', $productId)->where('location_id', $from)->value('quantity') ?? 0;
+                    InventoryData::assert(\App\Services\Mobile\MobileContract::milli($physical) - $identified->count() * 1000 >= \App\Services\Mobile\MobileContract::milli($quantity), 'La cantidad genérica libre no alcanza. Selecciona las unidades identificadas por su código.');
+                }
+            }
             $snapshots = [];
             foreach (array_filter([$from, $to]) as $locationId) {
                 $location = InventoryData::get('inventory_locations', $locationId);
@@ -181,7 +196,7 @@ class InventoryMovementService
     {
         return app(InventoryTransaction::class)->run(function () use ($id, $actor, $reason, $domain) {
             $movement = InventoryData::get('inventory_movements', $id, true);
-            InventoryData::assert($domain || ! in_array($movement->source_type, ['sale', 'event_dispatch', 'event_return', 'purchase_receipt', 'inventory_transfer_send', 'inventory_transfer_receive'], true), 'Usa la cancelación o devolución del módulo de origen para conservar su trazabilidad.');
+            InventoryData::assert($domain || ! in_array($movement->source_type, ['sale', 'event_dispatch', 'event_return', 'event_intake', 'event_custody_adjustment', 'asset_maintenance', 'purchase_receipt', 'inventory_transfer_send', 'inventory_transfer_receive'], true), 'Usa la cancelación o devolución del módulo de origen para conservar su trazabilidad.');
             InventoryData::assert(! \Illuminate\Support\Facades\DB::table('commercial_lines')->where('inventory_movement_id', $id)->exists(), 'El movimiento tiene una operación comercial confirmada; requiere conciliación autorizada.');
             InventoryData::assert(! in_array($movement->source_type, ['intelligent_capture', 'intelligent_capture_correction'], true), 'Solicita conciliación autorizada de la captura para conservar activos y custodia.');
             InventoryData::assert(! DB::table('inventory_movements')->where('source_type', 'movement_correction')->where('source_id', $id)->exists(), 'Movimiento ya corregido.');

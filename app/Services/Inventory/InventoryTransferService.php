@@ -72,10 +72,10 @@ class InventoryTransferService
                 $assets = $item['asset_ids'];
                 InventoryData::assert(! array_intersect($usedAssets, $assets), 'No repitas activos entre líneas.');
                 $usedAssets = array_merge($usedAssets, $assets);
-                InventoryData::assert($p->tracks_individual_assets ? count($assets) == (float) $item['quantity'] : count($assets) === 0, 'Identifica una unidad registrada por cada activo del traslado. Utiliza la captura identificada.');
+                InventoryData::assert(($p->tracks_individual_assets || ($p->hybrid_asset_tracking && $assets)) ? count($assets) == (float) $item['quantity'] : count($assets) === 0, 'Identifica una unidad registrada por cada activo del traslado. Utiliza la captura identificada.');
                 foreach ($assets as $assetId) {
                     $asset = InventoryData::get('inventory_assets', $assetId, true);
-                    InventoryData::assert($asset->product_id === $p->id && $asset->location_id === $data['from_location_id'] && $asset->responsible_id === null && $asset->condition === 'good', 'El activo no está disponible en el almacén de origen.');
+                    InventoryData::assert($asset->product_id === $p->id && $asset->location_id === $data['from_location_id'] && $asset->responsible_id === null && $asset->condition === 'good' && ! $asset->handoff_item_hold_id, 'El activo no está disponible en el almacén de origen.');
                 }
 
                 InventoryData::insert('inventory_transfer_items', ['transfer_id' => $id] + $item);
@@ -116,8 +116,8 @@ class InventoryTransferService
                 foreach (InventoryData::json($item->asset_ids) as $assetId) {
                     $asset = InventoryData::get('inventory_assets', $assetId, true);
                     $origin = $action === 'send' ? $row->from_location_id : $transit;
-                    InventoryData::assert($asset->location_id === $origin && $asset->responsible_id === null, 'El activo cambió de ubicación o custodia.');
-                    InventoryData::update('inventory_assets', $assetId, ['location_id' => $action === 'send' ? $transit : $row->to_location_id]);
+                    InventoryData::assert($asset->location_id === $origin && $asset->responsible_id === null && ! $asset->handoff_item_hold_id && $asset->condition === 'good', 'El activo cambió de ubicación o custodia.');
+                    InventoryData::update('inventory_assets', $assetId, ['location_id' => $action === 'send' ? $transit : $row->to_location_id, 'version' => $asset->version + 1]);
                 }
                 $movement = app(InventoryMovementService::class)->record($item->product_id, (float) $item->quantity, $action === 'send' ? $row->from_location_id : $transit, $action === 'send' ? $transit : $row->to_location_id, 'transfer', $actor->id, $row->notes, 'inventory_transfer_'.($action === 'send' ? 'send' : 'receive'), $id, 'Traslado #'.$id);
                 InventoryData::update('inventory_transfer_items', $item->id, [$action === 'send' ? 'sent_movement_id' : 'received_movement_id' => $movement]);
@@ -125,7 +125,7 @@ class InventoryTransferService
             InventoryData::update('inventory_transfers', $id, ['status' => $final, $action === 'send' ? 'sent_by' : 'received_by' => $actor->id, $action === 'send' ? 'sent_at' : 'received_at' => now()]);
             app(AuditService::class)->record($actor->id, 'inventory_transfer_'.$action, 'inventory_transfer', $id, ['status' => $final]);
 
-            return $this->show($id,$actor);
+            return $this->show($id, $actor);
         });
     }
 }
