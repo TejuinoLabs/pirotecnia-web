@@ -6,6 +6,9 @@ use App\Http\Middleware\InventoryPermission;
 use Illuminate\Support\Facades\Route;
 
 return function (string $auth, string $prefix = '') {
+    Route::prefix($prefix)->group(function () {
+        Route::get('sales/{id}/receipt.pdf', [\App\Http\Controllers\API\SaleController::class, 'pdf'])->whereNumber('id');
+    });
     Route::middleware($auth)->prefix($prefix)->group(function () {
         Route::post('events/{event}/departure-passes', [\App\Http\Controllers\API\DeparturePassController::class, 'issue'])->whereNumber('event');
         Route::post('events/{event}/departure-passes/{pass}/revoke', [\App\Http\Controllers\API\DeparturePassController::class, 'revoke'])->whereNumber(['event', 'pass']);
@@ -14,7 +17,7 @@ return function (string $auth, string $prefix = '') {
         Route::get('sales/{id}/editor', [\App\Http\Controllers\API\SaleController::class, 'editor'])->whereNumber('id');
         Route::put('sales/{id}/correction', [\App\Http\Controllers\API\SaleController::class, 'correct'])->whereNumber('id');
         Route::put('sales/{id}/customer', [\App\Http\Controllers\API\SaleController::class, 'customer'])->whereNumber('id');
-        Route::get('sales/{id}/receipt.pdf', [\App\Http\Controllers\API\SaleController::class, 'pdf'])->whereNumber('id');
+        
         foreach ([['get', 'sales', 'index'], ['post', 'sales', 'store'], ['get', 'sales/{id}', 'show'], ['put', 'sales/{id}', 'update'], ['delete', 'sales/{id}', 'destroy']] as [$method, $uri, $action]) {
             Route::$method($uri, [\App\Http\Controllers\API\SaleController::class, $action]);
         }
