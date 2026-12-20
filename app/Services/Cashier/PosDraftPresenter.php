@@ -5,7 +5,7 @@ namespace App\Services\Cashier;
 use App\Models\Product;
 use App\Models\User;
 use App\Services\Commercial\Fixed;
-use App\Services\Inventory\InventoryAccess;
+use App\Services\Cashier\PosAccess as InventoryAccess;
 use App\Services\Inventory\InventoryAvailabilityService;
 use App\Services\Inventory\InventoryException;
 use Illuminate\Support\Facades\Crypt;
@@ -77,14 +77,14 @@ class PosDraftPresenter
                 if ($draft->sale_mode !== 'consignment') {
                     $issues[] = 'Los artículos sin precio solo admiten consignación.';
                 }
-            } elseif (Fixed::parse($price) === 0 && ! app(InventoryAccess::class)->allows($actor, 'sales.price.override') && ! app(InventoryAccess::class)->allows($actor, 'products.manage')) {
+            } elseif (! app(PosAccess::class)->scoped($actor) && Fixed::parse($price) === 0 && ! app(InventoryAccess::class)->allows($actor, 'sales.price.override') && ! app(InventoryAccess::class)->allows($actor, 'products.manage')) {
                 $issues[] = 'El precio explícito en cero requiere autorización.';
             } elseif ($catalog !== null) {
                 if ($line->price_state === 'registered' && $price !== $catalog) {
                     $issues[] = 'El precio de '.$line->captured_name.' cambió; revisa la partida.';
                 } elseif ($line->price_state !== 'registered' && $reference !== $catalog) {
                     $issues[] = 'Cambió el precio de referencia de '.$line->captured_name.'; revisa la partida.';
-                } elseif ($line->price_state !== 'registered' && Fixed::parse($catalog) > 0 && ! app(InventoryAccess::class)->allows($actor, 'products.manage') && ! app(InventoryAccess::class)->allows($actor, 'sales.price.override')) {
+                } elseif (! app(PosAccess::class)->scoped($actor) && $line->price_state !== 'registered' && Fixed::parse($catalog) > 0 && ! app(InventoryAccess::class)->allows($actor, 'products.manage') && ! app(InventoryAccess::class)->allows($actor, 'sales.price.override')) {
                     $issues[] = 'No tienes permiso para modificar este precio configurado.';
                 }
             }
@@ -119,6 +119,9 @@ class PosDraftPresenter
             $blockers[] = 'Asigna los precios pendientes antes de autorizar descuentos generales.';
         }
         $manualDiscountSummary = $discountSummary;
+        $requiredAuthorizations = app(PosAuthorizationService::class)->requirements($actor, $draft, $items, $discountSummary);
+        foreach ($requiredAuthorizations as $requirement) $blockers[] = $requirement['label'].'. El carrito se conserva.';
+
         $engine = app(\App\Services\Promotions\PromotionEligibilityService::class);
         [$channel, $identity] = $engine->channel($draft->uuid);
         $identity ??= app(\App\Services\Promotions\CustomerIdentityResolver::class)->forClient($draft->customer_id);
@@ -158,7 +161,7 @@ class PosDraftPresenter
             $blockers[] = 'Agrega al menos un artículo.';
         }
 
-        return ['device_id' => $draft->device_id, 'created_at' => $draft->created_at, 'last_activity_at' => $draft->last_activity_at, 'uuid' => $draft->uuid, 'revision' => (int) $draft->revision, 'status' => $draft->status,
+        return ['required_authorizations' => $requiredAuthorizations, 'device_id' => $draft->device_id, 'created_at' => $draft->created_at, 'last_activity_at' => $draft->last_activity_at, 'uuid' => $draft->uuid, 'revision' => (int) $draft->revision, 'status' => $draft->status,
             'commercial_account_id' => $draft->season_id ? DB::table('commercial_seasons')->where('id', $draft->season_id)->value('account_id') : null,
             'preserve_cart' => (bool) $draft->preserve_cart,
             'client_type_id' => $draft->client_type_id, 'customer_id' => $draft->customer_id, 'season_id' => $draft->season_id, 'checkout_uuid' => $draft->status === 'confirmed' && DB::table('pos_checkouts')->where('draft_id', $draft->id)->exists() ? $draft->uuid : null, 'location_id' => $allowed ? (int) $draft->location_id : null, 'sale_date' => $draft->sale_date,

@@ -7,7 +7,7 @@ use App\Models\User;
 use App\Services\Cashier\PosDraftService;
 use App\Services\Cashier\PosPriceService;
 use App\Services\Inventory\AuditService;
-use App\Services\Inventory\InventoryAccess;
+use App\Services\Cashier\PosAccess as InventoryAccess;
 use App\Services\Inventory\InventoryData as Data;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;

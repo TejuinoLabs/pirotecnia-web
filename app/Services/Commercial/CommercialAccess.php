@@ -10,14 +10,22 @@ class CommercialAccess
 {
     public function staff(User $user, string $permission): bool
     {
+        $context = app(\App\Services\Authorization\NavigationContext::class)->key($user);
+        if ($context === 'personal' || str_starts_with($context ?? '', 'commercial_account:')) {
+            return false;
+        }
+
         return app(InventoryAccess::class)->allows($user, 'commercial.'.$permission);
     }
 
-    public function accounts(User $user)
+    public function accounts(User $user, bool $allContexts = false)
     {
         abort_unless($user->status === 'active', 403);
 
-        return DB::table('commercial_accounts')->when(! $this->staff($user, 'view_all'), fn ($q) => $q->whereIn('id', DB::table('commercial_members')->where('user_id', $user->id)->where('active', true)->select('account_id')));
+        $context = $allContexts ? null : app(\App\Services\Authorization\NavigationContext::class)->key($user);
+        $staff = $allContexts ? app(InventoryAccess::class)->allows($user, 'commercial.view_all') : $this->staff($user, 'view_all');
+
+        return DB::table('commercial_accounts')->when($context === 'personal', fn ($q) => $q->whereRaw('1 = 0'))->when(str_starts_with($context ?? '', 'commercial_account:'), fn ($q) => $q->where('id', (int) substr($context, 19)))->when(! $staff, fn ($q) => $q->whereIn('id', DB::table('commercial_members')->where('user_id', $user->id)->where('active', true)->select('account_id')));
     }
 
     public function account(User $user, int $id, bool $lock = false): object
@@ -56,6 +64,10 @@ class CommercialAccess
 
     public function capabilities(User $user): array
     {
+        $context = app(\App\Services\Authorization\NavigationContext::class)->key($user);
+        if (str_starts_with($context ?? '', 'commercial_account:')) {
+            return ['commercial_access' => $this->accounts($user)->exists(), 'commercial_only' => true];
+        }
         $member = $user->status === 'active' && DB::table('commercial_members')->where('user_id', $user->id)->where('active', true)->exists();
         $available = $member || $this->staff($user, 'view_all');
         $admin = array_intersect($user->roles()->pluck('name')->merge([$user->role?->name])->all(), ['root', 'admin']);

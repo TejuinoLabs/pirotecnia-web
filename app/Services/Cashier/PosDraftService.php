@@ -6,7 +6,7 @@ use App\Models\User;
 use App\Services\Authorization\AuthorizationService;
 use App\Services\Commercial\Fixed;
 use App\Services\Inventory\AuditService;
-use App\Services\Inventory\InventoryAccess;
+use App\Services\Cashier\PosAccess as InventoryAccess;
 use App\Services\Inventory\InventoryData;
 use App\Services\Inventory\InventoryException;
 use App\Services\Inventory\InventoryTransaction;
@@ -69,13 +69,7 @@ class PosDraftService
         if ($locationId === null) {
             return;
         }
-        $administrator = app(AuthorizationService::class)->roles($actor)->whereIn('name', ['root', 'admin'])->isNotEmpty();
-        $exists = DB::table('inventory_locations')->where('id', $locationId)->where('active', true)
-            ->whereIn('type', ['warehouse', 'stand'])
-            ->when(! $administrator, fn ($q) => $q->whereIn('id', DB::table('authorization_scopes')
-                ->where('user_id', $actor->id)->where('kind', 'sale_location')->select('resource_id')))
-            ->exists();
-        abort_unless($exists, 404, 'El punto de venta no está autorizado para tu cuenta.');
+        abort_unless(app(CashierService::class)->locations($actor)->where('id', $locationId)->exists(), 404, 'El punto de venta no está autorizado para tu cuenta.');
     }
 
     private function assertEditable(object $draft): void
@@ -239,7 +233,7 @@ class PosDraftService
                 $data['client_email'] = $customer->email;
                 $data['client_address'] = $customer->address ?? '';
             }
-            if (! empty($data['discounts'])) {
+            if (! app(PosAccess::class)->scoped($actor) && ! empty($data['discounts'])) {
                 app(PosDiscountService::class)->authorize($actor);
             }
             foreach ($data['items'] as &$line) {
@@ -347,7 +341,7 @@ class PosDraftService
             $unitPrice = $offer && ! ($offer['requires_price'] ?? false) ? $offer['unit_price'] : null;
         }
         if ($state === 'manual' || $state === 'temporary') {
-            if ($offer && ! ($offer['requires_price'] ?? false) && $unitPrice !== $offer['unit_price']) {
+            if (! app(PosAccess::class)->scoped($actor) && $offer && ! ($offer['requires_price'] ?? false) && $unitPrice !== $offer['unit_price']) {
                 abort_unless(app(InventoryAccess::class)->allows($actor, 'sales.price.override') || app(InventoryAccess::class)->allows($actor, 'products.manage'), 403, 'El ajuste del precio requiere autorización.');
             }
         }

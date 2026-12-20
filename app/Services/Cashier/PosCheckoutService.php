@@ -7,7 +7,7 @@ use App\Models\User;
 use App\Services\Commercial\CommercialAccess;
 use App\Services\Commercial\Fixed;
 use App\Services\Commercial\OperationService;
-use App\Services\Inventory\InventoryAccess;
+use App\Services\Cashier\PosAccess as InventoryAccess;
 use App\Services\Inventory\InventoryData as Data;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
@@ -77,9 +77,10 @@ class PosCheckoutService
             Data::update('commercial_operations', $paid['id'], ['pos_checkout_id' => $checkout]);
             $documents[] = ['id' => $paid['id'], 'account_id' => $account->id, 'folio' => $paid['folio'], 'type' => 'payment'];
         }
-        $receipt = ['pricing_status' => $projection['pricing_status'], 'pending_prices' => $projection['pending_prices'], 'folio' => 'POS-'.str_pad((string) $checkout, 8, '0', STR_PAD_LEFT), 'currency' => 'MXN', 'date' => $payment['date'], 'sale_mode' => $draft->sale_mode, 'allocation_version' => 1, 'totals_by_mode' => $allocations, 'amount_cents' => $cashDue, 'delivery_value_cents' => $projection['discount_summary']['total_cents'], 'gross_cents' => $projection['discount_summary']['gross_cents'], 'discount_cents' => $projection['discount_summary']['discount_cents'], 'discount_authorized_by' => $projection['discount_summary']['discount_cents'] > 0 ? $actor->id : null, 'method' => $method, 'cash_received_cents' => $cash, 'transfer_received_cents' => $bank, 'change_cents' => $cash + $bank - $cashDue, 'received_by' => $actor->id, 'received_at' => now()->toIso8601String(), 'customer' => ['id' => $draft->customer_id, 'name' => $draft->client_name, 'address' => $draft->client_address, 'phone' => $draft->client_phone], 'season' => ['id' => $season->id, 'name' => $season->name, 'principal_id' => $season->principal_id, 'principal_name' => $season->principal_name], 'items' => $receiptItems, 'commercial_operations' => $documents];
+        $receipt = ['pricing_status' => $projection['pricing_status'], 'pending_prices' => $projection['pending_prices'], 'folio' => 'POS-'.str_pad((string) $checkout, 8, '0', STR_PAD_LEFT), 'currency' => 'MXN', 'date' => $payment['date'], 'sale_mode' => $draft->sale_mode, 'allocation_version' => 1, 'totals_by_mode' => $allocations, 'amount_cents' => $cashDue, 'delivery_value_cents' => $projection['discount_summary']['total_cents'], 'gross_cents' => $projection['discount_summary']['gross_cents'], 'discount_cents' => $projection['discount_summary']['discount_cents'], 'discount_authorized_by' => $projection['discount_summary']['discount_cents'] > 0 ? app(PosAuthorizationService::class)->discountAuthorizer($actor) : null, 'method' => $method, 'cash_received_cents' => $cash, 'transfer_received_cents' => $bank, 'change_cents' => $cash + $bank - $cashDue, 'received_by' => $actor->id, 'received_at' => now()->toIso8601String(), 'customer' => ['id' => $draft->customer_id, 'name' => $draft->client_name, 'address' => $draft->client_address, 'phone' => $draft->client_phone], 'season' => ['id' => $season->id, 'name' => $season->name, 'principal_id' => $season->principal_id, 'principal_name' => $season->principal_name], 'items' => $receiptItems, 'commercial_operations' => $documents];
         Data::update('pos_checkouts', $checkout, ['receipt' => Crypt::encryptString(json_encode($receipt, JSON_THROW_ON_ERROR))]);
 
+        app(PosShiftService::class)->attach($actor, (int) $draft->location_id, 'checkout', $checkout, $receipt);
         return $this->show($actor, $draft->uuid);
     }
 }

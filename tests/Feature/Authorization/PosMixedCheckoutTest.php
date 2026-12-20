@@ -3,6 +3,7 @@
 namespace Tests\Feature\Authorization;
 
 use App\Models\Product;
+use App\Models\Role;
 use App\Models\User;
 use App\Services\Inventory\InventoryData as Data;
 use App\Services\Inventory\InventoryMovementService;
@@ -313,5 +314,41 @@ class PosMixedCheckoutTest extends TestCase
         }
         $this->assertDatabaseCount('commercial_operations', 0);
         $this->assertDatabaseCount('pos_checkouts', 0);
+    }
+
+    private function scopedOperator(): void
+    {
+        $this->seed(\Database\Seeders\MissingRolesSeeder::class);
+        $this->admin->forceFill(['authorization_version' => 2])->save();
+        DB::table('authorization_role_assignments')->insert(['user_id' => $this->admin->id, 'role_id' => Role::where('canonical_key', 'root')->value('id'), 'scope_type' => 'global', 'scope_id' => null, 'granted_by' => $this->admin->id, 'reason' => 'Fixture fase 5', 'request_id' => (string) Str::uuid(), 'payload_hash' => str_repeat('0', 64)]);
+        $register = $this->postJson('/api/cashier/registers', ['name' => 'Caja acotada', 'location_id' => $this->location])->assertOk()->json('data');
+        $this->postJson('/api/cashier/shifts', ['uuid' => (string) Str::uuid(), 'register_id' => $register['id'], 'opening_cents' => 5000])->assertOk();
+    }
+
+    public function test_scoped_mixed_checkout_reuses_the_same_ledger_and_counts_cash_once_in_its_shift(): void
+    {
+        $this->scopedOperator();
+        $draft = $this->draft();
+        $this->postJson('/api/cashier/drafts/'.$draft['uuid'].'/confirm', $this->payment($draft))->assertOk();
+        $this->postJson('/api/cashier/drafts/'.$draft['uuid'].'/confirm', $this->payment($draft))->assertOk();
+        $this->assertDatabaseCount('pos_shift_documents', 1);
+        $this->assertSame(1500, (int) DB::table('pos_shift_documents')->sum('cash_cents'));
+        $this->assertSame(500, (int) DB::table('pos_shift_documents')->sum('transfer_cents'));
+        $this->assertSame(2000, (int) DB::table('commercial_operations')->where('type', 'payment')->whereNotNull('confirmed_at')->sum('amount_cents'));
+    }
+
+    public function test_scoped_reported_payment_requires_a_different_reviewer_and_does_not_post_twice(): void
+    {
+        $this->scopedOperator();
+        $payload = ['request_id' => (string) Str::uuid(), 'location_id' => $this->location, 'season_id' => $this->season, 'date' => '2026-12-06', 'amount' => '15.00', 'method' => 'cash'];
+        $reported = $this->postJson('/api/cashier/season-payments', $payload)->assertOk()->assertJsonPath('data.status', 'pending_review')->json('data');
+        $this->postJson('/api/cashier/season-payments', $payload)->assertOk()->assertJsonPath('data.id', $reported['id']);
+        $this->assertSame(0, (int) DB::table('commercial_operations')->where('type', 'payment')->whereNotNull('confirmed_at')->count());
+        $this->postJson('/api/cashier/payments/'.$reported['id'].'/approve', ['reason' => 'No aprobar mi propio abono'])->assertForbidden();
+        $reviewer = User::factory()->create(['role_id' => 1, 'phone' => '3125555888']);
+        $this->actingAs($reviewer, 'api')->postJson('/api/cashier/payments/'.$reported['id'].'/approve', ['reason' => 'Comprobante de abono revisado'])->assertOk();
+        $this->postJson('/api/cashier/payments/'.$reported['id'].'/approve', ['reason' => 'Comprobante de abono revisado'])->assertOk();
+        $this->assertDatabaseCount('pos_shift_documents', 1);
+        $this->assertSame(1500, (int) DB::table('commercial_operations')->where('type', 'payment')->whereNotNull('confirmed_at')->sum('amount_cents'));
     }
 }

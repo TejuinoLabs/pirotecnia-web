@@ -6,7 +6,7 @@ use App\Models\Product;
 use App\Models\User;
 use App\Services\Inventory\AuditService;
 use App\Services\Inventory\IdempotencyService;
-use App\Services\Inventory\InventoryAccess;
+use App\Services\Cashier\PosAccess as InventoryAccess;
 use App\Services\Inventory\InventoryData;
 use App\Services\Inventory\ProductCatalogService;
 use App\Services\Products\ProductPresentationCatalog;

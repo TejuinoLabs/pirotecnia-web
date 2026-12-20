@@ -6,7 +6,7 @@ use App\Models\Product;
 use App\Models\User;
 use App\Services\Commercial\Fixed;
 use App\Services\Inventory\AuditService;
-use App\Services\Inventory\InventoryAccess;
+use App\Services\Cashier\PosAccess as InventoryAccess;
 use App\Services\Inventory\InventoryData;
 use App\Services\Inventory\InventoryException;
 use App\Services\Products\ProductPresentationCatalog;

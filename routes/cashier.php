@@ -4,7 +4,20 @@ use App\Http\Controllers\API\CashierController as Cashier;
 use Illuminate\Support\Facades\Route;
 
 return function (string $auth, string $prefix = '') {
-    Route::middleware([$auth, 'throttle:90,1'])->prefix($prefix.'/cashier')->group(function () {
+    Route::middleware([$auth, \App\Http\Middleware\PosProjection::class, 'throttle:90,1'])->prefix($prefix.'/cashier')->group(function () {
+        Route::get('payments/pending', [Cashier::class, 'pendingPayments']);
+        Route::post('payments/{operation}/approve', [Cashier::class, 'approvePayment'])->whereNumber('operation');
+        Route::get('operations', [Cashier::class, 'operationsState']);
+        Route::post('registers', [Cashier::class, 'configureRegister']);
+        Route::get('shifts', [Cashier::class, 'shifts']);
+        Route::post('shifts', [Cashier::class, 'openShift']);
+        Route::get('shifts/export', [Cashier::class, 'exportShifts']);
+        Route::get('shifts/{shift}', [Cashier::class, 'shift'])->whereNumber('shift');
+        Route::post('shifts/{shift}/close', [Cashier::class, 'closeShift'])->whereNumber('shift');
+        Route::post('shifts/{shift}/review', [Cashier::class, 'reviewShift'])->whereNumber('shift');
+        Route::get('authorizations', [Cashier::class, 'authorizationRequests']);
+        Route::post('authorizations/{authorization}', [Cashier::class, 'decideAuthorization'])->whereNumber('authorization');
+        Route::post('drafts/{uuid}/authorizations', [Cashier::class, 'requestAuthorization'])->whereUuid('uuid');
         Route::get('request-attention', [\App\Http\Controllers\PublicCatalog\CollaborationController::class, 'attention']);
         Route::post('request-attention/{notification}/read', [\App\Http\Controllers\PublicCatalog\CollaborationController::class, 'readNotification'])->whereUuid('notification');
         Route::get('public-requests/{id}/collaboration/events', [\App\Http\Controllers\PublicCatalog\CollaborationController::class, 'staffEvents'])->whereNumber('id');

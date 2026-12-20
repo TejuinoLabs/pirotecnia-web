@@ -8,7 +8,7 @@ use App\Services\Admin\AdminMediaService;
 use App\Services\Commercial\Fixed;
 use App\Services\Inventory\AuditService;
 use App\Services\Inventory\IdempotencyService;
-use App\Services\Inventory\InventoryAccess;
+use App\Services\Cashier\PosAccess as InventoryAccess;
 use App\Services\Inventory\InventoryData as Data;
 use App\Services\Inventory\SaleService;
 use Illuminate\Support\Facades\DB;
@@ -22,11 +22,16 @@ class CashierService
         app(InventoryAccess::class)->authorize($actor, $permission);
     }
 
-    public function locations(User $actor)
+    public function locations(User $actor, bool $includeNavigation = true)
     {
-        $administrator = app(\App\Services\Authorization\AuthorizationService::class)->roles($actor)->whereIn('name', ['root', 'admin'])->isNotEmpty();
+        $key = $includeNavigation ? app(\App\Services\Authorization\NavigationContext::class)->key($actor) : null;
+        $contextLocation = str_starts_with($key ?? '', 'sale_location:') ? (int) substr($key, 14) : null;
+        if (app(PosAccess::class)->scoped($actor)) {
+            return DB::table('inventory_locations')->whereIn('id', app(PosAccess::class)->ids($actor, 'sales.record_own'))->when($contextLocation, fn ($q) => $q->where('id', $contextLocation));
+        }
+        $administrator = app(\App\Services\Authorization\AuthorizationService::class)->allows($actor, 'sales.locations.all');
 
-        return DB::table('inventory_locations')->where('active', true)->whereIn('type', ['warehouse', 'stand'])
+        return DB::table('inventory_locations')->where('active', true)->whereIn('type', ['warehouse', 'stand'])->when($contextLocation, fn ($q) => $q->where('id', $contextLocation))
             ->when(! $administrator, fn ($q) => $q->whereIn('id', DB::table('authorization_scopes')->where('user_id', $actor->id)->where('kind', 'sale_location')->select('resource_id')));
     }
 
@@ -104,9 +109,12 @@ class CashierService
 
     public function index(User $actor, array $input = []): array
     {
-        $this->permit($actor, 'sales.view_own');
+        $access = app(PosAccess::class);
+        $companyIds = $access->scoped($actor) ? $access->ids($actor, 'sales.view') : [];
+        $ownIds = $access->scoped($actor) ? $access->ids($actor, 'sales.view_own') : ($access->allows($actor, 'sales.view_own') ? $this->locations($actor)->pluck('id')->all() : []);
+        abort_unless($companyIds || $ownIds, 403);
         $f = Validator::make($input, ['page' => ['nullable', 'integer', 'min:1'], 'from' => ['nullable', 'date_format:Y-m-d'], 'to' => ['nullable', 'date_format:Y-m-d'], 'status' => ['nullable', 'in:completed,cancelled']])->validate();
-        $query = DB::table('sales')->where('created_by', $actor->id)->whereIn('warehouse_location_id', $this->locations($actor)->select('id'))
+        $query = DB::table('sales')->where(fn ($q) => $q->whereIn('warehouse_location_id', $companyIds)->orWhere(fn ($q) => $q->where('created_by', $actor->id)->whereIn('warehouse_location_id', $ownIds)))
             ->whereIn('id', DB::table('cashier_receipts')->select('sale_id'));
         if ($f['from'] ?? null) {
             $query->where('date', '>=', $f['from']);
@@ -121,7 +129,7 @@ class CashierService
 
         $seasonReceived = 0;
         if (($f['status'] ?? 'completed') === 'completed') {
-            $seasonRows = DB::table('pos_checkouts as p')->join('pos_drafts as d', 'd.id', '=', 'p.draft_id')->where('p.owner_id', $actor->id)->whereNull('p.cash_sale_id')->whereIn('p.location_id', $this->locations($actor)->select('id'));
+            $seasonRows = DB::table('pos_checkouts as p')->join('pos_drafts as d', 'd.id', '=', 'p.draft_id')->whereNull('p.cash_sale_id')->where(fn ($q) => $q->whereIn('p.location_id', $companyIds)->orWhere(fn ($q) => $q->where('p.owner_id', $actor->id)->whereIn('p.location_id', $ownIds)));
             if (! empty($f['from'])) {
                 $seasonRows->where('d.sale_date', '>=', $f['from']);
             }
@@ -139,10 +147,12 @@ class CashierService
 
     public function show(User $actor, int $id): array
     {
-        $this->permit($actor, 'sales.view_own');
         $sale = Data::get('sales', $id);
+        if (app(PosAccess::class)->scoped($actor) && app(PosAccess::class)->at($actor, 'sales.view', $sale->warehouse_location_id)) return $this->present($id);
+        $this->permit($actor, 'sales.view_own');
         abort_unless($sale->created_by === $actor->id, 404);
-        $this->location($actor, $sale->warehouse_location_id);
+        if (app(PosAccess::class)->scoped($actor)) abort_unless(app(PosAccess::class)->at($actor, 'sales.view_own', $sale->warehouse_location_id), 403);
+        else $this->location($actor, $sale->warehouse_location_id);
 
         return $this->present($id);
     }
@@ -150,7 +160,8 @@ class CashierService
     public function showForSales(User $actor, int $id): array
     {
         $this->permit($actor, 'sales.view');
-
+        $sale = Data::get('sales', $id);
+        abort_unless(app(PosAccess::class)->at($actor, 'sales.view', $sale->warehouse_location_id), 403);
         return $this->present($id);
     }
 
@@ -183,12 +194,19 @@ class CashierService
             'items.*' => ['required', 'array:product_id,quantity,price_tier,entered_price,presentation_id,unit_weight_kg,price_override,expected_unit_price'], 'items.*.product_id' => ['required', 'integer'], 'items.*.price_tier' => ['sometimes', 'in:unit,package,wholesale_package,distributor'], 'items.*.presentation_id' => ['sometimes', 'integer', 'exists:product_presentations,id'], 'items.*.entered_price' => ['sometimes', 'string', 'regex:/^\d{1,9}(?:\.\d{1,2})?$/D'], 'items.*.price_override' => ['sometimes', 'boolean'], 'items.*.expected_unit_price' => ['sometimes', 'string', 'regex:/^\d{1,9}(?:\.\d{1,2})?$/D'], 'items.*.unit_weight_kg' => ['nullable', 'string', 'regex:/^\d{1,5}(?:\.\d{1,3})?$/D'], 'items.*.quantity' => ['required', 'string', 'regex:/^\d{1,6}(?:\.\d{1,3})?$/D'],
             'discount' => ['prohibited'], 'tax' => ['prohibited'], 'total' => ['prohibited'], 'created_by' => ['prohibited']])->validate();
         $this->location($actor, $data['warehouse_location_id']);
+        if (app(PosAccess::class)->scoped($actor)) Data::assert(array_key_exists('cash_received_cents', $data), 'Indica el efectivo recibido, incluso cuando sea cero.');
+        if (app(PosAccess::class)->scoped($actor) && ! empty($data['customer_id'])) {
+            $customer = app(PosCustomerService::class)->customer($actor, $data['customer_id']);
+            Data::assert((int) $customer->client_type_id === (int) ($data['client_type_id'] ?? 0), 'Usa el tipo de cliente registrado; una tarifa diferente requiere actualizar su perfil autorizado.');
+        }
+        if (app(PosAccess::class)->scoped($actor)) app(PosAccess::class)->authorize($actor, 'sales.record_own');
 
+        $manualDiscountCents = array_sum($discounts);
         if (array_sum($discounts) > 0) {
             app(PosDiscountService::class)->authorize($actor);
         }
 
-        return app(IdempotencyService::class)->run($actor->id, $data['request_id'], 'cashier:sale', array_sum($discounts) > 0 ? $data + ['authorized_discounts' => $discounts] : $data, function () use ($actor, $data, $discounts) {
+        return app(IdempotencyService::class)->run($actor->id, $data['request_id'], 'cashier:sale', array_sum($discounts) > 0 ? $data + ['authorized_discounts' => $discounts] : $data, function () use ($actor, $data, $discounts, $manualDiscountCents) {
             $this->location($actor, $data['warehouse_location_id'], true);
             $products = Product::whereIn('id', array_column($data['items'], 'product_id'))->orderBy('id')->lockForUpdate()->get()->keyBy('id');
             $items = [];
@@ -212,10 +230,11 @@ class CashierService
                 $price = Fixed::parse($offer['unit_price']);
                 $oldPrice = Fixed::money($price);
                 if ($line['price_override'] ?? false) {
-                    abort_unless(app(InventoryAccess::class)->allows($actor, 'products.manage') || app(InventoryAccess::class)->allows($actor, 'sales.price.override'), 403);
+                    abort_unless((! app(PosAccess::class)->scoped($actor) && app(InventoryAccess::class)->allows($actor, 'products.manage')) || app(InventoryAccess::class)->allows($actor, 'sales.price.override'), 403);
                     Data::assert(isset($line['entered_price'], $line['expected_unit_price']) && Fixed::parse($line['expected_unit_price']) === $price, 'El precio del catálogo cambió. Revisa la presentación antes de continuar.', 'PRICE_CHANGED');
                     $price = Fixed::parse($line['entered_price']);
                 } elseif ($price <= 0) {
+                    if (app(PosAccess::class)->scoped($actor)) app(PosAccess::class)->authorize($actor, 'sales.price.capture');
                     Data::assert(isset($line['entered_price']), 'Resuelve el precio pendiente de la presentación antes de confirmar.', 'PRICE_REQUIRED');
                     $price = Fixed::parse($line['entered_price']);
                 } elseif (isset($line['entered_price'])) {
@@ -223,12 +242,13 @@ class CashierService
                 }
                 if (isset($line['entered_price'])) {
                     if ($price === 0) {
-                        abort_unless(app(InventoryAccess::class)->allows($actor, 'products.manage') || app(InventoryAccess::class)->allows($actor, 'sales.price.override'), 403, 'El precio en cero requiere autorización.');
+                    if (app(PosAccess::class)->scoped($actor)) app(PosAccess::class)->authorize($actor, 'sales.bonus');
+                        abort_unless((! app(PosAccess::class)->scoped($actor) && app(InventoryAccess::class)->allows($actor, 'products.manage')) || app(InventoryAccess::class)->allows($actor, 'sales.price.override'), 403, 'El precio en cero requiere autorización.');
                     }
                     $priceChanges[] = ['product_id' => $p->id, 'presentation_id' => $offer['presentation_id'] ?? null, 'price_tier' => $tier, 'previous_price' => $oldPrice, 'unit_price' => Fixed::money($price), 'quantity' => $line['quantity'], 'type' => 'sale_only'];
                 }
                 if ($price === 0) {
-                    abort_unless(app(InventoryAccess::class)->allows($actor, 'products.manage') || app(InventoryAccess::class)->allows($actor, 'sales.price.override'), 403, 'El precio en cero requiere autorización.');
+                    abort_unless((! app(PosAccess::class)->scoped($actor) && app(InventoryAccess::class)->allows($actor, 'products.manage')) || app(InventoryAccess::class)->allows($actor, 'sales.price.override'), 403, 'El precio en cero requiere autorización.');
                 }
                 Data::assert($quantity > 0 && $price >= 0, 'Se necesita cantidad y precio autorizado.');
                 $priceContexts[$p->id.':'.$tier] = ['reference_unit_price' => $oldPrice, 'price_origin' => isset($line['entered_price']) ? 'manual' : 'configured'];
@@ -258,6 +278,17 @@ class CashierService
             Data::assert($data['method'] !== 'transfer' || $cash === 0, 'La transferencia no admite efectivo oculto.');
             Data::assert($data['method'] !== 'mixed' || ($cash > 0 && $transfer > 0), 'Identifica ambos importes del pago mixto.');
             Data::assert($transfer <= $total && $cash + $transfer >= $total, 'El dinero recibido no cubre el total o la transferencia lo excede.', 'CASH_INSUFFICIENT');
+            if (app(PosAccess::class)->scoped($actor)) {
+                foreach ($items as $line) {
+                    $product = $products[$line['product_id']];
+                    $stock = app(\App\Services\Inventory\InventoryAvailabilityService::class)->stock($product, $data['warehouse_location_id']);
+                    $offer = app(PosPriceService::class)->offer($product, $line['presentation_id'] ?? null, $line['price_tier'] ?? 'unit', $data['client_type_id'] ?? null);
+                    $loose = (float) (DB::table('pos_open_stock')->where('location_id', $data['warehouse_location_id'])->where('product_id', $product->id)->value('quantity') ?? 0);
+                    $available = max(0, (float) ($stock['available_stock'] ?? 0)) * max(1, (int) $product->inventory_pack_size) + $loose;
+                    if ($product->tracks_inventory && $available < (float) $line['quantity'] * (float) ($offer['units'] ?? 1)) app(PosAccess::class)->authorize($actor, 'sales.stock.exception');
+                }
+                if (! empty($data['client_type_id']) && empty($data['customer_id']) && (int) $data['client_type_id'] !== (int) app(PosPriceService::class)->defaultClientTypeId()) app(PosAccess::class)->authorize($actor, 'sales.customer_type.change');
+            }
             $saved = app(SaleService::class)->save(['customer_id' => $data['customer_id'] ?? null, 'client_type_id' => $data['client_type_id'] ?? null, 'date' => $data['date'], 'client_name' => $data['client_name'], 'client_address' => $data['client_address'] ?? null, 'client_phone' => $data['client_phone'] ?? '', 'warehouse_location_id' => $data['warehouse_location_id'], 'status' => 'completed', 'discount' => Fixed::money(array_sum($discounts)), 'tax' => '0.00', 'notes' => $data['notes'] ?? null, 'items' => $items], $actor->id, allowUnrecordedStock: true);
             app(\App\Services\Promotions\PromotionRedemptionService::class)->confirm($saved['sale']['id'], $promotionResult, $promotionIdentity, $promotionChannel);
             $type = isset($data['client_type_id']) ? DB::table('client_types')->where('id', $data['client_type_id'])->first() : null;
@@ -287,12 +318,13 @@ class CashierService
 
                 return $line;
             }, $saved['items']);
-            $receipt = ['folio' => 'CAJ-'.str_pad((string) $saved['sale']['id'], 8, '0', STR_PAD_LEFT), 'sale_id' => $saved['sale']['id'], 'discount_cents' => array_sum($discounts), 'discount_authorized_by' => array_sum($discounts) > 0 ? $actor->id : null, 'client_type' => $type ? ['id' => $type->id, 'name' => $type->name] : null, 'physical_stock_confirmed' => (bool) ($data['physical_stock_confirmed'] ?? false), 'currency' => 'MXN', 'amount_cents' => $total, 'method' => $data['method'], 'transfer_received_cents' => $transfer, 'transfer_reference' => $data['transfer_reference'] ?? null, 'received_by' => $actor->id, 'received_at' => now()->toIso8601String(), 'items' => $receiptItems, 'customer' => ['id' => $data['customer_id'] ?? null, 'name' => $data['client_name'], 'address' => $data['client_address'] ?? '', 'phone' => $data['client_phone'] ?? '', 'permit' => $data['client_permit'] ?? ''], 'issuer' => config('cashier_receipt.issuer')];
+            $receipt = ['folio' => 'CAJ-'.str_pad((string) $saved['sale']['id'], 8, '0', STR_PAD_LEFT), 'sale_id' => $saved['sale']['id'], 'discount_cents' => array_sum($discounts), 'manual_discount_cents' => $manualDiscountCents, 'discount_authorized_by' => $manualDiscountCents > 0 ? app(PosAuthorizationService::class)->discountAuthorizer($actor) : null, 'client_type' => $type ? ['id' => $type->id, 'name' => $type->name] : null, 'physical_stock_confirmed' => (bool) ($data['physical_stock_confirmed'] ?? false), 'currency' => 'MXN', 'amount_cents' => $total, 'method' => $data['method'], 'transfer_received_cents' => $transfer, 'transfer_reference' => $data['transfer_reference'] ?? null, 'received_by' => $actor->id, 'received_at' => now()->toIso8601String(), 'items' => $receiptItems, 'customer' => ['id' => $data['customer_id'] ?? null, 'name' => $data['client_name'], 'address' => $data['client_address'] ?? '', 'phone' => $data['client_phone'] ?? '', 'permit' => $data['client_permit'] ?? ''], 'issuer' => config('cashier_receipt.issuer')];
             if (isset($data['cash_received_cents'])) {
                 $receipt['cash_received_cents'] = (int) $data['cash_received_cents'];
                 $receipt['change_cents'] = $cash + $transfer - $total;
             }
             Data::insert('cashier_receipts', ['sale_id' => $saved['sale']['id'], 'received_by' => $actor->id, 'amount_cents' => $total, 'method' => $data['method'], 'receipt' => $receipt]);
+            app(PosShiftService::class)->attach($actor, (int) $data['warehouse_location_id'], 'sale', (int) $saved['sale']['id'], $receipt);
             app(AuditService::class)->record($actor->id, 'cashier_cash_received', 'sale', $saved['sale']['id'], ['amount_cents' => $total, 'method' => $data['method'], 'transfer_received_cents' => $transfer, 'cash_received_cents' => $data['cash_received_cents'] ?? null, 'change_cents' => isset($data['cash_received_cents']) ? $cash + $transfer - $total : null, 'request_id' => $data['request_id']]);
 
             return $this->present($saved['sale']['id']);
@@ -365,7 +397,9 @@ class CashierService
     {
         $this->permit($actor, 'sales.cancel.approve');
         $q = DB::table('sale_cancellation_requests as r')->join('sales as s', 's.id', '=', 'r.sale_id');
-        if (! app(InventoryAccess::class)->allows($actor, 'sales.manage')) {
+        if (app(PosAccess::class)->scoped($actor)) {
+            $q->whereIn('s.warehouse_location_id', app(PosAccess::class)->ids($actor, 'sales.cancel.approve'));
+        } elseif (! app(InventoryAccess::class)->allows($actor, 'sales.manage')) {
             $q->whereIn('s.warehouse_location_id', $this->locations($actor)->select('id'));
         }
 
@@ -381,7 +415,9 @@ class CashierService
         return DB::transaction(function () use ($actor, $id, $action, $reason, $hint) {
             $sale = Data::get('sales', $hint->sale_id, true);
             $request = Data::get('sale_cancellation_requests', $id, true);
-            if (! app(InventoryAccess::class)->allows($actor, 'sales.manage')) {
+            if (app(PosAccess::class)->scoped($actor)) {
+                abort_unless(app(PosAccess::class)->at($actor, 'sales.cancel.approve', $sale->warehouse_location_id), 403);
+            } elseif (! app(InventoryAccess::class)->allows($actor, 'sales.manage')) {
                 $this->location($actor, $sale->warehouse_location_id, true);
             }
             // Multiple roles do not remove independent review.
@@ -392,6 +428,11 @@ class CashierService
             Data::assert($sale->status === 'completed', 'La venta cambió; revisa su estado.');
             Data::update('sale_cancellation_requests', $id, ['status' => $action === 'approve' ? 'approved' : 'rejected', 'reviewed_by' => $actor->id, 'reviewed_at' => now(), 'decision_reason' => $reason]);
             if ($action === 'approve') {
+                if (app(PosAccess::class)->scoped($actor)) {
+                    abort_unless(app(PosAccess::class)->at($actor, 'sales.cancel.approve', $sale->warehouse_location_id) && app(PosAccess::class)->at($actor, 'sales.return.accept', $sale->warehouse_location_id), 403);
+                    $receipt = Data::json(DB::table('cashier_receipts')->where('sale_id', $sale->id)->value('receipt'));
+                    app(PosShiftService::class)->attach($actor, $sale->warehouse_location_id, 'refund', $sale->id, ['amount_cents' => -(int) $receipt['amount_cents'], 'transfer_received_cents' => -(int) ($receipt['transfer_received_cents'] ?? 0)]);
+                }
                 app(SaleService::class)->cancel($sale->id, $actor->id, $id);
             }
             app(AuditService::class)->record($actor->id, 'sale_cancellation_'.$action, 'sale', $sale->id, ['request_id' => $id, 'reason' => $reason], ['status' => $request->status]);
