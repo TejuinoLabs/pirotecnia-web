@@ -9,7 +9,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        if (DB::table('product_presentations')->whereNotNull('sku')->groupBy('sku')->havingRaw('COUNT(*) > 1')->exists()) {
+        if (DB::table('product_presentations')->select('sku')->whereNotNull('sku')->groupBy('sku')->havingRaw('COUNT(*) > 1')->exists()) {
             throw new RuntimeException('Existen REF duplicadas en presentaciones heredadas. Revisa y concilia antes de migrar; no se modificó el esquema.');
         }
         Schema::table('products', function (Blueprint $t) {
