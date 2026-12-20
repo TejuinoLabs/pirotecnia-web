@@ -18,7 +18,7 @@ class EventAssetIdentityService
         $product = InventoryData::get('products', $asset->product_id);
         $history = DB::table('inventory_audits')->where('entity_type', 'inventory_asset')->where('entity_id', $id)->orderByDesc('id')->paginate(25, ['id', 'action', 'actor_id', 'new_values', 'created_at']);
 
-        return ['asset' => MobileContract::dates((array) $asset), 'photo_path' => $asset->photo_media_id ? 'event-assets/'.$id.'/photo' : null, 'name' => $product->name, 'unit' => $product->unit, 'location' => $asset->location_id ? DB::table('inventory_locations')->where('id', $asset->location_id)->value('name') : null, 'location_note' => 'Última ubicación registrada; no es geolocalización en vivo.', 'tags' => DB::table('inventory_identity_tags')->where('asset_id', $id)->orderBy('id')->get(['id', 'kind', 'public_token', 'revoked_at'])->map(fn ($t) => MobileContract::dates((array) $t) + ['qr' => $t->revoked_at ? null : app(\App\Services\Products\ProductLabelCode::class)->geometry($t->public_token, 'qr')]), 'history' => MobileContract::page($history, fn ($a) => MobileContract::dates(array_merge((array) $a, ['new_values' => InventoryData::json($a->new_values)]))), 'allowed_actions' => ['photo' => app(InventoryAccess::class)->allows($actor, 'inventory.adjust') || app(InventoryAccess::class)->allows($actor, 'equipment.maintenance.manage'), 'tag' => app(InventoryAccess::class)->allows($actor, 'inventory.adjust'), 'maintenance' => ! $asset->responsible_id && ! $asset->handoff_item_hold_id && app(InventoryAccess::class)->allows($actor, 'equipment.maintenance.manage')]];
+        return ['asset' => MobileContract::dates((array) $asset), 'photo_path' => $asset->photo_media_id ? 'event-assets/'.$id.'/photo' : null, 'name' => $product->name, 'unit' => $product->unit, 'location' => $asset->location_id ? DB::table('inventory_locations')->where('id', $asset->location_id)->value('name') : null, 'location_note' => 'Última ubicación registrada; no es geolocalización en vivo.', 'tags' => DB::table('inventory_identity_tags')->where('asset_id', $id)->orderBy('id')->get(['id', 'kind', 'public_token', 'revoked_at'])->map(fn ($t) => MobileContract::dates((array) $t) + ['qr' => $t->revoked_at ? null : app(\App\Services\Products\ProductLabelCode::class)->geometry($t->public_token, 'qr')]), 'history' => MobileContract::page($history, fn ($a) => MobileContract::dates(array_merge((array) $a, ['new_values' => InventoryData::json($a->new_values)]))), 'allowed_actions' => ['photo' => app(InventoryAccess::class)->allows($actor, 'inventory.adjust') || app(InventoryAccess::class)->allows($actor, 'equipment.maintenance.manage'), 'tag' => app(InventoryAccess::class)->operation($actor, 'inventory.identities.manage', 'inventory.adjust', $asset->location_id ? (int) $asset->location_id : null), 'maintenance' => ! $asset->responsible_id && ! $asset->handoff_item_hold_id && app(InventoryAccess::class)->allows($actor, 'equipment.maintenance.manage')]];
     }
 
     public function maintenance(User $actor, int $id, array $data): array
@@ -56,10 +56,11 @@ class EventAssetIdentityService
 
     public function revoke(User $actor, int $id, array $data): array
     {
-        app(InventoryAccess::class)->authorize($actor, 'inventory.adjust');
         $tag = InventoryData::get('inventory_identity_tags', $id);
         $table = $tag->asset_id ? 'inventory_assets' : 'event_kits';
         $identity = $tag->asset_id ?? $tag->kit_id;
+        $identityRecord = InventoryData::get($table, $identity);
+        app(InventoryAccess::class)->authorizeOperation($actor, 'inventory.identities.manage', 'inventory.adjust', $tag->asset_id ? $identityRecord->location_id : $identityRecord->warehouse_location_id);
         $this->authorizeIdentity($actor, $tag->asset_id ? 'asset' : 'kit', InventoryData::get($table, $identity));
 
         return app(IdempotencyService::class)->run($actor->id, $data['request_id'], 'event-identity:'.$id.':revoke', $data, function () use ($actor, $id, $data, $table, $identity) {
@@ -78,7 +79,7 @@ class EventAssetIdentityService
 
     public function individualize(User $actor, array $data): array
     {
-        app(InventoryAccess::class)->authorize($actor, 'inventory.adjust');
+        app(InventoryAccess::class)->authorizeOperation($actor, 'inventory.quantities.change', 'inventory.adjust', (int) $data['location_id']);
         app(WarehouseScope::class)->assert($actor, $data['location_id']);
 
         return app(IdempotencyService::class)->run($actor->id, $data['request_id'], 'event-assets:individualize', $data, function () use ($actor, $data) {
@@ -107,11 +108,11 @@ class EventAssetIdentityService
 
     public function tag(User $actor, array $data): array
     {
-        app(InventoryAccess::class)->authorize($actor, 'inventory.adjust');
         $table = isset($data['asset_id']) ? 'inventory_assets' : 'event_kits';
         $id = $data['asset_id'] ?? $data['kit_id'];
         $record = InventoryData::get($table, $id);
         $location = $table === 'inventory_assets' ? $record->location_id : $record->warehouse_location_id;
+        app(InventoryAccess::class)->authorizeOperation($actor, 'inventory.identities.manage', 'inventory.adjust', $location ? (int) $location : null);
         if ($location) {
             app(WarehouseScope::class)->assert($actor, (int) $location);
         }

@@ -36,7 +36,7 @@ class OperationalInventoryController extends Controller
 
         return app(\App\Services\Products\ProductSearch::class)->apply($query, $request->input('q'))->orderBy('id')->paginate(15)->withQueryString()->through(function ($product) {
             $data = $product->toArray();
-            if (auth()->user() && ! app(\App\Services\Inventory\InventoryAccess::class)->allows(auth()->user(), 'products.manage') && ! app(\App\Services\Inventory\InventoryAccess::class)->allows(auth()->user(), 'finance.reports.view') && ! app(\App\Services\Inventory\InventoryAccess::class)->allows(auth()->user(), 'purchases.view')) {
+            if (auth()->user() && ! app(\App\Services\Authorization\AuthorizationService::class)->canViewCosts(auth()->user())) {
                 unset($data['purchase_cost'],$data['purchase_price'],$data['cost']);
             }
             $data['image_url'] = app(\App\Services\Admin\AdminMediaService::class)->present($product->image_url);
@@ -93,6 +93,7 @@ class OperationalInventoryController extends Controller
     public function count(Request $request)
     {
         $data = $request->validate(['product_id' => ['required', 'integer', 'exists:products,id'], 'location_id' => ['required', 'integer', 'exists:inventory_locations,id'], 'quantity' => ['required', 'numeric', 'min:0', 'decimal:0,3'], 'loose_quantity' => ['nullable', 'numeric', 'min:0', 'decimal:0,3'], 'expected_quantity' => ['required', 'numeric', 'min:0', 'decimal:0,3'], 'purpose' => ['required', 'in:initial,correction'], 'notes' => ['required', 'string', 'max:2000']]);
+        app(\App\Services\Inventory\InventoryAccess::class)->authorizeOperation($request->user(), 'inventory.quantities.change', 'inventory.adjust', (int) $data['location_id']);
 
         return $this->idempotent($request, 'inventory:count', $data, fn () => app(InventoryMovementService::class)->count($data, $request->user()->id));
     }
@@ -100,6 +101,7 @@ class OperationalInventoryController extends Controller
     public function adjustment(Request $request)
     {
         $data = $request->validate(['product_id' => ['required', 'integer', 'exists:products,id'], 'location_id' => ['required', 'integer', 'exists:inventory_locations,id'], 'quantity' => ['required', 'numeric', 'gt:0', 'decimal:0,3'], 'direction' => ['required', 'in:in,out'], 'notes' => ['required', 'string', 'max:2000']]);
+        app(\App\Services\Inventory\InventoryAccess::class)->authorizeOperation($request->user(), 'inventory.quantities.change', 'inventory.adjust', (int) $data['location_id']);
         $id = app(\App\Services\Inventory\InventoryTransaction::class)->run(function () use ($data, $request) {
             $product = Product::whereKey($data['product_id'])->lockForUpdate()->firstOrFail();
             if ($data['direction'] === 'out') {
@@ -191,6 +193,7 @@ class OperationalInventoryController extends Controller
     public function receivePurchase(Request $request, int $purchase)
     {
         $data = $request->validate(['warehouse_location_id' => ['required', 'integer', 'exists:inventory_locations,id'], 'notes' => ['nullable', 'string', 'max:2000'], 'items' => ['required', 'array', 'min:1'], 'items.*' => ['array:purchase_item_id,quantity'], 'items.*.purchase_item_id' => ['required', 'integer', 'distinct', 'exists:operational_purchase_items,id'], 'items.*.quantity' => ['required', 'numeric', 'gt:0', 'decimal:0,3']]);
+        app(\App\Services\Inventory\InventoryAccess::class)->authorizeOperation($request->user(), 'inventory.entries.record', 'purchases.receive', (int) $data['warehouse_location_id']);
 
         return $this->idempotent($request, 'purchase:'.$purchase.':receive', $data, fn () => app(PurchaseReceiptService::class)->receive($purchase, $data, $request->user()->id));
     }

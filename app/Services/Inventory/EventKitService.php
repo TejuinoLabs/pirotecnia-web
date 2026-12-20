@@ -33,14 +33,14 @@ class EventKitService
 
     public function templates(User $actor): array
     {
-        abort_unless(app(InventoryAccess::class)->allows($actor, 'inventory.view') || app(InventoryAccess::class)->allows($actor, 'events.prepare'), 403);
+        abort_unless(app(\App\Services\Authorization\EventAccess::class)->any($actor, 'inventory.view') || app(\App\Services\Authorization\EventAccess::class)->any($actor, 'events.prepare'), 403);
 
-        return MobileContract::page(DB::table('event_kit_templates')->orderBy('name')->orderBy('id')->paginate(25), fn ($r) => MobileContract::dates(array_replace((array) $r, ['components' => InventoryData::json($r->components)]))) + ['allowed_actions' => ['create_template' => app(InventoryAccess::class)->allows($actor, 'inventory.adjust'), 'edit_template' => app(InventoryAccess::class)->allows($actor, 'inventory.adjust')]];
+        return MobileContract::page(DB::table('event_kit_templates')->orderBy('name')->orderBy('id')->paginate(25), fn ($r) => MobileContract::dates(array_replace((array) $r, ['components' => InventoryData::json($r->components)]))) + ['allowed_actions' => ['create_template' => app(InventoryAccess::class)->operation($actor, 'inventory.kits.manage', 'inventory.adjust'), 'edit_template' => app(InventoryAccess::class)->operation($actor, 'inventory.kits.manage', 'inventory.adjust')]];
     }
 
     public function template(User $actor, array $data, ?int $id = null): array
     {
-        app(InventoryAccess::class)->authorize($actor, 'inventory.adjust');
+        app(InventoryAccess::class)->authorizeOperation($actor, 'inventory.kits.manage', 'inventory.adjust');
 
         return app(IdempotencyService::class)->run($actor->id, $data['request_id'], 'event-kit-template:'.($id ?? 'create'), $data, function () use ($actor, $data, $id) {
             $components = $this->components($data['components']);
@@ -61,7 +61,7 @@ class EventKitService
 
     public function create(User $actor, array $data): array
     {
-        app(InventoryAccess::class)->authorize($actor, 'inventory.return');
+        app(InventoryAccess::class)->authorizeOperation($actor, 'inventory.kits.manage', 'inventory.return', (int) $data['warehouse_location_id']);
         app(WarehouseScope::class)->assert($actor, $data['warehouse_location_id']);
 
         return app(IdempotencyService::class)->run($actor->id, $data['request_id'], 'event-kit:create', $data, function () use ($actor, $data) {
@@ -76,16 +76,16 @@ class EventKitService
 
     public function page(User $actor, array $filters): array
     {
-        abort_unless(app(InventoryAccess::class)->allows($actor, 'inventory.view') || app(InventoryAccess::class)->allows($actor, 'events.prepare'), 403);
+        abort_unless(app(\App\Services\Authorization\EventAccess::class)->any($actor, 'inventory.view') || app(\App\Services\Authorization\EventAccess::class)->any($actor, 'events.prepare'), 403);
         $q = DB::table('event_kits as k')->join('event_kit_templates as t', 't.id', '=', 'k.template_id')->select('k.*', 't.name')->orderBy('k.id');
         if (empty($filters['history'])) {
             $q->whereNull('active_loan_id');
         }
-        if (app(WarehouseScope::class)->restricted($actor)) {
-            $q->whereIn('k.warehouse_location_id', app(WarehouseScope::class)->ids($actor));
+        if (app(\App\Services\Authorization\AuthorizationService::class)->scoped($actor) || app(WarehouseScope::class)->restricted($actor)) {
+            $q->whereIn('k.warehouse_location_id', app(\App\Services\Authorization\AuthorizationService::class)->scoped($actor) ? app(InventoryAccess::class)->warehouseIds($actor) : app(WarehouseScope::class)->ids($actor));
         }
 
-        return MobileContract::page($q->paginate(25), fn ($r) => MobileContract::dates(array_merge((array) $r, ['components' => InventoryData::json($r->components)]))) + ['allowed_actions' => ['create_kit' => app(InventoryAccess::class)->allows($actor, 'inventory.return')]];
+        return MobileContract::page($q->paginate(25), fn ($r) => MobileContract::dates(array_merge((array) $r, ['components' => InventoryData::json($r->components)]))) + ['allowed_actions' => ['create_kit' => app(\App\Services\Authorization\AuthorizationService::class)->scoped($actor) ? count(app(InventoryAccess::class)->warehouseIds($actor, 'inventory.kits.manage')) > 0 : app(InventoryAccess::class)->allows($actor, 'inventory.return')]];
     }
 
     public function show(User $actor, int $id): array
@@ -102,7 +102,7 @@ class EventKitService
         $template = InventoryData::get('event_kit_templates', $kit->template_id);
         $loans = DB::table('event_kit_loans')->where('kit_id', $id)->when($own, fn ($q) => $q->where('id', $kit->active_loan_id))->orderByDesc('id')->limit(25)->get();
 
-        return ['kit' => MobileContract::dates(array_merge((array) $kit, ['components' => InventoryData::json($kit->components)])), 'template' => array_merge((array) $template, ['components' => InventoryData::json($template->components)]), 'loans' => $loans->map(fn ($l) => $this->loan($actor, $l->id))->all(), 'tags' => DB::table('inventory_identity_tags')->where('kit_id', $id)->get(['id', 'kind', 'public_token', 'revoked_at'])->map(fn ($t) => MobileContract::dates((array) $t) + ['qr' => $t->revoked_at ? null : app(\App\Services\Products\ProductLabelCode::class)->geometry($t->public_token, 'qr')]), 'allowed_actions' => ['review' => app(InventoryAccess::class)->allows($actor, 'inventory.return'), 'tag' => app(InventoryAccess::class)->allows($actor, 'inventory.adjust')]];
+        return ['kit' => MobileContract::dates(array_merge((array) $kit, ['components' => InventoryData::json($kit->components)])), 'template' => array_merge((array) $template, ['components' => InventoryData::json($template->components)]), 'loans' => $loans->map(fn ($l) => $this->loan($actor, $l->id))->all(), 'tags' => DB::table('inventory_identity_tags')->where('kit_id', $id)->get(['id', 'kind', 'public_token', 'revoked_at'])->map(fn ($t) => MobileContract::dates((array) $t) + ['qr' => $t->revoked_at ? null : app(\App\Services\Products\ProductLabelCode::class)->geometry($t->public_token, 'qr')]), 'allowed_actions' => ['review' => app(InventoryAccess::class)->operation($actor, 'inventory.kits.manage', 'inventory.return', (int) $kit->warehouse_location_id), 'tag' => app(InventoryAccess::class)->operation($actor, 'inventory.identities.manage', 'inventory.adjust', (int) $kit->warehouse_location_id)]];
     }
 
     public function loan(User $actor, int $id): array
@@ -158,7 +158,8 @@ class EventKitService
 
     public function review(User $actor, int $id, array $data): array
     {
-        app(InventoryAccess::class)->authorize($actor, 'inventory.return');
+        $kit = InventoryData::get('event_kits', $id);
+        app(InventoryAccess::class)->authorizeOperation($actor, 'inventory.kits.manage', 'inventory.return', (int) $kit->warehouse_location_id);
         $kit = InventoryData::get('event_kits', $id);
         app(WarehouseScope::class)->assert($actor, (int) $kit->warehouse_location_id);
 

@@ -30,12 +30,13 @@ class InventoryTransferService
 
     public function create(User $actor, array $input, ?int $reviewedCapture = null): array
     {
-        app(InventoryAccess::class)->authorize($actor, 'inventory.dispatch');
+
         $data = Validator::make($input, ['request_id' => ['required', 'uuid'], 'from_location_id' => ['required', 'integer', 'exists:inventory_locations,id'], 'to_location_id' => ['required', 'integer', 'different:from_location_id', 'exists:inventory_locations,id'], 'notes' => ['required', 'string', 'min:5', 'max:2000'], 'items' => ['required', 'array', 'min:1', 'max:100'], 'items.*' => ['array:product_id,quantity,asset_ids'], 'items.*.product_id' => ['required', 'integer', 'distinct', 'exists:products,id'], 'items.*.quantity' => ['required', 'numeric', 'gt:0', 'max:999999999', 'decimal:0,3'], 'items.*.asset_ids' => ['sometimes', 'array'], 'items.*.asset_ids.*' => ['required', 'integer', 'distinct', 'exists:inventory_assets,id']])->validate();
         foreach ($data['items'] as &$line) {
             $line['asset_ids'] = array_map('intval', $line['asset_ids'] ?? []);
             sort($line['asset_ids']);
         }unset($line);
+        app(InventoryAccess::class)->authorizeOperation($actor, 'inventory.transfers.manage', 'inventory.dispatch', (int) $data['from_location_id']);
         $data['from_location_id'] = (int) $data['from_location_id'];
         $data['to_location_id'] = (int) $data['to_location_id'];
 
@@ -89,7 +90,8 @@ class InventoryTransferService
     public function transition(int $id, User $actor, string $action): array
     {
         $permission = $action === 'receive' ? 'inventory.return' : 'inventory.dispatch';
-        app(InventoryAccess::class)->authorize($actor, $permission);
+        $transfer = InventoryData::get('inventory_transfers', $id);
+        app(InventoryAccess::class)->authorizeOperation($actor, 'inventory.transfers.manage', $permission, (int) ($action === 'receive' ? $transfer->to_location_id : $transfer->from_location_id));
 
         return app(InventoryTransaction::class)->run(function () use ($id, $actor, $action) {
             $this->show($id, $actor);

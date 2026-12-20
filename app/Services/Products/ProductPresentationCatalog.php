@@ -61,7 +61,7 @@ class ProductPresentationCatalog
 
         return $q->orderBy('id')->paginate(15)->withQueryString()->through(function ($p) use ($actor) {
             $row = array_merge($p->toArray(), ['name' => $p->catalog_name ?: $p->name, 'display_name' => $p->catalog_name ?: $p->display_name]);
-            if (! app(InventoryAccess::class)->allows($actor, 'products.manage') && ! app(InventoryAccess::class)->allows($actor, 'finance.reports.view') && ! app(InventoryAccess::class)->allows($actor, 'purchases.view')) {
+            if (! app(\App\Services\Authorization\AuthorizationService::class)->canViewCosts($actor)) {
                 unset($row['purchase_cost'],$row['purchase_price'],$row['cost']);
             }
 
@@ -77,7 +77,9 @@ class ProductPresentationCatalog
         $baseUnit = Product::findOrFail($root)->unit;
         $default = DB::table('product_presentations')->where('product_id', $root)->orderByRaw('CASE WHEN inventory_product_id = ? THEN 0 ELSE 1 END', [$root])->orderBy('id')->value('id');
 
-        return ['product_id' => $root, 'name' => Product::findOrFail($root)->catalog_name ?: Product::findOrFail($root)->name, 'presentations' => DB::table('product_presentations as v')->leftJoin('products as s', 's.id', '=', 'v.inventory_product_id')->where('v.product_id', $root)->select('v.*', 's.unit', 's.tracks_inventory', 's.is_sellable', 's.requires_document_review', 's.inventory_pack_size', 's.open_unit_name', 's.image_url')->orderBy('v.id')->get()->map(fn ($row) => array_merge((array) $row, ['base_unit' => $baseUnit, 'is_default' => (int) $row->id === (int) $default, 'requires_document_review' => (bool) ($row->requires_document_review ?? true), 'is_active' => (bool) $row->is_active, 'tracks_inventory' => (bool) $row->tracks_inventory, 'is_sellable' => (bool) $row->is_sellable]))->all()];
+        $result = ['product_id' => $root, 'name' => Product::findOrFail($root)->catalog_name ?: Product::findOrFail($root)->name, 'presentations' => DB::table('product_presentations as v')->leftJoin('products as s', 's.id', '=', 'v.inventory_product_id')->where('v.product_id', $root)->select('v.*', 's.unit', 's.tracks_inventory', 's.is_sellable', 's.requires_document_review', 's.inventory_pack_size', 's.open_unit_name', 's.image_url')->orderBy('v.id')->get()->map(fn ($row) => array_merge((array) $row, ['base_unit' => $baseUnit, 'is_default' => (int) $row->id === (int) $default, 'requires_document_review' => (bool) ($row->requires_document_review ?? true), 'is_active' => (bool) $row->is_active, 'tracks_inventory' => (bool) $row->tracks_inventory, 'is_sellable' => (bool) $row->is_sellable]))->all()];
+        if (! app(\App\Services\Authorization\AuthorizationService::class)->canViewCosts($actor)) foreach ($result['presentations'] as $index => $row) unset($result['presentations'][$index]['cost']);
+        return $result;
     }
 
     public function save(User $actor, int $root, array $input, ?int $id = null, bool $posCapture = false): array
@@ -231,7 +233,7 @@ class ProductPresentationCatalog
     {
         // A local projection for this response only. Every new call re-reads effective permissions.
         $permissions = array_fill_keys(app(\App\Services\Authorization\AuthorizationService::class)->effective($actor), true);
-        $can = fn (string $permission) => isset($permissions[$permission]);
+        $can = fn (string $permission) => app(\App\Services\Cashier\PosAccess::class)->allows($actor, $permission);
         $q = Product::where('active', true)->when($exactRoot, fn ($q) => $q->whereKey($exactRoot));
         if ($f['category_id'] ?? null) {
             $q->where('category_id', $f['category_id']);

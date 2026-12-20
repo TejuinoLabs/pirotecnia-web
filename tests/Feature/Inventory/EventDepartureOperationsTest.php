@@ -84,6 +84,29 @@ class EventDepartureOperationsTest extends TestCase
         return $this->action($state, 'receive', ['handoff_id' => $state['handoffs'][0]['id'], 'items' => [['item_id' => $state['handoffs'][0]['items'][0]['id'], 'quantity' => $amount, 'condition' => 'good']]], $this->tech);
     }
 
+    public function test_scoped_warehouse_collection_and_partial_intake_preserve_custody_and_stock(): void
+    {
+        $this->seed(\Database\Seeders\AuthorizationSeeder::class);
+        DB::table('users')->where('id', $this->warehouse->id)->update(['authorization_version' => 2]);
+        DB::table('authorization_role_assignments')->insert(['user_id' => $this->warehouse->id, 'role_id' => DB::table('roles')->where('canonical_key', 'warehouse_manager')->value('id'), 'scope_type' => 'warehouse', 'scope_id' => $this->location, 'granted_by' => $this->warehouse->id, 'reason' => 'Prueba ficticia de custodia acotada', 'request_id' => (string) Str::uuid(), 'payload_hash' => str_repeat('e', 64)]);
+        $this->test_collection_and_next_day_partial_intake_keep_the_actual_custodians();
+    }
+
+    public function test_recording_full_payment_never_closes_a_pending_physical_return(): void
+    {
+        $departure = $this->released();
+        $custody = $this->custody($this->tech);
+        $collection = $this->postJson('/api/event-collections', ['request_id' => (string) Str::uuid(), 'expected_version' => $custody['version'], 'custodian_id' => $this->tech->id, 'items' => [['dispatch_item_id' => $custody['lines'][0]['dispatch_item_id'], 'quantity' => '1.000']]])->assertOk()->json('data');
+        $eventId = $departure['events'][0]->id ?? $departure['events'][0]['id'];
+        $event = Event::findOrFail($eventId);
+        $logistics = $event->logistics_status;
+        app(\App\Services\Admin\AdminEventService::class)->update($event->id, ['advance' => 6000], $this->warehouse->id);
+        $this->assertSame($logistics, $event->fresh()->logistics_status);
+        $this->assertDatabaseHas('event_collections', ['id' => $collection['collection']['id'], 'status' => 'pending_intake']);
+        $this->assertDatabaseCount('event_intakes', 0);
+        $this->assertDatabaseHas('inventory_balances', ['product_id' => $this->product->id, 'location_id' => $this->location, 'quantity' => 15]);
+    }
+
     public function test_three_events_share_one_order_and_other_responsibles_cannot_be_mixed(): void
     {
         $events = [$this->event(2), $this->event(2), $this->event(2)];

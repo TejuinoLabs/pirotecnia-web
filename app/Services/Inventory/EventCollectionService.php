@@ -24,11 +24,10 @@ class EventCollectionService
 
     public function collect(User $actor, array $data): array
     {
-        app(InventoryAccess::class)->authorize($actor, 'events.preparation.collect');
-        if (isset($data['intake'])) {
-            app(InventoryAccess::class)->authorize($actor, 'events.preparation.intake');
+        $sourceIds = array_column($data['items'], 'dispatch_item_id');
+        foreach (['events.preparation.collect', 'inventory.return', ...(isset($data['intake']) ? ['events.preparation.intake'] : [])] as $permission) {
+            abort_unless(app(\App\Services\Authorization\EventAccess::class)->items($actor, $permission, $sourceIds), 403);
         }
-        app(InventoryAccess::class)->authorize($actor, 'inventory.return');
         app(EventCustodyService::class)->authorize($actor, $data['custodian_id']);
 
         return app(IdempotencyService::class)->run($actor->id, $data['request_id'], 'event-collection:create', $data, function () use ($actor, $data) {
@@ -65,11 +64,10 @@ class EventCollectionService
     public function show(User $actor, int $id): array
     {
         $row = InventoryData::get('event_collections', $id);
-        if (! in_array($actor->id, [(int) $row->custodian_id, (int) $row->collector_id], true)) {
-            app(InventoryAccess::class)->authorize($actor, 'inventory.return');
-        }
-        abort_unless($actor->status === 'active', 403);
-        abort_unless(app(InventoryAccess::class)->allows($actor, 'inventory.return') || app(InventoryAccess::class)->allows($actor, 'mobile.receive'), 403);
+        $access = app(\App\Services\Authorization\EventAccess::class);
+        $can = fn ($permission) => $access->group($actor, $permission, 'collection', $id);
+        $own = in_array($actor->id, [(int) $row->custodian_id, (int) $row->collector_id], true);
+        abort_unless($actor->status === 'active' && ($can('inventory.return') || ($own && $can('mobile.receive'))), 403);
         $items = DB::table('event_collection_items as c')->join('event_dispatch_items as i', 'i.id', '=', 'c.dispatch_item_id')->join('event_dispatches as d', 'd.id', '=', 'i.event_dispatch_id')->where('c.collection_id', $id)->get(['c.*', 'd.warehouse_location_id']);
         foreach ($items as $item) {
             app(WarehouseScope::class)->assert($actor, (int) $item->warehouse_location_id);
@@ -81,13 +79,13 @@ class EventCollectionService
             $r['quantity_pending_intake'] = MobileContract::quantity(MobileContract::milli($item->quantity) - MobileContract::milli($item->quantity_intaken));
 
             return MobileContract::dates($r);
-        })->all(), 'attachments' => app(\App\Services\Mobile\MobileAttachmentService::class)->operationFiles('collection', $id, 'event-collections/'.$id), 'intakes' => DB::table('event_intakes')->where('collection_id', $id)->orderBy('id')->get()->map(fn ($i) => MobileContract::dates((array) $i) + ['attachments' => app(\App\Services\Mobile\MobileAttachmentService::class)->operationFiles('intake', $i->id, 'event-collections/'.$id.'/intakes/'.$i->id)])->all(), 'allowed_actions' => ['upload' => app(InventoryAccess::class)->allows($actor, 'inventory.return') || app(InventoryAccess::class)->allows($actor, 'mobile.attach'), 'intake' => $row->status !== 'received' && app(InventoryAccess::class)->allows($actor, 'inventory.return'), 'extend' => $row->status !== 'received' && app(InventoryAccess::class)->allows($actor, 'inventory.return')]];
+        })->all(), 'attachments' => app(\App\Services\Mobile\MobileAttachmentService::class)->operationFiles('collection', $id, 'event-collections/'.$id), 'intakes' => DB::table('event_intakes')->where('collection_id', $id)->orderBy('id')->get()->map(fn ($i) => MobileContract::dates((array) $i) + ['attachments' => app(\App\Services\Mobile\MobileAttachmentService::class)->operationFiles('intake', $i->id, 'event-collections/'.$id.'/intakes/'.$i->id)])->all(), 'allowed_actions' => ['upload' => $can('inventory.return') || $can('mobile.attach'), 'intake' => $row->status !== 'received' && $can('inventory.return') && $can('events.preparation.intake'), 'extend' => $row->status !== 'received' && $can('inventory.return')]];
     }
 
     public function page(User $actor, array $filters): array
     {
-        $warehouse = app(InventoryAccess::class)->allows($actor, 'inventory.return');
-        abort_unless($warehouse || app(InventoryAccess::class)->allows($actor, 'mobile.receive'), 403);
+        $warehouse = app(\App\Services\Authorization\EventAccess::class)->any($actor, 'inventory.return');
+        abort_unless($warehouse || app(\App\Services\Authorization\EventAccess::class)->any($actor, 'mobile.receive'), 403);
         $q = DB::table('event_collections as c')->orderByDesc('c.id');
         if (! $warehouse) {
             $q->where(fn ($q) => $q->where('custodian_id', $actor->id)->orWhere('collector_id', $actor->id));
@@ -98,7 +96,18 @@ class EventCollectionService
         if (! empty($filters['collector_id'])) {
             $q->where('collector_id', $filters['collector_id']);
         }
-        if (app(WarehouseScope::class)->restricted($actor)) {
+        if (app(\App\Services\Authorization\AuthorizationService::class)->scoped($actor)) {
+            $access = app(\App\Services\Authorization\EventAccess::class);
+            $q->where(function ($q) use ($actor, $access) {
+                $q->where(function ($q) use ($actor, $access) {
+                    $access->filterGroup($actor, $q, 'collection', 'c.id', 'inventory.return');
+                });
+                $q->orWhere(function ($q) use ($actor, $access) {
+                    $q->where(fn ($q) => $q->where('c.custodian_id', $actor->id)->orWhere('c.collector_id', $actor->id));
+                    $access->filterGroup($actor, $q, 'collection', 'c.id', 'mobile.receive');
+                });
+            });
+        } elseif (app(WarehouseScope::class)->restricted($actor)) {
             $q->whereNotExists(fn ($s) => $s->selectRaw('1')->from('event_collection_items as ci')->join('event_dispatch_items as di', 'di.id', '=', 'ci.dispatch_item_id')->join('event_dispatches as d', 'd.id', '=', 'di.event_dispatch_id')->whereColumn('ci.collection_id', 'c.id')->whereNotIn('d.warehouse_location_id', app(WarehouseScope::class)->ids($actor)));
         }
 
@@ -107,7 +116,7 @@ class EventCollectionService
 
     public function extend(User $actor, int $id, array $data): array
     {
-        app(InventoryAccess::class)->authorize($actor, 'inventory.return');
+        abort_unless(app(\App\Services\Authorization\EventAccess::class)->group($actor, 'inventory.return', 'collection', $id), 403);
         $this->show($actor, $id);
 
         return app(IdempotencyService::class)->run($actor->id, $data['request_id'], 'event-collection:'.$id.':extend', $data, function () use ($actor, $id, $data) {
@@ -123,9 +132,12 @@ class EventCollectionService
 
     public function intake(User $actor, int $id, array $data): array
     {
-        app(InventoryAccess::class)->authorize($actor, 'events.preparation.intake');
-        app(InventoryAccess::class)->authorize($actor, 'inventory.return');
+        abort_unless(app(\App\Services\Authorization\EventAccess::class)->group($actor, 'events.preparation.intake', 'collection', $id), 403);
+        abort_unless(app(\App\Services\Authorization\EventAccess::class)->group($actor, 'inventory.return', 'collection', $id), 403);
         $this->show($actor, $id);
+        if (app(\App\Services\Authorization\AuthorizationService::class)->scoped($actor)) {
+            app(InventoryAccess::class)->authorize($actor, 'events.preparation.intake', new \App\Services\Authorization\AccessContext('warehouse', (int) $data['warehouse_location_id']));
+        }
         app(WarehouseScope::class)->assert($actor, $data['warehouse_location_id']);
 
         return app(IdempotencyService::class)->run($actor->id, $data['request_id'], 'event-collection:'.$id.':intake', $data, function () use ($actor, $id, $data) {

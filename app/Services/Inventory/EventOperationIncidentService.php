@@ -47,7 +47,7 @@ class EventOperationIncidentService
         if (((int) $incident->subject_user_id === $actor->id || (int) $incident->created_by === $actor->id) && (app(InventoryAccess::class)->allows($actor, 'mobile.incident') || app(InventoryAccess::class)->allows($actor, 'inventory.return'))) {
             return;
         }
-        app(InventoryAccess::class)->authorize($actor, 'inventory.return');
+        abort_unless(app(InventoryAccess::class)->allowsEvent($actor, 'inventory.return', (int) $incident->event_id) || app(InventoryAccess::class)->allowsEvent($actor, 'events.supervise', (int) $incident->event_id), 403);
         app(WarehouseScope::class)->event($actor, $incident->event_id);
     }
 
@@ -62,13 +62,13 @@ class EventOperationIncidentService
         }
         $attachments = DB::table('mobile_attachments')->whereIn('id', InventoryData::json($row->attachment_ids))->where('entity_type', 'operation_incident')->where('entity_id', $id)->orderBy('id')->get(['id', 'mime_type', 'size', 'expires_at'])->map(fn ($a) => MobileContract::dates((array) $a) + ['download_path' => 'event-operation-control/incidents/'.$id.'/attachments/'.$a->id]);
 
-        return ['incident' => $result, 'attachments' => $attachments, 'allowed_actions' => ['upload' => $row->workflow_stage !== 'closed' && (app(InventoryAccess::class)->allows($actor, 'mobile.attach') || app(InventoryAccess::class)->allows($actor, 'inventory.return')), 'review' => $row->workflow_stage !== 'closed' && app(InventoryAccess::class)->allows($actor, 'inventory.adjust')], 'warning' => 'Un reporte o atraso no confirma responsabilidad. No genera descuentos de nómina.'];
+        return ['incident' => $result, 'attachments' => $attachments, 'allowed_actions' => ['upload' => $row->workflow_stage !== 'closed' && (app(InventoryAccess::class)->allows($actor, 'mobile.attach') || app(InventoryAccess::class)->allows($actor, 'inventory.return')), 'review' => $row->workflow_stage !== 'closed' && (app(InventoryAccess::class)->allowsEvent($actor, 'inventory.adjust', (int) $row->event_id) || app(InventoryAccess::class)->allowsEvent($actor, 'events.supervise', (int) $row->event_id))], 'warning' => 'Un reporte o atraso no confirma responsabilidad. No genera descuentos de nómina.'];
     }
 
     private function query(User $actor, array $filters)
     {
-        $warehouse = app(InventoryAccess::class)->allows($actor, 'inventory.return');
-        abort_unless($warehouse || app(InventoryAccess::class)->allows($actor, 'mobile.incident'), 403);
+        $warehouse = app(\App\Services\Authorization\EventAccess::class)->any($actor, 'inventory.return') || app(\App\Services\Authorization\EventAccess::class)->any($actor, 'events.supervise');
+        abort_unless($warehouse || app(\App\Services\Authorization\EventAccess::class)->any($actor, 'mobile.incident'), 403);
         $q = DB::table('mobile_incidents as i')->whereNotNull('i.origin_type');
         if (! $warehouse || ! empty($filters['mine'])) {
             $q->where(fn ($q) => $q->where('i.subject_user_id', $actor->id)->orWhere('i.created_by', $actor->id));
@@ -80,7 +80,10 @@ class EventOperationIncidentService
         if (! empty($filters['responsibility'])) {
             $q->where('i.responsibility', $filters['responsibility']);
         }
-        if (app(WarehouseScope::class)->restricted($actor)) {
+        if (app(\App\Services\Authorization\AuthorizationService::class)->scoped($actor)) {
+            $a = app(\App\Services\Authorization\EventAccess::class);
+            $q->where(fn ($q) => $q->whereIn('i.event_id', $a->ids($actor, 'inventory.return'))->orWhereIn('i.event_id', $a->ids($actor, 'events.supervise'))->orWhere(fn ($q) => $q->whereIn('i.event_id', $a->ids($actor, 'mobile.incident'))->where(fn ($q) => $q->where('i.created_by', $actor->id)->orWhere('i.subject_user_id', $actor->id))));
+        } elseif (app(WarehouseScope::class)->restricted($actor)) {
             $q->whereIn('i.event_id', DB::table('events')->whereIn('inventory_location_id', app(WarehouseScope::class)->ids($actor))->select('id'));
         }
         if (! empty($filters['from'])) {
@@ -143,8 +146,14 @@ class EventOperationIncidentService
 
     public function review(User $actor, int $id, array $data): array
     {
-        app(InventoryAccess::class)->authorize($actor, 'inventory.adjust');
-        $this->authorize($actor, InventoryData::get('mobile_incidents', $id));
+        $incident = InventoryData::get('mobile_incidents', $id);
+        $adjust = app(InventoryAccess::class)->allowsEvent($actor, 'inventory.adjust', (int) $incident->event_id);
+        $supervise = app(InventoryAccess::class)->allowsEvent($actor, 'events.supervise', (int) $incident->event_id);
+        abort_unless($adjust || $supervise, 403);
+        if (! $adjust) {
+            abort_if(array_intersect(array_keys($data), ['confirmed_cost_cents', 'responsibility', 'subject_user_id', 'assigned_to']) || ! in_array($data['stage'], ['pending_review', 'investigation']), 403, 'La supervisión revisa; la determinación económica requiere otra facultad.');
+        }
+        $this->authorize($actor, $incident);
 
         return app(IdempotencyService::class)->run($actor->id, $data['request_id'], 'event-incident:'.$id.':review', $data, function () use ($actor, $id, $data) {
             $row = InventoryData::get('mobile_incidents', $id, true);

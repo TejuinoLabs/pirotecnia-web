@@ -14,10 +14,11 @@ class EventDepartureService
     public function authorize(User $actor, object $departure): void
     {
         abort_unless($actor->status === 'active', 403);
-        if ((int) $departure->technician_id === $actor->id && app(InventoryAccess::class)->allows($actor, 'mobile.receive')) {
+        $access = app(\App\Services\Authorization\EventAccess::class);
+        if ((int) $departure->technician_id === $actor->id && $access->departure($actor, 'mobile.receive', (int) $departure->id)) {
             return;
         }
-        abort_unless(app(InventoryAccess::class)->allows($actor, 'events.preparation.view') || app(InventoryAccess::class)->allows($actor, 'events.view'), 403);
+        abort_unless($access->departure($actor, 'events.preparation.view', (int) $departure->id) || $access->departure($actor, 'events.view', (int) $departure->id) || $access->departure($actor, 'events.supervise', (int) $departure->id), 403);
         foreach (DB::table('event_departure_events')->where('departure_id', $departure->id)->pluck('event_id') as $event) {
             app(WarehouseScope::class)->event($actor, $event);
         }
@@ -25,8 +26,8 @@ class EventDepartureService
 
     public function page(User $actor, array $filters): array
     {
-        $warehouse = app(InventoryAccess::class)->allows($actor, 'events.prepare');
-        abort_unless($warehouse || app(InventoryAccess::class)->allows($actor, 'mobile.receive'), 403);
+        $warehouse = app(\App\Services\Authorization\EventAccess::class)->any($actor, 'events.preparation.view') || app(\App\Services\Authorization\EventAccess::class)->any($actor, 'events.supervise');
+        abort_unless($warehouse || app(\App\Services\Authorization\EventAccess::class)->any($actor, 'mobile.receive'), 403);
         $query = DB::table('event_departures as d')->join('users as u', 'u.id', '=', 'd.technician_id')->select('d.*', 'u.name as technician_name');
         if (! $warehouse || ! empty($filters['mine'])) {
             $query->where('technician_id', $actor->id);
@@ -34,7 +35,11 @@ class EventDepartureService
         if (empty($filters['history'])) {
             $query->whereNotIn('d.status', ['closed', 'cancelled']);
         }
-        if ($warehouse && app(WarehouseScope::class)->restricted($actor)) {
+        if (app(\App\Services\Authorization\AuthorizationService::class)->scoped($actor)) {
+            $access = app(\App\Services\Authorization\EventAccess::class);
+            $allowed = DB::table('events')->where(fn ($q) => $q->whereIn('id', $access->ids($actor, 'events.preparation.view'))->orWhereIn('id', $access->ids($actor, 'events.supervise'))->orWhereIn('id', $access->ids($actor, 'mobile.receive')))->select('id');
+            $query->whereNotExists(fn ($q) => $q->selectRaw('1')->from('event_departure_events as de')->whereColumn('de.departure_id', 'd.id')->whereNotIn('de.event_id', $allowed));
+        } elseif ($warehouse && app(WarehouseScope::class)->restricted($actor)) {
             $ids = app(WarehouseScope::class)->ids($actor);
             $query->whereNotExists(fn ($q) => $q->selectRaw('1')->from('event_departure_events as de')->join('events as e', 'e.id', '=', 'de.event_id')->whereColumn('de.departure_id', 'd.id')->whereNotIn('e.inventory_location_id', $ids));
         }
@@ -47,11 +52,13 @@ class EventDepartureService
 
     public function create(User $actor, array $data): array
     {
-        app(InventoryAccess::class)->authorize($actor, 'events.prepare');
+        foreach ($data['event_ids'] as $eventId) {
+            app(InventoryAccess::class)->authorizeEvent($actor, 'events.prepare', (int) $eventId);
+        }
 
         return app(IdempotencyService::class)->run($actor->id, $data['request_id'], 'event-departure:create', $data, function () use ($actor, $data) {
             $tech = User::findOrFail($data['technician_id']);
-            InventoryData::assert($tech->status === 'active' && app(InventoryAccess::class)->allows($tech, 'mobile.receive'), 'El receptor necesita una cuenta técnica activa con permiso de recepción.');
+            InventoryData::assert($tech->status === 'active' && collect($data['event_ids'])->every(fn ($event) => app(InventoryAccess::class)->allowsEvent($tech, 'mobile.receive', (int) $event)), 'El receptor necesita una cuenta técnica activa con permiso de recepción.');
             InventoryData::assert(count($data['event_ids']) === 1 || ! empty($data['compatibility_reviewed']), 'Revisa expresamente las horas y la compatibilidad antes de agrupar eventos.');
             $dates = DB::table('events')->whereIn('id', $data['event_ids'])->get(['planned_departure_at', 'expected_return_at']);
             $planned = $data['planned_at'] ?? $dates->whereNotNull('planned_departure_at')->min('planned_departure_at');
@@ -70,6 +77,7 @@ class EventDepartureService
     {
         $departure = InventoryData::get('event_departures', $id, true);
         foreach (collect($data['event_ids'])->sort()->values() as $eventId) {
+            app(InventoryAccess::class)->authorizeEvent($actor, 'events.prepare', (int) $eventId);
             app(WarehouseScope::class)->event($actor, $eventId);
             $event = InventoryData::activeEvent($eventId);
             InventoryData::assert($event->logistics_status !== 'closed', 'La logística del evento ya está conciliada; consulta su historial.');
@@ -142,10 +150,10 @@ class EventDepartureService
 
             return MobileContract::dates($row);
         })->all()]);
-        $warehouse = app(InventoryAccess::class)->allows($actor, 'events.prepare');
+        $warehouse = app(\App\Services\Authorization\EventAccess::class)->departure($actor, 'events.prepare', $id);
         $own = (int) $departure->technician_id === $actor->id;
         $open = ! in_array($departure->status, ['closed', 'cancelled'], true);
-        $can = fn ($permission) => app(InventoryAccess::class)->allows($actor, $permission);
+        $can = fn ($permission) => app(\App\Services\Authorization\EventAccess::class)->departure($actor, $permission, $id);
 
         $kits = DB::table('event_kit_loans')->where('departure_id', $id)->orderBy('id')->pluck('id')->map(fn ($loan) => app(EventKitService::class)->loan($actor, $loan));
 
@@ -161,14 +169,14 @@ class EventDepartureService
         $permission = match ($action) {
             'receive' => 'mobile.receive','deliver','correct_delivery','release' => 'inventory.dispatch','issue_pass' => 'inventory.departure.issue', 'extend', 'close' => 'inventory.return', default => 'events.prepare'
         };
-        app(InventoryAccess::class)->authorize($actor, $permission);
+        abort_unless(app(\App\Services\Authorization\EventAccess::class)->departure($actor, $permission, $id), 403);
 
         $cap = ['assign_kit' => 'kits', 'deliver' => 'deliver', 'correct_delivery' => 'differences', 'receive' => null][$action] ?? null;
         if ($cap) {
-            app(InventoryAccess::class)->authorize($actor, 'events.preparation.'.$cap);
+            abort_unless(app(\App\Services\Authorization\EventAccess::class)->departure($actor, 'events.preparation.'.$cap, $id), 403);
         }
         if ($action === 'receive') {
-            app(InventoryAccess::class)->authorize($actor, 'events.sheet.review');
+            abort_unless(app(\App\Services\Authorization\EventAccess::class)->departure($actor, 'events.sheet.review', $id), 403);
         }
 
         return app(IdempotencyService::class)->run($actor->id, $data['request_id'], 'event-departure:'.$id.':'.$action, $data, function () use ($actor, $id, $action, $data) {

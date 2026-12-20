@@ -1,3 +1,4 @@
+import {accessHeaders,requestAccessRefresh} from './access-context.js';
 import {preparationWorkspace} from './event-preparation.js';
 import {inventoryWorkspace, stockCell} from './inventory-workspace.js';
 import { catalogAdministration } from './catalog-administration.js';
@@ -60,7 +61,8 @@ if (root) {
     const createButton = (permission, label, action, parent = toolbar) => canButton(permission, isSettings ? root.dataset.createLabel || label : label, action, isSettings ? headerActions : parent);
     async function api(path, method = 'GET', payload, key) {
         const multipart = payload instanceof FormData;
-        const response = await fetch(`${base}/${path}`, { method, credentials: 'same-origin', headers: { Accept: 'application/json', ...(!multipart ? { 'Content-Type': 'application/json' } : {}), 'X-CSRF-TOKEN': document.getElementById('inventory-csrf').value, ...(key ? { 'Idempotency-Key': key } : {}) }, ...(payload === undefined ? {} : { body: multipart ? payload : JSON.stringify(payload) }) });
+        const response = await fetch(`${base}/${path}`, { method, credentials: 'same-origin', headers: { ...accessHeaders(), Accept: 'application/json', ...(!multipart ? { 'Content-Type': 'application/json' } : {}), 'X-CSRF-TOKEN': document.getElementById('inventory-csrf').value, ...(key ? { 'Idempotency-Key': key } : {}) }, ...(payload === undefined ? {} : { body: multipart ? payload : JSON.stringify(payload) }) });
+        requestAccessRefresh(response.status);
         const data = await response.json().catch(() => ({}));
         if (!response.ok) { const error = new Error(['preparation','events'].includes(section) && response.status>=500 ? 'No se pudo completar la operación. Puedes reintentar.'+(data.correlation_id?' Referencia: '+data.correlation_id:'') : [data.message || 'No fue posible completar la operación.', ...Object.values(data.errors || {}).flat()].join(' ')); error.status = response.status; error.definiteValidation = data.code === 'INVENTORY_COUNT_CONFLICT'; throw error; }
         return data;

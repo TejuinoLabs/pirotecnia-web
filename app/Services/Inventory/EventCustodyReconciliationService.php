@@ -16,7 +16,7 @@ class EventCustodyReconciliationService
     {
         $row = InventoryData::get('mobile_return_declarations', $id);
         abort_unless($row->custody_report && $actor->status === 'active', 404);
-        app(InventoryAccess::class)->authorize($actor, (int) $row->created_by === $actor->id ? 'mobile.return' : 'inventory.return');
+        app(InventoryAccess::class)->authorizeEvent($actor, (int) $row->created_by === $actor->id ? 'mobile.return' : 'inventory.return', (int) $row->event_id);
         app(WarehouseScope::class)->event($actor, $row->event_id);
 
         return ['return_report' => MobileContract::dates((array) $row), 'items' => app(MobileReturnService::class)->show($id)['items'], 'attachments' => app(\App\Services\Mobile\MobileAttachmentService::class)->operationFiles('return_report', $id, 'event-custody/return-reports/'.$id), 'allowed_actions' => ['upload' => app(InventoryAccess::class)->allows($actor, 'inventory.return') || app(InventoryAccess::class)->allows($actor, 'mobile.attach')]];
@@ -24,7 +24,7 @@ class EventCustodyReconciliationService
 
     public function report(User $actor, array $data): array
     {
-        app(InventoryAccess::class)->authorize($actor, 'mobile.return');
+        abort_unless(app(\App\Services\Authorization\EventAccess::class)->items($actor, 'mobile.return', array_column($data['items'], 'dispatch_item_id')), 403);
 
         return app(IdempotencyService::class)->run($actor->id, $data['request_id'], 'event-custody:return-report', $data, function () use ($actor, $data) {
             app(EventCustodyService::class)->assertVersion($actor, $actor->id, $data['expected_version']);
@@ -74,7 +74,7 @@ class EventCustodyReconciliationService
 
     public function adjust(User $actor, array $data): array
     {
-        app(InventoryAccess::class)->authorize($actor, $data['kind'] === 'loss' ? 'inventory.adjust' : 'inventory.return');
+        abort_unless(app(\App\Services\Authorization\EventAccess::class)->items($actor, $data['kind'] === 'loss' ? 'inventory.loss.record' : 'inventory.return', array_column($data['items'], 'dispatch_item_id')) || (! app(\App\Services\Authorization\AuthorizationService::class)->scoped($actor) && app(InventoryAccess::class)->allows($actor, $data['kind'] === 'loss' ? 'inventory.adjust' : 'inventory.return')), 403);
         app(EventCustodyService::class)->authorize($actor, $data['custodian_id']);
 
         return app(IdempotencyService::class)->run($actor->id, $data['request_id'], 'event-custody:adjust', $data, function () use ($actor, $data) {

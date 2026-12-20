@@ -21,10 +21,10 @@ class EventCustodyService
     public function authorize(User $actor, int $owner): void
     {
         abort_unless($actor->status === 'active', 403);
-        if ($owner === $actor->id && app(InventoryAccess::class)->allows($actor, 'mobile.receive')) {
+        if ($owner === $actor->id && app(\App\Services\Authorization\EventAccess::class)->any($actor, 'mobile.receive')) {
             return;
         }
-        app(InventoryAccess::class)->authorize($actor, 'inventory.return');
+        abort_unless(app(\App\Services\Authorization\EventAccess::class)->any($actor, 'inventory.return'), 403);
     }
 
     public function lines(User $actor, int $owner): array
@@ -60,7 +60,10 @@ class EventCustodyService
             if (! $source) {
                 continue;
             }
-            if (app(WarehouseScope::class)->restricted($actor) && ! in_array((int) $source->warehouse_location_id, app(WarehouseScope::class)->ids($actor), true)) {
+            if (app(\App\Services\Authorization\AuthorizationService::class)->scoped($actor) && ! (app(InventoryAccess::class)->allowsEvent($actor, 'inventory.return', (int) $source->event_id) || ($owner === $actor->id && app(InventoryAccess::class)->allowsEvent($actor, 'mobile.receive', (int) $source->event_id)))) {
+                continue;
+            }
+            if (! app(\App\Services\Authorization\AuthorizationService::class)->scoped($actor) && app(WarehouseScope::class)->restricted($actor) && ! in_array((int) $source->warehouse_location_id, app(WarehouseScope::class)->ids($actor), true)) {
                 continue;
             }
             $held = $stage === 'field' ? MobileContract::milli($holds[$id] ?? 0) : 0;
@@ -80,9 +83,17 @@ class EventCustodyService
         $lastReport = DB::table('mobile_return_declarations')->where('custodian_id', $owner)->max('id');
         $version = hash('sha256', json_encode([$lines, $lastMovement, $transfers, $lastReport], JSON_THROW_ON_ERROR));
 
-        $reports = DB::table('mobile_return_declarations as r')->join('event_dispatches as d', 'd.id', '=', 'r.dispatch_id')->where('r.custodian_id', $owner)->where('r.custody_report', true)->whereNull('r.superseded_by')->when(app(WarehouseScope::class)->restricted($actor), fn ($q) => $q->whereIn('d.warehouse_location_id', app(WarehouseScope::class)->ids($actor)))->orderByDesc('r.id')->limit(25)->get(['r.id', 'r.event_id', 'r.dispatch_id', 'r.status', 'r.notes', 'r.recorded_at']);
+        $reports = DB::table('mobile_return_declarations as r')->join('event_dispatches as d', 'd.id', '=', 'r.dispatch_id')->where('r.custodian_id', $owner)->where('r.custody_report', true)->when(app(\App\Services\Authorization\AuthorizationService::class)->scoped($actor), fn ($q) => $q->where(function ($q) use ($actor, $owner) {
+            $access = app(\App\Services\Authorization\EventAccess::class);
+            $q->whereIn('r.event_id', $access->ids($actor, 'inventory.return'));
+            if ($owner === $actor->id) {
+                $q->orWhereIn('r.event_id', $access->ids($actor, 'mobile.receive'));
+            }
+        }))->whereNull('r.superseded_by')->when(app(WarehouseScope::class)->restricted($actor), fn ($q) => $q->whereIn('d.warehouse_location_id', app(WarehouseScope::class)->ids($actor)))->orderByDesc('r.id')->limit(25)->get(['r.id', 'r.event_id', 'r.dispatch_id', 'r.status', 'r.notes', 'r.recorded_at']);
 
-        return ['custodian_id' => $owner, 'version' => $version, 'lines' => $lines, 'return_reports' => $reports, 'server_timestamp' => MobileContract::utc(now()), 'timezone' => config('event_operations.timezone'), 'allowed_actions' => ['collect' => app(InventoryAccess::class)->allows($actor, 'inventory.return'), 'report_return' => $actor->id === $owner && app(InventoryAccess::class)->allows($actor, 'mobile.return'), 'consumption' => app(InventoryAccess::class)->allows($actor, 'inventory.return'), 'loss' => app(InventoryAccess::class)->allows($actor, 'inventory.adjust'), 'transfer' => $actor->id === $owner && app(InventoryAccess::class)->allows($actor, 'mobile.receive')]];
+        $can = fn ($permission) => collect($lines)->contains(fn ($line) => app(InventoryAccess::class)->allowsEvent($actor, $permission, (int) $line['event_id']));
+
+        return ['custodian_id' => $owner, 'version' => $version, 'lines' => $lines, 'return_reports' => $reports, 'server_timestamp' => MobileContract::utc(now()), 'timezone' => config('event_operations.timezone'), 'allowed_actions' => ['collect' => $can('inventory.return') && $can('events.preparation.collect'), 'report_return' => $actor->id === $owner && $can('mobile.return'), 'consumption' => $can('inventory.return'), 'loss' => app(\App\Services\Authorization\AuthorizationService::class)->scoped($actor) ? $can('inventory.loss.record') : app(InventoryAccess::class)->allows($actor, 'inventory.adjust'), 'transfer' => $actor->id === $owner && app(\App\Services\Authorization\EventAccess::class)->any($actor, 'mobile.receive')]];
     }
 
     public function assertVersion(User $actor, int $owner, string $version): void

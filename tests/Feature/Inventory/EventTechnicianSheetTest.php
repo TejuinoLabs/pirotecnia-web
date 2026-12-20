@@ -103,6 +103,39 @@ class EventTechnicianSheetTest extends TestCase
         return $this->action($s, 'receive', ['handoff_id' => $h['id'], 'items' => array_map(fn ($i, $index) => ['item_id' => $i['id'], 'quantity' => $index === 0 ? $first : '1.000', 'condition' => 'good', 'notes' => $index === 0 && $first === '2.000' ? 'Solo llegaron dos radios' : 'Revisado por técnico'], $h['items'], array_keys($h['items']))], $this->tech);
     }
 
+    public function test_scoped_warehouse_and_technician_share_independent_captures_and_documents(): void
+    {
+        $this->seed(\Database\Seeders\AuthorizationSeeder::class);
+        foreach ([[$this->warehouse, 'warehouse_manager'], [$this->tech, 'technician']] as [$user,$role]) {
+            DB::table('users')->where('id', $user->id)->update(['authorization_version' => 2]);
+            DB::table('authorization_role_assignments')->insert(['user_id' => $user->id, 'role_id' => DB::table('roles')->where('name', $role)->value('id'), 'scope_type' => 'warehouse', 'scope_id' => $this->location, 'granted_by' => $this->warehouse->id, 'reason' => 'Aceptación ficticia F4', 'request_id' => (string) Str::uuid(), 'payload_hash' => str_repeat('c', 64)]);
+        }
+        $this->test_two_independent_reviews_correction_keeps_the_other_confirmation_and_pdf_history();
+    }
+
+    public function test_a_multi_role_technician_can_prepare_own_event_but_cannot_also_confirm_receipt(): void
+    {
+        $this->seed(\Database\Seeders\AuthorizationSeeder::class);
+        DB::table('users')->where('id', $this->tech->id)->update(['authorization_version' => 2]);
+        foreach (['warehouse_manager', 'technician'] as $role) {
+            DB::table('authorization_role_assignments')->insert(['user_id' => $this->tech->id, 'role_id' => DB::table('roles')->where('name', $role)->value('id'), 'scope_type' => 'warehouse', 'scope_id' => $this->location, 'granted_by' => $this->warehouse->id, 'reason' => 'Prueba ficticia de una persona con dos funciones', 'request_id' => (string) Str::uuid(), 'payload_hash' => str_repeat('d', 64)]);
+        }
+        $event = $this->event();
+        $path = '/api/events/'.$event->id;
+        $state = $this->actingAs($this->tech, 'api')->getJson($path.'/preparation?physical_only=1')->assertOk()->json();
+        foreach ($state['requirements'] as $row) {
+            $this->postJson($path.'/preparation/items/'.$row['id'].'/capture', ['request_id' => (string) Str::uuid(), 'status' => 'ready', 'quantity' => (string) $row['quantity'], 'expected_fingerprint' => $row['expected_fingerprint']])->assertOk();
+        }
+        $state = $this->getJson($path.'/preparation?physical_only=1')->assertOk()->json();
+        $this->postJson($path.'/preparation/operations/finalize', ['request_id' => (string) Str::uuid(), 'expected_version' => $state['operations']['version']])->assertOk();
+        $this->assertDatabaseHas('event_preparations', ['event_id' => $event->id, 'sealed_by' => $this->tech->id]);
+        $departure = $this->departure($event);
+        $departure = $this->action($departure, 'deliver', ['items' => array_map(fn ($line) => ['line_id' => $line['id'], 'quantity' => $line['quantity_prepared']], $departure['lines'])]);
+        $handoff = $departure['handoffs'][0];
+        $this->actingAs($this->tech, 'api')->postJson('/api/event-departures/'.$departure['departure']['id'].'/receive', ['request_id' => (string) Str::uuid(), 'expected_version' => $departure['departure']['version'], 'handoff_id' => $handoff['id'], 'items' => array_map(fn ($line) => ['item_id' => $line['id'], 'quantity' => $line['quantity_delivered'], 'condition' => 'good'], $handoff['items'])])->assertForbidden();
+        $this->assertDatabaseMissing('event_departure_handoffs', ['id' => $handoff['id'], 'received_by' => $this->tech->id]);
+    }
+
     public function test_two_independent_reviews_correction_keeps_the_other_confirmation_and_pdf_history(): void
     {
         $e = $this->event();

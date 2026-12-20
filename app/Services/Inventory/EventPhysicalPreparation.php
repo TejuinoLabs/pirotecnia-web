@@ -111,7 +111,7 @@ class EventPhysicalPreparation
         })->all();
         $categories = collect($rows)->groupBy('category')->map(fn ($items, $name) => ['name' => $name] + $this->summary($items->all()))->values()->all();
 
-        return ['operations' => app(EventPreparationOperations::class)->context($event, $actor), 'event' => $actor && ! app(InventoryAccess::class)->allows($actor, 'events.financial.manage') ? app(EventResourceAccess::class)->operational($event) : (array) $event, 'requirements' => $rows, 'mutable' => ! in_array($event->status, ['closed', 'cancelled', 'draft', 'quote', 'quotation']) && in_array($event->logistics_status, ['pending', 'reserved', 'preparing', 'ready']), 'summary' => $this->summary($rows), 'categories' => $categories];
+        return ['operations' => app(EventPreparationOperations::class)->context($event, $actor), 'event' => $actor && (! app(InventoryAccess::class)->allowsEvent($actor, 'events.financial.manage', $eventId) || ! app(EventResourceAccess::class)->authorize($actor, $eventId)) ? app(EventResourceAccess::class)->operational($event) : (array) $event, 'requirements' => $rows, 'mutable' => ! in_array($event->status, ['closed', 'cancelled', 'draft', 'quote', 'quotation']) && in_array($event->logistics_status, ['pending', 'reserved', 'preparing', 'ready']), 'summary' => $this->summary($rows), 'categories' => $categories];
     }
 
     private function state(?object $record, bool $current, mixed $required, array $snapshot, bool $identified = false): string
@@ -147,26 +147,28 @@ class EventPhysicalPreparation
     public function authorizeCapture(User $actor, array $data, ?int $requirementId = null): void
     {
         $access = app(InventoryAccess::class);
-        $access->authorize($actor, 'events.preparation.edit');
+        $eventId = $requirementId ? (int) DB::table('event_requirements')->where('id', $requirementId)->value('event_id') : 0;
+        abort_if(request()->route('event') && (int) request()->route('event') !== $eventId, 404);
+        $access->authorizeEvent($actor, 'events.preparation.edit', $eventId);
         $old = $requirementId ? DB::table('event_physical_preparation_items')->where('event_requirement_id', $requirementId)->first() : null;
         if (! $requirementId || ($data['status'] ?? 'pending') !== ($old?->status ?? 'pending') || (array_key_exists('quantity', $data) && MobileContract::milli($data['quantity'] ?? 0) !== MobileContract::milli($old?->prepared_quantity ?? 0))) {
-            $access->authorize($actor, 'events.preparation.quantities');
+            $access->authorizeEvent($actor, 'events.preparation.quantities', $eventId);
         }
         if (($data['status'] ?? null) === 'unavailable') {
-            $access->authorize($actor, 'events.preparation.shortages');
+            $access->authorizeEvent($actor, 'events.preparation.shortages', $eventId);
         }
         if (array_key_exists('notes', $data)) {
-            $access->authorize($actor, 'events.preparation.notes');
+            $access->authorizeEvent($actor, 'events.preparation.notes', $eventId);
         }
         $snapshot = $old ? InventoryData::json($old->snapshot) : [];
         if ((isset($data['product_id']) && (int) $data['product_id'] !== (int) $old?->prepared_product_id) || (isset($data['asset_ids']) && $data['asset_ids'] !== ($snapshot['asset_ids'] ?? [])) || (isset($data['asset_codes']) && $data['asset_codes'] !== array_column($snapshot['assets'] ?? [], 'code'))) {
-            $access->authorize($actor, 'events.preparation.equipment');
+            $access->authorizeEvent($actor, 'events.preparation.equipment', $eventId);
         }
     }
 
     public function save(int $eventId, int $requirementId, array $data, User $actor): array
     {
-        app(InventoryAccess::class)->authorize($actor, 'events.preparation.edit');
+        app(InventoryAccess::class)->authorizeEvent($actor, 'events.preparation.edit', $eventId);
         $this->authorizeCapture($actor, $data, $requirementId);
         app(WarehouseScope::class)->event($actor, $eventId);
 

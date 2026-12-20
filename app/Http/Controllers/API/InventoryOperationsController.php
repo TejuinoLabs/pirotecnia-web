@@ -131,6 +131,7 @@ class InventoryOperationsController extends Controller
         $d = $request->validate(['product_id' => ['required', 'integer', 'exists:products,id'], 'location_id' => ['required', 'integer', 'exists:inventory_locations,id'], 'direction' => ['required', 'in:in,out'], 'quantity' => ['required', 'numeric', 'gt:0', 'max:999999999', 'decimal:0,3'], 'reason' => ['required', 'in:restock,authorized_entry,authorized_exit,damage,loss,waste'], 'notes' => ['required', 'string', 'min:5', 'max:2000'], 'reference' => ['nullable', 'string', 'max:255']]);
         $access = app(InventoryAccess::class);
         $permission = $d['direction'] === 'in' ? ($access->allows($request->user(), 'inventory.capture.receive') ? 'inventory.capture.receive' : 'inventory.adjust') : 'inventory.dispatch';
+        $access->authorizeOperation($request->user(), in_array($d['reason'], ['damage', 'loss', 'waste']) ? 'inventory.loss.record' : ($d['direction'] === 'in' ? 'inventory.entries.record' : 'inventory.quantities.change'), $permission, (int) $d['location_id']);
         $access->authorize($request->user(), $permission);
         if (in_array($d['reason'], ['damage', 'loss', 'waste'], true)) {
             $access->authorize($request->user(), 'inventory.adjust');

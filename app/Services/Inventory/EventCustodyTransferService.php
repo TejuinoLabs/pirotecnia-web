@@ -13,9 +13,11 @@ class EventCustodyTransferService
     public function show(User $actor, int $id): array
     {
         $transfer = InventoryData::get('event_custody_transfers', $id);
+        $can = fn ($permission) => app(\App\Services\Authorization\EventAccess::class)->group($actor, $permission, 'transfer', $id);
+        abort_unless($can('inventory.return') || (in_array($actor->id, [(int) $transfer->sender_id, (int) $transfer->recipient_id], true) && $can('mobile.receive')), 403);
         abort_unless($actor->status === 'active', 403);
         if (! in_array($actor->id, [(int) $transfer->sender_id, (int) $transfer->recipient_id], true)) {
-            app(InventoryAccess::class)->authorize($actor, 'inventory.return');
+            abort_unless($can('inventory.return'), 403);
         }
         $items = DB::table('event_custody_transfer_items as t')->join('event_dispatch_items as i', 'i.id', '=', 't.dispatch_item_id')->join('event_dispatches as d', 'd.id', '=', 'i.event_dispatch_id')->where('t.transfer_id', $id)->get(['t.*', 'd.warehouse_location_id']);
         foreach ($items as $item) {
@@ -28,8 +30,8 @@ class EventCustodyTransferService
 
     public function page(User $actor, array $filters): array
     {
-        $warehouse = app(InventoryAccess::class)->allows($actor, 'inventory.return');
-        abort_unless($warehouse || app(InventoryAccess::class)->allows($actor, 'mobile.receive'), 403);
+        $warehouse = app(\App\Services\Authorization\EventAccess::class)->any($actor, 'inventory.return');
+        abort_unless($warehouse || app(\App\Services\Authorization\EventAccess::class)->any($actor, 'mobile.receive'), 403);
         $q = DB::table('event_custody_transfers')->orderByDesc('id');
         if (! $warehouse || ! empty($filters['mine'])) {
             $q->where(fn ($q) => $q->where('sender_id', $actor->id)->orWhere('recipient_id', $actor->id));
@@ -37,7 +39,18 @@ class EventCustodyTransferService
         if (empty($filters['history'])) {
             $q->where('status', 'pending');
         }
-        if (app(WarehouseScope::class)->restricted($actor)) {
+        if (app(\App\Services\Authorization\AuthorizationService::class)->scoped($actor)) {
+            $access = app(\App\Services\Authorization\EventAccess::class);
+            $q->where(function ($q) use ($actor, $access) {
+                $q->where(function ($q) use ($actor, $access) {
+                    $access->filterGroup($actor, $q, 'transfer', 't.id', 'inventory.return');
+                });
+                $q->orWhere(function ($q) use ($actor, $access) {
+                    $q->where(fn ($q) => $q->where('t.sender_id', $actor->id)->orWhere('t.recipient_id', $actor->id));
+                    $access->filterGroup($actor, $q, 'transfer', 't.id', 'mobile.receive');
+                });
+            });
+        } elseif (app(WarehouseScope::class)->restricted($actor)) {
             $q->whereNotExists(fn ($s) => $s->selectRaw('1')->from('event_custody_transfer_items as ti')->join('event_dispatch_items as di', 'di.id', '=', 'ti.dispatch_item_id')->join('event_dispatches as d', 'd.id', '=', 'di.event_dispatch_id')->whereColumn('ti.transfer_id', 'event_custody_transfers.id')->whereNotIn('d.warehouse_location_id', app(WarehouseScope::class)->ids($actor)));
         }
 
@@ -58,7 +71,9 @@ class EventCustodyTransferService
 
     public function create(User $actor, array $data): array
     {
-        app(InventoryAccess::class)->authorize($actor, 'mobile.receive');
+        $ids = array_column($data['items'], 'dispatch_item_id');
+        abort_unless(app(\App\Services\Authorization\EventAccess::class)->items($actor, 'mobile.receive', $ids), 403);
+        abort_unless(app(\App\Services\Authorization\EventAccess::class)->items(User::findOrFail($data['recipient_id']), 'mobile.receive', $ids), 403);
 
         return app(IdempotencyService::class)->run($actor->id, $data['request_id'], 'event-custody-transfer:create', $data, function () use ($actor, $data) {
             app(EventCustodyService::class)->assertVersion($actor, $actor->id, $data['expected_version']);
@@ -83,7 +98,7 @@ class EventCustodyTransferService
                 $kitSnapshot += ['condition_at_transfer' => $kit->condition, 'kit_loan_id' => $loan->id];
             }
             $recipient = User::findOrFail($data['recipient_id']);
-            InventoryData::assert($recipient->id !== $actor->id && $recipient->status === 'active' && app(InventoryAccess::class)->allows($recipient, 'mobile.receive'), 'Elige otra persona técnica activa con permiso de recepción.');
+            InventoryData::assert($recipient->id !== $actor->id && $recipient->status === 'active' && app(\App\Services\Authorization\EventAccess::class)->items($recipient, 'mobile.receive', array_column($data['items'], 'dispatch_item_id')), 'Elige otra persona técnica activa con permiso de recepción.');
             $id = InventoryData::insert('event_custody_transfers', ['folio' => 'TRC-'.Str::upper(Str::random(12)), 'sender_id' => $actor->id, 'recipient_id' => $recipient->id, 'kit_loan_id' => $data['kit_loan_id'] ?? null, 'kit_snapshot' => $kitSnapshot, 'expires_at' => now()->addHours(app(EventOperationSettings::class)->values()['transfer_expiry_hours']), 'notes' => $data['notes']]);
             $approval = false;
             $threshold = app(EventOperationSettings::class)->values()['high_value_threshold_cents'];
@@ -114,10 +129,10 @@ class EventCustodyTransferService
         $this->show($actor, $id);
         $row = InventoryData::get('event_custody_transfers', $id);
         if ($action === 'approve') {
-            app(InventoryAccess::class)->authorize($actor, 'inventory.adjust');
+            abort_unless(app(\App\Services\Authorization\EventAccess::class)->group($actor, 'inventory.adjust', 'transfer', $id), 403);
         } else {
             abort_unless($actor->id === (int) ($action === 'cancel' ? $row->sender_id : $row->recipient_id), 403);
-            app(InventoryAccess::class)->authorize($actor, 'mobile.receive');
+            abort_unless(app(\App\Services\Authorization\EventAccess::class)->group($actor, 'mobile.receive', 'transfer', $id), 403);
         }
 
         return app(IdempotencyService::class)->run($actor->id, $data['request_id'], 'event-custody-transfer:'.$id.':'.$action, $data, function () use ($actor, $id, $action, $data) {

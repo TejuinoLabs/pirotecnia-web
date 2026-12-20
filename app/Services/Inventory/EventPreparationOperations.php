@@ -20,11 +20,11 @@ class EventPreparationOperations
     public function context(object $event, ?User $actor): array
     {
         $mutable = ! in_array($event->status, ['closed', 'cancelled'], true);
-        $can = fn ($permission) => $actor && app(InventoryAccess::class)->allows($actor, $permission);
+        $can = fn ($permission) => $actor && app(InventoryAccess::class)->allowsEvent($actor, $permission, (int) $event->id);
 
         $lastReview = DB::table('inventory_audits')->where('entity_type', 'event')->where('entity_id', $event->id)->where('action', 'event_preparation_complete')->orderByDesc('id')->value('new_values');
         $inventoryWarnings = InventoryData::json($lastReview)['inventory_warnings'] ?? [];
-        $assignedTechnicians = DB::table('employee_event as assignment')->join('employees as employee', 'employee.id', '=', 'assignment.employee_id')->join('users as user', 'user.id', '=', 'employee.user_id')->where('assignment.event_id', $event->id)->where('employee.status', 'active')->where('user.status', 'active')->select('user.id', 'user.name')->distinct()->get()->filter(fn ($person) => app(InventoryAccess::class)->allows(User::findOrFail($person->id), 'mobile.receive'))->values()->all();
+        $assignedTechnicians = DB::table('employee_event as assignment')->join('employees as employee', 'employee.id', '=', 'assignment.employee_id')->join('users as user', 'user.id', '=', 'employee.user_id')->where('assignment.event_id', $event->id)->where('employee.status', 'active')->where('user.status', 'active')->select('user.id', 'user.name')->distinct()->get()->filter(fn ($person) => app(InventoryAccess::class)->allowsEvent(User::findOrFail($person->id), 'mobile.receive', (int) $event->id))->values()->all();
 
         return ['preparation_revision' => $event->preparation_version, 'version' => $this->version($event), 'timezone' => config('event_operations.timezone'),
             'material_scopes' => $event->active_departure_id ? ['event', 'departure'] : ['event'], 'assigned_technicians' => $assignedTechnicians, 'responsible_id' => $event->responsible_technician_id, 'responsible_name' => $event->responsible_technician_id ? DB::table('users')->where('id', $event->responsible_technician_id)->value('name') : null,
@@ -36,15 +36,15 @@ class EventPreparationOperations
 
     public function mutate(User $actor, int $id, string $action, array $data): array
     {
-        app(InventoryAccess::class)->authorize($actor, 'events.preparation.view');
+        app(InventoryAccess::class)->authorizeEvent($actor, 'events.preparation.view', $id);
         app(WarehouseScope::class)->event($actor, $id);
         if ($action === 'assign') {
-            app(InventoryAccess::class)->authorize($actor, 'events.assign_staff');
+            app(InventoryAccess::class)->authorizeEvent($actor, 'events.assign_staff', $id);
         }
 
         $permission = ['capture' => 'edit', 'extra' => 'extras', 'complete' => 'finalize', 'start' => 'start'][$action] ?? null;
         if ($permission) {
-            app(InventoryAccess::class)->authorize($actor, 'events.preparation.'.$permission);
+            app(InventoryAccess::class)->authorizeEvent($actor, 'events.preparation.'.$permission, $id);
         }
         if ($action === 'capture') {
             foreach ($data['items'] as $entry) {
@@ -62,7 +62,7 @@ class EventPreparationOperations
                 $technician = $data['technician_id'] ?? null;
                 if ($technician) {
                     $assigned = DB::table('employee_event as a')->join('employees as e', 'e.id', '=', 'a.employee_id')->join('users as u', 'u.id', '=', 'e.user_id')->where('a.event_id', $id)->where('u.id', $technician)->where('e.status', 'active')->where('u.status', 'active')->exists();
-                    InventoryData::assert($assigned && app(InventoryAccess::class)->allows(User::findOrFail($technician), 'mobile.receive'), 'Selecciona un técnico activo asignado al evento. Los ayudantes no adquieren responsabilidad automáticamente.');
+                    InventoryData::assert($assigned && app(InventoryAccess::class)->allowsEvent(User::findOrFail($technician), 'mobile.receive', $id), 'Selecciona un técnico activo asignado al evento. Los ayudantes no adquieren responsabilidad automáticamente.');
                 }
                 $changes = ['responsible_technician_id' => $technician];
                 foreach (['planned_departure_at', 'expected_return_at'] as $field) {

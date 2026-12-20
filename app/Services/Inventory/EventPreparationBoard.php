@@ -15,7 +15,7 @@ class EventPreparationBoard
 {
     private function query(User $actor, array $input): array
     {
-        app(InventoryAccess::class)->authorize($actor, 'events.preparation.view');
+        abort_unless(app(\App\Services\Authorization\EventAccess::class)->any($actor, 'events.preparation.view'), 403);
         $f = Validator::make($input, ['period' => ['sometimes', 'in:yesterday,today,tomorrow,week,custom,backlog'], 'from' => ['nullable', 'date_format:Y-m-d'], 'to' => ['nullable', 'date_format:Y-m-d'], 'q' => ['nullable', 'string', 'max:150'], 'state' => ['nullable', 'in:pending,preparing,ready,dispatched,in_operation,awaiting_return,closed,shortages,delivery_pending,differences'], 'technician_id' => ['nullable', 'integer', 'exists:users,id'], 'unassigned' => ['sometimes', 'boolean'], 'page' => ['sometimes', 'integer', 'min:1'], 'per_page' => ['sometimes', 'integer', 'in:15,25,50']])->validate();
         $tz = config('event_operations.timezone');
         $day = CarbonImmutable::now($tz)->startOfDay();
@@ -38,7 +38,8 @@ class EventPreparationBoard
             $query->where('logistics_status', '!=', 'closed');
         }
         $scope = app(WarehouseScope::class);
-        if ($scope->restricted($actor)) {
+        app(\App\Services\Authorization\EventAccess::class)->filter($actor, $query, 'events.preparation.view');
+        if (! app(\App\Services\Authorization\AuthorizationService::class)->scoped($actor) && $scope->restricted($actor)) {
             $ids = $scope->ids($actor);
             $default = (int) DB::table('inventory_locations')->where('active', true)->where('type', 'warehouse')->min('id');
             $query->where(fn ($q) => $q->whereIn('inventory_location_id', $ids)->when(in_array($default, $ids, true), fn ($q) => $q->orWhereNull('inventory_location_id'))->orWhere(fn ($q) => $q->whereNull('inventory_location_id')->whereIn('id', DB::table('requirement_allocations as a')->join('event_requirements as r', 'r.id', '=', 'a.event_requirement_id')->whereIn('a.warehouse_location_id', $ids)->select('r.event_id'))));
@@ -91,9 +92,8 @@ class EventPreparationBoard
         $supplies = app(InventorySupplyService::class)->events($ids, false, false);
         $names = DB::table('users')->whereIn('id', $page->pluck('responsible_technician_id')->filter())->pluck('name', 'id');
         $types = DB::table('event_types')->whereIn('id', $page->pluck('event_type_id')->filter())->pluck('name', 'id');
-        $financial = app(InventoryAccess::class)->allows($actor, 'events.financial.manage');
-        $page->through(function ($event) use ($financial, $physical, $supplies, $names, $types) {
-            $row = $financial ? (array) $event : app(EventResourceAccess::class)->operational($event);
+        $page->through(function ($event) use ($physical, $supplies, $names, $types) {
+            $row = app(EventResourceAccess::class)->operational($event);
             $row['physical_preparation'] = $physical[$event->id];
             $row['inventory_supply'] = $supplies[$event->id];
             $row['event_type'] = $types[$event->event_type_id] ?? 'Sin tipo';
@@ -113,7 +113,7 @@ class EventPreparationBoard
             return $row;
         });
 
-        return $page->toArray() + ['summary' => $summary, 'filters' => $filters, 'allowed_actions' => ['create_departure' => app(InventoryAccess::class)->allows($actor, 'events.prepare')], 'timezone' => config('event_operations.timezone'), 'summary_note' => 'Los indicadores cuentan eventos del rango. Los faltantes pueden coincidir con cualquier estado.'];
+        return $page->toArray() + ['summary' => $summary, 'filters' => $filters, 'allowed_actions' => ['create_departure' => app(\App\Services\Authorization\EventAccess::class)->any($actor, 'events.prepare')], 'timezone' => config('event_operations.timezone'), 'summary_note' => 'Los indicadores cuentan eventos del rango. Los faltantes pueden coincidir con cualquier estado.'];
     }
 
     public function consolidated(User $actor, array $input): array
