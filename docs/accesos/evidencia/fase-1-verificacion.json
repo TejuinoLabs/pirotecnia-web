@@ -1,0 +1,138 @@
+{
+  "phase": 1,
+  "date": "2026-12-18",
+  "status": "implemented and verified locally; not activated on business accounts",
+  "production_accessed": false,
+  "laravel": {
+    "php": "8.5.10",
+    "framework": "12.53.0",
+    "database": "SQLite :memory:; temporary synthetic storage; array session/cache/mail; sync queue",
+    "final_authorization_admin": {
+      "tests": 63,
+      "assertions": 622,
+      "failures": 0,
+      "new_policy_api_test_methods": 13,
+      "command": "phpunit tests/Feature/Authorization/ScopedAuthorizationTest.php tests/Feature/Authorization/AuthorizationTest.php tests/Feature/Admin/AdminIntegrationTest.php"
+    },
+    "final_compatibility": {
+      "tests": 103,
+      "assertions": 1687,
+      "failures": 0,
+      "command": "phpunit tests/Feature/Mobile tests/Feature/Authorization/PanelNavigationTest.php tests/Feature/CustomerCatalogAccessTest.php tests/Feature/Website/WebsiteCustomerPlatformTest.php tests/Feature/Commercial/CommercialTest.php"
+    },
+    "full_sweep": {
+      "tests": 931,
+      "assertions": 11324,
+      "failures": 8,
+      "timing": "before final mobile-override guard; followed by final directed suites",
+      "failure_names": [
+        "Tests\\Feature\\Authorization\\PosCameraScannerTest::test_scanner_cart_lookup_requires_explicit_non_pyrotechnic_classification_and_no_document_review",
+        "Tests\\Feature\\Authorization\\ProductIdentificationTest::test_read_only_identity_is_independent_of_sales_prices_and_stock",
+        "Tests\\Feature\\Authorization\\ProductIdentificationTest::test_unknown_ambiguous_and_inactive_identifiers_do_not_create_or_modify_records",
+        "Tests\\Feature\\Authorization\\ProductIdentificationTest::test_non_pyrotechnic_classification_is_explicit_permission_protected_and_never_changes_identifiers",
+        "Tests\\Feature\\DynamicPromotionsTest::test_products_unknown_regulated_or_requiring_documents_are_excluded",
+        "Tests\\Feature\\DynamicPromotionsTest::test_promotion_workspace_renders_only_the_requested_task",
+        "Tests\\Feature\\Inventory\\InventorySupplyTest::test_web_inventory_needs_transfers_and_event_supply_render_with_original_shell",
+        "Tests\\Feature\\Products\\ProductAdminCatalogTest::test_bulk_publication_is_independent_from_product_activation_and_is_idempotent"
+      ]
+    },
+    "baseline_comparison": {
+      "tests": 8,
+      "assertions": 50,
+      "failures": 8,
+      "same_failure_names": true,
+      "original_class_files_verified_against_initial_sha256": 7,
+      "method": "isolated Composer class-map bootstrap of original pre-phase classes; workspace files never reverted; UI/domain files unchanged",
+      "limits": "additive test migration remains present with default compatibility mode; no scoped assignments activated"
+    }
+  },
+  "flutter": {
+    "tests": 13,
+    "failures": 0,
+    "command": ".fvm/flutter_sdk/bin/flutter test test/core/authorization/authorization_test.dart test/features/employee_menus_test.dart",
+    "dart_files_changed": false
+  },
+  "mysql_rehearsal": {
+    "engine": "9.2.0",
+    "database_scope": "disposable synthetic database only",
+    "migration": "passed",
+    "existing_identity_unchanged": true,
+    "legacy_permissions_unchanged": true,
+    "twelve_logical_roles": true,
+    "seeding_repeated_without_changes": true,
+    "multiple_roles": true,
+    "partial_revocation": true,
+    "business_database_modified": false,
+    "temporary_database_removed": true,
+    "run": "final corrected and verified isolated rehearsal",
+    "model_connection_checked_before_ddl": true
+  },
+  "intermediate_local_rehearsal_incident": {
+    "type": "incorrect copied connection name led Eloquent to original local database",
+    "attempt": "create duplicate admin role; rejected by unique index before migration/seeding",
+    "business_rows_created": false,
+    "business_accounts_reassigned": false,
+    "business_ddl_applied": false,
+    "auto_increment_may_have_advanced": true,
+    "auto_increment_restored": false,
+    "fix": "force dedicated connection name and URL/database, assert Eloquent connection and database before DDL",
+    "final_corrected_rehearsal_passed": true
+  },
+  "business_after_read_only_check": {
+    "inspection": "local READ ONLY, rolled back",
+    "users": 10,
+    "roles": 3,
+    "admin_roles": 1,
+    "authorization_version_exists": false,
+    "canonical_key_exists": false,
+    "assignment_table_exists": false
+  },
+  "verification": {
+    "pint_files": 17,
+    "pint": "passed",
+    "php_syntax_files": 17,
+    "php_syntax": "passed",
+    "diff_check": "passed",
+    "documentation_links": "passed",
+    "scope_comparison": "passed against initial SHA-256; pre-existing unrelated files unchanged"
+  },
+  "not_executed": [
+    "production changes",
+    "business migration or role seeding",
+    "real-account activation",
+    "production restore and volume/lock measurements",
+    "multi-process authorization concurrency stress",
+    "physical mobile devices",
+    "frontend/Flutter build (no frontend/Dart changes)"
+  ],
+  "future_phases_started": false,
+  "next_phase": 2,
+  "changed_files_web": [
+    "app/Http/Controllers/API/AuthorizationController.php",
+    "app/Policies/ScopedAccessPolicy.php",
+    "app/Providers/AppServiceProvider.php",
+    "app/Services/Authorization/AccessContext.php",
+    "app/Services/Authorization/AssignmentAdministration.php",
+    "app/Services/Authorization/AssignmentResolver.php",
+    "app/Services/Authorization/AuthorizationAdmin.php",
+    "app/Services/Authorization/AuthorizationService.php",
+    "app/Services/Authorization/CanonicalRoles.php",
+    "app/Services/Inventory/InventoryAccess.php",
+    "app/Services/Mobile/TechnicianEventService.php",
+    "database/migrations/2027_01_11_000001_extend_scoped_authorization.php",
+    "database/seeders/AuthorizationSeeder.php",
+    "database/seeders/ScopedAuthorizationSeeder.php",
+    "docs/accesos/avance.md",
+    "docs/accesos/evidencia/fase-1-mysql.json",
+    "docs/accesos/evidencia/fase-1-verificacion.json",
+    "docs/accesos/fase-1.md",
+    "docs/accesos/matriz-fase-1.md",
+    "docs/adr/0001-concesiones-de-autorizacion.md",
+    "routes/authorization.php",
+    "tests/Browser/rehearse-scoped-authorization.php",
+    "tests/Feature/Authorization/ScopedAuthorizationTest.php"
+  ],
+  "changed_files_flutter": [
+    "docs/accesos/FASE_1.md"
+  ]
+}

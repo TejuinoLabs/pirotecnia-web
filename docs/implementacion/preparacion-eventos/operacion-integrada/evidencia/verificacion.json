@@ -1,0 +1,36 @@
+{
+  "laravel_full": {
+    "tests": 901,
+    "assertions": 10864,
+    "preexisting_failures": 7
+  },
+  "laravel_acceptance_final": {
+    "tests": 66,
+    "assertions": 684,
+    "passed": true
+  },
+  "flutter_full": {
+    "passed": 250,
+    "skipped_without_fixture": 1
+  },
+  "flutter_connected": {
+    "passed": 1
+  },
+  "flutter_analysis": {
+    "errors": 0,
+    "existing_issues": 34
+  },
+  "flutter_widgets_final": {
+    "passed": 4
+  },
+  "builds": {
+    "vite": "passed_with_bundle_size_warning",
+    "android_debug": "passed",
+    "ios_simulator_arm64": "passed",
+    "ios_x86_64": "not_verified"
+  },
+  "migration_rehearsal": "passed_sqlite",
+  "physical_nfc_camera_and_push": "pending",
+  "production_modified": false,
+  "domain_database_migrated": false
+}

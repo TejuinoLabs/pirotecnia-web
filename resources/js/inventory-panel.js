@@ -1,3 +1,4 @@
+import {accessHeaders,requestAccessRefresh} from './access-context.js';
 import {preparationWorkspace} from './event-preparation.js';
 import {inventoryWorkspace, stockCell} from './inventory-workspace.js';
 import { catalogAdministration } from './catalog-administration.js';
@@ -20,6 +21,7 @@ if (root) {
     const dialog = document.getElementById('inventory-dialog');
     const dialogContent = document.getElementById('inventory-dialog-content');
     const section = root.dataset.section;
+    let eventBoard = null;
     let productsSearch = null;
     let catalogWorkspace = null;
     let stockWorkspace = null;
@@ -59,9 +61,10 @@ if (root) {
     const createButton = (permission, label, action, parent = toolbar) => canButton(permission, isSettings ? root.dataset.createLabel || label : label, action, isSettings ? headerActions : parent);
     async function api(path, method = 'GET', payload, key) {
         const multipart = payload instanceof FormData;
-        const response = await fetch(`${base}/${path}`, { method, credentials: 'same-origin', headers: { Accept: 'application/json', ...(!multipart ? { 'Content-Type': 'application/json' } : {}), 'X-CSRF-TOKEN': document.getElementById('inventory-csrf').value, ...(key ? { 'Idempotency-Key': key } : {}) }, ...(payload === undefined ? {} : { body: multipart ? payload : JSON.stringify(payload) }) });
+        const response = await fetch(`${base}/${path}`, { method, credentials: 'same-origin', headers: { ...accessHeaders(), Accept: 'application/json', ...(!multipart ? { 'Content-Type': 'application/json' } : {}), 'X-CSRF-TOKEN': document.getElementById('inventory-csrf').value, ...(key ? { 'Idempotency-Key': key } : {}) }, ...(payload === undefined ? {} : { body: multipart ? payload : JSON.stringify(payload) }) });
+        requestAccessRefresh(response.status);
         const data = await response.json().catch(() => ({}));
-        if (!response.ok) { const error = new Error(section==='preparation' && response.status>=500 ? 'No se pudo completar la operación. Intenta de nuevo; si continúa, solicita revisión al administrador.' : [data.message || 'No fue posible completar la operación.', ...Object.values(data.errors || {}).flat()].join(' ')); error.status = response.status; error.definiteValidation = data.code === 'INVENTORY_COUNT_CONFLICT'; throw error; }
+        if (!response.ok) { const error = new Error(['preparation','events'].includes(section) && response.status>=500 ? 'No se pudo completar la operación. Puedes reintentar.'+(data.correlation_id?' Referencia: '+data.correlation_id:'') : [data.message || 'No fue posible completar la operación.', ...Object.values(data.errors || {}).flat()].join(' ')); error.status = response.status; error.definiteValidation = data.code === 'INVENTORY_COUNT_CONFLICT'; throw error; }
         return data;
     }
     function field(name, label, type = 'text', extra = {}) { return { name, label, type, ...extra }; }
@@ -490,19 +493,24 @@ if (root) {
         }; if (!selectedPackage) button('Abrir paquete', show); await show();
     }
     async function events() {
+        const {eventOperationsWorkspace}=await import('./event-operations-workspace.js');
         title.textContent = 'Preparación de eventos';
-        paged(await api('event-preparations'), [['id', 'Evento'], ['client_name', 'Cliente'], ['event_date', 'Fecha'], [r=>`${r.physical_preparation?.ready??0} de ${r.physical_preparation?.total??0} listos`,'Preparación física'], [r=>`${r.physical_preparation?.percent??0}%`,'Avance'], ['logistics_status', 'Logística']], content, (r, td) => { const link = el('a', 'Preparar', 'text-secondary underline'); link.href = `/events/${r.id}/preparation`; td.append(link); }, 'event-preparations');
+        eventBoard=await eventOperationsWorkspace({api,host:content,toolbar,userId:config.user_id,technicians:options('technicians'),locations:config.catalogs.inventory_locations||[],permissions,initialEquipment:section==='physical-equipment'});
     }
+
+    async function sheet(){title.textContent='Hoja digital del técnico';const {technicianSheetWorkspace}=await import('./event-technician-sheet.js');eventBoard=await technicianSheetWorkspace({eventId,userId:config.user_id,api,button,form,field,content,toolbar,load});}
     async function preparation() {
         const data=await api(`events/${eventId}/preparation?physical_only=1`);
         title.textContent='Preparación del evento';
-        preparationWorkspace({data,eventId,permissions,content,toolbar,api,button,form,field,load});
+        eventBoard=preparationWorkspace({data,eventId,permissions,content,toolbar,api,button,form,field,load,userId:config.user_id,technicianOptions:options('technicians')});
     }
     async function audit() { title.textContent = 'Auditoría'; paged(await api('inventory/audit'), [['created_at','Fecha'],['actor_id','Actor'],['action','Acción'],['entity_type','Entidad'],['entity_id','ID']], content, (r,td)=>button('Detalle',()=>recordDetails('Auditoría #'+r.id,r,[['created_at','Fecha'],['actor_id','Actor'],['action','Acción'],['entity_type','Entidad'],['entity_id','ID'],['old_values','Antes'],['new_values','Después']]),td), 'inventory/audit'); }
     async function load() {
+        if (['events','preparation'].includes(section)) feedback.classList.add('hidden');
+        eventBoard?.dispose();eventBoard=null;
         stockWorkspace?.dispose();stockWorkspace=null;content.replaceChildren();toolbar.replaceChildren();if(compactInventory)headerActions?.replaceChildren(); content.setAttribute('aria-busy', 'true');
-        try { await ({ inventory, summary:async()=>{title.textContent='Resumen de inventario';}, needs, transfers, products, kardex, purchases, sales, catalogs, requirements, events, preparation, rules: () => catalogs(true), audit }[section] || inventory)(); }
-        catch (e) { title.textContent = 'No fue posible cargar el módulo'; msg(e.message, true); }
+        try { await ({ inventory, summary:async()=>{title.textContent='Resumen de inventario';}, needs, transfers, products, kardex, purchases, sales, catalogs, requirements, events, sheet, 'event-operations': events, 'physical-equipment': events, preparation, rules: () => catalogs(true), audit }[section] || inventory)(); }
+        catch (e) { if (['events','preparation'].includes(section)) {title.textContent='Preparación de eventos';msg(e.message,true);button('Reintentar',load,feedback);} else {title.textContent = 'No fue posible cargar el módulo'; msg(e.message, true);} }
         finally { content.setAttribute('aria-busy', 'false');const menu=root.querySelector('[data-inventory-operations]');if(menu)menu.hidden=!headerActions?.childElementCount; }
         if (section === 'sales' && root.dataset.action) {
             const action = root.dataset.action; root.dataset.action = '';

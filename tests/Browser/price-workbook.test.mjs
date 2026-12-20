@@ -108,3 +108,90 @@ test('omitted rows and a pending import cannot change an existing link through t
  m.source={matches:[row],presentations:[]};m.searchPresentation(row,'Otro');assert.equal(row.presentation_id,1);
  row.selected=true;m.pending={};m.selectPresentation(row,{id:2});assert.equal(row.presentation_id,1);
 });
+
+test('unlinked rows come first and linking a row moves it after all pending rows', () => {
+ const m=priceWorkbookImport();m.source={matches:[{row:2,presentation_id:7},{row:3,presentation_id:null},{row:4,presentation_id:8},{row:5,presentation_id:null}]};
+ assert.deepEqual(m.visible.map(row=>row.row),[3,5,2,4]);
+ m.source.matches[1].presentation_id=9;
+ assert.deepEqual(m.visible.map(row=>row.row),[5,2,3,4]);
+});
+
+test('reupload restores omitted rows, reviewed new articles, types and the saved page', async () => {
+ const m=priceWorkbookImport();m.file=new Blob(['fixture']);
+ const matches=Array.from({length:23},(_,i)=>({row:i+2,name:'Artículo '+i,presentation_id:null,selected:i!==0,create:i===1,newName:'Revisado '+i,newUnit:'caja',newRole:7,search:'consulta guardada'}));
+ const state={types:{public:11,medium:22,credit:33,wholesale:44},new_product:{product_role_id:7,unit:'pza',active:false},page:2};
+ m.api=async()=>({token:'fresh',matches,presentations:[],types:[11,22,33,44].map(id=>({id,name:String(id)})),roles:[{id:7}],draft:{revision:4,state,updated_at:'saved'}});
+ await m.upload();
+ assert.equal(m.page,2);assert.equal(m.visible[0].row,12);assert.equal(m.source.matches[0].selected,false);
+ assert.equal(m.source.matches[1].create,true);assert.equal(m.source.matches[1].newName,'Revisado 1');
+ assert.equal(m.source.matches[2].search,'consulta guardada');assert.deepEqual(m.types,state.types);assert.deepEqual(m.newProduct,state.new_product);
+ assert.equal(m.draftDirty,false);assert.match(m.status,/recuperado/);
+});
+
+const draftModel=()=>{
+ const m=priceWorkbookImport();m.source={token:'signed-source',draft:{revision:0},matches:[{row:2,name:'Pendiente',selected:true,presentation_id:null}]};
+ return m;
+};
+
+test('progress can be saved with unresolved rows and partial customer types without applying prices', async () => {
+ const m=draftModel();
+ m.api=async(action,body)=>{assert.equal(action,'progress');assert.equal(body.revision,0);assert.equal(body.state.matches[0].presentation_id,null);assert.equal(body.state.matches[0].selected,true);assert.equal(body.state.types.public,'');return {revision:1,updated_at:'saved'};};
+ assert.equal(await m.persistProgress(),true);assert.equal(m.source.draft.revision,1);assert.equal(m.savedAt,'saved');assert.equal(m.draftDirty,false);assert.equal(m.review,null);
+});
+
+test('a lost progress response retries the frozen choices then saves edits made after the failure', async () => {
+ const m=draftModel();let attempt=0;const sent=[];
+ m.api=async(action,body)=>{sent.push(structuredClone(body));if(++attempt===1)throw Error('Sin conexión');return {revision:attempt===2?1:2,updated_at:'saved'};};
+ assert.equal(await m.persistProgress(),false);assert.ok(m.draftPending);m.source.matches[0].selected=false;
+ assert.equal(await m.persistProgress(),true);assert.deepEqual(sent[0],sent[1]);assert.equal(sent[2].revision,1);assert.equal(sent[2].state.matches[0].selected,false);assert.equal(m.draftDirty,false);
+});
+
+test('a stale tab does not silently overwrite another saved draft', async () => {
+ const m=draftModel();let calls=0;
+ m.api=async()=>{calls++;const error=Error('El avance cambió');error.status=409;throw error;};
+ assert.equal(await m.persistProgress(),false);assert.equal(m.draftConflict,true);assert.equal(m.draftPending,null);
+ assert.equal(await m.persistProgress(),false);assert.equal(calls,1);assert.equal(m.source.matches[0].selected,true);
+});
+
+test('saving twice while a progress request is in flight sends only one request', async () => {
+ const m=draftModel();let finish,calls=0;
+ m.api=async()=>{calls++;return new Promise(resolve=>finish=resolve);};
+ const first=m.persistProgress();assert.equal(m.locked,true);assert.equal(await m.persistProgress(),false);
+ finish({revision:1,updated_at:'saved'});assert.equal(await first,true);assert.equal(calls,1);assert.equal(m.locked,false);
+});
+
+test('review waits for durable progress and keeps choices if the progress write fails', async () => {
+ const m=draftModel();m.source.matches[0].presentation_id=7;const actions=[];
+ m.api=async(action)=>{actions.push(action);if(action==='progress')throw Error('No se guardó');assert.fail('Review must wait');};
+ await m.prepare();assert.deepEqual(actions,['progress']);assert.equal(m.review,null);assert.equal(m.source.matches[0].presentation_id,7);assert.match(m.draftError,/No se guardó/);
+});
+
+test('revisiting review pages does not replace the saved matching page', () => {
+ const m=draftModel();m.page=3;m.matchPage=2;m.review={plan:'signed'};
+ assert.equal(m.progressState().page,2);
+});
+
+test('duplicate presentations identify every affected product and move their rows before unresolved articles', async () => {
+ const m=priceWorkbookImport();m.page=3;
+ m.source={matches:[{row:2,name:'Pendiente',selected:true,presentation_id:null},{row:15,name:'Cake Pachanga',selected:true,presentation_id:7},{row:24,name:'Cake Pachanga grande',selected:true,presentation_id:'7'},{row:25,name:'Omitido',selected:false,presentation_id:7},{row:26,name:'Alta nueva',selected:true,create:true,presentation_id:7}],presentations:[{id:7,product_name:'CAKE PACHANGA',name:'pza',sku:'PACHANGA-UNIT'}]};
+ assert.deepEqual(m.rowIssues.map(issue=>[issue.row,issue.name]),[[15,'Cake Pachanga'],[24,'Cake Pachanga grande']]);
+ assert.match(m.rowIssues[0].messages[0],/PACHANGA-UNIT/);assert.match(m.rowIssues[0].messages[0],/15, 24/);
+ assert.deepEqual(m.ordered.map(row=>row.row),[15,24,2,26,25]);
+ m.api=async()=>assert.fail('Duplicate links must be corrected before review');
+ await m.prepare();assert.equal(m.page,1);assert.equal(m.review,null);
+ m.source.matches[2].presentation_id=8;assert.equal(m.rowIssues.length,0);
+});
+
+test('server field errors map selected indexes to the original Excel rows and remain visible across pages', async () => {
+ const m=priceWorkbookImport();m.source={matches:[{row:2,name:'Omitido',selected:false},{row:5,name:'Primero',selected:true,presentation_id:1},{row:27,name:'Producto con error',selected:true,presentation_id:2}]};
+ m.api=async()=>{const error=Error('Presentación no disponible');error.fields={'matches.1.presentation_id':['La presentación cambió.']};error.status=422;throw error;};
+ await m.prepare();assert.equal(m.rowIssues.length,1);assert.equal(m.rowIssues[0].row,27);assert.equal(m.rowIssues[0].name,'Producto con error');assert.equal(m.ordered[0].row,27);
+ m.page=2;assert.equal(m.rowIssues.length,1);assert.match(m.feedbackError,/no disponible/);
+ m.source.matches[2].presentation_id=3;assert.equal(m.rowIssues.length,0);assert.equal(m.feedbackError,'');
+});
+
+test('omitting one of the duplicate rows removes the conflict without deleting the saved link', () => {
+ const m=priceWorkbookImport();m.source={matches:[{row:2,name:'A',selected:true,presentation_id:7},{row:3,name:'B',selected:true,presentation_id:7}]};
+ assert.equal(m.rowIssues.length,2);m.source.matches[1].selected=false;
+ assert.equal(m.rowIssues.length,0);assert.equal(m.source.matches[1].presentation_id,7);
+});

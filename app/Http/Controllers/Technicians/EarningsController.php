@@ -130,7 +130,7 @@ class EarningsController extends Controller
     {
         $record = DB::table('technician_reconciliations')->where('id', $review)->firstOrFail();
         if ($this->own($r)) {
-            abort_unless(in_array($record->employee_id, $this->ledger->ownEmployeeIds($r->user())), 403);
+            abort_unless(in_array($record->employee_id, $this->ledger->ownEmployeeIds($r->user())) && app(\App\Services\Inventory\InventoryAccess::class)->allowsEvent($r->user(), 'events.view_assigned', (int) $record->event_id), 403);
         } else {
             $this->ledger->authorize($r->user());
         }
@@ -142,7 +142,7 @@ class EarningsController extends Controller
     public function reconciliationLink(Request $r, int $review)
     {
         $record = DB::table('technician_reconciliations')->where('id', $review)->firstOrFail();
-        abort_unless(in_array($record->employee_id, $this->ledger->ownEmployeeIds($r->user())), 403);
+        abort_unless(in_array($record->employee_id, $this->ledger->ownEmployeeIds($r->user())) && app(\App\Services\Inventory\InventoryAccess::class)->allowsEvent($r->user(), 'events.view_assigned', (int) $record->event_id), 403);
         $token = \Illuminate\Support\Facades\Crypt::encryptString(json_encode(['user' => $r->user()->id, 'review' => $review, 'expires' => now()->addMinutes(5)->timestamp], JSON_THROW_ON_ERROR));
 
         return response()->json(['data' => ['url' => route('technicians.document', ['kind' => 'review', 'token' => $token])]])->header('Cache-Control', 'private, no-store');

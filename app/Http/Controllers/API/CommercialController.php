@@ -22,7 +22,7 @@ class CommercialController extends Controller
     public function index(Request $r)
     {
         $f = $r->validate(['q' => ['nullable', 'string', 'max:255'], 'type' => ['nullable', 'in:distributor,stand'], 'active' => ['nullable', 'boolean'], 'page' => ['nullable', 'integer', 'min:1']]);
-        $visible = $this->access->accounts($r->user());
+        $visible = $this->access->accounts($r->user())->where('consignment_model','legacy');
         $query = clone $visible;
         if ($r->filled('q')) {
             $query->where('name', 'like', '%'.$f['q'].'%');

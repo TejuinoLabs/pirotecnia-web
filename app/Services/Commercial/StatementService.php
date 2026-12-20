@@ -47,6 +47,9 @@ class StatementService
 
     private function project(int $account, object $a, array $filters): array
     {
+        if (($a->consignment_model ?? 'legacy') === 'hybrid') {
+            return app(ConsignmentService::class)->accountProjection($account, $filters);
+        }
         if (! empty($filters['season'])) {
             $cuts = DB::table('commercial_cuts')->where('account_id', $account)->where('season', $filters['season'])->get(['from_date', 'to_date']);
             Data::assert($cuts->isNotEmpty(), 'No hay cortes para esa temporada.');
@@ -111,6 +114,7 @@ class StatementService
 
     public function cut(int $account, User $actor, array $input): array
     {
+        Data::assert(DB::table('commercial_accounts')->where('id',$account)->value('consignment_model') !== 'hybrid', 'Usa los cortes de consignación del POS.');
         app(CommercialAccess::class)->authorize($actor, $account, 'finance');
         $data = \Illuminate\Support\Facades\Validator::make($input, ['from' => ['required', 'date_format:Y-m-d'], 'to' => ['required', 'date_format:Y-m-d', 'after_or_equal:from', 'before_or_equal:'.app(OperationService::class)->today()], 'season' => ['nullable', 'string', 'max:255']])->validate();
 

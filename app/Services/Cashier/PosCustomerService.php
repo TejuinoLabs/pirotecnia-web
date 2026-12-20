@@ -4,7 +4,7 @@ namespace App\Services\Cashier;
 
 use App\Models\User;
 use App\Services\Inventory\AuditService;
-use App\Services\Inventory\InventoryAccess;
+use App\Services\Cashier\PosAccess as InventoryAccess;
 use App\Services\Inventory\InventoryData as Data;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -27,7 +27,7 @@ class PosCustomerService
                 $q->orWhere('pos_phone_key', 'like', '%'.$phone.'%');
             }
         })->orderBy('name')->orderBy('id')->limit(25)->get(['id', 'name', 'phone', 'email', 'client_type_id']),
-            'can_create' => app(InventoryAccess::class)->allows($actor, 'customers.manage')];
+            'can_create' => app(InventoryAccess::class)->allows($actor, 'customers.manage') || app(InventoryAccess::class)->allows($actor, 'sales.customers.create')];
     }
 
     public static function phoneKey(string $value): string
@@ -63,9 +63,12 @@ class PosCustomerService
 
     public function save(User $actor, array $input, ?int $id = null): array
     {
-        app(InventoryAccess::class)->authorize($actor, 'customers.manage');
+        abort_unless(app(InventoryAccess::class)->allows($actor, 'customers.manage') || app(InventoryAccess::class)->allows($actor, 'sales.customers.create'), 403);
+        if ($id !== null) app(InventoryAccess::class)->authorize($actor, 'customers.manage');
         $data = Validator::make($input, ['request_id' => ['required', 'uuid'], 'name' => ['required', 'string', 'max:255'], 'email' => ['nullable', 'email', 'max:255', \Illuminate\Validation\Rule::unique('clients')->ignore($id)],
             'phone' => ['required', 'string', 'max:100'], 'address' => ['nullable', 'string', 'max:255'], 'client_type_id' => ['required', 'integer', 'exists:client_types,id'], 'active' => ['required', 'boolean']])->setCustomMessages(\App\Support\SpanishValidation::messages())->setAttributeNames(\App\Support\SpanishValidation::attributes())->validate();
+
+        if (app(PosAccess::class)->scoped($actor) && ! app(InventoryAccess::class)->allows($actor, 'customers.manage')) abort_unless((int) $data['client_type_id'] === (int) app(PosPriceService::class)->defaultClientTypeId() && $data['active'], 403, 'El alta de mostrador solo permite clientes públicos activos.');
 
         $requestId = $data['request_id'];
         unset($data['request_id']);

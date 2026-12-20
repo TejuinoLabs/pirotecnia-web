@@ -223,7 +223,10 @@ class EventForm extends Component
     public function updatedEmployeeId($employeeId, $key = null): void
     {
         if (is_array($employeeId)) {
-            foreach ($employeeId as $index=>$id) { $this->updatedEmployeeId($id,$index); }
+            foreach ($employeeId as $index => $id) {
+                $this->updatedEmployeeId($id, $index);
+            }
+
             return;
         }
         if ((int) $employeeId === -1) {
@@ -232,15 +235,16 @@ class EventForm extends Component
             }
 
             $this->dispatch('openModal', ['id' => 'new-employee']);
+
             return;
         }
-        if ((int) $employeeId > 0 && !filled($this->employeeSalaries[$employeeId] ?? null)
+        if ((int) $employeeId > 0 && ! filled($this->employeeSalaries[$employeeId] ?? null)
             && app(\App\Services\Inventory\InventoryAccess::class)->allows(auth()->user(), 'technicians.configure')
-            && (!$this->isEditMode || !$this->event->employees->contains('id', (int) $employeeId))) {
-            $rate=\Illuminate\Support\Facades\DB::table('technician_default_rates')->where('employee_id',(int)$employeeId)->value('base_cents');
+            && (! $this->isEditMode || ! $this->event->employees->contains('id', (int) $employeeId))) {
+            $rate = \Illuminate\Support\Facades\DB::table('technician_default_rates')->where('employee_id', (int) $employeeId)->value('base_cents');
             if ($rate !== null) {
-                $this->employeeSalaries[$employeeId]=\App\Services\Commercial\Fixed::money((int)$rate);
-                $this->employeeRateSuggestions[$employeeId]=true;
+                $this->employeeSalaries[$employeeId] = \App\Services\Commercial\Fixed::money((int) $rate);
+                $this->employeeRateSuggestions[$employeeId] = true;
             }
         }
     }
@@ -594,6 +598,12 @@ class EventForm extends Component
         if (! $access->allows(auth()->user(), 'events.financial.manage')) {
             abort_unless((float) $this->parse_user_amount((string) $this->deposit) === (float) ($event->advance ?? 0), 403, 'El anticipo requiere autorización financiera.');
         }
+        if ($event->exists && app(\App\Services\Authorization\AuthorizationService::class)->scoped(auth()->user())) {
+            foreach (array_unique([...array_values(\App\Services\Authorization\EventPermissions::FIELDS), 'events.assign_staff']) as $permission) {
+                $access->authorizeEvent(auth()->user(), $permission, $event->id);
+            }
+            \App\Services\Mobile\MobileContract::conflict(! app(\App\Services\Authorization\EventPermissions::class)->prepared($event->id), 'Solicita el cambio desde Cambios y autorizaciones.', 'EVENT_CHANGE_APPROVAL_REQUIRED');
+        }
         if ($event->exists) {
             app(\App\Services\AuthorizationScopes\WarehouseScope::class)->event(auth()->user(), $event->id);
             \App\Services\Inventory\InventoryData::activeEvent($event->id);
@@ -666,19 +676,21 @@ class EventForm extends Component
                 : null],
         ])->all();
 
-        foreach (\Illuminate\Support\Facades\DB::table('technician_compensations')->where('event_id',$event->id)->get() as $agreement) {
-            if (!isset($payload[$agreement->employee_id])) { continue; }
-            $original=$event->employees()->where('employees.id',$agreement->employee_id)->first()?->pivot->salary;
-            if ((string)($payload[$agreement->employee_id]['salary']??'') !== (string)($original??'')) {
-                throw \Illuminate\Validation\ValidationException::withMessages(['employeeSalaries.'.$agreement->employee_id=>'Este técnico ya tiene un acuerdo financiero. Modifica la compensación desde Pagos a técnicos para conservar sus abonos e historial.']);
+        foreach (\Illuminate\Support\Facades\DB::table('technician_compensations')->where('event_id', $event->id)->get() as $agreement) {
+            if (! isset($payload[$agreement->employee_id])) {
+                continue;
+            }
+            $original = $event->employees()->where('employees.id', $agreement->employee_id)->first()?->pivot->salary;
+            if ((string) ($payload[$agreement->employee_id]['salary'] ?? '') !== (string) ($original ?? '')) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['employeeSalaries.'.$agreement->employee_id => 'Este técnico ya tiene un acuerdo financiero. Modifica la compensación desde Pagos a técnicos para conservar sus abonos e historial.']);
             }
         }
         $event->employees()->sync($payload);
         if (app(\App\Services\Inventory\InventoryAccess::class)->allows(auth()->user(), 'technicians.configure')) {
-            foreach ($payload as $employeeId=>$values) {
-                if (!empty($this->employeeRateSuggestions[$employeeId]) && filled($values['salary'])
-                    && !\Illuminate\Support\Facades\DB::table('technician_compensations')->where('employee_id',$employeeId)->where('event_id',$event->id)->exists()) {
-                    app(\App\Services\Technicians\EarningsService::class)->configure(auth()->user(),(int)$employeeId,$event->id,['base'=>(string)$values['salary'],'version'=>0]);
+            foreach ($payload as $employeeId => $values) {
+                if (! empty($this->employeeRateSuggestions[$employeeId]) && filled($values['salary'])
+                    && ! \Illuminate\Support\Facades\DB::table('technician_compensations')->where('employee_id', $employeeId)->where('event_id', $event->id)->exists()) {
+                    app(\App\Services\Technicians\EarningsService::class)->configure(auth()->user(), (int) $employeeId, $event->id, ['base' => (string) $values['salary'], 'version' => 0]);
                 }
             }
         }

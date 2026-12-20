@@ -1,0 +1,12 @@
+{
+  "http_workers": 4,
+  "competed_quantity": "1.000",
+  "statuses": [
+    409,
+    200
+  ],
+  "winner": "transfer",
+  "retry_same_uuid": true,
+  "original_custodian_retains_quantity_until_accepted": true,
+  "no_double_collection_or_transfer": true
+}

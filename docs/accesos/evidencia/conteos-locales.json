@@ -1,0 +1,80 @@
+{
+    "scope": "local MySQL, read-only transaction; no personal identifiers exported",
+    "counts": {
+        "users": 10,
+        "roles": 3,
+        "user_role": 0,
+        "permissions": 20,
+        "role_permissions": 0,
+        "inventory_permissions": 0,
+        "user_permission_denials": 0,
+        "authorization_scopes": 0,
+        "employees": 8,
+        "clients": 0,
+        "client_types": 5,
+        "website_customer_links": 0,
+        "website_profiles": 0,
+        "public_customer_catalog_access": 0,
+        "commercial_accounts": 1,
+        "commercial_members": 1
+    },
+    "user_statuses": {
+        "active": 10
+    },
+    "role_memberships": {
+        "root": 0,
+        "admin": 1,
+        "user": 9,
+        "warehouse_manager": 0,
+        "technician": 0,
+        "cashier": 0,
+        "website_customer": 0,
+        "commercial_partner": 0
+    },
+    "users_with_multiple_distinct_roles": 0,
+    "users_without_any_role": 0,
+    "duplicate_user_role_groups": 0,
+    "employee_user_collision_groups": 0,
+    "employees_without_account": 0,
+    "orphan_employee_user_refs": 0,
+    "duplicate_normalized_phone_groups_not_identity_proof": 0,
+    "has_last_login_at": false,
+    "user_role_indexes": [
+        {
+            "name": "user_role_role_id_foreign",
+            "columns": [
+                "role_id"
+            ],
+            "type": "btree",
+            "unique": false,
+            "primary": false
+        },
+        {
+            "name": "user_role_user_id_foreign",
+            "columns": [
+                "user_id"
+            ],
+            "type": "btree",
+            "unique": false,
+            "primary": false
+        }
+    ],
+    "employee_user_indexes": [
+        {
+            "name": "perf_employees_user_status",
+            "columns": [
+                "user_id",
+                "status"
+            ],
+            "type": "btree",
+            "unique": false,
+            "primary": false
+        }
+    ],
+    "scope_columns": [
+        "id",
+        "user_id",
+        "kind",
+        "resource_id"
+    ]
+}

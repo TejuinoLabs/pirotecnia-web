@@ -45,7 +45,8 @@ class CashierReceiptPdf
         $c = $data['customer'];
         $extraLines = max(0, (int) ceil(mb_strlen((string) $c['name']) / 45) - 1) + max(0, (int) ceil(mb_strlen((string) ($c['address'] ?? '')) / 45) - 1) + max(0, (int) ceil(mb_strlen((string) ($c['phone'] ?? '')) / 20) - 1, (int) ceil(mb_strlen((string) ($c['permit'] ?? '')) / 14) - 1);
         $data['topMargin'] = 164 + 12 * $extraLines;
-        $data['issuer'] = $receipt['issuer'] ?? config('cashier_receipt.issuer');
+        // Keep the recorded issuer; fill fields absent from older receipt snapshots.
+        $data['issuer'] = array_replace(config('cashier_receipt.issuer'), $receipt['issuer'] ?? []);
         // Receipt lines are snapshots. Never rebuild prices/names from the current product catalog.
         $data['lines'] = $receipt['items'];
         $usedLines = 0;

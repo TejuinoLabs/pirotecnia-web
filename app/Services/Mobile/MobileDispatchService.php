@@ -14,6 +14,11 @@ class MobileDispatchService
         return $product->is_returnable || in_array(mb_strtolower($product->unit), ['pz', 'pza', 'pzas', 'pieza', 'piezas', 'unidad', 'unidades', 'unit', 'pcs'], true) ? 0 : 3;
     }
 
+    public function validateQuantity(object $product, int $milli): void
+    {
+        \App\Services\Inventory\InventoryData::assert($this->precision($product) !== 0 || $milli % 1000 === 0, 'El artículo requiere cantidades enteras en su unidad original.', 'QUANTITY_PRECISION_INVALID');
+    }
+
     public function owned(int $id, User $actor): object
     {
         $d = InventoryData::get('event_dispatches', $id);

@@ -169,7 +169,7 @@ class ProductCatalogService
         }
 
         $data = $product->toArray();
-        if (auth()->user() && ! app(\App\Services\Inventory\InventoryAccess::class)->allows(auth()->user(), 'products.manage') && ! app(\App\Services\Inventory\InventoryAccess::class)->allows(auth()->user(), 'finance.reports.view') && ! app(\App\Services\Inventory\InventoryAccess::class)->allows(auth()->user(), 'purchases.view')) {
+        if (auth()->user() && ! app(\App\Services\Authorization\AuthorizationService::class)->canViewCosts(auth()->user())) {
             unset($data['purchase_cost'],$data['purchase_price'],$data['cost']);
         }
         $data['image_url'] = app(\App\Services\Admin\AdminMediaService::class)->present($product->image_url);

@@ -32,17 +32,40 @@ class AdminEventService
 
     }
 
-    public function update(int $id, array $payload, int $actor): array
+    public function validateUpdate(array $payload): array
     {
-        $data = Validator::make($payload, ['client_name' => ['sometimes', 'string', 'max:255'], 'phone' => ['sometimes', 'string', 'max:255'],
+        return Validator::make($payload, ['advance' => ['sometimes', 'numeric', 'min:0'], 'price' => ['sometimes', 'numeric', 'min:0'], 'discount' => ['sometimes', 'numeric', 'min:0'], 'travel_expenses' => ['sometimes', 'numeric', 'min:0'], 'contract_description' => ['nullable', 'string', 'max:10000'], 'client_name' => ['sometimes', 'string', 'max:255'], 'phone' => ['sometimes', 'string', 'max:255'],
             'client_address' => ['nullable', 'string', 'max:2000'], 'event_address' => ['sometimes', 'string', 'max:2000'], 'event_date' => ['sometimes', 'date'],
             'event_type_id' => ['nullable', 'integer', 'exists:event_types,id'], 'package_id' => ['sometimes', 'integer', 'exists:packages,id'], 'package_quantity' => ['sometimes', 'integer', 'min:1'], 'notes' => ['nullable', 'string', 'max:10000']])->validate();
+    }
+
+    public function authorizeUpdate(int $id, array $payload, int $actor, ?int $approval = null): void
+    {
+        $user = \App\Models\User::findOrFail($actor);
+        if (! app(\App\Services\Authorization\AuthorizationService::class)->scoped($user)) {
+            app(\App\Services\Inventory\InventoryAccess::class)->authorize($user, 'events.manage');
+        }
+        abort_unless(app(\App\Services\Authorization\EventAccess::class)->allows($user, 'events.view', $id), 403);
+        $approved = $approval && app(\App\Services\Events\EventChanges::class)->approved($user, $id, $approval, 'update', $this->validateUpdate($payload));
+        if (! $approved) {
+            app(\App\Services\Authorization\EventPermissions::class)->fields($user, $id, $this->validateUpdate($payload));
+            if (app(\App\Services\Authorization\AuthorizationService::class)->scoped($user)) {
+                MobileContract::conflict(! app(\App\Services\Authorization\EventPermissions::class)->prepared($id), 'Solicita la aprobación independiente del cambio posterior a preparación.', 'EVENT_CHANGE_APPROVAL_REQUIRED');
+            }
+        }
+    }
+
+    public function update(int $id, array $payload, int $actor, ?int $approval = null): array
+    {
+        $this->authorizeUpdate($id, $payload, $actor, $approval);
+        $data = $this->validateUpdate($payload);
         if (isset($data['event_date'])) {
             $data['event_date'] = \Carbon\CarbonImmutable::parse($data['event_date'], config('mobile.event_timezone'))->setTimezone(config('mobile.event_timezone'))->toDateTimeString();
         }
 
-        return app(\App\Services\Inventory\InventoryTransaction::class)->run(function () use ($id, $data, $actor) {
+        return app(\App\Services\Inventory\InventoryTransaction::class)->run(function () use ($id, $data, $actor, $approval) {
             $event = Event::whereKey($id)->lockForUpdate()->firstOrFail();
+            $this->authorizeUpdate($id, $data, $actor, $approval);
             MobileContract::conflict(! in_array($event->status, ['closed', 'cancelled'], true), 'Reabre el evento antes de editarlo.', 'EVENT_STATE_CONFLICT');
             $contractChanged = collect($data)->only(['event_date', 'event_address', 'event_type_id', 'package_id'])->contains(fn ($value, $key) => (string) $value !== (string) $event->$key)
                 || (isset($data['package_quantity']) && $data['package_quantity'] !== (int) ($event->packages()->where('packages.id', $event->package_id)->first()?->pivot->quantity ?? 1));
@@ -90,6 +113,7 @@ class AdminEventService
 
     public function employees(int $id, array $payload, int $actor): array
     {
+        app(\App\Services\Inventory\InventoryAccess::class)->authorizeEvent(\App\Models\User::findOrFail($actor), 'events.assign_staff', $id);
         $data = Validator::make($payload, ['employee_ids' => ['present', 'array'], 'employee_ids.*' => ['integer', 'distinct', 'exists:employees,id']])->validate();
 
         return app(\App\Services\Inventory\InventoryTransaction::class)->run(function () use ($id, $data, $actor) {
@@ -117,11 +141,15 @@ class AdminEventService
         });
     }
 
-    public function transition(int $id, string $action, string $reason, int $actor): array
+    public function transition(int $id, string $action, string $reason, int $actor, ?int $approval = null): array
     {
-        return app(\App\Services\Inventory\InventoryTransaction::class)->run(function () use ($id, $action, $reason, $actor) {
+        return app(\App\Services\Inventory\InventoryTransaction::class)->run(function () use ($id, $action, $reason, $actor, $approval) {
             $user = \App\Models\User::findOrFail($actor);
-            app(\App\Services\Inventory\InventoryAccess::class)->authorize($user, 'events.manage');
+            if (app(\App\Services\Authorization\AuthorizationService::class)->scoped($user) && $action === 'cancel') {
+                abort_unless($approval && app(\App\Services\Events\EventChanges::class)->approved($user, $id, $approval, 'cancel'), 403, 'La cancelación requiere una solicitud y autorización independiente.');
+            } else {
+                app(\App\Services\Inventory\InventoryAccess::class)->authorizeEvent($user, 'events.manage', $id);
+            }
             app(\App\Services\AuthorizationScopes\WarehouseScope::class)->event($user, $id);
             $event = InventoryData::get('events', $id, true);
             if ($action === 'cancel') {

@@ -53,7 +53,7 @@ class MobileContract
             if (str_ends_with($key, '_at')) {
                 $row[$key] = self::utc($value);
             }
-            if (str_starts_with($key, 'quantity') || in_array($key, ['received_quantity', 'expected_quantity'], true)) {
+            if ($value !== null && (str_starts_with($key, 'quantity') || in_array($key, ['received_quantity', 'expected_quantity'], true))) {
                 $row[$key] = self::quantity(self::milli($value));
             }
         }

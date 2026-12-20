@@ -8,7 +8,13 @@
         <li :aria-current="step===2?'step':null" :class="{'is-complete':step>2}"><span class="pw-step-number">2</span><div><strong>Relacionar artículos</strong><small>Asigna tarifas y presentaciones</small></div></li>
         <li :aria-current="step===3?'step':null"><span class="pw-step-number">3</span><div><strong>Revisar e importar</strong><small>Confirma los cambios</small></div></li>
     </ol>
-    <div role="alert" tabindex="-1" x-ref="feedback" class="pw-notice pw-notice--error" x-show="error" x-cloak x-text="error"></div>
+    <div role="alert" tabindex="-1" x-ref="feedback" class="pw-notice pw-notice--error" x-show="feedbackError||rowIssues.length" x-cloak>
+        <p x-text="rowIssues.length ? rowIssues.length+' artículos requieren revisión. Aparecen primero en el listado.' : feedbackError"></p>
+        <ul class="pw-error-list"><template x-for="issue in rowIssues" :key="issue.row"><li>
+            <button type="button" class="pw-error-link" @click="goToRow(issue.row)" x-text="'Fila '+issue.row+' · '+issue.name+' → Corregir'"></button>
+            <template x-for="message in issue.messages" :key="message"><p class="pw-muted" x-text="message"></p></template>
+        </li></template></ul>
+    </div>
     <div role="status" class="pw-notice" x-show="status" x-cloak x-text="status"></div>
     <p role="status" class="pw-notice" x-show="busy" x-cloak>Procesando la solicitud…</p>
     <p role="status" class="pw-notice pw-notice--warning" x-show="pending" x-cloak>El guardado está pendiente de confirmación. Usa “Recuperar mismo guardado” para consultar el resultado.</p>
@@ -38,6 +44,13 @@
     </details>
     <p class="pw-preserved"><span class="material-symbols-outlined" aria-hidden="true">verified_user</span>Las existencias y las ventas anteriores se conservan.</p>
 
+    <template x-if="source"><section class="pw-notice" aria-label="Avance de vinculaciones">
+        <div class="pw-matches-toolbar"><div><strong>Tu avance de vinculación</strong><p role="status" x-text="savingDraft?'Guardando avance…':draftDirty||draftPending?'Hay cambios por guardar.':savedAt?'Avance guardado en tu cuenta.':'Guarda para retomar después.'"></p><p class="pw-muted">Se guarda automáticamente. También puedes guardarlo aquí y volver a subir el archivo para continuar. Esto todavía no aplica precios.</p></div>
+        <button type="button" class="pw-button" @click="persistProgress()" :disabled="locked||draftConflict||(!draftDirty&&!draftPending)" x-text="savingDraft?'Guardando…':draftPending?'Reintentar guardar avance':'Guardar avance'"></button></div>
+        <p role="alert" class="pw-pending" x-show="draftError" x-text="draftError"></p>
+        <button type="button" class="pw-button" x-show="draftConflict" @click="upload(true)" :disabled="locked||!file">Recuperar avance guardado</button>
+    </section></template>
+
     <template x-if="source&&!review"><section class="pw-stage" aria-labelledby="price-matches-title">
         <header class="pw-section-heading"><div><p class="pw-eyebrow">Paso 2</p><h2 id="price-matches-title">Relaciona las tarifas y los artículos</h2><p x-text="source.matches.length+' artículos detectados · '+source.skipped+' encabezados, continuaciones o filas vacías omitidas'"></p></div></header>
         <template x-for="error in source.errors" :key="error.row"><p role="alert" class="pw-notice pw-notice--error" x-text="'Fila '+error.row+': '+error.message"></p></template>
@@ -59,10 +72,12 @@
                 <p class="pw-muted">Puedes ajustar el tipo y la unidad por fila. Los artículos mantienen la revisión documental y se publican por separado.</p>
             </div>
         </details>
-        <div class="pw-matches-toolbar"><div><h3>Artículos del archivo</h3><p>Para los cakes buscamos la palabra siguiente a “CAKE”. Elige una coincidencia o cambia la búsqueda.</p></div><button type="button" class="pw-button" @click="prepareNew()" :disabled="locked">Preparar artículos sin coincidencia como nuevos</button></div>
-        <div class="pw-selection-summary" role="status"><span><strong x-text="selected.length"></strong> seleccionados</span><span><strong x-text="creating"></strong> nuevos</span><span :class="{'pw-pending':unmatched>0}"><strong x-text="unmatched"></strong> pendientes de vincular</span></div>
-        <template x-for="row in visible" :key="row.row"><article class="pw-card pw-article" :class="{'pw-article--omitted':!row.selected}">
+        <div class="pw-matches-toolbar"><div><h3>Artículos del archivo</h3><p>Las coincidencias únicas quedan vinculadas. Primero aparecen los pendientes; elige entre sus coincidencias o cambia la búsqueda.</p></div><button type="button" class="pw-button" @click="prepareNew()" :disabled="locked">Preparar artículos sin coincidencia como nuevos</button></div>
+        <div class="pw-selection-summary" role="status"><span><strong x-text="selected.length"></strong> seleccionados</span><span><strong x-text="creating"></strong> nuevos</span><span><strong x-text="source.matches.filter(row=>row.presentation_id&&!row.create).length"></strong> vinculados</span><span :class="{'pw-pending':unmatched>0}"><strong x-text="unmatched"></strong> pendientes de vincular</span></div>
+        <template x-for="row in visible" :key="row.row"><article class="pw-card pw-article" :class="{'pw-article--omitted':!row.selected,'pw-article--error':rowMessages(row).length}" :id="'pw-row-'+row.row" tabindex="-1">
             <header class="pw-article-heading"><label class="pw-check"><input type="checkbox" x-model="row.selected" :disabled="locked"><span><small x-text="'Fila '+row.row"></small><strong x-text="row.name"></strong></span></label><span class="pw-badge" :class="{'pw-badge--pending':row.selected&&!row.create&&!row.presentation_id}" x-text="!row.selected?'Omitido':row.create?'Artículo nuevo':row.presentation_id?'Vinculado':'Por vincular'"></span></header>
+            <template x-for="message in rowMessages(row)" :key="message"><p class="pw-notice pw-notice--error" x-text="message"></p></template>
+            <p class="pw-notice pw-notice--warning" x-show="row.link_warning" x-text="row.link_warning"></p>
             <dl class="pw-prices"><div class="pw-prices__cost"><dt>Costo de compra</dt><dd x-text="'$'+row.cost"></dd></div><template x-for="[key,label] in Object.entries(source.labels)" :key="key"><div><dt x-text="label"></dt><dd x-text="row.prices[key]===null?'Sin cambio':'$'+row.prices[key]"></dd></div></template></dl>
             <label class="pw-check pw-create-check"><input type="checkbox" x-model="row.create" :disabled="locked||!row.selected"><span>Crear como artículo nuevo</span></label>
             <fieldset x-show="row.create" :disabled="locked||!row.selected||!row.create" class="pw-fields pw-fields--three">
@@ -92,7 +107,7 @@
             </fieldset>
         </article></template>
         <nav class="pw-pagination" aria-label="Filas del archivo"><button type="button" class="pw-button" @click="page--" :disabled="locked||page<=1">← Anterior</button><span x-text="'Página '+page+' de '+pages"></span><button type="button" class="pw-button" @click="page++" :disabled="locked||page>=pages">Siguiente →</button></nav>
-        <footer class="pw-action-bar"><div><strong x-text="selected.length+' artículos seleccionados'"></strong><small x-text="unmatched ? 'Vincula u omite los artículos pendientes para continuar.' : 'Revisa los costos y tarifas antes de confirmar.'"></small></div><button type="button" class="pw-button pw-button--primary" @click="prepare()" :disabled="locked||!!source.errors.length||!selected.length||!!unmatched">Revisar cambios <span aria-hidden="true">→</span></button></footer>
+        <footer class="pw-action-bar"><div><strong x-text="selected.length+' artículos seleccionados'"></strong><small x-text="unmatched ? 'Vincula u omite los artículos pendientes para continuar.' : 'Revisa los costos y tarifas antes de confirmar.'"></small></div><div class="pw-action-buttons"><button type="button" class="pw-button" @click="persistProgress()" :disabled="locked||draftConflict||(!draftDirty&&!draftPending)" x-text="savingDraft?'Guardando…':draftPending?'Reintentar guardar avance':'Guardar avance'"></button><button type="button" class="pw-button pw-button--primary" @click="prepare()" :disabled="locked||!!source.errors.length||!selected.length||!!unmatched">Revisar cambios <span aria-hidden="true">→</span></button></div></footer>
     </section></template>
 
     <template x-if="review"><section class="pw-stage" aria-labelledby="price-confirm-title">
@@ -107,7 +122,7 @@
             </tbody></table></div>
         </article></template>
         <nav class="pw-pagination" aria-label="Cambios de precios"><button type="button" class="pw-button" @click="page--" :disabled="locked||page<=1">← Anterior</button><span x-text="'Página '+page+' de '+reviewPages"></span><button type="button" class="pw-button" @click="page++" :disabled="locked||page>=reviewPages">Siguiente →</button></nav>
-        <footer class="pw-action-bar"><div><strong>Todo listo para importar</strong><small>Las tarifas vacías conservarán su valor actual.</small></div><div class="pw-action-buttons"><button type="button" class="pw-button" @click="review=null;page=1" :disabled="locked">Volver a las coincidencias</button><button type="button" class="pw-button pw-button--primary" @click="confirm()" :disabled="busy" x-text="pending?'Recuperar mismo guardado':'Confirmar importación'"></button></div></footer>
+        <footer class="pw-action-bar"><div><strong>Todo listo para importar</strong><small>Las tarifas vacías conservarán su valor actual.</small></div><div class="pw-action-buttons"><button type="button" class="pw-button" @click="review=null;page=matchPage||1" :disabled="locked">Volver a las coincidencias</button><button type="button" class="pw-button" @click="prepare()" :disabled="locked">Actualizar revisión</button><button type="button" class="pw-button pw-button--primary" @click="confirm()" :disabled="busy" x-text="pending?'Recuperar mismo guardado':'Confirmar importación'"></button></div></footer>
     </section></template>
 </div>
 @endsection

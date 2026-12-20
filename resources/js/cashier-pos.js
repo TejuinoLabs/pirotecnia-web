@@ -1,3 +1,7 @@
+import { posMobileUi } from "./pos-mobile-ui.js";
+import { posConsignments } from './pos-consignments.js';
+import { posOperations } from './pos-operations.js';
+import {accessHeaders,requestAccessRefresh} from './access-context.js';
 import "./administrative-workflows.js";
 import { posCommercial } from "./pos-commercial.js";
 import { posDraft } from "./pos-draft.js";
@@ -16,6 +20,9 @@ window.cashierPOS = (user, review, own, record) => ({
     scannerCartEnabled: true,
     ...posDraft(),
     ...posCommercial(),
+    ...posOperations(),
+    ...posConsignments(),
+    ...posMobileUi(),
     get transferCents() {
         return this.computeTransferCents();
     },
@@ -89,6 +96,9 @@ window.cashierPOS = (user, review, own, record) => ({
     status: "",
     async init() {
         this.form.sale_mode = "cash";
+        this.$watch("form.customer_id", () => this.refreshConsignments());
+        this.$watch("consignmentMoney",()=>this.queueConsignmentPreview());
+        this.$watch("consignmentItems",()=>this.queueConsignmentPreview());
         this.form.mode_amounts = {};
         try {
             const p = JSON.parse(
@@ -101,7 +111,9 @@ window.cashierPOS = (user, review, own, record) => ({
         document.body.classList.add("pos-workspace");
         this.$nextTick(() => {
             if (!this.$root?.isConnected) return;
+            this.initMobileUi();
             this.viewportCleanup = watchPosViewport(this.$root, (state) => {
+                this.updateMobileUi();
                 this.keyboardOpen = state.keyboard;
                 this.searchKeyboard = state.searchKeyboard;
             });
@@ -133,7 +145,7 @@ window.cashierPOS = (user, review, own, record) => ({
                 );
             }
         });
-        if (this.canRecord && this.draftReady) await this.openRequestSale();
+        if (this.canRecord && this.draftReady) { await this.openRequestSale(); await this.refreshConsignments(); await this.loadConsignmentLink(); }
     },
     preference() {
         try {
@@ -275,7 +287,9 @@ window.cashierPOS = (user, review, own, record) => ({
         this.preference();
     },
     showDialog(name, focus) {
-        this.dialogTrigger = document.activeElement;
+        const current = this.$root.querySelector("dialog[open]");
+        if (!current?.contains(document.activeElement)) this.dialogTrigger = document.activeElement;
+        current?.close();
         this.$nextTick(() => {
             this.$refs[name].showModal();
             if (focus) this.$refs[focus]?.focus();
@@ -358,6 +372,7 @@ window.cashierPOS = (user, review, own, record) => ({
         this.closeDialog("paymentDialog");
     },
     async confirmPayment() {
+        if(this.consignmentMode){await this.openConsignment();return;}
         if (!this.pending && this.transferCents > this.dueNow) {
             this.paymentError =
                 "La transferencia excede lo exigible de contado; registra el abono por separado.";
@@ -392,6 +407,7 @@ window.cashierPOS = (user, review, own, record) => ({
     },
     get locked() {
         return (
+            this.consignmentPending !== null || this.consignmentIntent !== null ||
             this.promotionApplying ||
             this.recoveryRequired ||
             !this.draftReady ||
@@ -664,9 +680,11 @@ window.cashierPOS = (user, review, own, record) => ({
         this.searchController().schedule(this.catalogQuery());
     },
     destroy() {
+        clearTimeout(this.consignmentPreviewTimer);
         this.destroyScanner();
         clearInterval(this.requestTimer);
         clearTimeout(this.draftTimer);
+        this.destroyMobileUi();
         this.viewportCleanup?.();
         this.catalogWidthCleanup?.();
         this.catalogSearch?.dispose();
@@ -889,7 +907,7 @@ window.cashierPOS = (user, review, own, record) => ({
         };
         this.priceInput =
             (this.cents(o.unit_price || "0") <= 0n ||
-            this.context?.can_override_prices
+            (this.context?.can_override_prices || this.context?.can_request_exceptions)
                 ? line?.entered_price
                 : null) ||
             (this.cents(o.unit_price || "0") > 0n ? o.unit_price : "");
@@ -1043,7 +1061,7 @@ window.cashierPOS = (user, review, own, record) => ({
         const raw = String(this.priceInput).trim().replace(",", ".");
         if (
             !/^\d{1,9}(?:\.\d{1,2})?$/.test(raw) ||
-            (this.cents(raw) === 0n && !this.context?.can_override_prices)
+            (this.cents(raw) === 0n && !(this.context?.can_override_prices || this.context?.can_request_exceptions))
         ) {
             this.priceError =
                 "Captura un precio válido; cero requiere autorización, con máximo dos decimales.";
@@ -1056,7 +1074,7 @@ window.cashierPOS = (user, review, own, record) => ({
         if (
             configured &&
             this.cents(price) !== this.cents(o.unit_price) &&
-            !this.context?.can_override_prices
+            !(this.context?.can_override_prices || this.context?.can_request_exceptions)
         ) {
             this.priceError =
                 "Tu perfil permite usar el precio configurado; su modificación requiere autorización.";
@@ -1266,6 +1284,7 @@ window.cashierPOS = (user, review, own, record) => ({
             method,
             signal,
             headers: {
+                ...accessHeaders(),
                 Accept: "application/json",
                 "Content-Type": "application/json",
                 ...(this.deviceId ? { "X-POS-Device": this.deviceId } : {}),
@@ -1274,6 +1293,7 @@ window.cashierPOS = (user, review, own, record) => ({
             },
             body: body ? JSON.stringify(body) : undefined,
         });
+        requestAccessRefresh(r.status);
         const j = await r.json();
         if (!r.ok) {
             const detail =

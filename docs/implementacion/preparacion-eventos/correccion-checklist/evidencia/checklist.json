@@ -1,0 +1,23 @@
+[
+  {
+    "manual_legacy_tool": true,
+    "partial_3_of_5": true,
+    "increment_decrement": true,
+    "complete_unmark_missing_correct": true,
+    "manual_asset_selection": true,
+    "notes_persist_after_reload": true,
+    "no_stock_dispatch_or_reservation_changes": true
+  },
+  {
+    "viewport": "escritorio",
+    "no_horizontal_overflow": true
+  },
+  {
+    "viewport": "ipad",
+    "no_horizontal_overflow": true
+  },
+  {
+    "viewport": "movil",
+    "no_horizontal_overflow": true
+  }
+]

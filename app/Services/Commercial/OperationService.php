@@ -80,6 +80,7 @@ class OperationService
 
         return app(\App\Services\Inventory\InventoryTransaction::class)->run(function () use ($account, $actor, $data) {
             $a = app(CommercialAccess::class)->account($actor, $account, true);
+            Data::assert(($a->consignment_model ?? 'legacy') !== 'hybrid', 'Opera esta cuenta desde Consignaciones del POS.');
             if (! empty($data['season_id'])) {
                 abort_unless(DB::table('commercial_seasons')->where('id', $data['season_id'])->where('account_id', $account)->exists(), 404);
             }
@@ -261,7 +262,20 @@ class OperationService
             'payment', 'adjustment', 'payment_reversal' => 'finance', 'delivery' => 'deliver', 'receipt' => 'receive', default => 'review'
         };
         app(CommercialAccess::class)->authorize($actor, $op->account_id, $ability);
+        if ($op->type === 'payment' && app(\App\Services\Authorization\AuthorizationService::class)->scoped($actor)) {
+            $intent = DB::table('pos_season_payment_requests')->where('operation_id', $op->id)->first();
+            if ($intent) {
+                $body = json_decode(\Illuminate\Support\Facades\Crypt::decryptString($intent->body), true, flags: JSON_THROW_ON_ERROR);
+                abort_unless(app(\App\Services\Cashier\PosAccess::class)->at($actor, 'sales.payment.approve', $body['location_id']), 403);
+            } elseif (! $op->pos_checkout_id) {
+                app(\App\Services\Authorization\AuthorizationService::class)->authorize($actor, 'finance.payment.approve', new \App\Services\Authorization\AccessContext('commercial_account', $op->account_id));
+            }
+        }
         if ($op->type === 'payment' && $op->created_by === $actor->id) {
+            if (app(\App\Services\Authorization\AuthorizationService::class)->scoped($actor)) {
+                $checkout = $op->pos_checkout_id ? DB::table('pos_checkouts')->find($op->pos_checkout_id) : null;
+                abort_unless($checkout && $checkout->owner_id === $actor->id, 403, 'El abono requiere validación de otra persona.');
+            }
             $partner = DB::table('commercial_members')->where('account_id', $op->account_id)->where('user_id', $actor->id)->where('active', true)->exists();
             $explicitPartner = $actor->roles()->where('name', 'commercial_partner')->exists() || $actor->role?->name === 'commercial_partner';
             Data::assert(! $partner || (! $explicitPartner && app(\App\Services\Inventory\InventoryAccess::class)->allows($actor, 'platform.admin')), 'El pago reportado por un miembro de la cuenta requiere validación de otra persona.', 'COMMERCIAL_INDEPENDENT_REVIEW_REQUIRED');

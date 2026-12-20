@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\DB;
 
 class MobileMaterialsService
 {
-    public function summary(int $event, User $actor): array
+    public function summary(int $event, User $actor, bool $withNextAction = true): array
     {
         $dispatches = DB::table('event_dispatches')->where('event_id', $event)->where('technician_id', $actor->id)->where('status', '!=', 'cancelled')->orderBy('id')->get();
         $delivered = $dispatches->whereIn('status', ['confirmed', 'received', 'closed'])->pluck('id');
@@ -47,7 +47,9 @@ class MobileMaterialsService
             $status = 'preparing';
         }
 
-        return ['materials_status' => $status, 'materials_summary' => $counts];
+        $departure = $withNextAction ? DB::table('event_departures as d')->join('event_departure_events as e', 'e.departure_id', '=', 'd.id')->where('e.event_id', $event)->where('d.technician_id', $actor->id)->orderByDesc('d.id')->first(['d.id', 'd.status']) : null;
+
+        return ['materials_status' => $status, 'materials_summary' => $counts, 'materials_next_action' => $departure ? ['kind' => 'departure', 'departure_id' => $departure->id, 'path' => 'event-departures/'.$departure->id, 'label' => in_array($departure->status, ['in_field', 'closed'], true) ? 'Ver mi equipo, regreso y comprobantes' : 'Verificar salida agrupada'] : null];
     }
 
     public function hasPendingCustody(int $event): bool
@@ -55,7 +57,11 @@ class MobileMaterialsService
         if ($this->hasIntelligentCustody($event) || DB::table('inventory_capture_incidents as i')->join('inventory_capture_drafts as d', 'd.id', '=', 'i.draft_id')->where('d.proposal->event_id', $event)->where('i.status', 'open')->exists()) {
             return true;
         }
-        foreach (DB::table('event_dispatches')->where('event_id', $event)->where('status', 'received')->pluck('id') as $id) {
+        $managed = DB::table('event_custody_movements as m')->join('event_dispatch_items as i', 'i.id', '=', 'm.dispatch_item_id')->join('event_dispatches as d', 'd.id', '=', 'i.event_dispatch_id')->where('d.event_id', $event)->whereNotNull('d.departure_id')->whereNotExists(fn ($q) => $q->selectRaw('1')->from('event_departure_lines as l')->whereColumn('l.departure_id', 'd.departure_id')->whereColumn('l.requirement_id', 'i.event_requirement_id')->where('l.shared', true))->selectRaw("SUM(CASE WHEN m.to_stage IN ('field','transit') THEN m.quantity ELSE 0 END - CASE WHEN m.from_stage IN ('field','transit') THEN m.quantity ELSE 0 END) as pending")->value('pending') ?? 0;
+        if ($managed > 0) {
+            return true;
+        }
+        foreach (DB::table('event_dispatches')->where('event_id', $event)->whereNull('departure_id')->where('status', 'received')->pluck('id') as $id) {
             foreach (app(MobileReturnService::class)->reconciliation($id)['items'] as $item) {
                 if (MobileContract::milli($item['quantity_pending']) > 0) {
                     return true;
@@ -65,9 +71,9 @@ class MobileMaterialsService
 
         return DB::table('mobile_incidents')->where('event_id', $event)->whereIn('category', ['missing_item', 'damaged_item', 'quantity_mismatch'])->where('status', '!=', 'resolved')->exists();
     }
+
     public function hasIntelligentCustody(int $event, ?int $responsible = null): bool
     {
         return DB::table('inventory_capture_custodies')->where('event_id', $event)->when($responsible, fn ($q) => $q->where('responsible_id', $responsible))->whereColumn('quantity', '>', 'returned_quantity')->exists();
     }
-
 }

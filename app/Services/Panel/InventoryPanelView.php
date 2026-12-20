@@ -15,13 +15,21 @@ class InventoryPanelView
         $event = $request->route('event') === null ? null : (int) $request->route('event');
         $access = app(InventoryAccess::class);
         $required = match ($section) {
-            'sales' => 'sales.view', 'preparation', 'events' => 'events.prepare', 'purchases' => 'purchases.view', 'audit' => 'audit.view', 'requirements' => 'events.view', 'products' => 'products.view', default => 'inventory.view'
+            'sales' => 'sales.view', 'preparation', 'events' => 'events.preparation.view', 'purchases' => 'purchases.view', 'audit' => 'audit.view', 'requirements' => 'events.view', 'products' => 'products.view', default => 'inventory.view'
         };
-        $access->authorize($request->user(), $required);
+        if ($section === 'event-operations') {
+            abort_unless($request->user()->status === 'active' && (app(\App\Services\Authorization\EventAccess::class)->any($request->user(), 'events.preparation.view') || app(\App\Services\Authorization\EventAccess::class)->any($request->user(), 'mobile.receive') || app(\App\Services\Authorization\EventAccess::class)->any($request->user(), 'inventory.return') || app(\App\Services\Authorization\EventAccess::class)->any($request->user(), 'events.supervise')), 403);
+        } else {
+            if ($section === 'events') {
+                abort_unless(app(\App\Services\Authorization\EventAccess::class)->any($request->user(), $required), 403);
+            } else {
+                $access->authorize($request->user(), $required);
+            }
+        }
         if ($event) {
             app(\App\Services\AuthorizationScopes\WarehouseScope::class)->event($request->user(), $event);
         }
-        $permissions = collect(['products.view', 'prices.view', 'products.manage', 'settings.manage', 'inventory.capture.receive', 'inventory.capture', 'inventory.adjustments.request', 'sales.view', 'sales.manage', 'inventory.view', 'inventory.adjust', 'inventory.dispatch', 'inventory.return', 'inventory.departure.issue', 'inventory.departure.revoke', 'inventory.override_protected', 'purchases.view', 'purchases.create', 'purchases.receive', 'events.view', 'events.manage', 'events.prepare', 'packages.manage', 'rules.manage', 'audit.view', 'mobile.protocol.manage'])->filter(fn ($p) => $access->allows($request->user(), $p))->values()->all();
+        $permissions = collect(array_merge(['mobile.receive', 'mobile.return', 'mobile.incident', 'events.assign_staff', 'equipment.maintenance.manage', 'products.view', 'prices.view', 'products.manage', 'settings.manage', 'inventory.capture.receive', 'inventory.capture', 'inventory.adjustments.request', 'sales.view', 'sales.manage', 'inventory.view', 'inventory.adjust', 'inventory.dispatch', 'inventory.return', 'inventory.departure.issue', 'inventory.departure.revoke', 'inventory.override_protected', 'purchases.view', 'purchases.create', 'purchases.receive', 'events.view', 'events.manage', 'events.prepare', 'packages.manage', 'rules.manage', 'audit.view', 'mobile.protocol.manage'], array_keys(\App\Services\Authorization\PreparationPermissions::COMPATIBILITY)))->filter(fn ($p) => $access->allows($request->user(), $p) || (in_array($section, ['event-operations', 'events'], true) && (str_starts_with($p, 'events.preparation.') || in_array($p, ['events.prepare', 'mobile.receive', 'inventory.return'])) && app(\App\Services\Authorization\EventAccess::class)->any($request->user(), $p)))->values()->all();
         $catalogs = [];
         foreach (['categories', 'effects', 'colors', 'attribute_definitions', 'inventory_locations', 'product_profiles', 'product_roles', 'event_types'] as $table) {
             $catalogs[$table] = DB::table($table)->get(['id', 'name'])->toArray();
@@ -31,6 +39,9 @@ class InventoryPanelView
         $catalogs['products'] = Product::orderBy('name')->get(['id', 'name', 'caliber', 'active', 'is_sellable', 'tracks_inventory', 'sale_price', 'purchase_cost'])->map(fn ($product) => ['id' => $product->id, 'name' => $product->display_name, 'active' => (bool) $product->active, 'is_sellable' => (bool) $product->is_sellable, 'tracks_inventory' => (bool) $product->tracks_inventory, 'sale_price' => $product->sale_price, 'purchase_cost' => $product->purchase_cost])->all();
         if (! $access->allows($request->user(), 'products.manage') && ! $access->allows($request->user(), 'finance.reports.view') && ! $access->allows($request->user(), 'purchases.view')) {
             $catalogs['products'] = array_map(fn ($p) => collect($p)->except(['purchase_cost'])->all(), $catalogs['products']);
+        }
+        if (in_array($section, ['event-operations', 'events', 'preparation', 'physical-equipment'], true) && ! $access->allows($request->user(), 'prices.view')) {
+            $catalogs['products'] = array_map(fn ($p) => collect($p)->except(['sale_price', 'purchase_cost'])->all(), $catalogs['products']);
         }
         $catalogs['client_types'] = DB::table('client_types')->orderBy('name')->get(['id', 'name'])->toArray();
         $catalogs['inventories'] = DB::table('inventories')->get(['id', 'name'])->toArray();

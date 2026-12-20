@@ -31,6 +31,16 @@ class MobileAttachmentService
         return ['id' => $row->id, 'event_id' => $row->event_id, 'entity_type' => $row->entity_type, 'mime_type' => $row->mime_type, 'size' => $row->size, 'expires_at' => MobileContract::utc($row->expires_at)];
     }
 
+    public function operationFiles(string $kind, int $id, string $path): array
+    {
+        return DB::table('mobile_attachments')->where('entity_type', 'operation_'.$kind)->where('entity_id', $id)->where('expires_at', '>', now())->orderBy('id')->get(['id', 'mime_type', 'size', 'expires_at'])->map(fn ($r) => MobileContract::dates((array) $r) + ['download_path' => $path.'/attachments/'.$r->id])->all();
+    }
+
+    public function operationFilesFor(string $kind, array $ids, callable $path): array
+    {
+        return DB::table('mobile_attachments')->where('entity_type', 'operation_'.$kind)->whereIn('entity_id', $ids)->where('expires_at', '>', now())->orderBy('id')->get(['id', 'entity_id', 'mime_type', 'size', 'expires_at'])->groupBy('entity_id')->map(fn ($files, $id) => $files->map(fn ($file) => MobileContract::dates(collect((array) $file)->except('entity_id')->all()) + ['download_path' => $path($id).'/attachments/'.$file->id])->all())->all();
+    }
+
     public function link(array $ids, int $event, int $actor, string $type, int $entity, array $allowed = []): void
     {
         foreach ($ids as $id) {

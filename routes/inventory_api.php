@@ -55,6 +55,7 @@ return function (string $auth, string $prefix = '') {
         Route::post('products/price-matrix/legacy-preview', [$matrix, 'legacyPreview']);
         Route::post('products/price-matrix/workbook-preview', [$matrix, 'workbookPreview']);
         Route::post('products/price-matrix/workbook-review', [$matrix, 'workbookReview']);
+        Route::post('products/price-matrix/workbook-progress', [$matrix, 'workbookProgress']);
         Route::post('products/price-matrix/workbook-confirm', [$matrix, 'workbookConfirm']);
         $search = \App\Http\Controllers\API\ProductSearchController::class;
         Route::get('products/search/options', [$search, 'options']);
@@ -116,7 +117,7 @@ return function (string $auth, string $prefix = '') {
             ['get', 'events/{event}/requirements/{requirement}/candidates', 'candidates', 'events.prepare'],
             ['post', 'events/{event}/requirements/{requirement}/allocations', 'allocate', 'events.prepare'],
             ['post', 'requirement-allocations/{allocation}/replace', 'replace', 'events.prepare'],
-            ['get', 'event-preparations', 'preparations', 'events.prepare'], ['get', 'events/{event}/preparation', 'preparation', 'events.prepare'],
+            ['get', 'event-preparations', 'preparations', 'events.preparation.view'], ['get', 'events/{event}/preparation', 'preparation', 'events.preparation.view'],
             ['post', 'events/{event}/preparation/items/{requirement}', 'savePhysicalPreparation', 'events.prepare'],
             ['post', 'events/{event}/preparation/confirm-items', 'confirmPreparationItems', 'events.prepare'],
             ['post', 'events/{event}/preparation/start', 'startPreparation', 'events.prepare'], ['post', 'events/{event}/preparation/complete', 'completePreparation', 'events.prepare'],
@@ -129,8 +130,96 @@ return function (string $auth, string $prefix = '') {
             ['post', 'events/{event}/returns', 'createReturn', 'inventory.return'], ['post', 'event-returns/{return}/confirm', 'confirmReturn', 'inventory.return'],
         ];
         foreach ($routes as [$verb, $uri, $method, $permission]) {
-            Route::$verb($uri, [Inventory::class, $method])->middleware(InventoryPermission::class.':'.$permission);
+            $route = Route::$verb($uri, [Inventory::class, $method])->middleware(InventoryPermission::class.':'.$permission);
+            $cap = ['preparations' => 'view', 'preparation' => 'view', 'savePhysicalPreparation' => 'edit', 'startPreparation' => 'start', 'completePreparation' => 'finalize', 'confirmPreparationItems' => 'finalize', 'createPicking' => 'edit', 'confirmPickingItem' => 'edit', 'completePicking' => 'finalize'][$method] ?? null;
+            if ($cap) {
+                $route->middleware(InventoryPermission::class.':events.preparation.'.$cap);
+            }
+            if (in_array($method, ['preparations', 'preparation', 'savePhysicalPreparation', 'confirmPreparationItems', 'startPreparation', 'completePreparation'], true)) {
+                $route->middleware(\App\Http\Middleware\EventOperationErrors::class);
+            }
         }
+        Route::get('events/{event}/change-requests', [\App\Http\Controllers\API\EventChangeController::class, 'show'])->whereNumber('event');
+        Route::post('events/{event}/change-requests', [\App\Http\Controllers\API\EventChangeController::class, 'store'])->whereNumber('event');
+        Route::post('events/{event}/change-requests/{change}/review', [\App\Http\Controllers\API\EventChangeController::class, 'review'])->whereNumber(['event', 'change']);
+        $sheet = \App\Http\Controllers\API\EventTechnicianSheetController::class;
+        foreach (['preparation', 'handoff_item'] as $kind) {
+            $uri = 'events/{event}/technician-sheet/'.($kind === 'preparation' ? 'preparation' : 'handoff-items').'/{origin}/attachments';
+            Route::post($uri, [\App\Http\Controllers\API\EventOperationEvidenceController::class, 'sheetUpload'])->defaults('kind', $kind)->whereNumber('event')->whereNumber('origin');
+            Route::get($uri.'/{attachment}', [\App\Http\Controllers\API\EventOperationEvidenceController::class, 'sheetDownload'])->defaults('kind', $kind)->whereNumber('event')->whereNumber('origin')->whereNumber('attachment');
+        }
+        Route::get('events/{event}/technician-sheet', [$sheet, 'show'])->whereNumber('event')->middleware(\App\Http\Middleware\EventOperationErrors::class);
+        Route::get('events/{event}/technician-sheet/history', [$sheet, 'history'])->whereNumber('event')->middleware(\App\Http\Middleware\EventOperationErrors::class);
+        Route::post('events/{event}/preparation/items/{requirement}/capture', [$sheet, 'capture'])->whereNumber('event')->whereNumber('requirement')->middleware(\App\Http\Middleware\EventOperationErrors::class);
+        $departure = \App\Http\Controllers\API\EventDepartureController::class;
+        Route::middleware(\App\Http\Middleware\EventOperationErrors::class)->group(function () {
+            $documents = \App\Http\Controllers\API\EventOperationDocumentController::class;
+            Route::get('event-operation-documents/preview', [$documents, 'preview']);
+            Route::post('event-operation-documents', [$documents, 'generate']);
+            $control = \App\Http\Controllers\API\EventOperationControlController::class;
+            $evidence = \App\Http\Controllers\API\EventOperationEvidenceController::class;
+            Route::post('event-operation-control/incidents/{incident}/attachments', [$evidence, 'upload'])->whereNumber('incident');
+            Route::get('event-operation-control/incidents/{incident}/attachments/{attachment}', [$evidence, 'download'])->whereNumber('incident')->whereNumber('attachment');
+            Route::get('event-operation-control/notices', [$control, 'notices']);
+            Route::get('event-operation-control/incidents', [$control, 'incidents']);
+            Route::post('event-operation-control/incidents', [$control, 'report']);
+            Route::get('event-operation-control/incidents/{incident}', [$control, 'incident'])->whereNumber('incident');
+            Route::post('event-operation-control/incidents/{incident}/review', [$control, 'review'])->whereNumber('incident');
+            Route::get('event-operation-control/files/{person}', [$control, 'file'])->whereNumber('person');
+            Route::get('event-operation-control/cut', [$control, 'cut']);
+            Route::post('event-operation-control/cut', [$control, 'freeze']);
+            Route::get('event-operation-control/settings', [$control, 'settings']);
+            Route::post('event-operation-control/settings', [$control, 'updateSettings']);
+            $equipment = \App\Http\Controllers\API\EventEquipmentController::class;
+            Route::get('event-operation-options', [$equipment, 'options']);
+            Route::get('event-kit-templates', [$equipment, 'templates']);
+            Route::post('event-kit-templates', [$equipment, 'template']);
+            Route::post('event-kit-templates/{template}', [$equipment, 'template'])->whereNumber('template');
+            Route::get('event-kits', [$equipment, 'kits']);
+            Route::post('event-kits', [$equipment, 'create']);
+            Route::get('event-kits/{kit}', [$equipment, 'kit'])->whereNumber('kit');
+            Route::post('event-kits/{kit}/review', [$equipment, 'review'])->whereNumber('kit');
+            Route::get('event-assets', [$equipment, 'assets']);
+            Route::post('event-assets/individualize', [$equipment, 'individualize']);
+            Route::post('event-assets/{asset}/maintenance', [$equipment, 'maintenance'])->whereNumber('asset');
+            Route::get('event-assets/{asset}/photo', [$equipment, 'photo'])->whereNumber('asset');
+            Route::post('event-assets/{asset}/photo', [$equipment, 'uploadPhoto'])->whereNumber('asset');
+            Route::get('event-assets/{asset}', [$equipment, 'asset'])->whereNumber('asset');
+            Route::post('event-identities/tags/{tag}/revoke', [$equipment, 'revoke'])->whereNumber('tag');
+            Route::post('event-identities/tags', [$equipment, 'tag']);
+            Route::get('event-identities/resolve', [$equipment, 'resolve']);
+            $custody = \App\Http\Controllers\API\EventCustodyController::class;
+            Route::get('event-custody', [$custody, 'custody']);
+            Route::post('event-custody/return-report', [$custody, 'reportReturn']);
+            Route::post('event-custody/adjust', [$custody, 'adjust']);
+            Route::get('event-custody/{owner}', [$custody, 'custody'])->whereNumber('owner');
+            Route::get('event-collections', [$custody, 'collections']);
+            Route::post('event-collections', [$custody, 'collect']);
+            Route::get('event-collections/{collection}', [$custody, 'collection'])->whereNumber('collection');
+            Route::post('event-collections/{collection}/extend', [$custody, 'extend'])->whereNumber('collection');
+            Route::post('event-collections/{collection}/intake', [$custody, 'intake'])->whereNumber('collection');
+            Route::get('event-custody/return-reports/{report}', [$custody, 'returnReport'])->whereNumber('report');
+            Route::post('event-custody/return-reports/{report}/attachments', [$evidence, 'reportUpload'])->whereNumber('report');
+            Route::get('event-custody/return-reports/{report}/attachments/{attachment}', [$evidence, 'reportDownload'])->whereNumber('report')->whereNumber('attachment');
+            Route::post('event-collections/{collection}/attachments', [$evidence, 'collectionUpload'])->whereNumber('collection');
+            Route::get('event-collections/{collection}/attachments/{attachment}', [$evidence, 'collectionDownload'])->whereNumber('collection')->whereNumber('attachment');
+            Route::post('event-collections/{collection}/intakes/{intake}/attachments', [$evidence, 'collectionUpload'])->whereNumber('collection')->whereNumber('intake');
+            Route::get('event-collections/{collection}/intakes/{intake}/attachments/{attachment}', [$evidence, 'intakeDownload'])->whereNumber('collection')->whereNumber('intake')->whereNumber('attachment');
+            Route::get('event-custody-transfers', [$custody, 'transfers']);
+            Route::post('event-custody-transfers', [$custody, 'propose']);
+            Route::get('event-custody-transfers/{transfer}', [$custody, 'transfer'])->whereNumber('transfer');
+            Route::post('event-custody-transfers/{transfer}/{action}', [$custody, 'resolve'])->whereNumber('transfer')->whereIn('action', ['accept', 'reject', 'cancel', 'approve']);
+        });
+        Route::get('event-departures', [$departure, 'index'])->middleware(\App\Http\Middleware\EventOperationErrors::class);
+        Route::post('event-departures', [$departure, 'store'])->middleware(\App\Http\Middleware\EventOperationErrors::class);
+        Route::get('event-departures/{departure}', [$departure, 'show'])->whereNumber('departure')->middleware(\App\Http\Middleware\EventOperationErrors::class);
+        Route::get('event-departures/{departure}/pass', [$departure, 'pass'])->whereNumber('departure')->middleware(\App\Http\Middleware\EventOperationErrors::class);
+        Route::post('event-departures/{departure}/{action}', [$departure, 'mutate'])->whereNumber('departure')->whereIn('action', ['refresh', 'add_events', 'assign_kit', 'deliver', 'receive', 'correct_delivery', 'cancel_handoff', 'issue_pass', 'release', 'cancel', 'extend', 'close', 'release_pending'])->middleware(\App\Http\Middleware\EventOperationErrors::class);
+        Route::post('events/{event}/preparation/items/{requirement}/inventory', [Inventory::class, 'resolvePreparationInventory'])->whereNumber('event')->whereNumber('requirement')->middleware(\App\Http\Middleware\EventOperationErrors::class);
+        Route::get('events/{event}/preparation/items/{requirement}/options', [Inventory::class, 'physicalPreparationOptions'])->whereNumber('event')->whereNumber('requirement')->middleware([\App\Http\Middleware\EventOperationErrors::class]);
+        Route::get('event-preparations/consolidated', [Inventory::class, 'preparationConsolidated'])->middleware([InventoryPermission::class.':events.preparation.view', \App\Http\Middleware\EventOperationErrors::class]);
+        Route::post('events/{event}/preparation/{action}', [Inventory::class, 'preparationOperation'])->whereNumber('event')->whereIn('action', ['assign', 'extra', 'finalize'])->middleware([InventoryPermission::class.':events.preparation.view', \App\Http\Middleware\EventOperationErrors::class]);
+        Route::post('events/{event}/preparation/operations/{action}', [Inventory::class, 'preparationOperation'])->whereNumber('event')->whereIn('action', ['assign', 'extra', 'finalize', 'capture', 'start'])->defaults('operation_contract', 'v1')->middleware([InventoryPermission::class.':events.preparation.view', \App\Http\Middleware\EventOperationErrors::class]);
         // Ownership checks are performed by the technician service; no warehouse access is needed.
         Route::get('technician/events/{event}/dispatch', [Inventory::class, 'technicianDispatch'])->middleware('throttle:120,1');
         Route::post('technician/dispatches/{dispatch}/receive', [Inventory::class, 'receiveTechnician'])->middleware('throttle:120,1');

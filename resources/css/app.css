@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./access-management.css";
 
 @source "../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php";
 @source "../**/*.blade.php";
@@ -842,6 +843,9 @@
 .pw-selection-summary .pw-pending { color:var(--color-warning); }
 .pw-article { scroll-margin-bottom:7rem; }
 .pw-article--omitted { border-style:dashed; }
+.pw-article--error { border-color:var(--color-error); }
+.pw-error-list { display:grid; gap:.75rem; margin-top:.75rem; list-style:none; }
+.pw-error-link { min-height:2.75rem; text-align:left; font-weight:650; text-decoration:underline; cursor:pointer; overflow-wrap:anywhere; }
 .pw-article-heading { display:flex; justify-content:space-between; align-items:flex-start; gap:1rem; margin-bottom:1rem; }
 .pw-article-heading .pw-check { align-items:flex-start; }
 .pw-article-heading input { margin-top:.35rem; }

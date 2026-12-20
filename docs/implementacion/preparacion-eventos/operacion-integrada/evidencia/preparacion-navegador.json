@@ -1,0 +1,61 @@
+[
+  {
+    "single_click_ready_with_unknown_stock": true,
+    "missing_recorded": true,
+    "replacement_recorded_without_inventory": true
+  },
+  {
+    "viewport": "escritorio",
+    "mode": "dark",
+    "system_colors": true,
+    "no_overflow": true
+  },
+  {
+    "viewport": "escritorio",
+    "mode": "light",
+    "system_colors": true,
+    "no_overflow": true
+  },
+  {
+    "viewport": "ipad-vertical",
+    "mode": "dark",
+    "system_colors": true,
+    "no_overflow": true
+  },
+  {
+    "viewport": "ipad-vertical",
+    "mode": "light",
+    "system_colors": true,
+    "no_overflow": true
+  },
+  {
+    "viewport": "ipad-horizontal",
+    "mode": "dark",
+    "system_colors": true,
+    "no_overflow": true
+  },
+  {
+    "viewport": "ipad-horizontal",
+    "mode": "light",
+    "system_colors": true,
+    "no_overflow": true
+  },
+  {
+    "viewport": "telefono",
+    "mode": "dark",
+    "system_colors": true,
+    "no_overflow": true
+  },
+  {
+    "viewport": "telefono",
+    "mode": "light",
+    "system_colors": true,
+    "no_overflow": true
+  },
+  {
+    "ready_persisted": true,
+    "replacement_persisted": true,
+    "accessible_targets": true,
+    "no_inventory_mutations": true
+  }
+]

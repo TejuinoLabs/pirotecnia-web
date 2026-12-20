@@ -7,12 +7,21 @@ use App\Services\Authorization\AuthorizationService;
 use App\Services\Commercial\Fixed;
 use App\Services\Inventory\InventoryData as Data;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Facades\DB;
 
 class PosDiscountService
 {
     public function authorize(User $actor): void
     {
-        abort_unless(app(AuthorizationService::class)->roles($actor)->whereIn('name', ['root', 'admin'])->isNotEmpty(), 403, 'Solo el administrador autoriza descuentos y bonificaciones.');
+        if (! app(PosAccess::class)->scoped($actor)) {
+            app(AuthorizationService::class)->authorize($actor, 'sales.discounts.authorize');
+            return;
+        }
+        $service = app(PosAuthorizationService::class); $draft = $service->draft();
+        abort_unless($draft && $draft->owner_id === $actor->id, 403);
+        $lines = DB::table('pos_draft_items')->where('draft_id', $draft->id)->get()->map(fn ($l) => (array) $l)->all();
+        $summary = $this->calculate($actor, $lines, \App\Services\Inventory\InventoryData::json($draft->discounts));
+        abort_unless($service->canDiscount($actor, $draft, $summary), 403, 'El descuento requiere otra persona autorizada.');
     }
 
     /** floor(a*b/d), without overflowing the integer representation. 0 <= b <= d. */
@@ -76,7 +85,7 @@ class PosDiscountService
             $discount[$key] = 0;
         }
         if ($rules) {
-            $this->authorize($actor);
+            if (! app(PosAccess::class)->scoped($actor)) $this->authorize($actor);
             Data::assert(count($rules) <= 2, 'Configuración de descuentos inválida.');
         }
         foreach ($rules['lines'] ?? [] as $key => $rule) {

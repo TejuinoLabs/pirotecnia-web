@@ -17,8 +17,14 @@ class EventResourceAccess
     public function authorize(User $actor, int $id): bool
     {
         abort_unless($actor->status === 'active', 403);
-        if ($this->global($actor)) {
-            return true;
+        $access = app(\App\Services\Authorization\EventAccess::class);
+        if ($access->allows($actor, 'events.view', $id) || $access->allows($actor, 'events.supervise', $id) || $access->allows($actor, 'events.preparation.view', $id)) {
+            app(WarehouseScope::class)->event($actor, $id);
+            if (! app(\App\Services\Authorization\AuthorizationService::class)->scoped($actor)) {
+                return $this->global($actor);
+            }
+
+            return collect(['events.financial.manage', 'events.contract.view', 'events.profit.view', 'technicians.view'])->every(fn ($permission) => $access->allows($actor, $permission, $id));
         }
         app(TechnicianEventService::class)->authorize($actor, $id);
 

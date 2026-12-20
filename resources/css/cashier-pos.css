@@ -95,6 +95,88 @@ body.pos-workspace{overflow:hidden}body.pos-workspace>header,body.pos-workspace 
 .pos.identification-workspace h1{font-size:1.6em;font-weight:750}
 .pos .scanner-viewport{width:100%;aspect-ratio:auto}
 .pos .pos-promotion-entry{display:flex;align-items:stretch;gap:.5rem;margin:.35rem 0 .5rem}.pos .pos-promotion-entry input{flex:1;min-width:0;width:100%}.pos .pos-promotion-entry button{flex:none;min-height:44px;padding:.6rem .8rem}.pos .pos-checkout-breakdown{margin:.6rem 0}.pos .pos-checkout-breakdown>div{display:flex;justify-content:space-between;align-items:baseline;gap:1rem;margin:.3rem 0}.pos .pos-checkout-breakdown dd{margin:0;font-variant-numeric:tabular-nums}.pos .pos-checkout-breakdown .checkout-total{border-top:1px solid var(--pos-border,#7284aa);padding-top:.5rem;margin-top:.5rem}.pos #pos-promotion-feedback{font-size:.9em;line-height:1.4;margin:.4rem 0}.pos .pos-promotion-entry :focus-visible{outline:3px solid #9db4fa;outline-offset:2px}@media(max-width:600px){.pos .pos-promotion-entry{flex-wrap:wrap}.pos .pos-promotion-entry button{width:100%}}
-@media(max-width:639px){.pos .checkout{max-height:60%}}
+
 
 .pos .pos-applied-promotions{color:#a9e9cf;list-style:none;padding:0;margin:.45rem 0;font-size:.9em;font-weight:650;line-height:1.4;overflow-wrap:anywhere}.pos .pos-applied-promotions li+li{margin-top:.3rem}.pos[data-theme=light] .pos-applied-promotions{color:#146c36}
+
+/* Mobile POS: products own the flexible track; controls keep their original state. */
+.pos .mobile-only{display:none}
+.pos :is(button,a,input,select,summary){touch-action:manipulation}
+.pos .sheet-heading{display:flex;align-items:center;justify-content:space-between;gap:1rem;margin-bottom:1rem}
+.pos .sheet-heading h2{margin:0}.pos .sheet-heading button{flex-shrink:0;min-width:44px}
+.pos .sheet-done{width:100%;margin-top:1rem}
+.pos .quantity .quantity-value{width:auto;min-width:44px;font-size:1em;font-weight:750}
+.pos[data-compact=true]{--touch:2.75rem}
+.pos[data-compact=true] .mobile-only{display:flex}
+.pos[data-compact=true] .desktop-only,.pos[data-compact=true] .header-access{display:none}
+.pos[data-compact=true] .pos-header{min-height:52px;max-height:none;padding:.25rem .65rem;overflow:visible;gap:.4rem}
+.pos[data-compact=true] .pos-brand{font-size:.9em}.pos[data-compact=true] .pos-brand small{display:none}
+.pos[data-compact=true] .connection-state{font-size:1em;min-width:1em;color:var(--pos-subtle)}
+.pos[data-compact=true] .pos-header button{min-width:44px;min-height:44px}
+.pos[data-compact=true] .pos-header .desktop-label{display:none}
+.pos[data-compact=true] .context-summary{margin:1px 0 0;border:0;border-radius:0;border-bottom:1px solid var(--pos-border);padding:.25rem .75rem;justify-content:space-between;text-align:left;flex-shrink:0;min-height:44px;font-size:.8em}
+.pos .context-summary span:first-child{display:flex;align-items:baseline;gap:.6rem;flex-wrap:wrap}
+.pos .context-summary small{font-size:1em;font-weight:400;color:var(--pos-subtle)}
+.pos[data-compact=true] .consignment-indicator{padding:.25rem .75rem;margin:0;flex-shrink:0;font-weight:750;font-size:.8em;color:var(--pos-error)}
+.pos[data-compact=true] .operational-feedback:has(>.error[hidden]):not(:has(>.error:not([hidden]))):not(:has(a:not([hidden]))){padding:0;margin:0;min-height:0}
+.pos[data-compact=true] .summary{display:flex;overflow:hidden}
+.pos[data-compact=true][data-pane=catalog] .summary{display:none}
+.pos[data-compact=true] .cart-head{max-height:none;overflow:visible;align-items:center;flex-wrap:nowrap;padding:.5rem .75rem;gap:.4rem}
+.pos[data-compact=true] .cart-head>div{flex:1}.pos[data-compact=true] .cart-head h2{font-size:1em}
+.pos[data-compact=true] .cart-head>button{min-height:44px;max-width:42%;padding:.35rem .5rem}
+.pos[data-compact=true] .cart-head>button:last-child{flex-shrink:0;min-width:44px}
+.pos[data-compact=true] .cart-scroll{min-height:0;padding:0 .75rem .5rem;scroll-padding-block:.5rem;scrollbar-gutter:auto}
+.pos[data-compact=true] .line{padding:.55rem 0}.pos[data-compact=true] .line-heading{align-items:flex-start}
+.pos[data-compact=true] .line h3{overflow:visible;white-space:normal;overflow-wrap:anywhere;line-height:1.3}
+.pos[data-compact=true] .line p{margin:.15rem 0}.pos[data-compact=true] .line-bottom{margin-top:.25rem}
+.pos[data-compact=true] .line-price{min-height:44px;text-align:right;margin-left:auto}
+.pos[data-compact=true] .checkout{max-height:none;overflow:visible;padding:.35rem .75rem .5rem;flex-shrink:0;background:var(--pos-panel)}
+.pos[data-compact=true] .checkout-summary{width:100%;justify-content:space-between;min-height:44px;border:0;padding:.15rem 0;background:transparent}
+.pos[data-compact=true] .checkout-summary strong{font-size:1.3em;white-space:nowrap}
+.pos[data-compact=true] .checkout>.warning{font-size:.8em;margin:.15rem 0}
+.pos[data-compact=true] .charge{min-height:48px;padding:.45rem .6rem}
+.pos[data-compact=true] .mobile-switch{max-height:none;overflow:visible;padding:.3rem .75rem;gap:.5rem}
+.pos[data-compact=true] .mobile-switch button{min-height:48px;font-size:.8em}.pos[data-compact=true] .mobile-switch button:last-child{flex:1.5}
+.pos[data-compact=true] input:not([type=checkbox]),.pos[data-compact=true] select{font-size:max(16px,1em)}
+.pos[data-compact=true] :is(button,.action,summary){min-height:44px}
+.pos[data-compact=true] .search-row{flex-wrap:wrap}.pos[data-compact=true] .search-field{flex:1 1 10rem}
+.pos[data-compact=true] .search-row>button{min-width:44px}.pos[data-compact=true] .scanner-launch span:last-child{display:none}
+.pos[data-compact=true] dialog{width:100%;max-width:100%;border-radius:1.2rem 1.2rem 0 0;margin:auto 0 0;padding:1rem 1rem max(1rem,env(safe-area-inset-bottom));max-height:calc(var(--pos-visible-height,100dvh) - 12px);overscroll-behavior:contain;scroll-padding-block:1rem}
+.pos[data-compact=true].keyboard-open dialog[open]{top:var(--pos-visible-top,0px);left:0;transform:none;margin:0;max-height:var(--pos-visible-height,100dvh)}
+.pos[data-compact=true] dialog .operation-context{max-height:none;overflow:visible;padding:0;grid-template-columns:1fr}
+.pos[data-compact=true] dialog .pos-feedback{max-height:none;overflow:visible;padding:.5rem 0}
+.pos[data-compact=true] dialog [data-ui-group=sale]{margin-bottom:1rem}
+/* Reflow instead of allocating zero height when zoom, text or keyboard fills the shell. */
+@media(max-height:500px){.pos[data-compact=true]{overflow-y:auto}.pos[data-compact=true] .mobile-switch{position:sticky;bottom:0;z-index:2}.pos[data-compact=true] .pos-header{max-height:none}}
+.pos[data-compact=true].accessibility-enabled{overflow-y:auto}
+.pos[data-compact=true].accessibility-enabled .cart-head{flex-wrap:wrap}
+.pos[data-compact=true].accessibility-enabled .mobile-switch{position:sticky;bottom:0;z-index:2}
+@media print{.pos .mobile-only,.pos .mobile-options{display:none!important}}
+.pos[data-compact=true] .line .line-discount{color:var(--pos-ink);font-weight:650}
+.pos[data-compact=true] .promotion-chip{width:100%;padding:.2rem .4rem;font-size:.8em}
+.pos[data-compact=true].accessibility-enabled .layout{flex:1 0 auto;min-height:0;overflow:visible}
+.pos[data-compact=true].accessibility-enabled .summary{flex:1 0 auto;overflow:visible}
+.pos[data-compact=true].accessibility-enabled .cart-scroll{flex:1 0 18rem;min-height:18rem;max-height:max(18rem,60vh)}
+.pos[data-compact=true].accessibility-enabled .catalog-pane{min-height:30rem}
+@media(max-height:500px){
+ .pos[data-compact=true] .layout{flex:1 0 auto;min-height:0;overflow:visible}
+ .pos[data-compact=true] .summary{flex:1 0 auto;overflow:visible}
+ .pos[data-compact=true] .cart-scroll{flex:1 0 16rem;min-height:16rem;max-height:max(16rem,60vh)}
+ .pos[data-compact=true] .catalog-pane{min-height:26rem}
+}
+
+.pos .pos-menu{white-space:nowrap}
+.pos .nav-count{border-radius:2rem;padding:0 .35em;border:1px solid currentColor}
+.pos[data-compact=true].accessibility-enabled{--touch:4rem}
+.pos[data-compact=true].accessibility-enabled :is(button,.action,summary){min-height:max(44px,calc(var(--touch)*var(--button-adjust,1)))}
+.pos[data-compact=true].accessibility-enabled .pos-brand>span:last-child,
+.pos[data-compact=true].accessibility-enabled .nav-amount{display:none}
+.pos[data-compact=true].accessibility-enabled .mobile-switch button{flex:1;flex-wrap:nowrap;overflow-wrap:normal;padding:.25rem;font-size:.65em}
+.pos[data-compact=true].accessibility-enabled .cart-head>div{flex:1 0 100%}
+.pos[data-compact=true].accessibility-enabled .cart-head>button:not(:last-child){flex:1;max-width:none}
+.pos[data-compact=true].accessibility-enabled{scroll-padding-bottom:7rem}
+.pos[data-compact=true].accessibility-enabled .checkout-summary{flex-wrap:wrap}
+.pos[data-compact=true].accessibility-enabled .checkout-summary strong{flex:1 0 100%;white-space:normal;overflow-wrap:anywhere;text-align:left;font-size:1em}
+.pos[data-compact=true].accessibility-enabled .charge{font-size:1em;padding:.4rem}
+.pos[data-compact=true][data-mode=accessible]{--touch:4rem}
+.pos[data-compact=true][data-mode=xl]{--touch:4.5rem}

@@ -25,5 +25,6 @@ class AuthorizationSeeder extends Seeder
                 }
             }
         });
+        $this->call(ScopedAuthorizationSeeder::class);
     }
 }

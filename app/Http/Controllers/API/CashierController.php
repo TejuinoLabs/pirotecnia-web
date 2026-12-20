@@ -4,7 +4,7 @@ namespace App\Http\Controllers\API;
 
 use App\Http\Controllers\Controller;
 use App\Services\Cashier\CashierService;
-use App\Services\Inventory\InventoryAccess;
+use App\Services\Cashier\PosAccess as InventoryAccess;
 use Illuminate\Http\Request;
 
 class CashierController extends Controller
@@ -14,7 +14,7 @@ class CashierController extends Controller
     public function page(Request $request)
     {
         $access = app(InventoryAccess::class);
-        abort_unless($access->allows($request->user(), 'sales.view_own') || $access->allows($request->user(), 'sales.cancel.approve'), 403);
+        abort_unless($access->allows($request->user(), 'sales.view_own') || $access->allows($request->user(), 'sales.cancel.approve') || $access->allows($request->user(), 'finance.cash.view') || ($access->scoped($request->user()) && $access->allows($request->user(), 'sales.view')), 403);
 
         return view('panel.cashier.index', ['canRecord' => $access->allows($request->user(), 'sales.record_own'), 'canReview' => $access->allows($request->user(), 'sales.cancel.approve')]);
     }
@@ -172,10 +172,11 @@ class CashierController extends Controller
         $commercial = app(\App\Services\Commercial\CommercialAccess::class);
         $context['commercial_seasons'] = app(\App\Services\Commercial\SeasonService::class)->forPointOfSale($request->user());
         $context['can_record_season_payment'] = $commercial->staff($request->user(), 'finance');
-        $context['can_discount'] = app(\App\Services\Authorization\AuthorizationService::class)->roles($request->user())->whereIn('name', ['root', 'admin'])->isNotEmpty();
-        $context['can_edit_confirmed_sales'] = app(InventoryAccess::class)->allows($request->user(), 'sales.manage') && app(\App\Services\Authorization\AuthorizationService::class)->roles($request->user())->whereIn('name', ['root', 'admin'])->isNotEmpty();
+        $context['can_discount'] = app(InventoryAccess::class)->allows($request->user(), app(\App\Services\Cashier\PosAccess::class)->scoped($request->user()) ? 'sales.discounts.request' : 'sales.discounts.authorize');
+        $context['can_request_exceptions'] = app(\App\Services\Cashier\PosAccess::class)->scoped($request->user()) && app(InventoryAccess::class)->allows($request->user(), 'sales.record_own');
+        $context['can_edit_confirmed_sales'] = app(InventoryAccess::class)->allows($request->user(), 'sales.manage') && app(InventoryAccess::class)->allows($request->user(), 'sales.correct');
         $context['can_manage_public_catalog'] = app(InventoryAccess::class)->allows($request->user(), 'settings.manage');
-        $context['can_create_customer'] = app(InventoryAccess::class)->allows($request->user(), 'customers.manage');
+        $context['can_create_customer'] = app(InventoryAccess::class)->allows($request->user(), 'customers.manage') || app(InventoryAccess::class)->allows($request->user(), 'sales.customers.create');
 
         return ['data' => $context];
     }
@@ -236,4 +237,27 @@ class CashierController extends Controller
 
         return ['data' => $this->cashier->decide($request->user(), $cancellation, $action, $data['reason'])];
     }
+
+    public function operationsState(Request $r) { return ['data' => app(\App\Services\Cashier\PosShiftService::class)->state($r->user())]; }
+    public function configureRegister(Request $r) { return ['data' => app(\App\Services\Cashier\PosShiftService::class)->registers($r->user(), $r->all())]; }
+    public function openShift(Request $r) { return ['data' => app(\App\Services\Cashier\PosShiftService::class)->open($r->user(), $r->all())]; }
+    public function shifts(Request $r) { return ['data' => ['shifts' => app(\App\Services\Cashier\PosShiftService::class)->listing($r->user())]]; }
+    public function shift(Request $r, int $shift) { return ['data' => app(\App\Services\Cashier\PosShiftService::class)->show($r->user(), $shift)]; }
+    public function closeShift(Request $r, int $shift) { return ['data' => app(\App\Services\Cashier\PosShiftService::class)->close($r->user(), $shift, $r->all())]; }
+    public function reviewShift(Request $r, int $shift) { return ['data' => app(\App\Services\Cashier\PosShiftService::class)->review($r->user(), $shift, $r->all())]; }
+    public function authorizationRequests(Request $r) { return ['data' => ['requests' => app(\App\Services\Cashier\PosAuthorizationService::class)->pending($r->user())]]; }
+    public function requestAuthorization(Request $r, string $uuid) { return ['data' => app(\App\Services\Cashier\PosAuthorizationService::class)->request($r->user(), $uuid, $r->all())]; }
+    public function decideAuthorization(Request $r, int $authorization) { return ['data' => app(\App\Services\Cashier\PosAuthorizationService::class)->decide($r->user(), $authorization, $r->all())]; }
+    public function exportShifts(Request $r) {
+        $location = $r->validate(['location_id' => 'required|integer|exists:inventory_locations,id'])['location_id'];
+        abort_unless(app(\App\Services\Cashier\PosAccess::class)->at($r->user(), 'finance.export', $location) && app(\App\Services\Cashier\PosAccess::class)->at($r->user(), 'finance.cash.view', $location), 403);
+        app(\App\Services\Inventory\AuditService::class)->record($r->user()->id, 'pos_cuts_exported', 'inventory_location', $location, ['location_id' => $location]);
+        return response()->streamDownload(function () use ($location) {
+            $out = fopen('php://output', 'w'); fputcsv($out, ['Turno', 'Estado', 'Apertura centavos', 'Esperado centavos', 'Contado centavos'], ',', '"', '');
+            foreach (\Illuminate\Support\Facades\DB::table('pos_shifts')->where('location_id', $location)->orderBy('id')->cursor() as $row) fputcsv($out, [$row->id, $row->status, $row->opening_cents, $row->expected_cents, $row->counted_cents], ',', '"', '');
+            fclose($out);
+        }, 'cortes.csv', ['Content-Type' => 'text/csv; charset=UTF-8', 'Cache-Control' => 'private, no-store']);
+    }
+    public function pendingPayments(Request $r) { return ['data' => ['payments' => app(\App\Services\Cashier\PosSeasonPaymentService::class)->pending($r->user())]]; }
+    public function approvePayment(Request $r, int $operation) { return ['data' => app(\App\Services\Cashier\PosSeasonPaymentService::class)->approve($r->user(), $operation, $r->all())]; }
 }

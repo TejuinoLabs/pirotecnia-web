@@ -14,7 +14,28 @@ class PanelNavigation
     {
         $auth = app(AuthorizationService::class);
         $permissions = $auth->effective($user);
-        $modules = collect($auth->modules($user, $permissions))->keyBy('id');
+        $contexts = app(\App\Services\Authorization\NavigationContext::class)->contexts($user);
+        $activeContext = app(\App\Services\Authorization\NavigationContext::class)->selected($user, $contexts, $request);
+        if (in_array($activeContext['scope_type'], ['personal', 'commercial_account'], true)) {
+            $permissions = [];
+        }
+
+        $navigation = app(\App\Services\Authorization\NavigationContext::class);
+        $workspaces = $navigation->workspaces($user, $contexts);
+        $internal = ! in_array($activeContext['scope_type'], ['personal', 'commercial_account'], true);
+        $menuContext = $internal ? ($navigation->internalContext($contexts) ?? $activeContext) : $activeContext;
+        $modules = collect($menuContext['modules'])->keyBy('id');
+        $operationPage = $request->is('panel/events/operations', 'panel/events/preparations', 'events/*/preparation', 'events/*/technician-sheet');
+        $localModule = $operationPage || $request->is('panel/events', 'inventory', 'inventory/*', 'panel/inventories', 'cashier', 'cashier/*');
+        $scopeType = $request->is('cashier', 'cashier/*') ? 'sale_location' : 'warehouse';
+        $scopeOptions = collect($contexts)->where('scope_type', $scopeType)->values();
+        $resourceActive = in_array($activeContext['scope_type'], ['warehouse', 'sale_location', 'event'], true);
+        if ($resourceActive && ! $scopeOptions->contains('id', $activeContext['id'])) {
+            $scopeOptions->push($activeContext);
+        }
+        $scopeFilter = $internal && $localModule && $navigation->internalContext($contexts) && ($resourceActive || ($operationPage && $scopeOptions->count() > 1))
+            ? ['label' => $scopeType === 'sale_location' ? 'Sucursal' : 'Almacén', 'options' => $scopeOptions->all(), 'selected' => $resourceActive ? $activeContext['id'] : 'global', 'return_to' => $request->getRequestUri()]
+            : null;
         $knownPaths = collect(Route::getRoutes())->filter(fn ($route) => in_array('GET', $route->methods(), true))->map(fn ($route) => '/'.ltrim($route->uri(), '/'))->all();
         $project = function (array $definitions) use ($permissions, $modules, $knownPaths) {
             $groups = [];
@@ -78,6 +99,6 @@ class PanelNavigation
         }
         $settings = in_array('settings.manage', $permissions, true) ? $project(config('panel-navigation.settings')) : [];
 
-        return ['groups' => $groups, 'settings' => $settings, 'active_group' => $activeGroup];
+        return ['contexts' => $contexts, 'workspaces' => $workspaces, 'menu_context' => $menuContext, 'scope_filter' => $scopeFilter, 'active_context' => $activeContext, 'groups' => $groups, 'settings' => $settings, 'active_group' => $activeGroup];
     }
 }

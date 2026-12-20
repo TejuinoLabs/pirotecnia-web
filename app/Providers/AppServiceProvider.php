@@ -50,6 +50,13 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        \Illuminate\Support\Facades\Event::listen(\Illuminate\Auth\Events\Login::class, function ($event) {
+            if ($event->guard === 'web' && request()->hasSession()) {
+                request()->session()->put('authorization_session_version', (int) (\Illuminate\Support\Facades\DB::table('users')->where('id', $event->user->id)->first()->session_version ?? 0));
+            }
+        });
+        \Illuminate\Support\Facades\Gate::define('scoped-access', [\App\Policies\ScopedAccessPolicy::class, 'act']);
+
         foreach (array_keys(\App\Services\Authorization\PermissionCatalog::all()) as $permission) {
             \Illuminate\Support\Facades\Gate::define($permission, fn ($user) => app(\App\Services\Authorization\AuthorizationService::class)->allows($user, $permission));
         }

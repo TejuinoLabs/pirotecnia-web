@@ -281,4 +281,210 @@ class PriceWorkbookImportTest extends TestCase
         $this->assertDatabaseCount('product_presentations', 1);
         $this->assertDatabaseCount('price_list_items', 0);
     }
+
+    private function progress(array $source): array
+    {
+        return ['token' => $source['token'], 'revision' => $source['draft']['revision'], 'state' => [
+            'page' => 1, 'types' => $this->types, 'new_product' => ['product_role_id' => 7, 'unit' => 'pz', 'active' => false],
+            'matches' => array_map(fn ($row) => ['row' => $row['row'], 'presentation_id' => $row['presentation_id'], 'selected' => true, 'create' => false,
+                'newName' => $row['name'], 'newRole' => null, 'newUnit' => '', 'search' => ''], $source['matches']),
+        ]];
+    }
+
+    public function test_unique_keyword_matches_are_linked_and_ambiguous_or_missing_rows_appear_first(): void
+    {
+        $this->product('CAKE PACHANGA');
+        $this->product('CAKE PACHANGA PLUS');
+        [, $tigre] = $this->product('CAKE TIGRE');
+        [, $exact] = $this->product('Artículo exacto');
+        $source = $this->preview([2 => $this->row('CAKE PACHANGA 0.8 X 10'), 3 => $this->row('CAKE TIGRE 1 X 20', 3), 4 => $this->row('Sin coincidencia', 4), 5 => $this->row('Artículo exacto', 5)]);
+        $this->assertSame([2, 4, 3, 5], array_column($source['matches'], 'row'));
+        $this->assertSame([null, null, $tigre, $exact], array_column($source['matches'], 'presentation_id'));
+        $this->assertDatabaseCount('price_workbook_drafts', 0);
+    }
+
+    public function test_progress_survives_long_sessions_and_reupload_even_when_prices_are_corrected(): void
+    {
+        [, $one] = $this->product('CAKE PACHANGA');
+        [, $two] = $this->product('CAKE PACHANGA PLUS');
+        $rows = [2 => $this->row('CAKE PACHANGA 0.8 X 10'), 3 => $this->row('Artículo pendiente', 3)];
+        $source = $this->preview($rows);
+        $body = $this->progress($source);
+        $body['state']['page'] = 2;
+        $body['state']['matches'][0]['presentation_id'] = $two;
+        $body['state']['matches'][1] = array_replace($body['state']['matches'][1], ['create' => true, 'newName' => 'Nombre revisado', 'newUnit' => 'caja', 'newRole' => 7, 'selected' => false]);
+        $products = DB::table('products')->get()->toJson();
+        $this->travel(2)->hours();
+        $this->postJson($this->base.'progress', $body)->assertOk()->assertJsonPath('data.revision', 1);
+        $this->travel(2)->days();
+        $rows[2]['H'] = 75;
+        $again = $this->preview($rows);
+        $matches = collect($again['matches'])->keyBy('row');
+        $this->assertSame($two, $matches[2]['presentation_id']);
+        $this->assertSame('75.00', $matches[2]['prices']['public']);
+        $this->assertFalse($matches[3]['selected']);
+        $this->assertTrue($matches[3]['create']);
+        $this->assertSame('Nombre revisado', $matches[3]['newName']);
+        $this->assertSame('caja', $matches[3]['newUnit']);
+        $this->assertSame(2, $again['draft']['state']['page']);
+        $this->assertSame($this->types, $again['draft']['state']['types']);
+        $this->assertSame($products, DB::table('products')->get()->toJson());
+        $this->assertDatabaseCount('price_list_items', 0);
+        $this->assertDatabaseCount('inventory_movements', 0);
+        $this->assertDatabaseCount('price_workbook_drafts', 1);
+    }
+
+    public function test_expired_sources_can_be_reviewed_again_without_losing_links_but_old_price_plans_cannot_be_applied(): void
+    {
+        $this->product('Revisión prolongada');
+        $source = $this->preview([2 => $this->row('Revisión prolongada')]);
+        $this->postJson($this->base.'progress', $this->progress($source))->assertOk();
+        $old = $this->review($source);
+        $this->travel(2)->hours();
+        $this->postJson($this->base.'confirm', ['request_id' => (string) Str::uuid(), 'plan' => $old['plan']])->assertConflict()->assertJsonPath('message', 'La revisión de precios venció. Vuelve a revisar los cambios; tus vinculaciones se conservan.');
+        $fresh = $this->review($source);
+        $this->postJson($this->base.'confirm', ['request_id' => (string) Str::uuid(), 'plan' => $fresh['plan']])->assertOk();
+        $this->assertDatabaseCount('price_list_items', 4);
+    }
+
+    public function test_drafts_are_account_bound_permission_checked_and_source_rows_cannot_be_forged(): void
+    {
+        [, $presentation] = $this->product('Artículo registrado');
+        $rows = [2 => $this->row('Nombre distinto en Excel')];
+        $source = $this->preview($rows);
+        $body = $this->progress($source);
+        $body['state']['matches'][0]['presentation_id'] = $presentation;
+        $this->postJson($this->base.'progress', $body)->assertOk();
+        $other = User::factory()->create(['role_id' => 1, 'phone' => '3125550099']);
+        $this->actingAs($other, 'api')->postJson($this->base.'progress', $body)->assertConflict();
+        $otherSource = $this->preview($rows);
+        $this->assertSame(0, $otherSource['draft']['revision']);
+        $this->assertNull($otherSource['matches'][0]['presentation_id']);
+        $this->actingAs($this->admin, 'api');
+        $bad = $body;
+        $bad['state']['matches'][0]['row'] = 999;
+        $this->postJson($this->base.'progress', $bad)->assertUnprocessable();
+        $bad = $body;
+        $bad['state']['matches'][0]['newRole'] = 999999;
+        $this->postJson($this->base.'progress', $bad)->assertUnprocessable();
+        $bad = $body;
+        $bad['token'] = 'manipulado';
+        $this->postJson($this->base.'progress', $bad)->assertUnprocessable();
+        DB::table('user_permission_denials')->insert(['user_id' => $this->admin->id, 'permission' => 'prices.view']);
+        $this->postJson($this->base.'progress', $body)->assertForbidden();
+        $this->assertDatabaseCount('price_workbook_drafts', 1);
+    }
+
+    public function test_a_lost_progress_response_is_recoverable_and_stale_tabs_cannot_overwrite_newer_work(): void
+    {
+        $source = $this->preview([2 => $this->row('Pendiente')]);
+        $first = $this->progress($source);
+        $this->postJson($this->base.'progress', $first)->assertOk()->assertJsonPath('data.revision', 1);
+        $this->postJson($this->base.'progress', $first)->assertOk()->assertJsonPath('data.revision', 1);
+        $second = $first;
+        $second['revision'] = 1;
+        $second['state']['matches'][0]['selected'] = false;
+        $this->postJson($this->base.'progress', $second)->assertOk()->assertJsonPath('data.revision', 2);
+        $this->postJson($this->base.'progress', $first)->assertConflict();
+        $this->assertFalse($this->preview([2 => $this->row('Pendiente')])['matches'][0]['selected']);
+        $this->assertDatabaseCount('price_workbook_drafts', 1);
+    }
+
+    public function test_changed_presentation_identity_returns_the_saved_row_to_pending_without_reassigning_it(): void
+    {
+        [, $presentation] = $this->product('Presentación con cambios');
+        $rows = [2 => $this->row('Presentación con cambios')];
+        $source = $this->preview($rows);
+        $this->postJson($this->base.'progress', $this->progress($source))->assertOk();
+        DB::table('product_presentations')->where('id', $presentation)->update(['name' => 'Empaque distinto']);
+        $again = $this->preview($rows);
+        $this->assertNull($again['matches'][0]['presentation_id']);
+        $this->assertStringContainsString('cambió', $again['matches'][0]['link_warning']);
+    }
+
+    public function test_imported_new_articles_remain_linked_on_reupload_with_their_reviewed_names(): void
+    {
+        $rows = [2 => $this->row('Nombre original del Excel')];
+        $source = $this->preview($rows);
+        $body = $this->progress($source);
+        $body['state']['matches'][0]['create'] = true;
+        $body['state']['matches'][0]['newName'] = 'Nombre revisado para crear';
+        $this->postJson($this->base.'progress', $body)->assertOk();
+        $review = $this->postJson($this->base.'review', ['token' => $source['token'], 'types' => $this->types, 'new_product' => $body['state']['new_product'], 'matches' => [['row' => 2, 'create' => true, 'name' => 'Nombre revisado para crear']]])->assertOk()->json('data');
+        $this->postJson($this->base.'confirm', ['request_id' => (string) Str::uuid(), 'plan' => $review['plan']])->assertOk()->assertJsonPath('data.created', 1);
+        $again = $this->preview($rows);
+        $this->assertNotNull($again['matches'][0]['presentation_id']);
+        $this->assertFalse($again['matches'][0]['create']);
+        $this->assertSame('Nombre revisado para crear', $again['matches'][0]['newName']);
+        $this->assertDatabaseCount('products', 1);
+    }
+
+    public function test_changing_the_saved_choices_invalidates_a_previous_financial_review(): void
+    {
+        $this->product('Cambio de avance');
+        $rows = [2 => $this->row('Cambio de avance')];
+        $source = $this->preview($rows);
+        $body = $this->progress($source);
+        $this->postJson($this->base.'progress', $body)->assertOk();
+        $review = $this->review($source);
+        $body['revision'] = 1;
+        $body['state']['matches'][0]['selected'] = false;
+        $this->postJson($this->base.'progress', $body)->assertOk();
+        $this->postJson($this->base.'confirm', ['request_id' => (string) Str::uuid(), 'plan' => $review['plan']])->assertConflict();
+        $this->assertDatabaseCount('price_list_items', 0);
+    }
+
+    public function test_progress_queries_do_not_grow_per_row(): void
+    {
+        $rows = [];
+        for ($number = 2; $number <= 41; $number++) {
+            $rows[$number] = $this->row('Pendiente '.$number, $number);
+        }
+        $source = $this->preview($rows);
+        $large = $this->progress($source);
+        foreach ($large['state']['matches'] as &$match) {
+            $match['newRole'] = 7;
+        }
+        unset($match);
+        $small = $large;
+        $small['state']['matches'] = array_slice($small['state']['matches'], 0, 1);
+        $service = app(\App\Services\Products\PriceWorkbookImport::class);
+        DB::enableQueryLog();
+        DB::flushQueryLog();
+        $service->saveProgress($this->admin, $small);
+        $smallCount = count(DB::getQueryLog());
+        DB::flushQueryLog();
+        $large['revision'] = 1;
+        $service->saveProgress($this->admin, $large);
+        $largeCount = count(DB::getQueryLog());
+        DB::disableQueryLog();
+        $this->assertLessThanOrEqual($smallCount + 2, $largeCount, 'Autosave must validate identities and roles in batches.');
+    }
+
+    public function test_duplicate_links_report_the_presentation_product_names_and_original_excel_rows(): void
+    {
+        [, $presentation] = $this->product('CAKE PACHANGA');
+        $source = $this->preview([2 => $this->row('CAKE PACHANGA 10 DISPAROS'), 8 => $this->row('CAKE PACHANGA 20 DISPAROS', 8)]);
+        $response = $this->postJson($this->base.'review', ['token' => $source['token'], 'types' => $this->types, 'matches' => [
+            ['row' => 8, 'presentation_id' => $presentation], ['row' => 2, 'presentation_id' => $presentation],
+        ]])->assertUnprocessable()->assertJsonValidationErrors(['matches.0.presentation_id', 'matches.1.presentation_id']);
+        $message = $response->json('errors')['matches.0.presentation_id'][0];
+        $this->assertStringContainsString('CAKE PACHANGA', $message);
+        $this->assertStringContainsString('fila 8 «CAKE PACHANGA 20 DISPAROS»', $message);
+        $this->assertStringContainsString('fila 2 «CAKE PACHANGA 10 DISPAROS»', $message);
+        $this->assertStringContainsString('SKU', $message);
+        $this->assertDatabaseCount('price_list_items', 0);
+        $this->assertDatabaseCount('price_workbook_drafts', 0);
+    }
+
+    public function test_new_article_name_conflicts_are_attached_to_the_original_selected_row(): void
+    {
+        $this->product('Nombre ya registrado');
+        $source = $this->preview([9 => $this->row('Artículo con nombre por corregir', 9)]);
+        $this->postJson($this->base.'review', ['token' => $source['token'], 'types' => $this->types,
+            'new_product' => ['product_role_id' => 7, 'unit' => 'pz', 'active' => false],
+            'matches' => [['row' => 9, 'create' => true, 'name' => 'Nombre ya registrado']],
+        ])->assertUnprocessable()->assertJsonValidationErrors(['matches.0.name']);
+        $this->assertDatabaseCount('price_list_items', 0);
+    }
 }

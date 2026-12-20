@@ -18,7 +18,15 @@ class EventController extends Controller
 
     public function index(Request $request)
     {
-        app(\App\Services\Admin\AdminAccess::class)->authorize($request->user(), 'events.view');
+        $access = app(\App\Services\Authorization\EventAccess::class);
+        abort_unless($access->any($request->user(), 'events.view'), 403);
+        if (app(\App\Services\Authorization\AuthorizationService::class)->scoped($request->user())) {
+            $query = $access->filter($request->user(), \App\Models\Event::query(), 'events.view');
+            $page = $query->orderBy('event_date')->paginate(10);
+            $events = $page->getCollection()->map(fn ($event) => app(\App\Services\AuthorizationScopes\EventResourceAccess::class)->operational($event));
+
+            return response()->success(['total' => $page->total(), 'total_pages' => $page->lastPage(), 'current_page' => $page->currentPage(), 'per_page' => $page->perPage(), 'events' => $events], 200);
+        }
         $request->validate(['page' => ['sometimes', 'integer', 'min:1']]);
         $events = app(GetAllEvents::class)->execute($request->get('page', 1));
 
@@ -34,10 +42,18 @@ class EventController extends Controller
         if (! $request->user()->employee) {
             return response()->success(collect(['total' => 0, 'total_pages' => 1, 'current_page' => max(1, (int) $request->input('page', 1)), 'per_page' => 10, 'events' => []]), 200);
         }
+        if (app(\App\Services\Authorization\AuthorizationService::class)->scoped($request->user())) {
+            $query = \App\Models\Event::whereIn('id', app(\App\Services\Mobile\TechnicianEventService::class)->assignedIds($request->user()->id));
+            app(\App\Services\Authorization\EventAccess::class)->filter($request->user(), $query, 'events.view_assigned');
+            $page = $query->orderBy('event_date')->paginate(10);
+            $events = $page->getCollection()->map(fn ($event) => app(\App\Services\AuthorizationScopes\EventResourceAccess::class)->operational(app(GetEvent::class)->execute($event->id)));
+
+            return response()->success(['total' => $page->total(), 'total_pages' => $page->lastPage(), 'current_page' => $page->currentPage(), 'per_page' => $page->perPage(), 'events' => $events], 200);
+        }
         $id = $request->user()->employee->id;
         $events = app(GetEventsByEmployee::class)->execute($id, $request->get('page', 1));
         $events['events'] = collect($events['events'])->map(function ($event) use ($request) {
-            return (array) $event + ['materials_status' => app(\App\Services\Mobile\MobileMaterialsService::class)->summary($event->id, $request->user())['materials_status']];
+            return (array) $event + ['materials_status' => app(\App\Services\Mobile\MobileMaterialsService::class)->summary($event->id, $request->user(), false)['materials_status']];
         });
 
         return response()->success(app(\App\Services\AuthorizationScopes\EventResourceAccess::class)->operational($events), 200);
@@ -52,6 +68,10 @@ class EventController extends Controller
         abort_unless($event, 404);
         $pdfUrl = app(\App\Services\Events\MobileEventPdfLink::class)->url($actor, $id);
         $collectionSummary = app(\App\Services\Events\EventPdfDocument::class)->prepare($event);
+        $record = \App\Models\Event::findOrFail($id);
+        if (app(\App\Services\Authorization\AuthorizationService::class)->scoped($actor) && ! $global && ((int) $record->responsible_technician_id !== $actor->id || ! app(\App\Services\Inventory\InventoryAccess::class)->allowsEvent($actor, 'events.view_assigned', $id))) {
+            $collectionSummary = null;
+        }
         if (! $global) {
             $data = app(\App\Services\AuthorizationScopes\EventResourceAccess::class)->operational($event);
 
@@ -65,7 +85,7 @@ class EventController extends Controller
 
     public function pdf(Request $request, int $id)
     {
-        app(\App\Services\Inventory\InventoryAccess::class)->authorize($request->user(), 'events.view');
+        abort_unless(app(\App\Services\AuthorizationScopes\EventResourceAccess::class)->authorize($request->user(), $id), 403);
         // Refresh the private cache through the same authorized event projection.
         $this->show($request, $id);
 

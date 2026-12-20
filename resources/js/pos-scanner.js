@@ -4,7 +4,7 @@ const controllers = new WeakMap();
 const cartConsumers = new WeakMap();
 export function posScanner(user) {
     return {
-        scannerOpen: false,
+        scannerOpen: false, consignmentScanning:false, scannerCartBeforeConsignment:false,
         scannerLoad: 0,
         scannerCartEnabled: false, scannerCartPending: false, scannerCartReview: null,
         scanner: {
@@ -66,6 +66,7 @@ export function posScanner(user) {
                         feedback: () => { if (!this.scannerCartEnabled) this.scannerFeedback(); },
                         onClose: () => {
                             this.scannerOpen = false;
+                            if(this.consignmentScanning){this.consignmentScanning=false;this.scannerCartEnabled=this.scannerCartBeforeConsignment;}
                             cartConsumers.get(this.$root)?.cancel();
                             this.finishScannerReview({status: 'cancelled', message: 'Escaneo cerrado.'});
                             this.scannerCartPending = false;
@@ -85,6 +86,7 @@ export function posScanner(user) {
             }
         },
         closeScanner() {
+            if(this.consignmentScanning){this.consignmentScanning=false;this.scannerCartEnabled=this.scannerCartBeforeConsignment;}
             ++this.scannerLoad;
             cartConsumers.get(this.$root)?.cancel();
             this.finishScannerReview({status: 'cancelled', message: 'Escaneo cerrado.'});
@@ -117,6 +119,7 @@ export function posScanner(user) {
             return controllers.get(this.$root)?.review(outcome);
         },
         async resolveScannerCode(code, signal, format = "exact") {
+            if(this.consignmentScanning) return this.resolveConsignmentScan(code,signal,format);
             const base = this.base.replace(/\/cashier\/?$/, '');
             const response = await fetch(base + '/products/identify?' + new URLSearchParams({scan_code: code, scan_format: format}), {signal, credentials: 'same-origin', headers: {Accept: 'application/json'}});
             const result = await response.json();

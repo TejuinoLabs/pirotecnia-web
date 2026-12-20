@@ -17,12 +17,16 @@ class EarningsService
     public function authorize(User $actor, string $action = 'view'): void
     {
         app(InventoryAccess::class)->authorize($actor, 'technicians.'.$action);
+        if (app(\App\Services\Authorization\AuthorizationService::class)->scoped($actor)) {
+            $financial = match ($action) { 'configure' => 'finance.amounts.edit', 'reconcile' => 'finance.reconcile', 'pay' => 'finance.payment.record', default => null };
+            if ($financial) app(\App\Services\Authorization\AuthorizationService::class)->authorize($actor, $financial);
+        }
     }
 
     public function ownEmployeeIds(User $actor): array
     {
         abort_unless($actor->status === 'active', 403, 'La cuenta está desactivada.');
-        app(InventoryAccess::class)->authorize($actor, 'events.view_assigned');
+        abort_unless(app(\App\Services\Authorization\EventAccess::class)->any($actor, 'events.view_assigned'), 403);
 
         return DB::table('employees')->where('user_id', $actor->id)->where('status', 'active')->pluck('id')->all();
     }
@@ -44,6 +48,9 @@ class EarningsService
             ->selectRaw('(SELECT COUNT(*) FROM mobile_event_protocols p WHERE p.event_id=events.id AND p.status=?) as completed_protocols', ['closed']);
         if ($ids !== null) {
             $query->whereIn('pairs.employee_id', $ids);
+        }
+        if ($own) {
+            app(\App\Services\Authorization\EventAccess::class)->filter($actor, $query, 'events.view_assigned');
         }
         $all = $query->orderBy('events.event_date')->get();
         $photos = auth()->id() === $actor->id ? app(\App\Services\Admin\AdminMediaService::class)->presentMany($all->pluck('profile_image')) : [];
@@ -135,6 +142,7 @@ class EarningsService
         $p = DB::table('technician_payments as p')->join('employees as e', 'e.id', '=', 'p.employee_id')->leftJoin('users as u', 'u.id', '=', 'p.created_by')->leftJoin('technician_payment_reversals as r', 'r.payment_id', '=', 'p.id');
         if ($ids !== null) {
             $p->whereIn('p.employee_id', $ids);
+            $p->whereNotExists(fn ($q) => $q->selectRaw('1')->from('technician_payment_allocations as pa')->join('technician_compensations as pc', 'pc.id', '=', 'pa.compensation_id')->whereColumn('pa.payment_id', 'p.id')->whereNotIn('pc.event_id', app(\App\Services\Authorization\EventAccess::class)->ids($actor, 'events.view_assigned')));
         }
         if (! empty($filters['employee_id'])) {
             $p->where('p.employee_id', $filters['employee_id']);
@@ -218,6 +226,7 @@ class EarningsService
             foreach (['base', 'bonus', 'allowance', 'adjustment'] as $field) {
                 $values[$field.'_cents'] = $this->money($data[$field] ?? ($field === 'base' ? null : '0'), $field, $field === 'adjustment');
             }
+            if ($values['allowance_cents'] !== (int) ($old->allowance_cents ?? 0) && app(\App\Services\Authorization\AuthorizationService::class)->scoped($actor)) app(\App\Services\Authorization\AuthorizationService::class)->authorize($actor, 'finance.allowance.record');
             $values['cancellation_cents'] = isset($data['cancellation']) && $data['cancellation'] !== '' ? $this->money($data['cancellation'], 'cancellation') : null;
             $total = array_sum(array_intersect_key($values, array_flip(['base_cents', 'bonus_cents', 'allowance_cents', 'adjustment_cents'])));
             $this->valid($total >= 0, 'adjustment', 'El total acordado no puede ser negativo.');
@@ -248,10 +257,15 @@ class EarningsService
     public function pay(User $actor, array $data): int
     {
         \Illuminate\Support\Facades\Gate::forUser($actor)->authorize('create', \App\Models\TechnicianPayment::class);
+        if (app(\App\Services\Authorization\AuthorizationService::class)->scoped($actor)) {
+            app(\App\Services\Authorization\AuthorizationService::class)->authorize($actor, 'finance.payment.record');
+            app(\App\Services\Authorization\AuthorizationService::class)->authorize($actor, 'finance.payment.approve');
+        }
 
         return app(InventoryTransaction::class)->run(function () use ($actor, $data) {
             $employee = (int) $data['employee_id'];
             DB::table('employees')->where('id', $employee)->lockForUpdate()->firstOrFail();
+            abort_if(DB::table('employees')->where('id', $employee)->where('user_id', $actor->id)->exists(), 403, 'El pago propio requiere otra persona autorizada.');
             $allocations = $data['allocations'];
             usort($allocations, fn ($a, $b) => $a['event_id'] <=> $b['event_id']);
             $hash = hash('sha256', json_encode([$employee, $data['method'], $data['paid_on'], $data['reference'] ?? null, $data['notes'] ?? null, $allocations], JSON_THROW_ON_ERROR));
@@ -319,6 +333,9 @@ class EarningsService
             $this->authorize($actor);
         }
         $allocations = DB::table('technician_payment_allocations as a')->join('technician_compensations as c', 'c.id', '=', 'a.compensation_id')->join('events as e', 'e.id', '=', 'c.event_id')->where('a.payment_id', $id)->get(['c.event_id', 'e.event_date', 'a.amount_cents', 'a.compensation_version']);
+        if ($own) {
+            abort_unless($allocations->every(fn ($allocation) => app(InventoryAccess::class)->allowsEvent($actor, 'events.view_assigned', (int) $allocation->event_id)), 403);
+        }
         $reversal = DB::table('technician_payment_reversals')->where('payment_id', $id)->first();
         if ($own) {
             unset($p->notes, $p->created_by, $p->payload_hash, $p->idempotency_key);

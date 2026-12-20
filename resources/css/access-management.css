@@ -1,0 +1,40 @@
+.access-panel { color: #f4f6ff; font-size: .94rem; line-height: 1.55; }
+.access-panel [x-cloak] { display: none !important; }
+.access-panel h1 { font-size: clamp(1.7rem,3vw,2.25rem); font-weight: 750; line-height: 1.2; margin: .4rem 0 .8rem; }
+.access-panel h2 { font-size: 1.25rem; font-weight: 700; }
+.access-panel h3, .access-panel h4 { font-weight: 650; }
+.access-panel p { margin: .55rem 0; }
+.access-panel small { display: block; color: #bdc9e9; margin-top: .25rem; overflow-wrap: anywhere; }
+.access-panel .access-heading, .access-panel .access-section-heading { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; margin-bottom: 1.3rem; }
+.access-panel .access-back { color: #ff94cc; }
+.access-panel .access-card { background: #101a39; border: 1px solid #2d407b; border-radius: 1rem; padding: clamp(1rem,2.4vw,1.6rem); }
+.access-panel .access-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,250px),1fr)); gap: 1rem; margin: 1rem 0; }
+.access-panel label { display: block; font-weight: 550; }
+.access-panel input:not([type=checkbox]), .access-panel select, .access-panel textarea { display: block; box-sizing: border-box; width: 100%; min-height: 44px; margin-top: .35rem; padding: .65rem .8rem; color: #f4f6ff; background: #18244a; border: 1px solid #455b96; border-radius: .55rem; font: inherit; }
+.access-panel select option { background: #18244a; color: #fff; }
+.access-panel .access-check { display: flex; align-items: flex-start; gap: .6rem; margin: .8rem 0; overflow-wrap: anywhere; }
+.access-panel input[type=checkbox] { width: 18px; height: 18px; flex-shrink: 0; margin-top: .2rem; accent-color: #e40d81; }
+.access-panel button { cursor: pointer; min-height: 44px; padding: .55rem .8rem; border-radius: .5rem; font: inherit; }
+.access-panel .access-primary { background: #d80a78; border: 1px solid #ff72ba; color: #fff; font-weight: 650; padding: .7rem 1.1rem; }
+.access-panel .access-button { border: 1px solid #536ba8; background: #1c2c55; }
+.access-panel button:disabled { opacity: .5; cursor: not-allowed; }
+.access-panel :is(button,input,select,textarea,summary,a):focus-visible { outline: 3px solid #ff94cc; outline-offset: 3px; }
+.access-panel .access-filters { display: grid; grid-template-columns: minmax(0,1fr) minmax(140px,220px); gap: 1rem; margin-bottom: 1rem; }
+.access-panel .access-user-row { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.3fr) auto; gap: 1.2rem; align-items: center; padding: 1rem 0; border-top: 1px solid #30416c; }
+.access-panel .access-pagination, .access-panel .access-actions, .access-panel .access-invitation { display: flex; flex-wrap: wrap; gap: .7rem; align-items: center; }
+.access-panel .access-pagination { justify-content: space-between; margin-top: 1.2rem; }
+.access-panel .access-badge { display: inline-block; padding: .15rem .6rem; background: #283b68; border-radius: 1rem; font-size: .8rem; margin-left: .4rem; }
+.access-panel .access-assignment { padding: 1rem; border: 1px solid #465e91; border-radius: .7rem; margin: .8rem 0; }
+.access-panel .access-new { border-color: #5baaa2; }
+.access-panel .access-removal { border-color: #ff9b9b; background: #3c203a; }
+.access-panel .access-note, .access-panel .access-review, .access-panel .access-security { padding: 1.1rem; background: #1c2b50; border: 1px solid #6581bc; border-radius: .7rem; margin: 1rem 0; }
+.access-panel .access-review { border-color: #ff94cc; }
+.access-panel .access-denials { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,270px),1fr)); gap: .2rem .8rem; }
+.access-panel details { margin: .8rem 0; }
+.access-panel summary { cursor: pointer; padding: .5rem 0; font-weight: 650; }
+.access-panel .access-alert, .access-panel .access-success { padding: 1rem; border: 1px solid #ff9292; border-radius: .6rem; margin: 1rem 0; background: #422039; }
+.access-panel .access-success { border-color: #65d6b4; background: #163932; }
+.access-panel .access-muted { color: #bdc9e9; }
+.access-panel .access-permissions, .access-panel .access-history { overflow-wrap: anywhere; }
+.access-panel ul { padding-left: 1.3rem; list-style: disc; }
+@media (max-width: 680px) { .access-panel .access-user-row, .access-panel .access-filters { grid-template-columns: 1fr; } .access-panel .access-user-row button { justify-self: start; } }

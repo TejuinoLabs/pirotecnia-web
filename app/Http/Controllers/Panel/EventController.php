@@ -24,14 +24,18 @@ class EventController extends Controller
     {
         [$startDate, $endDate] = $this->resolveIndexDateRange($request);
 
-        $events = Event::with(['packages', 'employees', 'typeEvent', 'products'])
-            ->where('status','!=','cancelled')
+        $eventsQuery = Event::with(['packages', 'employees', 'typeEvent', 'products'])
+            ->where('status', '!=', 'cancelled')
             ->whereBetween('event_date', [
                 $startDate->toDateTimeString(),
                 $endDate->toDateTimeString(),
             ])
-            ->orderBy('event_date')
-            ->get();
+            ->orderBy('event_date');
+        app(\App\Services\Authorization\EventAccess::class)->filter($request->user(), $eventsQuery, 'events.view');
+        $events = $eventsQuery->get();
+        if (app(\App\Services\Authorization\AuthorizationService::class)->scoped($request->user())) {
+            return view('panel.events.operational-index', compact('events'));
+        }
         $canManage = app(\App\Services\Inventory\InventoryAccess::class)->allows($request->user(), 'events.manage');
         $websiteRequests = $canManage ? app(\App\Services\Website\WebsiteEventApproval::class)->pending()->orderBy('requested_date')->paginate(10, ['*'], 'requests_page')->withQueryString() : null;
         $linkedEventIds = \App\Models\WebsiteEventRequest::whereIn('event_id', $events->pluck('id'))->pluck('event_id');
@@ -109,6 +113,9 @@ class EventController extends Controller
 
     public function show($id)
     {
+        if (! app(\App\Services\AuthorizationScopes\EventResourceAccess::class)->authorize(auth()->user(), (int) $id)) {
+            return view('panel.events.operational-show', ['event' => \App\Models\Event::findOrFail($id)]);
+        }
         $event = $this->buildEventDetail(
             Event::with([
                 'typeEvent',
@@ -141,6 +148,9 @@ class EventController extends Controller
 
     public function showByWhatsapp($id)
     {
+        if (! app(\App\Services\AuthorizationScopes\EventResourceAccess::class)->authorize(auth()->user(), (int) $id)) {
+            return view('panel.events.operational-show', ['event' => Event::findOrFail($id)]);
+        }
         abort_unless(auth()->user(), 401);
         app(\App\Services\Inventory\InventoryAccess::class)->authorize(auth()->user(), 'events.view');
         $event = $this->buildEventDetail(
@@ -154,7 +164,9 @@ class EventController extends Controller
 
     public function showContract($id)
     {
+        abort_unless(app(\App\Services\AuthorizationScopes\EventResourceAccess::class)->authorize(auth()->user(), (int) $id), 403);
         app(\App\Services\Inventory\InventoryAccess::class)->authorize(auth()->user(), 'events.view');
+
         return $this->contractResponse((int) $id);
     }
 
@@ -219,6 +231,7 @@ class EventController extends Controller
             'discount' => $data->discount,
             'total' => $price - $data->discount + $data->travel_expenses,
         ];
+
         return $data;
     }
 

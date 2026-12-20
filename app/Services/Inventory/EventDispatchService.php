@@ -10,8 +10,13 @@ class EventDispatchService
     {
         return app(InventoryTransaction::class)->run(function () use ($eventId, $data, $actor) {
             $event = InventoryData::activeEvent($eventId);
+            $managed = $data['_departure_id'] ?? null;
             InventoryData::assert(in_array($event->logistics_status, ['ready', 'dispatched', 'in_operation'], true), 'La preparación debe estar lista.');
-            app(EventPreparationService::class)->assertReady($eventId);
+            if ($managed) {
+                $this->assertManagedHandoff($managed, $data['_handoff_id'], $data['technician_id'], $eventId);
+            } else {
+                app(EventPreparationService::class)->assertReady($eventId);
+            }
             $picking = InventoryData::get('event_pickings', $data['picking_id'], true);
             abort_unless($picking->event_id === $eventId, 404);
             InventoryData::assert($picking->status === 'completed' && ! DB::table('event_dispatches')->where('picking_id', $picking->id)->exists(), 'Picking incompleto o ya tiene salida.');
@@ -20,13 +25,13 @@ class EventDispatchService
             $code = 'EVENT-'.$eventId;
             $destination = DB::table('inventory_locations')->where('code', $code)->first();
             $destinationId = $destination?->id ?? InventoryData::insert('inventory_locations', ['name' => 'Evento #'.$eventId, 'code' => $code, 'type' => 'event']);
-            $id = InventoryData::insert('event_dispatches', ['event_id' => $eventId, 'picking_id' => $picking->id, 'warehouse_location_id' => $picking->warehouse_location_id, 'technician_id' => $data['technician_id'], 'destination_location_id' => $destinationId, 'notes' => $data['notes'] ?? null, 'version' => 1, 'status' => 'prepared']);
+            $id = InventoryData::insert('event_dispatches', ['departure_id' => $managed, 'handoff_id' => $data['_handoff_id'] ?? null, 'event_id' => $eventId, 'picking_id' => $picking->id, 'warehouse_location_id' => $picking->warehouse_location_id, 'technician_id' => $data['technician_id'], 'destination_location_id' => $destinationId, 'notes' => $data['notes'] ?? null, 'version' => 1, 'status' => 'prepared']);
             foreach (DB::table('event_picking_items')->where('event_picking_id', $picking->id)->get() as $item) {
                 $product = InventoryData::get('products', $item->product_id);
                 InventoryData::insert('event_dispatch_items', ['event_dispatch_id' => $id, 'product_id' => $item->product_id, 'event_requirement_id' => $item->event_requirement_id, 'requirement_allocation_id' => $item->requirement_allocation_id, 'quantity' => $item->quantity_picked, 'is_returnable' => $product->is_returnable]);
             }
             app(AuditService::class)->record($actor, 'dispatch_created', 'event_dispatch', $id);
-            app(\App\Services\Mobile\DeparturePassService::class)->invalidate($eventId, $actor, 'Se agregó un despacho al evento.');
+            app(\App\Services\Mobile\DeparturePassService::class)->invalidate($eventId, $actor, 'Se agregó un despacho al evento.', exceptDeparture: $managed);
 
             return $this->show($id);
         });
@@ -63,7 +68,7 @@ class EventDispatchService
             $series = DB::table('event_dispatch_items')->where('event_dispatch_id', $id)->whereNotNull('serial_number')->pluck('serial_number');
             InventoryData::assert($series->unique()->count() === $series->count(), 'No repitas series en el despacho.');
             InventoryData::update('event_dispatches', $id, ['version' => ($dispatch->version ?? 0) + 1]);
-            app(\App\Services\Mobile\DeparturePassService::class)->invalidate($dispatch->event_id, $actor, 'Cambió la identificación de la carga.');
+            app(\App\Services\Mobile\DeparturePassService::class)->invalidate($dispatch->event_id, $actor, 'Cambió la identificación de la carga.', exceptDeparture: $dispatch->departure_id);
             app(AuditService::class)->record($actor, 'dispatch_identified', 'event_dispatch', $id, $data);
 
             return $this->show($id);
@@ -78,7 +83,11 @@ class EventDispatchService
             $dispatch = InventoryData::get('event_dispatches', $id, true);
             InventoryData::assert(in_array($dispatch->status, ['draft', 'prepared'], true), 'Salida ya confirmada.', 'DISPATCH_ALREADY_CONFIRMED');
             InventoryData::assert(in_array($event->logistics_status, ['ready', 'dispatched', 'in_operation'], true), 'Evento no está listo.');
-            app(EventPreparationService::class)->assertReady($event->id);
+            if ($dispatch->departure_id) {
+                $this->assertManagedHandoff($dispatch->departure_id, $dispatch->handoff_id, $dispatch->technician_id, $event->id);
+            } else {
+                app(EventPreparationService::class)->assertReady($event->id);
+            }
             $picking = InventoryData::get('event_pickings', $dispatch->picking_id, true);
             InventoryData::assert($picking->status === 'completed', 'Picking incompleto.');
             $items = DB::table('event_dispatch_items')->where('event_dispatch_id', $id)->orderBy('product_id')->get();
@@ -92,8 +101,9 @@ class EventDispatchService
             foreach ($items as $item) {
                 $allocation = InventoryData::get('requirement_allocations', $item->requirement_allocation_id, true);
                 InventoryData::assert($allocation->status === 'picked', 'Asignación no surtida.');
-                app(EventInventoryAssetService::class)->dispatch($item, $dispatch, $actor);
-                app(InventoryMovementService::class)->record($item->product_id, (float) $item->quantity, $dispatch->warehouse_location_id, $dispatch->destination_location_id, 'event_dispatch', $actor, 'Salida al técnico #'.$dispatch->technician_id, 'event_dispatch', $id, 'Evento #'.$dispatch->event_id);
+                $assetId = app(EventInventoryAssetService::class)->dispatch($item, $dispatch, $actor);
+                $movement = app(InventoryMovementService::class)->record($item->product_id, (float) $item->quantity, $dispatch->warehouse_location_id, $dispatch->destination_location_id, 'event_dispatch', $actor, 'Salida al técnico #'.$dispatch->technician_id, 'event_dispatch', $id, 'Evento #'.$dispatch->event_id, assetId: $assetId);
+                InventoryData::update('event_dispatch_items', $item->id, ['dispatch_movement_id' => $movement]);
                 // Adapter for old mobile checks; dispatch items remain the delivery source of truth.
                 DB::table('productables')->where('productable_type', \App\Models\Event::class)->where('productable_id', $dispatch->event_id)->where('product_id', $item->product_id)->update(['check_almacen' => true]);
             }
@@ -107,7 +117,7 @@ class EventDispatchService
             }
             InventoryData::update('event_dispatches', $id, ['status' => 'confirmed', 'dispatched_by' => $actor, 'dispatched_at' => now(), 'version' => $dispatch->version === null ? null : $dispatch->version + 1]);
             InventoryData::update('event_dispatches', $id, ['content_hash' => app(\App\Services\Mobile\DispatchIdentityService::class)->fingerprint($id)]);
-            app(\App\Services\Mobile\DeparturePassService::class)->invalidate($dispatch->event_id, $actor, 'Se confirmó una nueva carga.');
+            app(\App\Services\Mobile\DeparturePassService::class)->invalidate($dispatch->event_id, $actor, 'Se confirmó una nueva carga.', exceptDeparture: $dispatch->departure_id);
             if ($event->logistics_status !== 'in_operation') {
                 InventoryData::update('events', $dispatch->event_id, ['logistics_status' => 'dispatched']);
             }
@@ -117,5 +127,13 @@ class EventDispatchService
 
             return $this->show($id);
         });
+    }
+
+    private function assertManagedHandoff(int $departureId, int $handoffId, int $technician, int $event): void
+    {
+        $departure = InventoryData::get('event_departures', $departureId, true);
+        $handoff = InventoryData::get('event_departure_handoffs', $handoffId, true);
+        InventoryData::assert((int) $handoff->departure_id === $departureId && $handoff->status === 'authorized' && (int) $departure->technician_id === $technician && (int) $handoff->received_by === $technician && (int) $handoff->delivered_by !== $technician, 'La orden requiere entrega, recepción independiente y pase vigente.');
+        InventoryData::assert(DB::table('event_departure_events')->where('departure_id', $departureId)->where('event_id', $event)->exists(), 'El evento no pertenece a esta salida.');
     }
 }

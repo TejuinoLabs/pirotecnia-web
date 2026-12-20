@@ -1,3 +1,4 @@
+import {accessHeaders,requestAccessRefresh} from './access-context.js';
 import { browserVoiceCapture } from './capture-voice.js';
 window.commercialAccounts = () => ({
     ...browserVoiceCapture(),
@@ -14,10 +15,10 @@ window.commercialAccounts = () => ({
     labels:{season_settlement:'Conciliación final',delivery:'Entrega',sale:'Venta reportada',payment:'Pago',return:'Devolución',adjustment:'Ajuste autorizado',receipt:'Recepción',incident:'Incidencia',payment_reversal:'Reversión de pago',draft:'Borrador',pending:'En revisión',confirmed:'Confirmado',rejected:'Rechazado',reverted:'Revertido',cancelled:'Cancelado'},
     async init(){await this.perform(async()=>{this.context=await this.api('/context'); await this.refreshList();});},
     async api(path='',method='GET',body){
-        const headers={Accept:'application/json','X-CSRF-TOKEN':document.querySelector('[data-commercial-csrf]').dataset.commercialCsrf};
+        const headers={...accessHeaders(),Accept:'application/json','X-CSRF-TOKEN':document.querySelector('[data-commercial-csrf]').dataset.commercialCsrf};
         if(body && !(body instanceof FormData))headers['Content-Type']='application/json';
         const r=await fetch(this.base+path,{method,headers,body:body instanceof FormData ? body:body?JSON.stringify(body):undefined});
-        const j=await r.json(); if(!r.ok){const e=new Error(Object.values(j.errors||{}).flat().join(' ')||j.message||'No se pudo completar.');e.status=r.status;throw e;}return j.data;
+        requestAccessRefresh(r.status);const j=await r.json(); if(!r.ok){const e=new Error(Object.values(j.errors||{}).flat().join(' ')||j.message||'No se pudo completar.');e.status=r.status;throw e;}return j.data;
     },
     async perform(action,stage='Cargando…'){if(this.busy)return;this.busy=true;this.error='';this.stage=stage;try{await action();}catch(e){this.error=e.message;}finally{this.busy=false;this.stage='';}},
     async refreshList(){this.list=await this.api('?q='+encodeURIComponent(this.q)+'&page='+this.page);},

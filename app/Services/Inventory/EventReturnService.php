@@ -12,6 +12,7 @@ class EventReturnService
             InventoryData::get('events', $eventId, true);
             $dispatch = InventoryData::get('event_dispatches', $data['event_dispatch_id'], true);
             abort_unless($dispatch->event_id === $eventId, 404);
+            InventoryData::assert(! $dispatch->departure_id && ! DB::table('event_custody_movements')->whereIn('dispatch_item_id', DB::table('event_dispatch_items')->where('event_dispatch_id', $dispatch->id)->select('id'))->exists(), 'Esta entrega utiliza custodia por etapas. Registra su recolección e ingreso desde Equipo en campo.');
             InventoryData::assert(in_array($dispatch->status, ['confirmed', 'received'], true) && ! DB::table('event_returns')->where('event_dispatch_id', $dispatch->id)->exists(), 'Salida no admite nueva devolución.');
             $warehouse = InventoryData::get('inventory_locations', $data['warehouse_location_id']);
             InventoryData::assert($warehouse->active && $warehouse->type === 'warehouse', 'Almacén inválido.');
@@ -52,6 +53,7 @@ class EventReturnService
             $return = InventoryData::get('event_returns', $id, true);
             InventoryData::assert($return->status === 'draft', 'Devolución ya confirmada.', 'RETURN_ALREADY_CONFIRMED');
             $dispatch = InventoryData::get('event_dispatches', $return->event_dispatch_id, true);
+            InventoryData::assert(! $dispatch->departure_id && ! DB::table('event_custody_movements')->whereIn('dispatch_item_id', DB::table('event_dispatch_items')->where('event_dispatch_id', $dispatch->id)->select('id'))->exists(), 'La custodia cambió desde esta captura. Usa recolección e ingreso para conciliar las cantidades pendientes.');
             foreach (DB::table('event_return_items')->where('event_return_id', $id)->orderBy('product_id')->get() as $item) {
                 if ((float) $item->quantity_damaged > 0) {
                     InventoryData::assert($return->damaged_location_id !== null, 'Selecciona ubicación de daños.');
@@ -71,17 +73,22 @@ class EventReturnService
             InventoryData::update('event_returns', $id, ['status' => 'confirmed', 'received_by' => $actor, 'returned_at' => now()]);
             InventoryData::update('event_dispatches', $dispatch->id, ['status' => 'closed']);
             DB::table('mobile_return_declarations')->where('dispatch_id', $dispatch->id)->where('status', 'declared')->update(['status' => 'warehouse_confirmed', 'warehouse_confirmed_at' => now(), 'warehouse_return_id' => $id, 'updated_at' => now()]);
-            $open = DB::table('event_dispatches')->where('event_id', $return->event_id)->whereNotIn('status', ['closed', 'cancelled'])->exists();
-            $open = $open || DB::table('requirement_allocations')->whereIn('event_requirement_id', DB::table('event_requirements')->where('event_id', $return->event_id)->select('id'))->whereIn('status', ['reserved', 'picked'])->exists();
-            if (! $open) {
-                InventoryData::update('events', $return->event_id, ['logistics_status' => 'closed']);
-                DB::table('event_requirements')->where('event_id', $return->event_id)->update(['status' => 'closed', 'updated_at' => now()]);
-                DB::table('event_preparations')->where('event_id', $return->event_id)->update(['status' => 'closed', 'updated_at' => now()]);
-                app(AuditService::class)->record($actor, 'event_reconciled', 'event', $return->event_id);
-            }
+            $this->closeReconciledEvent($return->event_id, $actor);
             app(AuditService::class)->record($actor, 'return_confirmed', 'event_return', $id);
 
             return $this->show($id);
         });
+    }
+
+    public function closeReconciledEvent(int $event, int $actor): void
+    {
+        $open = DB::table('event_dispatches')->where('event_id', $event)->whereNotIn('status', ['closed', 'cancelled'])->exists();
+        $open = $open || DB::table('requirement_allocations')->whereIn('event_requirement_id', DB::table('event_requirements')->where('event_id', $event)->select('id'))->whereIn('status', ['reserved', 'picked'])->exists();
+        if (! $open) {
+            InventoryData::update('events', $event, ['logistics_status' => 'closed']);
+            DB::table('event_requirements')->where('event_id', $event)->update(['status' => 'closed', 'updated_at' => now()]);
+            DB::table('event_preparations')->where('event_id', $event)->update(['status' => 'closed', 'updated_at' => now()]);
+            app(AuditService::class)->record($actor, 'event_reconciled', 'event', $event);
+        }
     }
 }

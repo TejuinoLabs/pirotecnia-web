@@ -6,7 +6,7 @@ use App\Models\Product;
 use App\Models\User;
 use App\Services\Commercial\Fixed;
 use App\Services\Inventory\AuditService;
-use App\Services\Inventory\InventoryAccess;
+use App\Services\Cashier\PosAccess as InventoryAccess;
 use App\Services\Inventory\InventoryData as Data;
 use App\Services\Inventory\InventoryTransaction;
 use App\Services\Inventory\SaleService;
@@ -20,7 +20,8 @@ class SaleCorrectionService
     {
         app(InventoryAccess::class)->authorize($actor, 'sales.manage');
         app(InventoryAccess::class)->authorize($actor, 'sales.view');
-        abort_unless(app(\App\Services\Authorization\AuthorizationService::class)->roles($actor)->whereIn('name', ['root', 'admin'])->isNotEmpty(), 403, 'Solo el administrador puede corregir una venta confirmada.');
+        app(InventoryAccess::class)->authorize($actor, 'sales.correct');
+        if (app(PosAccess::class)->scoped($actor)) app(PosAccess::class)->authorize($actor, 'finance.amounts.edit');
     }
 
     private function decimal(mixed $value, int $scale = 2): string

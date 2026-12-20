@@ -1,0 +1,16 @@
+{
+  "phase": 2,
+  "engine": "9.2.0",
+  "database_scope": "disposable synthetic database only",
+  "eloquent_pdo_checked_before_ddl": true,
+  "migration": "passed",
+  "legacy_identity_and_access_unchanged": true,
+  "preview_rollback": true,
+  "confirmation_and_replay": true,
+  "two_roles": true,
+  "invitation_after_commit": true,
+  "invitation_acceptance": true,
+  "session_epoch_increment": true,
+  "business_database_modified": false,
+  "temporary_database_removed": true
+}

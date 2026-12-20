@@ -1,0 +1,15 @@
+{
+  "engine": "9.2.0",
+  "database_scope": "disposable synthetic database only",
+  "migration": "passed",
+  "existing_identity_unchanged": true,
+  "legacy_permissions_unchanged": true,
+  "twelve_logical_roles": true,
+  "seeding_repeated_without_changes": true,
+  "multiple_roles": true,
+  "partial_revocation": true,
+  "business_database_modified": false,
+  "temporary_database_removed": true,
+  "run": "final corrected and verified isolated rehearsal",
+  "model_connection_checked_before_ddl": true
+}

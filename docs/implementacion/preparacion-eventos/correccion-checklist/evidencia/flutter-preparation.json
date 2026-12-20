@@ -1,0 +1,11 @@
+{
+  "event_id": 545,
+  "panel_quantity": "3.000",
+  "flutter_quantity_after_completion": "5.000",
+  "notes_preserved": true,
+  "manual_asset_id": 1,
+  "outbox_uuid": "e7ebfb18-69ac-48de-ab8f-424a4cef6dad",
+  "server_acknowledged": true,
+  "stock_reservations_and_dispatches_unchanged": true,
+  "cache_survived_restart": true
+}

@@ -5,7 +5,7 @@ namespace App\Services\Cashier;
 use App\Models\User;
 use App\Services\Commercial\Fixed;
 use App\Services\Inventory\AuditService;
-use App\Services\Inventory\InventoryAccess;
+use App\Services\Cashier\PosAccess as InventoryAccess;
 use App\Services\Inventory\InventoryData as Data;
 use App\Services\Inventory\InventoryTransaction;
 use Illuminate\Support\Facades\Crypt;

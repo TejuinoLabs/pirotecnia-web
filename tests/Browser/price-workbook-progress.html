@@ -1,0 +1,75 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><title>Avance de importación de precios</title><style>[x-cloak]{display:none!important}</style><pre id="result">RUNNING</pre><main id="fixture"></main>
+<script type="module">
+import Alpine from '../../node_modules/alpinejs/dist/module.esm.js';
+import {priceWorkbookImport} from '../../resources/js/price-workbook.js';
+const result=document.querySelector('#result');let assertions=0,revision=0,saved=null,expired=true,previews=0,reviews=0,errors=[];
+window.addEventListener('error',event=>errors.push(event.message));
+const assert=(value,message)=>{if(!value)throw Error(message);assertions++;};
+const tick=()=>new Promise(resolve=>setTimeout(resolve,20));
+const wait=async check=>{for(let i=0;i<250;i++){if(check())return;await tick();}throw Error('Tiempo agotado');};
+const template=await(await fetch('../../resources/views/panel/products/price-workbook.blade.php')).text();
+document.querySelector('#fixture').innerHTML=template.replace(/@extends\([^\n]+\)|@section\('content'\)|@endsection/g,'').replace(/\{\{.*?\}\}/g,'test');
+const matches=Array.from({length:23},(_,i)=>({row:i+2,name:i===0?'CAKE TIGRE':i===1?'CAKE PACHANGA 0.8 X 10':'Pendiente '+i,presentation_id:i===0?1:null,name_exists:false,cost:'10.00',prices:{public:'40.00',medium:'23.00',credit:'21.00',wholesale:'17.00'}}));
+const presentations=[{id:1,product_name:'CAKE TIGRE',name:'pza',sku:'TIGRE'},{id:2,product_name:'CAKE PACHANGA',name:'pza',sku:'PACHANGA'},{id:3,product_name:'CAKE PACHANGA PLUS',name:'pza',sku:'PLUS'}];
+const response=(data,status=200)=>new Response(JSON.stringify(status===200?{data}:{message:data}),{status,headers:{'Content-Type':'application/json'}});
+window.fetch=async(url,options)=>{
+ const action=String(url).split('workbook-').at(-1);
+ if(action==='preview'){
+  previews++;const rows=structuredClone(matches).map(row=>({...row,...saved?.matches.find(match=>match.row===row.row)}));
+  return response({token:'source-'+previews,matches:rows,skipped:0,errors:[],presentations,roles:[{id:7,name:'Mercancía'}],types:[11,22,33,44].map(id=>({id,name:'Tarifa '+id})),labels:{public:'Público',medium:'Medio mayoreo',credit:'Mayoreo crédito',wholesale:'Mayoreo'},draft:{revision,state:saved,updated_at:saved?'saved':null}});
+ }
+ const body=JSON.parse(options.body);
+ if(action==='progress'){assert(body.revision===revision,'Avance usa la revisión actual');saved=body.state;revision++;return response({revision,updated_at:'saved'});}
+ if(action==='review'){reviews++;return response({plan:'plan-'+reviews,entries:body.matches.map(match=>({row:match.row,presentation:'Artículo revisado',name:'Excel',cost:'10.00',expected_cost:'5.00',prices:[]})),types:{},price_count:0,create_count:0,omitted_rows:21});}
+ if(action==='confirm'&&expired)return response('La revisión de precios venció. Vuelve a revisar los cambios; tus vinculaciones se conservan.',409);
+ throw Error('Solicitud inesperada: '+action);
+};
+let model;
+try {
+ Alpine.data('priceWorkbookImport',priceWorkbookImport);window.Alpine=Alpine;Alpine.start();await tick();
+ model=Alpine.$data(document.querySelector('.price-workbook'));
+ assert(errors.length===0,'La pantalla inicia sin errores de Alpine');
+ const input=document.querySelector('#price-workbook-file'),files=new DataTransfer();files.items.add(new File(['xlsx'],'precios.xlsx'));input.files=files.files;input.dispatchEvent(new Event('change',{bubbles:true}));
+ await model.upload();await tick();
+ assert(document.querySelectorAll('.pw-article').length===10,'Paginación visible');
+ assert(document.querySelector('.pw-article').textContent.includes('CAKE PACHANGA'),'Los no vinculados aparecen primero');
+ assert(model.source.matches.find(row=>row.row===2).presentation_id===1,'Coincidencia única ya vinculada');
+ const search=document.querySelector('#pw-presentation-3');search.focus();await tick();
+ const option=document.querySelector('#pw-option-3-2');assert(!!option,'Coincidencias múltiples disponibles');option.click();await tick();
+ assert(model.source.matches.find(row=>row.row===3).presentation_id===2,'La selección manual queda vinculada');
+ assert(model.visible[0].row===4,'La fila vinculada pasa después de los pendientes');
+ const typeSelectors=[...document.querySelectorAll('.pw-settings select')];
+ for(let i=0;i<4;i++){typeSelectors[i].value=String([11,22,33,44][i]);typeSelectors[i].dispatchEvent(new Event('change'));}
+ model.page=2;await tick();const row=model.visible[0];row.selected=false;await tick();
+ const save=[...document.querySelectorAll('button')].find(button=>button.textContent==='Guardar avance');assert(!!save,'Botón explícito para guardar avance');save.click();await wait(()=>!!model.savedAt&&!model.savingDraft);
+ assert(saved.page===2&&saved.matches.some(match=>match.row===row.row&&!match.selected),'Guarda página y fila omitida');
+ assert(saved.types.wholesale==44,'Guarda los tipos de cliente');
+ await model.upload();await tick();
+ assert(model.page===2&&!model.source.matches.find(match=>match.row===row.row).selected,'Recarga respeta la página y omisión');
+ assert(model.source.matches.find(match=>match.row===3).presentation_id===2,'Recarga conserva vínculo manual');
+ assert(document.querySelector('.price-workbook').textContent.includes('Avance recuperado'),'Informa la recuperación del avance');
+ // A change triggers the actual Alpine watcher and debounced automatic save.
+ model.source.matches.find(match=>match.row===4).selected=false;
+ const previousRevision=revision;await wait(()=>revision>previousRevision&&!model.savingDraft);assert(revision>previousRevision,'Guardado automático funciona sin pulsar el botón');
+ for(const match of model.source.matches)match.selected=!!match.presentation_id;
+ await model.prepare();await tick();assert(!!model.review,'Revisión espera a guardar el avance');
+ const before=previews;await model.confirm();await tick();
+ assert(!!model.source&&!!model.review&&!model.pending,'Vencimiento conserva archivo y vinculaciones');
+ assert(model.error.includes('vinculaciones se conservan'),'Vencimiento explica cómo continuar');
+ const refresh=[...document.querySelectorAll('button')].find(button=>button.textContent==='Actualizar revisión');refresh.click();await wait(()=>reviews===2&&!model.busy);
+ assert(previews===before,'Revisión se renueva sin volver a cargar el archivo');assert(errors.length===0,'Sin errores de Alpine durante el flujo');
+ model.review=null;model.page=3;
+ const duplicate=model.source.matches.find(match=>match.row===3);duplicate.selected=true;duplicate.presentation_id=1;
+ await tick();
+ assert(model.rowIssues.length===2,'Detecta todos los productos que comparten presentación');
+ const summary=document.querySelector('[x-ref=feedback]');
+ assert(summary.textContent.includes('Fila 2 · CAKE TIGRE')&&summary.textContent.includes('Fila 3 · CAKE PACHANGA'),'Resumen superior identifica nombre y fila de ambos productos');
+ const previousReviews=reviews;await model.prepare();await tick();
+ assert(model.page===1&&reviews===previousReviews,'Abre la primera página y evita enviar duplicados');
+ assert(model.visible[0].row===2&&model.visible[1].row===3,'Productos con error aparecen primero');
+ [...summary.querySelectorAll('.pw-error-link')].find(button=>button.textContent.includes('Fila 3')).click();await tick();
+ assert(document.activeElement.id==='pw-presentation-3','Corregir lleva el foco al producto señalado');
+ duplicate.selected=false;await tick();assert(model.rowIssues.length===0,'Omitir una fila retira el conflicto');
+ result.textContent=`PASS ${assertions} assertions: coincidencias, orden, guardado manual y automático, recuperación y vencimiento`;
+} catch(error){result.textContent='FAIL '+error.stack+' '+JSON.stringify(errors);} finally {model?.destroy();}
+</script></html>

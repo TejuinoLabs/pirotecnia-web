@@ -39,6 +39,7 @@ class User extends Authenticatable
         'password',
         'remember_token',
         'fcm_token',
+        'session_version',
     ];
 
     /**

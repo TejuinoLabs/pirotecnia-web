@@ -18,11 +18,11 @@ class TechnicianEventService
     {
         $row = InventoryData::get('events', $event, $lock);
         abort_unless($actor->status === 'active', 403, 'La cuenta está desactivada.');
-        abort_unless(app(InventoryAccess::class)->allows($actor,'events.view_assigned') || app(InventoryAccess::class)->allows($actor,'events.view'),403);
+        abort_unless(app(InventoryAccess::class)->allowsEvent($actor, 'events.view_assigned', $event) || app(InventoryAccess::class)->allowsEvent($actor, 'events.view', $event), 403);
         abort_unless(DB::query()->fromSub($this->assignedIds($actor->id), 'assigned')->where('event_id', $event)->exists(), 403, 'No tienes una asignación vigente en este evento.');
         if ($permission) {
             MobileContract::conflict($row->status !== 'cancelled', 'El evento está cancelado.', 'EVENT_CANCELLED');
-            app(InventoryAccess::class)->authorize($actor, $permission);
+            app(InventoryAccess::class)->authorizeEvent($actor, $permission, $event);
         }
 
         return $row;
@@ -94,7 +94,7 @@ class TechnicianEventService
         $progress = $summary['protocol_progress'];
 
         return $summary + [
-            'inventory_supply'=>app(\App\Services\Inventory\InventorySupplyService::class)->event($event),
+            'inventory_supply' => app(\App\Services\Inventory\InventorySupplyService::class)->event($event),
             'package_snapshot' => count($packages) === 1 ? $packages[0] : ['id' => null, 'name' => implode(', ', array_column($packages, 'name')) ?: 'Paquete personalizado', 'description' => null, 'packages' => $packages],
             'contacts' => $row->phone ? [['name' => $row->client_name, 'phone' => $row->phone]] : [],
             'requirements' => DB::table('event_requirements')->where('event_id', $event)->orderBy('id')->get()->map(fn ($r) => ['id' => $r->id, 'requirement_type' => $r->requirement_type, 'quantity_required' => MobileContract::quantity(MobileContract::milli($r->quantity_required)), 'status' => $r->status, 'snapshot' => InventoryData::json($r->snapshot)])->all(),
@@ -122,6 +122,10 @@ class TechnicianEventService
 
     public function canOverride(User $actor): bool
     {
+        $authorization = app(\App\Services\Authorization\AuthorizationService::class);
+        if ($authorization->scoped($actor)) {
+            return $authorization->allows($actor, 'mobile.override');
+        }
         $roles = $actor->roles()->pluck('name')->merge([$actor->role?->name]);
 
         return $roles->intersect(['root', 'admin', 'supervisor'])->isNotEmpty() && DB::table('inventory_permissions')->where('user_id', $actor->id)->where('permission', 'mobile.override')->exists();

@@ -115,6 +115,7 @@ class ProductCsvService
 
     public function confirm(User $actor, string $id): array
     {
+        app(InventoryAccess::class)->authorizeOperation($actor, 'inventory.import', 'products.manage');
         app(InventoryAccess::class)->authorize($actor, 'products.manage');
 
         return app(InventoryTransaction::class)->run(function () use ($actor, $id) {

@@ -13,7 +13,7 @@ class EventPreparationService
         $preparation = DB::table('event_preparations')->where('event_id', $eventId)->first();
         $overview = app(EventPreparationOverview::class)->build($event, $requirements, $preparation);
 
-        return ['event' => auth()->user() && ! app(InventoryAccess::class)->allows(auth()->user(), 'events.financial.manage') ? app(\App\Services\AuthorizationScopes\EventResourceAccess::class)->operational($event) : (array) $event, 'preparation' => $preparation, 'overview' => $overview, 'confirmation' => app(EventPreparationConfirmation::class)->options($event, $overview),
+        return ['event' => auth()->user() && (! app(InventoryAccess::class)->allowsEvent(auth()->user(), 'events.financial.manage', $eventId) || ! app(\App\Services\AuthorizationScopes\EventResourceAccess::class)->authorize(auth()->user(), $eventId)) ? app(\App\Services\AuthorizationScopes\EventResourceAccess::class)->operational($event) : (array) $event, 'preparation' => $preparation, 'overview' => $overview, 'confirmation' => app(EventPreparationConfirmation::class)->options($event, $overview),
             'percent_completed' => collect($requirements)->sum('quantity_required') > 0 ? round(collect($requirements)->sum('quantity_allocated') / collect($requirements)->sum('quantity_required') * 100, 1) : 0, 'verified_percent_completed' => $overview['summary']['percent'],
             'requirements' => $requirements, 'supply' => app(InventorySupplyService::class)->event($eventId), 'coverage' => app(EventCoverageService::class)->coverage($eventId, saveAlerts: false),
             'allocations' => DB::table('requirement_allocations')->whereIn('event_requirement_id', collect($requirements)->pluck('id'))->get()->toArray(),
