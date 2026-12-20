@@ -30,7 +30,7 @@ try{
     const navigate=async path=>{await command('Page.navigate',{url:origin+path});await wait(`document.querySelector('#inventory-content')&&document.querySelector('#inventory-content').getAttribute('aria-busy')!=='true'`);};
     const prepare=async event=>{
       await navigate('/events/'+event+'/preparation');await wait(`document.querySelector('.ep-requirement')`);
-      for(let i=0;i<10;i++){const exists=await evaluate(`!!document.querySelector('[data-ep-ready]')`);if(!exists)break;await evaluate(`document.querySelector('[data-ep-ready]').click()`);await delay(250);await wait(`!document.querySelector('#inventory-content').hasAttribute('aria-busy')||document.querySelector('#inventory-content').getAttribute('aria-busy')==='false'`);}
+      for(let i=0;i<10;i++){const exists=await evaluate(`!!document.querySelector('[data-ep-ready]:not(:disabled)')`);if(!exists)break;await evaluate(`document.querySelector('[data-ep-ready]:not(:disabled)').click()`);await delay(250);await wait(`!document.querySelector('#inventory-content').hasAttribute('aria-busy')||document.querySelector('#inventory-content').getAttribute('aria-busy')==='false'`);}
       await click('Finalizar preparación');await wait(`document.querySelector('dialog[open] form')`);await evaluate(`document.querySelector('dialog[open] form').requestSubmit(document.querySelector('dialog[open] button[type=submit]'))`);await wait(`!document.querySelector('dialog[open]')`);await delay(250);
       results.push({event,prepared_through_panel:true});
     };

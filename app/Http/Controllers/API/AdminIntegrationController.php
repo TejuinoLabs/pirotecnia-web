@@ -32,6 +32,13 @@ class AdminIntegrationController extends Controller
             throw $e;
         }
 
+        if (str_starts_with($operation, 'admin:event:')) {
+            $id = (int) explode(':', $operation)[2];
+            if (! app(\App\Services\AuthorizationScopes\EventResourceAccess::class)->authorize($request->user(), $id)) {
+                $result = app(\App\Services\AuthorizationScopes\EventResourceAccess::class)->operational($result);
+            }
+        }
+
         return response()->json($result, $status);
     }
 
@@ -42,11 +49,15 @@ class AdminIntegrationController extends Controller
 
     public function updateEvent(Request $request, int $id)
     {
+        app(AdminEventService::class)->authorizeUpdate($id, $request->all(), $request->user()->id);
+
         return $this->write($request, 'admin:event:'.$id.':update', fn () => app(AdminEventService::class)->update($id, $request->all(), $request->user()->id));
     }
 
     public function employees(Request $request, int $id)
     {
+        app(\App\Services\Inventory\InventoryAccess::class)->authorizeEvent($request->user(), 'events.assign_staff', $id);
+
         return $this->write($request, 'admin:event:'.$id.':employees', fn () => app(AdminEventService::class)->employees($id, $request->all(), $request->user()->id));
     }
 

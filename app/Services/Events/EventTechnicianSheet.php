@@ -22,8 +22,9 @@ class EventTechnicianSheet
     {
         $event = InventoryData::get('events', $eventId);
         abort_unless($actor->status === 'active', 403);
-        $warehouse = app(InventoryAccess::class)->allows($actor, 'events.preparation.view') || (app(InventoryAccess::class)->allows($actor, 'events.view') && ! app(InventoryAccess::class)->allows($actor, 'events.prepare'));
-        abort_unless($warehouse || ((int) $event->responsible_technician_id === $actor->id && app(InventoryAccess::class)->allows($actor, 'events.sheet.view')), 403);
+        $warehouse = app(InventoryAccess::class)->allowsEvent($actor, 'events.preparation.view', $eventId) || (app(InventoryAccess::class)->allowsEvent($actor, 'events.view', $eventId) && ! app(InventoryAccess::class)->allowsEvent($actor, 'events.prepare', $eventId));
+        $assigned = app(InventoryAccess::class)->allowsEvent($actor, 'events.view_assigned', $eventId) && DB::query()->fromSub(app(\App\Services\Mobile\TechnicianEventService::class)->assignedIds($actor->id), 'a')->where('event_id', $eventId)->exists();
+        abort_unless($warehouse || $assigned || app(InventoryAccess::class)->allowsEvent($actor, 'events.supervise', $eventId), 403);
         app(WarehouseScope::class)->event($actor, $eventId);
 
         return $event;
@@ -44,9 +45,9 @@ class EventTechnicianSheet
         }unset($row);
         $preparation = DB::table('event_preparations')->where('event_id', $eventId)->first();
         $sealed = $preparation?->sealed_revision && hash_equals($preparation->sealed_revision, $this->physicalRevision($physical['requirements']));
-        $permissions = app(\App\Services\Authorization\AuthorizationService::class)->effective($actor);
-        $can = fn ($permission) => in_array($permission, $permissions, true);
-        $parent = $event->active_departure_id ? app(EventDepartureService::class)->show($actor, $event->active_departure_id) : null;
+        $can = fn ($permission) => app(InventoryAccess::class)->allowsEvent($actor, $permission, $eventId);
+        $warehouse = $can('events.preparation.view') || $can('events.view');
+        $parent = $event->active_departure_id && ($warehouse || (int) $event->responsible_technician_id === $actor->id) ? app(EventDepartureService::class)->show($actor, $event->active_departure_id) : null;
         $lines = collect($parent['lines'] ?? [])->keyBy('id');
         $handoffFiles = app(MobileAttachmentService::class)->operationFilesFor('handoff_item', collect($parent['handoffs'] ?? [])->flatMap(fn ($h) => array_column($h['items'], 'id'))->all(), fn ($id) => 'events/'.$eventId.'/technician-sheet/handoff-items/'.$id);
         $deliveries = [];
@@ -117,7 +118,7 @@ class EventTechnicianSheet
     public function history(User $actor, int $eventId): array
     {
         $this->authorize($actor, $eventId);
-        abort_unless(app(InventoryAccess::class)->allows($actor, 'events.preparation.history') || (int) InventoryData::get('events', $eventId)->responsible_technician_id === $actor->id, 403);
+        abort_unless(app(InventoryAccess::class)->allowsEvent($actor, 'events.preparation.history', $eventId) || (int) InventoryData::get('events', $eventId)->responsible_technician_id === $actor->id, 403);
         $requirements = DB::table('event_requirements')->where('event_id', $eventId)->pluck('id');
         $items = DB::table('event_departure_handoff_items as i')->join('event_departure_lines as l', 'l.id', '=', 'i.line_id')->where('l.event_id', $eventId)->pluck('i.id');
         $query = DB::table('inventory_audits')->where(fn ($q) => $q->where(fn ($q) => $q->where('entity_type', 'event_requirement')->whereIn('entity_id', $requirements))->orWhere(fn ($q) => $q->where('entity_type', 'handoff_item')->whereIn('entity_id', $items))->orWhere(fn ($q) => $q->where('entity_type', 'event')->where('entity_id', $eventId)->where('action', 'like', 'event_preparation_%')))->orderByDesc('id');

@@ -6,6 +6,7 @@
             <div class="row mb-2">
                 <div class="col-sm-6">
                     <h1 class="m-0">Evento</h1>
+                    @if(app(\App\Services\Authorization\AuthorizationService::class)->scoped(auth()->user()))<a class="btn btn-primary" href="{{ url('/panel/events/'.$event->id.'/changes') }}">Cambios y autorizaciones</a>@endif
                 </div><!-- /.col -->
                 <div class="col-sm-6">
                     <ol class="breadcrumb float-sm-right">
@@ -33,7 +34,7 @@
         @if($event->status === 'cancelled')
             <h2 class="text-2xl font-bold">Evento cancelado</h2>
             <p class="mt-2">El contrato y su historial se conservan para consulta. Este evento ya no reserva inventario.</p>
-        @elseif(in_array($event->status, ['pending', 'confirmed'], true))
+        @elseif(in_array($event->status, ['pending', 'confirmed'], true) && !app(\App\Services\Authorization\AuthorizationService::class)->scoped(auth()->user()))
             @can('events.manage')
                 <details @if($errors->any()) open @endif>
                     <summary class="min-h-12 cursor-pointer text-xl font-bold text-error">Cancelar evento</summary>

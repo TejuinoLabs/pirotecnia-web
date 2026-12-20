@@ -19,8 +19,12 @@ class EventOperationDocumentService
     {
         abort_unless(in_array($kind, ['preparation', 'technician', 'consolidated', 'collection', 'intake'], true), 422);
         if (in_array($kind, ['preparation', 'technician'], true)) {
-            if (app(\App\Services\Inventory\InventoryAccess::class)->allows($actor, 'events.prepare')) {
-                app(\App\Services\Inventory\InventoryAccess::class)->authorize($actor, 'events.preparation.documents');
+            $access = app(\App\Services\Inventory\InventoryAccess::class);
+            if (app(\App\Services\Authorization\AuthorizationService::class)->scoped($actor)) {
+                $assigned = DB::query()->fromSub(app(\App\Services\Mobile\TechnicianEventService::class)->assignedIds($actor->id), 'a')->where('event_id', $id)->exists();
+                abort_unless($access->allowsEvent($actor, 'events.preparation.documents', $id) || ($assigned && $access->allowsEvent($actor, 'events.sheet.view', $id)), 403);
+            } elseif ($access->allows($actor, 'events.prepare')) {
+                $access->authorize($actor, 'events.preparation.documents');
             }
 
             return app(EventPdfDocument::class)->operationalProjection($actor, $id, $kind);

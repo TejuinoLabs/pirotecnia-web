@@ -91,7 +91,9 @@
 
     @endif
 
+    @if($showCollection ?? true)
     @include('whatsapp.partials.event_collection_summary')
+    @endif
 
     @foreach ($event->employees as $index => $employee)
         <p><strong>Responsable {{ $index + 1 }}:</strong> {{ $employee->name }}</p>

@@ -139,6 +139,9 @@ return function (string $auth, string $prefix = '') {
                 $route->middleware(\App\Http\Middleware\EventOperationErrors::class);
             }
         }
+        Route::get('events/{event}/change-requests', [\App\Http\Controllers\API\EventChangeController::class, 'show'])->whereNumber('event');
+        Route::post('events/{event}/change-requests', [\App\Http\Controllers\API\EventChangeController::class, 'store'])->whereNumber('event');
+        Route::post('events/{event}/change-requests/{change}/review', [\App\Http\Controllers\API\EventChangeController::class, 'review'])->whereNumber(['event', 'change']);
         $sheet = \App\Http\Controllers\API\EventTechnicianSheetController::class;
         foreach (['preparation', 'handoff_item'] as $kind) {
             $uri = 'events/{event}/technician-sheet/'.($kind === 'preparation' ? 'preparation' : 'handoff-items').'/{origin}/attachments';

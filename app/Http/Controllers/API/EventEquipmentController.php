@@ -70,11 +70,15 @@ class EventEquipmentController extends Controller
     public function options(Request $r)
     {
         $access = app(\App\Services\Inventory\InventoryAccess::class);
-        $warehouse = $access->allows($r->user(), 'events.prepare') || $access->allows($r->user(), 'inventory.return') || $access->allows($r->user(), 'equipment.maintenance.manage');
+        $warehouse = app(\App\Services\Authorization\EventAccess::class)->any($r->user(), 'events.prepare') || app(\App\Services\Authorization\EventAccess::class)->any($r->user(), 'inventory.return') || $access->allows($r->user(), 'equipment.maintenance.manage');
         abort_unless($warehouse || $access->allows($r->user(), 'mobile.receive'), 403);
         $filters = $r->validate(['q' => ['nullable', 'string', 'max:100'], 'event_id' => ['nullable', 'integer', 'exists:events,id'], 'kind' => ['nullable', 'in:people,products,staff']]);
         if (($filters['kind'] ?? null) === 'products') {
-            $access->authorize($r->user(), 'events.prepare');
+            if ($r->filled('event_id')) {
+                $access->authorizeEvent($r->user(), 'events.prepare', $r->integer('event_id'));
+            } else {
+                abort_unless(app(\App\Services\Authorization\EventAccess::class)->any($r->user(), 'events.prepare'), 403);
+            }
             $q = \Illuminate\Support\Facades\DB::table('products')->where('active', true)->where('tracks_inventory', true)->where('is_event_usable', true);
             if (filled($filters['q'] ?? null)) {
                 $q->where('name', 'like', '%'.$filters['q'].'%');
@@ -88,7 +92,11 @@ class EventEquipmentController extends Controller
         }
         $people = $allStaff ? \App\Models\User::query()->where('users.status', 'active') : app(\App\Services\Authorization\AuthorizationService::class)->usersWithPermission('mobile.receive');
         if (! empty($filters['event_id'])) {
-            $access->authorize($r->user(), 'events.prepare');
+            if ($r->filled('event_id')) {
+                $access->authorizeEvent($r->user(), 'events.prepare', $r->integer('event_id'));
+            } else {
+                abort_unless(app(\App\Services\Authorization\EventAccess::class)->any($r->user(), 'events.prepare'), 403);
+            }
             app(\App\Services\AuthorizationScopes\WarehouseScope::class)->event($r->user(), $filters['event_id']);
             $people->whereIn('users.id', \Illuminate\Support\Facades\DB::table('employees as e')->join('employee_event as a', 'a.employee_id', '=', 'e.id')->where('e.status', 'active')->where('a.event_id', $filters['event_id'])->select('e.user_id'));
         }
@@ -97,7 +105,7 @@ class EventEquipmentController extends Controller
         }
         $page = $people->orderBy('users.name')->orderBy('users.id')->paginate(25, ['users.id', 'users.name']);
 
-        return response()->json(['data' => ['people' => $page->items(), 'people_meta' => ['current_page' => $page->currentPage(), 'last_page' => $page->lastPage()], 'locations' => $warehouse ? app(\App\Services\AuthorizationScopes\WarehouseScope::class)->locations($r->user(), \Illuminate\Support\Facades\DB::table('inventory_locations'))->where('active', true)->orderBy('id')->get(['id', 'name', 'type']) : []]])->header('Cache-Control', 'private, no-store');
+        return response()->json(['data' => ['people' => $page->items(), 'people_meta' => ['current_page' => $page->currentPage(), 'last_page' => $page->lastPage()], 'locations' => $warehouse ? app(\App\Services\AuthorizationScopes\WarehouseScope::class)->locations($r->user(), \Illuminate\Support\Facades\DB::table('inventory_locations'))->when(app(\App\Services\Authorization\AuthorizationService::class)->scoped($r->user()), fn ($q) => $q->whereIn('id', app(\App\Services\Inventory\InventoryAccess::class)->warehouseIds($r->user())))->where('active', true)->orderBy('id')->get(['id', 'name', 'type']) : []]])->header('Cache-Control', 'private, no-store');
     }
 
     private function output(array $data, ?string $operation = null)

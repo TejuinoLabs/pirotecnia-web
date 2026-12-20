@@ -18,11 +18,11 @@ class TechnicianEventService
     {
         $row = InventoryData::get('events', $event, $lock);
         abort_unless($actor->status === 'active', 403, 'La cuenta está desactivada.');
-        abort_unless(app(InventoryAccess::class)->allows($actor, 'events.view_assigned') || app(InventoryAccess::class)->allows($actor, 'events.view'), 403);
+        abort_unless(app(InventoryAccess::class)->allowsEvent($actor, 'events.view_assigned', $event) || app(InventoryAccess::class)->allowsEvent($actor, 'events.view', $event), 403);
         abort_unless(DB::query()->fromSub($this->assignedIds($actor->id), 'assigned')->where('event_id', $event)->exists(), 403, 'No tienes una asignación vigente en este evento.');
         if ($permission) {
             MobileContract::conflict($row->status !== 'cancelled', 'El evento está cancelado.', 'EVENT_CANCELLED');
-            app(InventoryAccess::class)->authorize($actor, $permission);
+            app(InventoryAccess::class)->authorizeEvent($actor, $permission, $event);
         }
 
         return $row;

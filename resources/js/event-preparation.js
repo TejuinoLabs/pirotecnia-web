@@ -1,3 +1,4 @@
+import {accessStorageContext} from './access-context.js';
 import '../css/event-preparation.css';
 import {eventDocumentActions} from './event-document-actions.js';
 import {meaningfulPresentation, preparationQuantity as qty, preparationUnits, localDateInput, preparationDate} from './preparation-format.js';
@@ -17,7 +18,7 @@ export function preparationWorkspace(ctx) {
     const {eventId, permissions, content, toolbar, api, button, form, field} = ctx;
     let data = ctx.data, inventory = null, inventoryError = '', sheet = null, disposed = false;
     const timers = new Set(), cards = new Map(), groups = new Map();
-    const path = `events/${eventId}/preparation`, filterKey = `psr:preparation:${ctx.userId}:${eventId}:filters`;
+    const path = `events/${eventId}/preparation`, filterKey = `psr:preparation:${ctx.userId}${accessStorageContext()}:${eventId}:filters`;
     const can = key => data.operations?.capture_permissions?.[key] !== false;
     const editable = () => data.mutable && permissions.has('events.preparation.edit');
     let selected = 'all', query = '';
@@ -169,7 +170,7 @@ export function preparationWorkspace(ctx) {
         description.append(name,details);card.append(description);
         const quantityBox=node('div',null,'ep-row-quantity');quantityBox.append(node('strong',`${qty(row.prepared_quantity)} / ${preparationUnits(row.quantity,row.unit)}`),node('small',states[state]));card.append(quantityBox);
         const actions=menuFor(card),errors=node('p','','ep-row-error');errors.setAttribute('role','alert');card.append(errors);cards.set(row.id,card);
-        const localKey=`psr:preparation:${ctx.userId}:${eventId}:line:${row.id}`;
+        const localKey=`psr:preparation:${ctx.userId}${accessStorageContext()}:${eventId}:line:${row.id}`;
         let saved={};try{saved=JSON.parse(localStorage.getItem(localKey)||'{}');}catch{}
         let busy=false,pending=saved.pending||null,key=saved.key||crypto.randomUUID();
         const persist=()=>localStorage.setItem(localKey,JSON.stringify({...saved,pending,key}));

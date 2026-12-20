@@ -31,13 +31,20 @@ class MobileEventPdfLink
         abort_unless(is_array($data) && ($data['purpose'] ?? null) === 'mobile-event-pdf:v1' && is_int($data['event'] ?? null) && is_int($data['actor'] ?? null) && in_array($data['scope'] ?? null, ['full', 'operational'], true), 404);
         $actor = User::find($data['actor']);
         abort_unless($actor, 403);
+        abort_if(auth()->user() && auth()->id() !== $actor->id, 403, 'El documento pertenece a otra identidad.');
         $global = app(EventResourceAccess::class)->authorize($actor, $data['event']);
         abort_unless($data['scope'] !== 'full' || $global, 403);
         $event = app(GetEvent::class)->execute($data['event']);
         abort_unless($event, 404);
         $operational = $data['scope'] === 'operational';
-        app(EventPdfDocument::class)->store($event, $operational);
-        $response = app(EventPdfCache::class)->download($data['event'], $operational);
+        $showCollection = true;
+        if ($operational && app(\App\Services\Authorization\AuthorizationService::class)->scoped($actor)) {
+            $record = \App\Models\Event::findOrFail($data['event']);
+            $access = app(\App\Services\Authorization\EventAccess::class);
+            $showCollection = $access->allows($actor, 'events.financial.manage', $data['event']) || ((int) $record->responsible_technician_id === $actor->id && $access->allows($actor, 'events.view_assigned', $data['event']));
+        }
+        app(EventPdfDocument::class)->store($event, $operational, $showCollection);
+        $response = app(EventPdfCache::class)->download($data['event'], $operational, $operational && ! $showCollection);
         $response->headers->set('Content-Disposition', ($download ? 'attachment' : 'inline').'; filename="evento.pdf"');
         $response->headers->set('Referrer-Policy', 'no-referrer');
         $response->headers->set('X-Robots-Tag', 'noindex, nofollow, noarchive');

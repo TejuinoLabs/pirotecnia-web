@@ -7,10 +7,10 @@ use Illuminate\Support\Facades\Storage;
 
 class EventPdfCache
 {
-    public function store(int $eventId, string $fingerprint, callable $render, bool $operational = false): string
+    public function store(int $eventId, string $fingerprint, callable $render, bool $operational = false, bool $redacted = false): string
     {
-        $path = ($operational ? 'event-pdfs/operational/event_' : 'event-pdfs/event_').$eventId.'.pdf';
-        $key = 'event-pdf:'.$eventId.($operational ? ':operational' : '');
+        $path = ($operational ? ($redacted ? 'event-pdfs/operational-basic/event_' : 'event-pdfs/operational/event_') : 'event-pdfs/event_').$eventId.'.pdf';
+        $key = 'event-pdf:'.$eventId.($operational ? ($redacted ? ':operational:basic' : ':operational') : '');
         $disk = Storage::disk('local');
         $isFresh = fn () => Cache::get($key) === $fingerprint && $disk->exists($path);
         if (! $isFresh()) {
@@ -28,9 +28,9 @@ class EventPdfCache
         return route('event.pdf', ['id' => $eventId]);
     }
 
-    public function download(int $eventId, bool $operational = false)
+    public function download(int $eventId, bool $operational = false, bool $redacted = false)
     {
-        $path = ($operational ? 'event-pdfs/operational/event_' : 'event-pdfs/event_').$eventId.'.pdf';
+        $path = ($operational ? ($redacted ? 'event-pdfs/operational-basic/event_' : 'event-pdfs/operational/event_') : 'event-pdfs/event_').$eventId.'.pdf';
         abort_unless(Storage::disk('local')->exists($path), 404);
 
         return Storage::disk('local')->response($path, 'evento-'.$eventId.'.pdf', ['Content-Type' => 'application/pdf', 'Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff']);
