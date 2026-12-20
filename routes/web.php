@@ -143,6 +143,10 @@ Route::middleware('auth')->group(function () {
     Route::get('/panel/search', [SearchController::class, 'index'])->name('search.global');
     Route::get('/panel/users', [UserController::class, 'index'])->name('users.index');
     Route::get('/panel/employees', [UserController::class, 'indexEmployees'])->name('employees.index');
+    Route::get('/panel/events/{event}/changes', [\App\Http\Controllers\Panel\EventChangeController::class, 'show'])->whereNumber('event');
+    Route::post('/panel/events/{event}/changes/update', [\App\Http\Controllers\Panel\EventChangeController::class, 'update'])->whereNumber('event');
+    Route::post('/panel/events/{event}/changes/requests', [\App\Http\Controllers\Panel\EventChangeController::class, 'store'])->whereNumber('event');
+    Route::post('/panel/events/{event}/changes/requests/{change}/review', [\App\Http\Controllers\Panel\EventChangeController::class, 'review'])->whereNumber(['event', 'change']);
     Route::get('/panel/events', [EventController::class, 'index'])->name('events.index');
     Route::get('/panel/inventories', [\App\Http\Controllers\Panel\OperationalInventoryPanelController::class, 'index'])->name('inventories.index');
     Route::get('/panel/purchases', [PurchaseController::class, 'index'])->name('purchases.index');
@@ -342,6 +346,8 @@ Route::middleware('auth')->group(function () {
 
         return view('panel.authorization.index');
     });
+    Route::post('/workspace/context', [\App\Http\Controllers\API\AuthorizationController::class, 'context']);
+    Route::get('/workspace/access', [\App\Http\Controllers\API\AuthorizationController::class, 'me']);
     Route::get('/workspace', fn () => view('panel.authorization.workspace'));
     Route::get('/cashier/solicitudes', [\App\Http\Controllers\API\PublicRequestController::class, 'page'])->name('cashier.public-requests');
     Route::get('/cashier', [\App\Http\Controllers\API\CashierController::class, 'page']);

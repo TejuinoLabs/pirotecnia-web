@@ -18,14 +18,18 @@ class InventoryPanelView
             'sales' => 'sales.view', 'preparation', 'events' => 'events.preparation.view', 'purchases' => 'purchases.view', 'audit' => 'audit.view', 'requirements' => 'events.view', 'products' => 'products.view', default => 'inventory.view'
         };
         if ($section === 'event-operations') {
-            abort_unless($request->user()->status === 'active' && ($access->allows($request->user(), 'events.preparation.view') || $access->allows($request->user(), 'mobile.receive') || $access->allows($request->user(), 'inventory.return')), 403);
+            abort_unless($request->user()->status === 'active' && (app(\App\Services\Authorization\EventAccess::class)->any($request->user(), 'events.preparation.view') || app(\App\Services\Authorization\EventAccess::class)->any($request->user(), 'mobile.receive') || app(\App\Services\Authorization\EventAccess::class)->any($request->user(), 'inventory.return') || app(\App\Services\Authorization\EventAccess::class)->any($request->user(), 'events.supervise')), 403);
         } else {
-            $access->authorize($request->user(), $required);
+            if ($section === 'events') {
+                abort_unless(app(\App\Services\Authorization\EventAccess::class)->any($request->user(), $required), 403);
+            } else {
+                $access->authorize($request->user(), $required);
+            }
         }
         if ($event) {
             app(\App\Services\AuthorizationScopes\WarehouseScope::class)->event($request->user(), $event);
         }
-        $permissions = collect(array_merge(['mobile.receive', 'mobile.return', 'mobile.incident', 'events.assign_staff', 'equipment.maintenance.manage', 'products.view', 'prices.view', 'products.manage', 'settings.manage', 'inventory.capture.receive', 'inventory.capture', 'inventory.adjustments.request', 'sales.view', 'sales.manage', 'inventory.view', 'inventory.adjust', 'inventory.dispatch', 'inventory.return', 'inventory.departure.issue', 'inventory.departure.revoke', 'inventory.override_protected', 'purchases.view', 'purchases.create', 'purchases.receive', 'events.view', 'events.manage', 'events.prepare', 'packages.manage', 'rules.manage', 'audit.view', 'mobile.protocol.manage'], array_keys(\App\Services\Authorization\PreparationPermissions::COMPATIBILITY)))->filter(fn ($p) => $access->allows($request->user(), $p))->values()->all();
+        $permissions = collect(array_merge(['mobile.receive', 'mobile.return', 'mobile.incident', 'events.assign_staff', 'equipment.maintenance.manage', 'products.view', 'prices.view', 'products.manage', 'settings.manage', 'inventory.capture.receive', 'inventory.capture', 'inventory.adjustments.request', 'sales.view', 'sales.manage', 'inventory.view', 'inventory.adjust', 'inventory.dispatch', 'inventory.return', 'inventory.departure.issue', 'inventory.departure.revoke', 'inventory.override_protected', 'purchases.view', 'purchases.create', 'purchases.receive', 'events.view', 'events.manage', 'events.prepare', 'packages.manage', 'rules.manage', 'audit.view', 'mobile.protocol.manage'], array_keys(\App\Services\Authorization\PreparationPermissions::COMPATIBILITY)))->filter(fn ($p) => $access->allows($request->user(), $p) || (in_array($section, ['event-operations', 'events'], true) && (str_starts_with($p, 'events.preparation.') || in_array($p, ['events.prepare', 'mobile.receive', 'inventory.return'])) && app(\App\Services\Authorization\EventAccess::class)->any($request->user(), $p)))->values()->all();
         $catalogs = [];
         foreach (['categories', 'effects', 'colors', 'attribute_definitions', 'inventory_locations', 'product_profiles', 'product_roles', 'event_types'] as $table) {
             $catalogs[$table] = DB::table($table)->get(['id', 'name'])->toArray();

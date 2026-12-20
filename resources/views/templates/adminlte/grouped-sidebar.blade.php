@@ -6,6 +6,21 @@
         <span class="shell-label min-w-0"><strong class="block truncate text-sm">Pirotecnia San Rafael</strong><span class="block text-xs text-primary-200">Detonando emociones</span></span>
         <button id="sidebar-close" type="button" class="shell-mobile-close shell-icon" aria-label="Cerrar navegación" @click="close()"><span class="material-symbols-outlined" aria-hidden="true">close</span></button>
     </div>
+    @php
+        $internalMenu=!in_array($panelNav['active_context']['scope_type'],['personal','commercial_account'],true);
+        $experienceId=$internalMenu?'global':$panelNav['active_context']['id'];
+        $otherAccounts=collect($panelNav['workspaces'])->where('id','!=',$experienceId);
+    @endphp
+    <div class="px-3 py-2 shell-label">
+        <p class="text-sm font-semibold">{{ $internalMenu?'Panel interno':($panelNav['active_context']['scope_type']==='personal'?'Mi cuenta de cliente':$panelNav['active_context']['label']) }}</p>
+        @if($otherAccounts->isNotEmpty())
+            <details class="mt-2"><summary class="min-h-10 cursor-pointer text-sm underline">Cambiar cuenta</summary>
+                @foreach($otherAccounts as $destination)
+                    <form action="/workspace/context" method="POST">@csrf<input type="hidden" name="context" value="{{ $destination['id'] }}"><input type="hidden" name="return_to" value="{{ $destination['web_path'] }}"><button class="min-h-12 w-full rounded-lg p-2 text-left text-sm hover:bg-primary-700">{{ $destination['label'] }}</button></form>
+                @endforeach
+            </details>
+        @endif
+    </div>
     <div class="shell-nav-scroll">
         <nav aria-label="Módulos del panel">
             @foreach(collect($panelNav['groups'])->sortByDesc('direct') as $group)

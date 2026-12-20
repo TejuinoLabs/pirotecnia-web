@@ -5,7 +5,7 @@ return [
     'groups' => [
         'general' => ['label' => 'General', 'icon' => 'home', 'items' => [
             ['id' => 'dashboard', 'module' => 'dashboard'],
-            ['id' => 'workspace', 'label' => 'Mis módulos', 'icon' => 'apps', 'path' => '/workspace'],
+            ['id' => 'workspace', 'label' => 'Inicio', 'icon' => 'apps', 'path' => '/workspace'],
         ]],
         'direct' => ['label' => 'Acceso directo', 'icon' => 'point_of_sale', 'direct' => true, 'items' => [
             ['id' => 'cashier', 'module' => 'cashier'],

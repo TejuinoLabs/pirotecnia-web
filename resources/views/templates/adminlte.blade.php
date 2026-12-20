@@ -3,6 +3,11 @@
 <html class="dark" lang="es">
 
 <head>
+    @php($sessionAccess = app(\App\Services\Authorization\AuthorizationService::class)->contract(auth()->user()))
+    @php($personalWorkspace = $sessionAccess['active_context'] === 'personal' || str_starts_with($sessionAccess['active_context'], 'commercial_account:'))
+    <meta name="access-user" content="{{ auth()->id() }}">
+    <meta name="access-context" content="{{ $sessionAccess['active_context'] }}">
+    <meta name="access-revision" content="{{ $sessionAccess['revision'] }}">
     <meta charset="utf-8" /><meta name="csrf-token" content="{{ csrf_token() }}">
     <meta content="width=device-width, initial-scale=1.0" name="viewport" />
     <link href="https://fonts.googleapis.com" rel="preconnect" />
@@ -52,6 +57,7 @@
                 <span class="material-symbols-outlined">menu</span>
             </button>
 
+            @unless($personalWorkspace)
             <form action="{{ route('search.global') }}"
                 class="flex min-w-0 flex-1 items-center rounded-full bg-primary-800 px-3 py-2 transition-all focus-within:ring-1 focus-within:ring-accent/30 lg:max-w-xl lg:px-4"
                 method="GET">
@@ -71,9 +77,13 @@
                     <span class="material-symbols-outlined text-sm">arrow_forward</span>
                 </button>
             </form>
+            @endunless
+            <a href="/workspace" class="max-w-40 truncate text-xs" aria-label="Ir al inicio">{{ $panelNav['menu_context']['scope_type']==='personal'?'Mi cuenta de cliente':$panelNav['menu_context']['label'] }}</a>
 
             <div class="ml-auto flex items-center gap-2 sm:gap-4">
-                @include('components.request-attention')
+                @unless($personalWorkspace)
+                    @include('components.request-attention')
+                @endunless
                 <div class="mx-1 hidden h-8 w-px bg-primary-600/40 sm:block"></div>
                 <div class="flex items-center gap-3">
                     <span class="hidden text-sm text-on-primary lg:inline">Pirotecnia San Rafael</span>
@@ -87,6 +97,7 @@
     </header>
 
     <main class="shell-main min-h-screen" :inert="mobile">
+        @include('templates.adminlte.module-scope')
         @hasSection('main-content')
             @yield('main-content')
         @else

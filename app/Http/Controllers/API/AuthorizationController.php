@@ -22,7 +22,22 @@ class AuthorizationController extends Controller
 
     public function me(Request $r)
     {
-        return ['data' => app(AuthorizationService::class)->contract($r->user())];
+        return response()->json(['data' => app(AuthorizationService::class)->contract($r->user())])->header('Cache-Control', 'private, no-store');
+    }
+
+    public function context(Request $r)
+    {
+        $data = $r->validate(['context' => ['required', 'string', 'max:100'], 'return_to' => ['nullable', 'string', 'max:2048']]);
+        $destination = $data['return_to'] ?? '/workspace';
+        $parts = parse_url($destination);
+        $path = $parts ? rawurldecode($parts['path'] ?? '') : '';
+        abort_unless($parts && ! isset($parts['scheme']) && ! isset($parts['host']) && ! preg_match('/[\\\\\x00-\x1f\x7f]/', $path) && preg_match('#^/(?:workspace|mi-cuenta|commercial|cashier|inventory|panel/inventories|panel/events|events/[0-9]+/(?:preparation|technician-sheet))(?:[/?]|$)#D', $path), 422, 'El destino de navegación no es válido.');
+        $context = app(\App\Services\Authorization\NavigationContext::class)->select($r->user(), $data['context']);
+        if ($r->hasSession()) {
+            $r->session()->put('access_context.'.$r->user()->id, $context['id']);
+        }
+
+        return $r->expectsJson() ? response()->json(['data' => $context])->header('Cache-Control', 'private, no-store') : redirect($destination);
     }
 
     public function index(Request $r)

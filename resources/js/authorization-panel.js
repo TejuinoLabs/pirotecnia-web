@@ -1,3 +1,4 @@
+import {accessHeaders,requestAccessRefresh} from './access-context.js';
 const copy = value => JSON.parse(JSON.stringify(value));
 const reserved = ['platform.admin', 'system.setup', 'mobile.protocol.manage'];
 
@@ -7,7 +8,8 @@ export function authorizationPanel() {
         q: '', filterStatus: '', page: 1, loadSequence: 0, user: null, role: null, review: null, pending: null, roleReview: null,
         consolidation: {source_id: '', target_id: '', classification: 'uncertain', identity_evidence: ''}, consolidationResult: null,
         async api(path = '', method = 'GET', body) {
-            const response = await fetch(this.base + path, {method, headers: {Accept: 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': document.querySelector('[data-authorization-csrf]').dataset.authorizationCsrf}, body: body ? JSON.stringify(body) : undefined});
+            const response = await fetch(this.base + path, {method, headers: {...accessHeaders(), Accept: 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': document.querySelector('[data-authorization-csrf]').dataset.authorizationCsrf}, body: body ? JSON.stringify(body) : undefined});
+            requestAccessRefresh(response.status);
             const json = await response.json();
             if (!response.ok) {
                 const error = Error(Object.values(json.errors || {}).flat().join(' ') || json.message || 'No se pudo completar la operación.');

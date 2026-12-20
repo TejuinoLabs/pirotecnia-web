@@ -5,6 +5,7 @@ use Illuminate\Support\Facades\Route;
 
 return function (string $auth, string $prefix = '') {
     Route::middleware([$auth, 'throttle:90,1'])->prefix($prefix.'/authorization')->group(function () {
+        Route::post('/context', [C::class, 'context']);
         Route::post('/access/preview', [C::class, 'previewNewAccess']);
         Route::post('/access', [C::class, 'saveNewAccess']);
         Route::post('/users/{user}/access/preview', [C::class, 'previewAccess'])->whereNumber('user');
