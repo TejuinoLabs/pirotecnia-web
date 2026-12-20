@@ -222,11 +222,11 @@ class NavigationContext
         }
         if ($context['scope_type'] === 'personal') {
             $controller = class_basename($request->route()?->getControllerClass() ?? '');
-            abort_unless($request->is('mi-cuenta', 'mi-cuenta/*', 'logout', 'login', 'api/logout', 'api/user', 'api/profile', 'api/update-profile', 'api/change-password', '*/profile', '*/update-profile', '*/change-password', '*/logout') || in_array($controller, ['WebsiteCustomerController', 'WebsitePlatformController', 'WebsiteIdentityController']), 403, 'Cambia al espacio operativo para abrir este módulo.');
+            abort_unless($request->is('mi-cuenta', 'mi-cuenta/*', 'logout', 'login', 'api/logout', 'api/user', 'api/profile', 'api/update-profile', 'api/change-password', '*/profile', '*/update-profile', '*/change-password', '*/logout') || ($controller === 'ConsignmentController' && $request->isMethod('GET')) || in_array($controller, ['WebsiteCustomerController', 'WebsitePlatformController', 'WebsiteIdentityController']), 403, 'Cambia al espacio operativo para abrir este módulo.');
         }
         if ($context['scope_type'] === 'commercial_account') {
             $controller = class_basename($request->route()?->getControllerClass() ?? '');
-            abort_unless(in_array($controller, ['CommercialController', 'WebsiteCustomerController', 'WebsitePlatformController']) || $request->is('commercial', 'commercial/*', 'logout', 'api/logout'), 403, 'Este módulo no pertenece a la cuenta comercial seleccionada.');
+            abort_unless(in_array($controller, ['ConsignmentController', 'CommercialController', 'WebsiteCustomerController', 'WebsitePlatformController']) || $request->is('commercial', 'commercial/*', 'logout', 'api/logout'), 403, 'Este módulo no pertenece a la cuenta comercial seleccionada.');
         }
     }
 }

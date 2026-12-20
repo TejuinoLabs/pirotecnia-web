@@ -14,7 +14,8 @@ class InventoryMovementService
     {
         $scope = app(\App\Services\AuthorizationScopes\WarehouseScope::class);
         $cashierSale = in_array($source, ['sale', 'sale_open_package'], true) && $type === 'sale' && $from && ! $to && $scope->saleLocation(\App\Models\User::findOrFail($actor), $from) && DB::table('sales')->where('id', $sourceId)->where('created_by', $actor)->where('warehouse_location_id', $from)->exists();
-        if (! $cashierSale) {
+        $hybrid = $source === 'hybrid_consignment' && $sourceId && app(\App\Services\Commercial\ConsignmentService::class)->movementAllowed(\App\Models\User::findOrFail($actor), $sourceId, $from, $to);
+        if (! $cashierSale && ! $hybrid) {
             $scope->movement($actor, $from, $to);
         }
         InventoryData::assert($quantity > 0 && round($quantity, 3) === $quantity, 'Cantidad inválida; máximo tres decimales.');

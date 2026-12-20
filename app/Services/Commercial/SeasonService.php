@@ -13,6 +13,7 @@ class SeasonService
 {
     public function create(int $account, User $actor, array $input): array
     {
+        \App\Services\Inventory\InventoryData::assert(DB::table('commercial_accounts')->where('id', $account)->value('consignment_model') !== 'hybrid', 'Usa los cortes de consignación del POS.');
         app(CommercialAccess::class)->authorize($actor, $account, 'finance');
         $currentYear = (int) now(config('mobile.event_timezone'))->format('Y');
         $input['year'] ??= $currentYear;
@@ -48,6 +49,9 @@ class SeasonService
         return app(InventoryTransaction::class)->run(function () use ($account, $actor) {
             $a = DB::table('commercial_accounts')->where('id', $account)->lockForUpdate()->first();
             $principal = $a ? User::whereKey($a->principal_id)->where('status', 'active')->first() : null;
+            if (($a->consignment_model ?? 'legacy') === 'hybrid') {
+                return null; // Explicit hybrid accounts never acquire legacy calendar seasons.
+            }
             if (! $a || ! $a->active || $a->authorization !== 'approved' || ! $principal) {
                 return null;
             }
@@ -101,6 +105,11 @@ class SeasonService
             app(CommercialAccess::class)->account($actor, $account, true);
             $s = DB::table('commercial_seasons')->where('id', $season)->where('account_id', $account)->first();
             abort_unless($s, 404);
+            if ($s->consignment_kind !== null) {
+                $hybrid=app(ConsignmentService::class)->show($actor,$season);
+                $sum=$hybrid['summary'];
+                return ['season'=>(array)$s,'model'=>'hybrid','currency'=>'MXN','delivered_cents'=>$sum['delivered_cents'],'returned_cents'=>$sum['returned_cents'],'paid_cents'=>$sum['paid_cents'],'refunded_cents'=>$sum['refunded_cents'],'settlement_cents'=>$sum['balance_cents'],'remaining_cents'=>max(0,$sum['balance_cents']),'credit_cents'=>max(0,-$sum['balance_cents']),'pending_count'=>$sum['pending_movements'],'amounts_are_partial'=>$sum['provisional'],'pending_valuation_count'=>$sum['pending_prices'],'is_final'=>$sum['state']==='settled','operations'=>$hybrid['movements']];
+            }
             if ($s->closing_snapshot) {
                 return json_decode(\Illuminate\Support\Facades\Crypt::decryptString($s->closing_snapshot), true, flags: JSON_THROW_ON_ERROR);
             }
@@ -120,6 +129,7 @@ class SeasonService
 
     public function close(int $account, int $season, User $actor): array
     {
+        \App\Services\Inventory\InventoryData::assert(DB::table('commercial_accounts')->where('id', $account)->value('consignment_model') !== 'hybrid', 'Usa los cortes de consignación del POS.');
         app(CommercialAccess::class)->authorize($actor, $account, 'finance');
 
         return app(InventoryTransaction::class)->run(function () use ($account, $season, $actor) {

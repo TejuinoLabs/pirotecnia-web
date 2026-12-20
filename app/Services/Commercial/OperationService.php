@@ -80,6 +80,7 @@ class OperationService
 
         return app(\App\Services\Inventory\InventoryTransaction::class)->run(function () use ($account, $actor, $data) {
             $a = app(CommercialAccess::class)->account($actor, $account, true);
+            Data::assert(($a->consignment_model ?? 'legacy') !== 'hybrid', 'Opera esta cuenta desde Consignaciones del POS.');
             if (! empty($data['season_id'])) {
                 abort_unless(DB::table('commercial_seasons')->where('id', $data['season_id'])->where('account_id', $account)->exists(), 404);
             }

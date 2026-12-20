@@ -38,16 +38,19 @@ final class CanonicalRoles
             ]],
             'cashier' => ['name' => 'cashier', 'label' => 'Vendedor / Cajero', 'permissions' => [
                 'prices.view', 'sales.view_own', 'sales.record_own', 'sales.cancel.request', 'sales.shift.own', 'sales.discounts.request', 'sales.customers.create',
+                'consignments.view', 'consignments.create', 'consignments.deliver', 'consignments.restock', 'consignments.payment', 'consignments.return', 'consignments.price.pending', 'consignments.refund.execute',
             ]],
             'branch_manager' => ['name' => 'branch_manager', 'label' => 'Encargado de sucursal', 'permissions' => [
                 'inventory.view', 'inventory.capture', 'inventory.capture.review', 'inventory.capture.receive',
                 'sales.view', 'customers.view', 'employees.view', 'products.view', 'prices.view', 'finance.cash.view', 'sales.shift.own', 'sales.registers.manage', 'sales.shift.validate', 'sales.discounts.apply',
+                'consignments.view', 'consignments.reports', 'consignments.overpay', 'consignments.payment.approve', 'consignments.return.approve', 'consignments.return.credit', 'consignments.price', 'consignments.cut.partial', 'consignments.cut.final', 'consignments.refund.authorize', 'consignments.reopen', 'consignments.audit',
             ]],
             'finance_manager' => ['name' => 'finance_manager', 'label' => 'Finanzas', 'permissions' => [
                 'commercial.view_all', 'commercial.report', 'commercial.finance', 'purchases.view', 'purchases.create', 'customers.view', 'products.view',
                 'finance.dashboard.view', 'finance.reports.view', 'audit.view', 'sales.view',
                 'events.contract.view', 'events.profit.view', 'events.advance.record',
                 'technicians.view', 'technicians.configure', 'technicians.reconcile', 'technicians.pay', 'finance.cash.view', 'finance.costs.view', 'finance.profit.view', 'finance.export', 'finance.reconcile', 'finance.allowance.record', 'finance.amounts.edit', 'finance.payment.record', 'finance.payment.approve', 'sales.payment.approve', 'sales.shift.validate',
+                'consignments.view', 'consignments.reports', 'consignments.audit', 'consignments.payment.approve', 'consignments.refund.authorize', 'consignments.cut.partial', 'consignments.cut.final', 'consignments.reverse',
             ]],
             // External access is granted by verified customer links and account/event memberships,
             // never by granting internal commercial.* or events.* permissions to these roles.

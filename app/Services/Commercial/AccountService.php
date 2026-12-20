@@ -21,6 +21,7 @@ class AccountService
 
         return app(\App\Services\Inventory\InventoryTransaction::class)->run(function () use ($actor, $data, $id) {
             $old = $id ? app(CommercialAccess::class)->account($actor, $id, true) : null;
+            Data::assert(($old->consignment_model ?? 'legacy') !== 'hybrid', 'Esta cuenta se administra desde Consignaciones del POS.');
             Data::assert(User::whereKey($data['principal_id'])->where('status', 'active')->lockForUpdate()->first() !== null, 'El responsable debe tener una cuenta activa.');
             $key = $id ?: Data::insert('commercial_accounts', $data + ['created_by' => $actor->id]);
             if ($id) {

@@ -4,6 +4,7 @@ use App\Http\Controllers\API\CashierController as Cashier;
 use Illuminate\Support\Facades\Route;
 
 return function (string $auth, string $prefix = '') {
+    (require __DIR__.'/consignments.php')($auth, $prefix);
     Route::middleware([$auth, \App\Http\Middleware\PosProjection::class, 'throttle:90,1'])->prefix($prefix.'/cashier')->group(function () {
         Route::get('payments/pending', [Cashier::class, 'pendingPayments']);
         Route::post('payments/{operation}/approve', [Cashier::class, 'approvePayment'])->whereNumber('operation');

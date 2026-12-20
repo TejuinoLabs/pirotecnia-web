@@ -465,6 +465,7 @@ class PosDraftService
                 return [$draft, $body];
             }
             $this->assertEditable($draft);
+            InventoryData::assert(! $draft->consignment_season_id, 'Este carrito está destinado a consignación. Entrega desde esa cuenta o vuelve explícitamente a venta ordinaria.');
             $data = Validator::make($input, [
                 'revision' => ['required', 'integer', 'min:0'],
                 'date' => ['required', 'date_format:Y-m-d'],

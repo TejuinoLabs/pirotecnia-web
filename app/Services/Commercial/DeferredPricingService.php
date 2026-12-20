@@ -15,6 +15,7 @@ class DeferredPricingService
 {
     public function assign(User $actor, int $account, int $operation, array $input): array
     {
+        Data::assert(DB::table('commercial_accounts')->where('id', $account)->value('consignment_model') !== 'hybrid', 'Asigna precios desde la cuenta de consignación del POS.');
         app(CommercialAccess::class)->authorize($actor, $account, 'prices');
         $data = Validator::make($input, [
             'request_id' => ['required', 'uuid'], 'revision' => ['required', 'integer', 'min:0'],
