@@ -3,7 +3,7 @@
     @vite('resources/css/cashier-pos.css')
 @endpush
 @section('content')
-    <section x-cloak class="pos" x-data="cashierPOS(@js(auth()->id()), @js($canReview), @js(\Illuminate\Support\Facades\Gate::allows('sales.view_own')), @js($canRecord))" data-workflow-csrf="{{ csrf_token() }}" :data-density="density"
+    <section x-cloak class="pos" x-data="cashierPOS(@js(auth()->id()), @js($canReview), @js((app(\App\Services\Cashier\PosAccess::class)->allows(auth()->user(), 'sales.view_own') || (app(\App\Services\Cashier\PosAccess::class)->scoped(auth()->user()) && app(\App\Services\Cashier\PosAccess::class)->allows(auth()->user(), 'sales.view')))), @js($canRecord))" data-workflow-csrf="{{ csrf_token() }}" :data-density="density"
         :data-mode="visualMode" :data-size="prefs.enabled ? prefs.size : 'normal'"
         :data-text="prefs.enabled ? prefs.text : 1" :data-theme="prefs.theme" :data-pane="mobilePane"
         :class="{
@@ -42,6 +42,7 @@
                     role="status" aria-live="polite" x-text="(publicInbox?.unread||0)+' nuevas · '+(publicInbox?.pending||0)+' pendientes'"></span></button><button class="pos-menu"
                 @click="showDialog('operationDialog')" aria-haspopup="dialog" aria-label="Más opciones">•••</button>
         </header>
+        <div class="pos-feedback"><button type="button" @click="openOperations()" :disabled="busy">Caja y autorizaciones</button></div>
         <div class="pos-feedback draft-problem" role="status" :hidden="!canRecord || (!draftError && draftReady)"><span
                 x-text="draftError||'Recuperando venta…'"></span><button type="button" :hidden="!draftError"
                 @click="flushDraft().catch(()=>{})" :disabled="draftSaving">Reintentar guardar</button><button
@@ -89,12 +90,12 @@
                     </p>
                 </template>
                 <p x-text="'Recibido: '+selected.receipt.received_at+' · Registró #'+selected.receipt.received_by"></p>
-                @can('sales.cancel.request')
+                @if(app(\App\Services\Cashier\PosAccess::class)->allows(auth()->user(), 'sales.cancel.request'))
                     <div :hidden="!(selected.sale?.status === 'completed')"><label>Motivo de cancelación (mínimo 5
                             caracteres)<input x-model="reason"></label><button @click="cancel()"
                             :disabled="busy || reason.trim().length < 5"><span class="icon"
                                 aria-hidden="true">⊗</span>Solicitar
-                        cancelación a otra persona</button></div>@endcan
+                        cancelación a otra persona</button></div>@endif
                 <p role="alert" :hidden="!pdfError" x-text="pdfError"></p>
                 <div class="actions"><a class="action" x-show="selected?.sale?.id&&context?.can_edit_confirmed_sales"
                         :href="'/panel/sales/' + selected.sale?.id + '/edit'">Editar venta</a><a class="action"
@@ -108,7 +109,7 @@
             </section>
         </template>
 
-        @can('sales.record_own')
+        @if($canRecord)
             <div class="operation-context" :hidden="history || !!selected?.receipt"><label
                     class="location-picker"><span>Punto de
                         venta</span><select :disabled="locked" :value="form.warehouse_location_id || ''"
@@ -352,7 +353,7 @@
                     @click="mobilePane='cart'" :aria-pressed="mobilePane === 'cart'"><span
                         x-text="'Carrito · '+lineCount+' partidas'"></span><strong x-text="money(total)"></strong><span
                         :hidden="!hasPendingPrices">Precios pendientes</span></button></nav>
-        @endcan
+        @endif
         <section :hidden="!(history && viewOwn)" aria-label="Historial de ventas">
             <h2>Historial de mis ventas</h2><button @click="run(()=>loadCheckouts())" :disabled="busy">Consultar
                 operaciones mixtas</button><template x-for="checkout in checkoutHistory" :key="checkout.uuid"><button
@@ -370,7 +371,7 @@
                     @click="page++;run(()=>load())" :disabled="busy || page >= (list?.sales.last_page || 1)"><span
                         class="icon" aria-hidden="true">→</span>Historial siguiente</button></div>
         </section>
-        @can('sales.cancel.approve')<section :hidden="!history" aria-label="Revisión independiente">
+        @if($canReview)<section :hidden="!history" aria-label="Revisión independiente">
                 <h2>Cancelaciones para revisión independiente</h2><label>Motivo de decisión (mínimo 5 caracteres)<input
                         x-model="reason"></label><template x-for="r in reviews" :key="r.id">
                     <div class="line">
@@ -382,9 +383,10 @@
                                     class="icon" aria-hidden="true">×</span>Rechazar cancelación</button></div>
                     </div>
                 </template>
-        </section>@endcan
+        </section>@endif
 
         @include('panel.cashier.partials.scanner')
+        @include('panel.cashier.operations')
         <dialog x-ref="captureDialog" @cancel.prevent="closeCapture()" aria-labelledby="capture-title">
             <form @submit.prevent="saveCapture()">
                 <h2 id="capture-title" x-text="captureDraft?.product_id?'Agregar presentación':'Agregar producto'"></h2>
@@ -673,9 +675,9 @@
                             <option value="transfer">Transferencia</option>
                         </select></label></fieldset>
             </template><button x-show="seasonPaymentReceipt"
-                @click="seasonPaymentReceipt=null;seasonPaymentRequest=null;seasonPayment={season_id:form.season_id,date:form.date,amount:'',method:'cash',reference:''}">Registrar
+                @click="seasonPaymentReceipt=null;seasonPaymentRequest=null;seasonPayment={location_id:form.warehouse_location_id,season_id:form.season_id,date:form.date,amount:'',method:'cash',reference:''}">Registrar
                 otro abono</button>
-            <p x-show="seasonPaymentReceipt" x-text="'Abono confirmado: '+(seasonPaymentReceipt?.folio||'')"></p>
+            <p x-show="seasonPaymentReceipt" x-text="seasonPaymentReceipt?.status==='pending_review'?seasonPaymentReceipt.message:'Abono confirmado: '+(seasonPaymentReceipt?.folio||'')"></p>
             <p role="alert" x-text="error"></p><button @click="recordSeasonPayment()"
                 :disabled="busy || !!seasonPaymentReceipt"
                 x-text="seasonPaymentRequest?'Recuperar mismo abono':'Registrar abono'"></button><button
@@ -757,9 +759,7 @@
                     target="_blank" rel="noopener">Regularizar inventario sin cerrar esta venta</a>
                 <details :hidden="!context?.can_request_stock || !priceDraft?.stock.warning || !priceDraft?.stock.tracks">
                     <summary>Solicitar regularización de inventario</summary><label><span
-                            x-text="'Conteo físico real en
-                        '+(priceDraft?.offer.inventory_unit||'
-                    unidades de inventario ')"></span><input
+                            x-text="'Conteo físico real en '+(priceDraft?.offer.inventory_unit||'unidades de inventario')"></span><input
                         type="text" inputmode="decimal" x-model="stockCount"
                         @keydown.enter.prevent="requestStockCount()" :readonly="!!priceDraft?.stockRequest"
                         :disabled="stockSaving"></label><label>Motivo del conteo<input x-model="stockReason"

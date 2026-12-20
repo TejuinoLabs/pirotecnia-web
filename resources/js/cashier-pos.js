@@ -1,3 +1,5 @@
+import { posOperations } from './pos-operations.js';
+import {accessHeaders,requestAccessRefresh} from './access-context.js';
 import "./administrative-workflows.js";
 import { posCommercial } from "./pos-commercial.js";
 import { posDraft } from "./pos-draft.js";
@@ -16,6 +18,7 @@ window.cashierPOS = (user, review, own, record) => ({
     scannerCartEnabled: true,
     ...posDraft(),
     ...posCommercial(),
+    ...posOperations(),
     get transferCents() {
         return this.computeTransferCents();
     },
@@ -889,7 +892,7 @@ window.cashierPOS = (user, review, own, record) => ({
         };
         this.priceInput =
             (this.cents(o.unit_price || "0") <= 0n ||
-            this.context?.can_override_prices
+            (this.context?.can_override_prices || this.context?.can_request_exceptions)
                 ? line?.entered_price
                 : null) ||
             (this.cents(o.unit_price || "0") > 0n ? o.unit_price : "");
@@ -1043,7 +1046,7 @@ window.cashierPOS = (user, review, own, record) => ({
         const raw = String(this.priceInput).trim().replace(",", ".");
         if (
             !/^\d{1,9}(?:\.\d{1,2})?$/.test(raw) ||
-            (this.cents(raw) === 0n && !this.context?.can_override_prices)
+            (this.cents(raw) === 0n && !(this.context?.can_override_prices || this.context?.can_request_exceptions))
         ) {
             this.priceError =
                 "Captura un precio válido; cero requiere autorización, con máximo dos decimales.";
@@ -1056,7 +1059,7 @@ window.cashierPOS = (user, review, own, record) => ({
         if (
             configured &&
             this.cents(price) !== this.cents(o.unit_price) &&
-            !this.context?.can_override_prices
+            !(this.context?.can_override_prices || this.context?.can_request_exceptions)
         ) {
             this.priceError =
                 "Tu perfil permite usar el precio configurado; su modificación requiere autorización.";
@@ -1266,6 +1269,7 @@ window.cashierPOS = (user, review, own, record) => ({
             method,
             signal,
             headers: {
+                ...accessHeaders(),
                 Accept: "application/json",
                 "Content-Type": "application/json",
                 ...(this.deviceId ? { "X-POS-Device": this.deviceId } : {}),
@@ -1274,6 +1278,7 @@ window.cashierPOS = (user, review, own, record) => ({
             },
             body: body ? JSON.stringify(body) : undefined,
         });
+        requestAccessRefresh(r.status);
         const j = await r.json();
         if (!r.ok) {
             const detail =
