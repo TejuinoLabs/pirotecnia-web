@@ -42,6 +42,7 @@
                     role="status" aria-live="polite" x-text="(publicInbox?.unread||0)+' nuevas · '+(publicInbox?.pending||0)+' pendientes'"></span></button><button class="pos-menu"
                 @click="showDialog('operationDialog')" aria-haspopup="dialog" aria-label="Más opciones">•••</button>
         </header>
+        @include('panel.cashier.consignments')
         <div class="pos-feedback"><button type="button" @click="openOperations()" :disabled="busy">Caja y autorizaciones</button></div>
         <div class="pos-feedback draft-problem" role="status" :hidden="!canRecord || (!draftError && draftReady)"><span
                 x-text="draftError||'Recuperando venta…'"></span><button type="button" :hidden="!draftError"

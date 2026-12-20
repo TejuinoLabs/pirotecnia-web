@@ -334,6 +334,7 @@ Route::get('/inventory/intelligent', function () {
 
 $registerCommercialRoutes = require __DIR__.'/commercial.php';
 $registerCommercialRoutes('auth', 'inventory/operations');
+Route::get('/commercial/consignments', fn () => view('panel.commercial.consignments'))->middleware('auth');
 Route::get('/commercial', fn () => view('panel.commercial.index'))->middleware('auth')->name('commercial.index');
 
 foreach (['authorization', 'adjustment_requests', 'cashier'] as $file) {

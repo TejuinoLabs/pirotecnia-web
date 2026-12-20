@@ -1,5 +1,6 @@
 @extends('templates.adminlte')
 @section('content')
+<a href="/commercial/consignments" class="inline-block px-4 py-3">Consignaciones · cuentas corrientes</a>
 <div class="mx-auto mt-16 max-w-6xl space-y-6 px-4 py-8" x-data="commercialAccounts()" data-commercial-csrf="{{ csrf_token() }}">
     <header class="flex flex-wrap justify-between gap-3"><div><h1 class="text-3xl font-bold">Distribuidores y Puestos</h1><p class="mt-2 text-on-primary/70">Mercancía, ventas, abonos y cuentas claras.</p></div><button x-show="context.can_manage" class="rounded-xl border px-4 py-3" @click="accountForm={name:'',type:'distributor',mode:'consignment',principal_id:null,active:true,authorization:'pending'};showAccountForm=true">Nueva cuenta</button></header>
     <p x-show="error" x-text="error" role="alert" class="rounded-xl border border-error p-4 text-error"></p><p x-show="busy" x-text="stage" role="status" aria-live="polite"></p>

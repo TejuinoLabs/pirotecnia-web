@@ -1,3 +1,4 @@
+import './consignment-admin.js';
 import {installAccessRefresh} from './access-context.js';
 installAccessRefresh();
 import '../css/event-preparation.css';

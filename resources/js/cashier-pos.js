@@ -1,3 +1,4 @@
+import { posConsignments } from './pos-consignments.js';
 import { posOperations } from './pos-operations.js';
 import {accessHeaders,requestAccessRefresh} from './access-context.js';
 import "./administrative-workflows.js";
@@ -19,6 +20,7 @@ window.cashierPOS = (user, review, own, record) => ({
     ...posDraft(),
     ...posCommercial(),
     ...posOperations(),
+    ...posConsignments(),
     get transferCents() {
         return this.computeTransferCents();
     },
@@ -92,6 +94,9 @@ window.cashierPOS = (user, review, own, record) => ({
     status: "",
     async init() {
         this.form.sale_mode = "cash";
+        this.$watch("form.customer_id", () => this.refreshConsignments());
+        this.$watch("consignmentMoney",()=>this.queueConsignmentPreview());
+        this.$watch("consignmentItems",()=>this.queueConsignmentPreview());
         this.form.mode_amounts = {};
         try {
             const p = JSON.parse(
@@ -136,7 +141,7 @@ window.cashierPOS = (user, review, own, record) => ({
                 );
             }
         });
-        if (this.canRecord && this.draftReady) await this.openRequestSale();
+        if (this.canRecord && this.draftReady) { await this.openRequestSale(); await this.refreshConsignments(); await this.loadConsignmentLink(); }
     },
     preference() {
         try {
@@ -361,6 +366,7 @@ window.cashierPOS = (user, review, own, record) => ({
         this.closeDialog("paymentDialog");
     },
     async confirmPayment() {
+        if(this.consignmentMode){await this.openConsignment();return;}
         if (!this.pending && this.transferCents > this.dueNow) {
             this.paymentError =
                 "La transferencia excede lo exigible de contado; registra el abono por separado.";
@@ -395,6 +401,7 @@ window.cashierPOS = (user, review, own, record) => ({
     },
     get locked() {
         return (
+            this.consignmentPending !== null || this.consignmentIntent !== null ||
             this.promotionApplying ||
             this.recoveryRequired ||
             !this.draftReady ||
@@ -667,6 +674,7 @@ window.cashierPOS = (user, review, own, record) => ({
         this.searchController().schedule(this.catalogQuery());
     },
     destroy() {
+        clearTimeout(this.consignmentPreviewTimer);
         this.destroyScanner();
         clearInterval(this.requestTimer);
         clearTimeout(this.draftTimer);
