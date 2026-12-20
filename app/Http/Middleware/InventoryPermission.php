@@ -10,7 +10,11 @@ class InventoryPermission
 {
     public function handle(Request $request, Closure $next, string $permission)
     {
-        app(InventoryAccess::class)->authorize($request->user(), $permission);
+        if ($permission === 'events.preparation.view' && $request->route()->getActionMethod() === 'preparations') {
+            abort_unless(app(\App\Services\Authorization\EventAccess::class)->any($request->user(), $permission), 403);
+        } else {
+            app(InventoryAccess::class)->authorize($request->user(), $permission);
+        }
 
         $scope = app(\App\Services\AuthorizationScopes\WarehouseScope::class);
         $params = $request->route()->parameters();

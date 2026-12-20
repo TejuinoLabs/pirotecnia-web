@@ -120,7 +120,7 @@ class UserAccessManagementTest extends TestCase
     {
         $brothers = [$this->person, User::factory()->create(['phone' => '3125550303', 'password' => 'SameIdentityPass123', 'role_id' => $this->person->role_id])];
         $profiles = [['warehouse_manager', 'technician'], ['cashier', 'event_coordinator']];
-        $checks = [['inventory.dispatch', 'mobile.receive'], ['sales.record_own', 'events.manage']];
+        $checks = [['inventory.dispatch', 'mobile.receive'], ['sales.record_own', 'events.reschedule']];
         $rootPassword = $this->root->password;
         foreach ($brothers as $i => $brother) {
             $this->actingAs($this->root, 'api');

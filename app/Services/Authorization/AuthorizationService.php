@@ -118,6 +118,15 @@ class AuthorizationService
         return $query;
     }
 
+    public function canViewCosts(User $user): bool
+    {
+        if ($this->scoped($user)) {
+            return $this->allows($user, 'finance.costs.view');
+        }
+
+        return $this->allows($user, 'products.manage') || $this->allows($user, 'finance.reports.view') || $this->allows($user, 'purchases.view');
+    }
+
     public function authorize(User $user, string $permission, ?AccessContext $context = null): void
     {
         abort_unless($this->allows($user, $permission, $context), 403, 'No tienes permiso para esta operación.');
@@ -168,9 +177,14 @@ class AuthorizationService
     {
         $permissions = $this->effective($user);
         $roles = $this->roles($user)->map(fn ($r) => ['id' => $r->id, 'name' => $r->name, 'description' => $r->description])->all();
-        $accounts = app(\App\Services\Commercial\CommercialAccess::class)->accounts($user)->orderBy('id')->get(['id', 'name', 'type'])->all();
+        $accounts = app(\App\Services\Commercial\CommercialAccess::class)->accounts($user, true)->orderBy('id')->get(['id', 'name', 'type'])->all();
         $result = ['roles' => $roles, 'permissions' => $permissions, 'modules' => $this->modules($user, $permissions), 'commercial_accounts' => $accounts];
-        $result['revision'] = hash('sha256', json_encode($this->scoped($user) ? [$result, app(AssignmentResolver::class)->assignments($user)] : $result, JSON_THROW_ON_ERROR));
+        $navigation = app(NavigationContext::class);
+        $result['access_version'] = $this->scoped($user) ? 2 : 1;
+        $result['contexts'] = $navigation->contexts($user);
+        $result['workspaces'] = $navigation->workspaces($user, $result['contexts']);
+        $result['active_context'] = $navigation->selected($user, $result['contexts'])['id'];
+        $result['revision'] = hash('sha256', json_encode($this->scoped($user) ? [collect($result)->except('active_context')->all(), app(AssignmentResolver::class)->assignments($user)] : collect($result)->except('active_context')->all(), JSON_THROW_ON_ERROR));
 
         return $result;
     }

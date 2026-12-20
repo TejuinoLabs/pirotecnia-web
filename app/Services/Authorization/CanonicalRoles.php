@@ -9,20 +9,48 @@ final class CanonicalRoles
 
     public static function definitions(): array
     {
-        $old = PermissionCatalog::profiles();
         $all = array_keys(PermissionCatalog::all());
 
         return [
             'root' => ['name' => 'root', 'label' => 'Root', 'permissions' => $all],
             // Legacy admin is broader than a general administrator, so it is not an equivalent.
             'general_admin' => ['name' => 'general_admin', 'label' => 'Administrador general', 'permissions' => array_values(array_diff($all, self::RESERVED))],
-            'event_coordinator' => ['name' => 'operations_manager', 'label' => 'Coordinador de eventos', 'permissions' => $old['operations_manager']['permissions']],
-            'warehouse_manager' => ['name' => 'warehouse_manager', 'label' => 'Encargado de almacén', 'permissions' => array_values(array_diff($old['warehouse_manager']['permissions'], ['products.manage']))],
-            'technician' => ['name' => 'technician', 'label' => 'Técnico instalador', 'permissions' => $old['technician']['permissions']],
-            'operations_supervisor' => ['name' => 'operations_supervisor', 'label' => 'Supervisor operativo', 'permissions' => ['checklists.view', 'events.view_assigned', 'compliance.incidents.review']],
-            'cashier' => ['name' => 'cashier', 'label' => 'Vendedor / Cajero', 'permissions' => array_values(array_diff($old['cashier']['permissions'], ['sales.price.override', 'sales.catalog.capture']))],
-            'branch_manager' => ['name' => 'branch_manager', 'label' => 'Encargado de sucursal', 'permissions' => ['inventory.view', 'sales.view', 'customers.view']],
-            'finance_manager' => ['name' => 'finance_manager', 'label' => 'Finanzas', 'permissions' => $old['finance_manager']['permissions']],
+            'event_coordinator' => ['name' => 'operations_manager', 'label' => 'Coordinador de eventos', 'permissions' => [
+                'events.view', 'events.create', 'events.assign_staff', 'events.reschedule', 'events.package.update',
+                'events.cancel.request', 'events.contract.view', 'events.contract.update', 'events.advance.record',
+                'events.preparation.view', 'events.preparation.extras', 'customers.view', 'customers.manage',
+                'employees.view', 'packages.view', 'products.view', 'equipment.view', 'checklists.view',
+            ]],
+            'warehouse_manager' => ['name' => 'warehouse_manager', 'label' => 'Encargado de almacén', 'permissions' => [
+                'inventory.view', 'inventory.capture', 'inventory.capture.review', 'inventory.capture.receive',
+                'inventory.dispatch', 'inventory.return', 'inventory.departure.issue', 'inventory.departure.revoke',
+                'events.prepare', 'events.view', 'products.view', 'equipment.view', 'purchases.view',
+                'purchases.receive', 'inventory.adjustments.request',
+                'inventory.entries.record', 'inventory.quantities.change', 'inventory.loss.record',
+                'inventory.transfers.manage', 'inventory.kits.manage', 'inventory.identities.manage',
+            ]],
+            'technician' => ['name' => 'technician', 'label' => 'Técnico instalador', 'permissions' => [
+                'events.view_assigned', 'equipment.view_assigned', 'inventory.capture', 'mobile.receive',
+                'mobile.record', 'mobile.correct_own', 'mobile.incident', 'mobile.return', 'mobile.attach', 'mobile.close',
+            ]],
+            'operations_supervisor' => ['name' => 'operations_supervisor', 'label' => 'Supervisor operativo', 'permissions' => [
+                'checklists.view', 'events.view_assigned', 'events.supervise', 'compliance.documents.view', 'compliance.incidents.review',
+            ]],
+            'cashier' => ['name' => 'cashier', 'label' => 'Vendedor / Cajero', 'permissions' => [
+                'prices.view', 'sales.view_own', 'sales.record_own', 'sales.cancel.request', 'sales.shift.own', 'sales.discounts.request', 'sales.customers.create',
+            ]],
+            'branch_manager' => ['name' => 'branch_manager', 'label' => 'Encargado de sucursal', 'permissions' => [
+                'inventory.view', 'inventory.capture', 'inventory.capture.review', 'inventory.capture.receive',
+                'sales.view', 'customers.view', 'employees.view', 'products.view', 'prices.view', 'finance.cash.view', 'sales.shift.own', 'sales.registers.manage', 'sales.shift.validate', 'sales.discounts.apply',
+            ]],
+            'finance_manager' => ['name' => 'finance_manager', 'label' => 'Finanzas', 'permissions' => [
+                'commercial.view_all', 'commercial.report', 'commercial.finance', 'purchases.view', 'purchases.create', 'customers.view', 'products.view',
+                'finance.dashboard.view', 'finance.reports.view', 'audit.view', 'sales.view',
+                'events.contract.view', 'events.profit.view', 'events.advance.record',
+                'technicians.view', 'technicians.configure', 'technicians.reconcile', 'technicians.pay', 'finance.cash.view', 'finance.costs.view', 'finance.profit.view', 'finance.export', 'finance.reconcile', 'finance.allowance.record', 'finance.amounts.edit', 'finance.payment.record', 'finance.payment.approve', 'sales.payment.approve', 'sales.shift.validate',
+            ]],
+            // External access is granted by verified customer links and account/event memberships,
+            // never by granting internal commercial.* or events.* permissions to these roles.
             'customer' => ['name' => 'website_customer', 'label' => 'Cliente', 'permissions' => []],
             'distributor' => ['name' => 'commercial_partner', 'label' => 'Distribuidor', 'permissions' => []],
             'event_organizer' => ['name' => 'event_organizer', 'label' => 'Organizador de eventos', 'permissions' => []],

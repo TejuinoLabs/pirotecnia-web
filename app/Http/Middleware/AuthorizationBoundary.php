@@ -34,12 +34,15 @@ class AuthorizationBoundary
                 abort_unless($active, 403, 'La cuenta está desactivada.');
             }
         }
+        if ($user && ! $credentialRoute) {
+            app(\App\Services\Authorization\NavigationContext::class)->guard($user, $r);
+        }
         if (! $class || ! str_starts_with($class, 'App\\')) {
             return $next($r);
         }
         $short = class_basename($class);
         $read = in_array($action, ['index', 'show', 'create', 'edit', 'catalogo', 'getEventsByEmployee', 'profile']);
-        if ($user && ! $r->isMethod('GET') && $r->has('advance') && ! app(AuthorizationService::class)->allows($user, 'events.financial.manage')) {
+        if ($user && ! $r->isMethod('GET') && $r->has('advance') && ! (($short ?? class_basename($class ?? '')) === 'EventChangeController' || (in_array($short ?? class_basename($class ?? ''), ['AdminIntegrationController', 'EventController']) && in_array($action, ['update', 'updateEvent']))) && ! app(AuthorizationService::class)->allows($user, 'events.financial.manage')) {
             $id = $r->route('id') ?? $r->route('event');
             $old = $id ? DB::table('events')->where('id', $id)->value('advance') : 0;
             abort_unless((string) ($r->input('advance') ?: 0) === (string) ($old ?: 0), 403, 'El anticipo requiere autorización financiera independiente.');
@@ -57,7 +60,7 @@ class AuthorizationBoundary
             return $next($r);
         }
         // These surfaces enforce action+resource scopes in their services.
-        if (in_array($short, ['EventTechnicianSheetController', 'EventOperationEvidenceController', 'EventOperationDocumentController', 'EventOperationControlController', 'EventEquipmentController', 'EventCustodyController', 'EventDepartureController', 'CollaborationController', 'ProductIdentificationController', 'EarningsController', 'ProductPresentationController', 'ProductCsvController', 'InventoryOperationsController', 'CommercialController', 'IntelligentInventoryController', 'OperationalInventoryController', 'InventoryCatalogController', 'DeparturePassController', 'TechnicianMobileController', 'MobileEventController', 'MobileController', 'CashierController', 'PublicRequestController', 'AdjustmentRequestController', 'AuthorizationController'])) {
+        if (in_array($short, ['EventChangeController', 'EventTechnicianSheetController', 'EventOperationEvidenceController', 'EventOperationDocumentController', 'EventOperationControlController', 'EventEquipmentController', 'EventCustodyController', 'EventDepartureController', 'CollaborationController', 'ProductIdentificationController', 'EarningsController', 'ProductPresentationController', 'ProductCsvController', 'InventoryOperationsController', 'CommercialController', 'IntelligentInventoryController', 'OperationalInventoryController', 'InventoryCatalogController', 'DeparturePassController', 'TechnicianMobileController', 'MobileEventController', 'MobileController', 'CashierController', 'PublicRequestController', 'AdjustmentRequestController', 'AuthorizationController'])) {
             return $next($r);
         }
         if (str_contains($class, '\\Auth\\') || $short === 'AuthController') {
@@ -79,8 +82,13 @@ class AuthorizationBoundary
         } elseif ($short === 'DashboardController') {
             $permission = str_contains($class, 'Presentation') ? 'events.view_assigned' : 'dashboard.view';
         } elseif ($short === 'EventController') {
+            if (in_array($action, ['update', 'updateEvent']) && str_contains($class, '\\API\\')) {
+                app(\App\Services\Admin\AdminEventService::class)->authorizeUpdate((int) ($r->route('id') ?? $r->route('event')), $r->all(), $user->id);
+
+                return $next($r);
+            }
             if (in_array($action, ['show', 'eventDetails'])) {
-                abort_unless($user && (app(AuthorizationService::class)->allows($user, 'events.view') || app(AuthorizationService::class)->allows($user, 'events.view_assigned')), 403);
+                abort_unless($user && (app(\App\Services\Authorization\EventAccess::class)->any($user, 'events.view') || app(\App\Services\Authorization\EventAccess::class)->any($user, 'events.view_assigned') || app(\App\Services\Authorization\EventAccess::class)->any($user, 'events.preparation.view')), 403);
 
                 return $next($r);
             }
@@ -102,6 +110,11 @@ class AuthorizationBoundary
         } elseif ($short === 'SaleController') {
             $permission = $read ? 'sales.view' : 'sales.manage';
         } elseif ($short === 'AdminIntegrationController') {
+            if ($action === 'updateEvent') {
+                app(\App\Services\Admin\AdminEventService::class)->authorizeUpdate((int) $r->route('id'), $r->all(), $user->id);
+
+                return $next($r);
+            }
             $permission = $action === 'savePackage' ? 'packages.manage' : ($action === 'employees' ? 'events.assign_staff' : 'events.manage');
         } elseif ($short === 'AdminCatalogController') {
             $permission = $read ? 'events.view' : 'settings.manage';
@@ -122,7 +135,13 @@ class AuthorizationBoundary
         }
         if ($permission !== null) {
             abort_unless($user, 401);
-            app(AuthorizationService::class)->authorize($user, $permission);
+            if (in_array($permission, ['events.view', 'events.view_assigned']) && in_array($short, ['EventController'])) {
+                abort_unless(app(\App\Services\Authorization\EventAccess::class)->any($user, $permission), 403);
+            } elseif ($short === 'OperationalInventoryPanelController' && in_array($r->route('section'), ['events', 'preparation', 'event-operations'])) {
+                abort_unless(app(\App\Services\Authorization\EventAccess::class)->any($user, 'events.preparation.view'), 403);
+            } else {
+                app(\App\Services\Inventory\InventoryAccess::class)->authorize($user, $permission);
+            }
         }
 
         return $next($r);

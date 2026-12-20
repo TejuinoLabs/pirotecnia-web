@@ -109,7 +109,8 @@ class ScopedAuthorizationTest extends TestCase
         }
         $this->assertFalse(app(AuthorizationService::class)->allows($this->person, 'sales.price.override', AccessContext::resource('sale_location', $this->branch, ['discount_bps' => 100])));
         $this->assertFalse(app(AuthorizationService::class)->allows($this->person, 'sales.price.override', AccessContext::resource('sale_location', $this->matriz))); // Omitting a limit is not authorization.
-        $this->actingAs($this->person, 'api')->getJson('/api/cashier/context')->assertForbidden(); // Legacy module cannot flatten scoped grants.
+        $this->actingAs($this->person, 'api')->getJson('/api/cashier/context')->assertOk(); // Phase 5 resolves POS discovery from complete branch grants.
+        $this->assertFalse(app(AuthorizationService::class)->allows($this->person, 'sales.view')); // Discovery does not flatten branch authority.
     }
 
     public function test_denial_inactive_roles_and_time_boundaries_are_authoritative_even_with_two_roles(): void
