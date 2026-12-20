@@ -1,3 +1,4 @@
+import { posMobileUi } from "./pos-mobile-ui.js";
 import { posConsignments } from './pos-consignments.js';
 import { posOperations } from './pos-operations.js';
 import {accessHeaders,requestAccessRefresh} from './access-context.js';
@@ -21,6 +22,7 @@ window.cashierPOS = (user, review, own, record) => ({
     ...posCommercial(),
     ...posOperations(),
     ...posConsignments(),
+    ...posMobileUi(),
     get transferCents() {
         return this.computeTransferCents();
     },
@@ -109,7 +111,9 @@ window.cashierPOS = (user, review, own, record) => ({
         document.body.classList.add("pos-workspace");
         this.$nextTick(() => {
             if (!this.$root?.isConnected) return;
+            this.initMobileUi();
             this.viewportCleanup = watchPosViewport(this.$root, (state) => {
+                this.updateMobileUi();
                 this.keyboardOpen = state.keyboard;
                 this.searchKeyboard = state.searchKeyboard;
             });
@@ -283,7 +287,9 @@ window.cashierPOS = (user, review, own, record) => ({
         this.preference();
     },
     showDialog(name, focus) {
-        this.dialogTrigger = document.activeElement;
+        const current = this.$root.querySelector("dialog[open]");
+        if (!current?.contains(document.activeElement)) this.dialogTrigger = document.activeElement;
+        current?.close();
         this.$nextTick(() => {
             this.$refs[name].showModal();
             if (focus) this.$refs[focus]?.focus();
@@ -678,6 +684,7 @@ window.cashierPOS = (user, review, own, record) => ({
         this.destroyScanner();
         clearInterval(this.requestTimer);
         clearTimeout(this.draftTimer);
+        this.destroyMobileUi();
         this.viewportCleanup?.();
         this.catalogWidthCleanup?.();
         this.catalogSearch?.dispose();
