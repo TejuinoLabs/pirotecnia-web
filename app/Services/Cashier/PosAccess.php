@@ -45,7 +45,7 @@ class PosAccess
             return (int) $r->attributes->get('pos_location');
         }
         $uuid = $r->route('uuid');
-        if ($uuid && $r->is('*cashier/drafts/*')) {
+        if ($uuid && ($r->is('*cashier/drafts/*') || $r->is('*cashier/accounts/*'))) {
             return DB::table('pos_drafts')->where('uuid', $uuid)->value('location_id');
         }
         if ($uuid && $r->is('*cashier/checkouts/*')) {

@@ -38,11 +38,13 @@ final class CanonicalRoles
             ]],
             'cashier' => ['name' => 'cashier', 'label' => 'Vendedor / Cajero', 'permissions' => [
                 'prices.view', 'sales.view_own', 'sales.record_own', 'sales.cancel.request', 'sales.shift.own', 'sales.discounts.request', 'sales.customers.create',
+                'pos.accounts.create', 'pos.accounts.view_own', 'pos.accounts.edit_own', 'pos.accounts.checkout', 'pos.accounts.queue', 'pos.accounts.move', 'pos.accounts.merge', 'pos.accounts.split', 'pos.accounts.cancel',
                 'consignments.view', 'consignments.create', 'consignments.deliver', 'consignments.restock', 'consignments.payment', 'consignments.return', 'consignments.price.pending', 'consignments.refund.execute',
             ]],
             'branch_manager' => ['name' => 'branch_manager', 'label' => 'Encargado de sucursal', 'permissions' => [
                 'inventory.view', 'inventory.capture', 'inventory.capture.review', 'inventory.capture.receive',
                 'sales.view', 'customers.view', 'employees.view', 'products.view', 'prices.view', 'finance.cash.view', 'sales.shift.own', 'sales.registers.manage', 'sales.shift.validate', 'sales.discounts.apply',
+                'pos.accounts.create', 'pos.accounts.view_own', 'pos.accounts.view_branch', 'pos.accounts.edit_own', 'pos.accounts.edit_others', 'pos.accounts.checkout', 'pos.accounts.queue', 'pos.accounts.transfer', 'pos.accounts.move', 'pos.accounts.merge', 'pos.accounts.split', 'pos.accounts.cancel', 'pos.accounts.tokens', 'pos.accounts.audit',
                 'consignments.view', 'consignments.reports', 'consignments.overpay', 'consignments.payment.approve', 'consignments.return.approve', 'consignments.return.credit', 'consignments.price', 'consignments.cut.partial', 'consignments.cut.final', 'consignments.refund.authorize', 'consignments.reopen', 'consignments.audit',
             ]],
             'finance_manager' => ['name' => 'finance_manager', 'label' => 'Finanzas', 'permissions' => [
