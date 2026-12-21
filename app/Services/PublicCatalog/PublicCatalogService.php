@@ -452,7 +452,7 @@ class PublicCatalogService
         $transferSelected = ! $saleAlreadyPaid && ($payment['status'] ?? null) !== 'approved' && ($customer['payment_method'] ?? null) === 'transfer' && ! in_array($r->status, ['completed', 'cancelled', 'rejected']);
         $transfer = $transferSelected ? $this->bankTransferInstructions() : null;
 
-        return ['transfer_selected' => $transferSelected, 'bank_transfer' => $transfer, 'payment' => $payment, 'reference' => $r->reference, 'status_label' => PublicRequestWorkspace::LABELS[$r->status], 'updated' => app(PublicRequestWorkspace::class)->date($r->updated_at)];
+        return ['closed' => in_array($r->status, ['completed', 'cancelled', 'rejected']), 'payment_cancellation_notice' => in_array($r->status, ['cancelled', 'rejected']) && $payment && ! in_array($payment['status'], ['cancelled', 'refunded']) ? 'El pedido fue cancelado. Su pago o intento de pago se conserva para conciliación; esta cancelación no realiza un reembolso.' : null, 'transfer_selected' => $transferSelected, 'bank_transfer' => $transfer, 'payment' => $payment, 'reference' => $r->reference, 'status_label' => PublicRequestWorkspace::LABELS[$r->status], 'updated' => app(PublicRequestWorkspace::class)->date($r->updated_at)];
     }
 
     public function saleConfirmed(User $actor, int $draftId): void
@@ -483,6 +483,7 @@ class PublicCatalogService
         $result['delivery_quote'] = Data::json($r->delivery_quote);
         $payment = app(MercadoPagoCheckout::class)->payment($r->id);
         $result['payment'] = $payment ? ['label' => app(MercadoPagoCheckout::class)->label($payment->status), 'status' => $payment->status, 'amount_cents' => (int) $payment->amount_cents] : null;
+        $result['payment_cancellation_notice'] = in_array($r->status, ['cancelled', 'rejected']) && $payment && ! in_array($payment->status, ['cancelled', 'refunded']) ? 'Pedido cancelado: el pago o intento de pago se conserva para conciliación. No se ha emitido un reembolso automático.' : null;
         $result['tracking_url'] = $this->trackingUrl($r);
 
         return app(PublicRequestWorkspace::class)->decorate($actor, $result);
@@ -499,8 +500,10 @@ class PublicCatalogService
             Data::assert((int) $r->revision === $data['revision'], 'Otra persona actualizó la solicitud. Recarga antes de continuar.', 'REQUEST_REVISION_CONFLICT');
             $adminCancellation = $data['status'] === 'cancelled' && app(InventoryAccess::class)->allows($actor, 'settings.manage');
             Data::assert($adminCancellation || $r->assigned_to === null || (int) $r->assigned_to === (int) $actor->id, 'Otra persona está atendiendo esta solicitud.', 'REQUEST_ALREADY_ASSIGNED');
-            if ($data['status'] === 'cancelled') {
-                Data::assert(! $r->draft_id || ! DB::table('pos_drafts')->where('id', $r->draft_id)->where('status', 'confirmed')->exists(), 'La solicitud tiene una venta confirmada. La cancelación de la venta se gestiona desde el POS.');
+            if (in_array($data['status'], ['cancelled', 'rejected'], true) && $r->draft_id) {
+                $draftStatus = DB::table('pos_drafts')->where('id', $r->draft_id)->value('status');
+                Data::assert(! in_array($draftStatus, ['confirmed', 'consigned']), 'La solicitud tiene una venta confirmada. La cancelación de la venta se gestiona desde el POS.');
+                Data::assert($draftStatus !== 'payment_pending', 'El cobro está en proceso. Revisa su resultado en el POS antes de cancelar la solicitud.');
             }
 
             Data::assert(in_array($data['status'], self::TRANSITIONS[$r->status] ?? [], true), 'La transición no está disponible para este estado.');
@@ -512,9 +515,7 @@ class PublicCatalogService
                 app(InventoryAccess::class)->authorize($actor, 'settings.manage');
                 Data::assert($data['regulatory_reviewed'] ?? false, 'Revisa los permisos y condiciones antes de confirmar.');
             }
-            if (in_array($data['status'], ['cancelled', 'rejected'], true)) {
-                app(MercadoPagoCheckout::class)->assertMutable($r->id);
-            }
+            // Closing the request preserves any deposit; it never changes prices or refunds money.
             if ($data['status'] === 'authorized_delivery') {
                 app(InventoryAccess::class)->authorize($actor, 'inventory.dispatch');
                 $q = Data::json($r->delivery_quote);

@@ -113,6 +113,7 @@
                                 <label><input type="checkbox" x-model="transferApproval.verified" required>Confirmo que verifiqué el ingreso en la cuenta bancaria</label>
                                 <button class="pc-button" type="submit" :disabled="busy">Aprobar pago por transferencia</button>
                             </form>
+                            <p role="status" x-show="detail.payment_cancellation_notice" x-text="detail.payment_cancellation_notice"></p>
                             <p x-show="detail.customer.notes" x-text="detail.customer.notes"></p>
                         </section>
                         <section class="admin-section" x-show="detail.can_manage_catalog_families"

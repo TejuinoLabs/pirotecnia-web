@@ -309,7 +309,7 @@ window.publicRequestWorkspace = (user) => ({
             !confirm(
                 "¿Confirmas que deseas " +
                     action.label.toLowerCase() +
-                    "? El historial se conservará.",
+                    "? El historial se conservará." + (this.detail.payment ? " El pago o intento de pago se conservará para conciliación; no se emitirá un reembolso automático." : ""),
             )
         )
             return;

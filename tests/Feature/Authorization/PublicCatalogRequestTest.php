@@ -193,6 +193,64 @@ class PublicCatalogRequestTest extends TestCase
         $this->assertDatabaseCount('public_request_payments', 0);
     }
 
+    public function test_paid_request_can_be_cancelled_without_refunding_or_erasing_the_verified_transfer(): void
+    {
+        $this->configure();
+        $order = $this->postJson('/catalogo/solicitudes', array_replace($this->body(), ['payment_method' => 'transfer']))->assertCreated()->json('data');
+        $id = (int) DB::table('public_catalog_requests')->value('id');
+        $this->actingAs($this->admin, 'api');
+        $url = '/api/cashier/public-requests/'.$id;
+        $this->postJson($url.'/approve-transfer', ['request_id' => (string) Str::uuid(), 'revision' => 0, 'amount' => '20.00', 'reference' => 'CANCELACION-SINTETICA', 'verified' => true])->assertOk();
+        $before = (array) DB::table('public_request_payments')->where('request_id', $id)->first();
+        $this->postJson($url.'/review', ['revision' => 1, 'status' => 'cancelled'])->assertOk()->assertJsonPath('data.status', 'cancelled')->assertJsonPath('data.payment.status', 'approved');
+        $this->assertSame($before, (array) DB::table('public_request_payments')->where('request_id', $id)->first());
+        $this->get($order['tracking_url'])->assertOk()->assertSee('Cancelada')->assertSee('no realiza un reembolso')->assertDontSee('Continuar en Mercado Pago')->assertDontSee('Enviar comprobante por WhatsApp');
+        $this->assertDatabaseCount('sales', 0);
+        $this->assertDatabaseCount('cashier_receipts', 0);
+        $this->assertDatabaseCount('inventory_movements', 0);
+    }
+
+    public function test_cancellation_keeps_gateway_attempts_and_removes_checkout_actions(): void
+    {
+        $this->configure();
+        \Illuminate\Support\Facades\Http::preventStrayRequests();
+        foreach (['created', 'processing', 'approved', 'failed'] as $state) {
+            $order = $this->postJson('/catalogo/solicitudes', $this->body())->assertCreated()->json('data');
+            $id = (int) DB::table('public_catalog_requests')->max('id');
+            $r = DB::table('public_catalog_requests')->where('id', $id)->first();
+            $customer = json_decode(\Illuminate\Support\Facades\Crypt::decryptString($r->customer), true);
+            $customer['payment_method'] = 'mercadopago';
+            DB::table('public_catalog_requests')->where('id', $id)->update(['customer' => \Illuminate\Support\Facades\Crypt::encryptString(json_encode($customer))]);
+            DB::table('public_request_payments')->insert(['request_id' => $id, 'uuid' => (string) Str::uuid(), 'provider' => 'mercadopago', 'status' => $state, 'amount_cents' => 2000, 'currency' => 'MXN', 'snapshot_hash' => str_repeat('a', 64), 'provider_request' => \Illuminate\Support\Facades\Crypt::encryptString('{}'), 'verified_at' => $state === 'approved' ? now() : null, 'created_at' => now(), 'updated_at' => now()]);
+            $before = (array) DB::table('public_request_payments')->where('request_id', $id)->first();
+            $this->actingAs($this->admin, 'api')->postJson('/api/cashier/public-requests/'.$id.'/review', ['revision' => 0, 'status' => 'cancelled'])->assertOk();
+            $this->assertSame($before, (array) DB::table('public_request_payments')->where('request_id', $id)->first());
+            $this->get($order['tracking_url'])->assertOk()->assertSee('Cancelada')->assertDontSee('Continuar en Mercado Pago');
+        }
+        $this->assertDatabaseCount('sales', 0);
+        \Illuminate\Support\Facades\Http::assertNothingSent();
+    }
+
+    public function test_cancelled_paid_order_cannot_be_checked_out_from_its_existing_draft(): void
+    {
+        $this->configure();
+        $this->postJson('/catalogo/solicitudes', array_replace($this->body(), ['payment_method' => 'transfer']))->assertCreated();
+        $id = (int) DB::table('public_catalog_requests')->value('id');
+        $this->actingAs($this->admin, 'api')->withHeader('X-POS-Device', (string) Str::uuid());
+        $url = '/api/cashier/public-requests/'.$id;
+        $this->postJson($url.'/approve-transfer', ['request_id' => (string) Str::uuid(), 'revision' => 0, 'amount' => '20.00', 'reference' => 'ANTICIPO-SINTETICO', 'verified' => true])->assertOk();
+        $this->postJson($url.'/review', ['revision' => 1, 'status' => 'under_review'])->assertOk();
+        $this->postJson($url.'/review', ['revision' => 2, 'status' => 'confirmed', 'regulatory_reviewed' => true])->assertOk();
+        $uuid = $this->postJson($url.'/prepare', ['location_id' => $this->location])->assertOk()->json('data.draft_uuid');
+        $revision = $this->getJson($url)->assertOk()->json('data.revision');
+        $this->postJson($url.'/review', ['revision' => $revision, 'status' => 'cancelled'])->assertOk();
+        $draft = $this->postJson('/api/cashier/drafts/'.$uuid.'/resume')->assertOk()->json('data');
+        $this->assertContains('El pedido del catálogo fue cancelado o rechazado. No se puede cobrar ni entregar desde este carrito.', $draft['blockers']);
+        $this->postJson('/api/cashier/drafts/'.$uuid.'/confirm', ['revision' => $draft['revision'], 'date' => now()->toDateString(), 'cash_received_cents' => 0, 'expected_total_cents' => 2000, 'physical_stock_confirmed' => true])->assertUnprocessable()->assertJsonPath('code', 'DRAFT_BLOCKED');
+        $this->assertDatabaseCount('sales', 0);
+        $this->assertDatabaseCount('inventory_movements', 0);
+    }
+
     public function test_catalog_reads_do_not_exhaust_the_order_submission_limit(): void
     {
         $this->configure();

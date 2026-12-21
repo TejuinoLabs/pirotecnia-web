@@ -33,6 +33,9 @@ class PosDraftPresenter
         $context = $allowed ? $availability->context((int) $draft->location_id, null, null, $products->keys(), false) : null;
         $loose = $allowed ? DB::table('pos_open_stock')->where('location_id', $draft->location_id)->whereIn('product_id', $products->keys())->pluck('quantity', 'product_id') : collect();
         $blockers = $allowed ? [] : ['Selecciona un punto de venta autorizado.'];
+        if (DB::table('public_catalog_requests')->where('draft_id', $draft->id)->whereIn('status', ['cancelled', 'rejected'])->exists()) {
+            $blockers[] = 'El pedido del catálogo fue cancelado o rechazado. No se puede cobrar ni entregar desde este carrito.';
+        }
         if ($draft->client_type_id === null && DB::table('client_types')->exists()) {
             $blockers[] = 'Selecciona explícitamente el tipo de cliente para esta venta.';
         }
