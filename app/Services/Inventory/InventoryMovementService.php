@@ -71,7 +71,7 @@ class InventoryMovementService
                 if ($balance) {
                     InventoryData::update('inventory_balances', $balance->id, ['quantity' => $new]);
                 } else {
-                    InventoryData::insert('inventory_balances', ['product_id' => $productId, 'location_id' => $locationId, 'quantity' => $new]);
+                    InventoryData::insert('inventory_balances', ['product_id' => $productId, 'location_id' => $locationId, 'quantity' => $new, 'initial_balance_pending' => in_array($source, ['catalog_receipt', 'purchase_receipt'], true)]);
                 }
                 $snapshots[$locationId] = ['before' => (float) ($balance->quantity ?? 0), 'after' => $new];
                 app(InventoryTransaction::class)->stock($productId, $locationId, $actor);
@@ -134,6 +134,7 @@ class InventoryMovementService
                 InventoryData::insert('inventory_balances', ['product_id' => $product->id, 'location_id' => $location->id, 'quantity' => 0]);
             }
             $movement = $delta == 0 ? null : $this->record($product->id, abs($delta), $delta < 0 ? $location->id : null, $delta > 0 ? $location->id : null, $delta < 0 ? 'adjustment_out' : 'adjustment_in', $actor, $data['notes'], 'inventory_count', null, $data['purpose'] === 'initial' ? 'Carga inicial' : 'Conteo físico');
+            DB::table('inventory_balances')->where('product_id', $product->id)->where('location_id', $location->id)->update(['initial_balance_pending' => false]);
             $affected = app(InventorySupplyService::class)->rebalance($product->id, $location->id, $actor);
             foreach ($affected as $event) {
                 app(InventoryAlertService::class)->event($event);

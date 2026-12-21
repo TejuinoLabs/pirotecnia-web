@@ -117,9 +117,10 @@ class InventoryAvailabilityService
             $pendingSales->whereIn('product_id', $productIds);
             $pendingCommercial->whereIn('product_id', $productIds);
         }
-        $physicalRows = $balances->selectRaw('product_id, SUM(quantity) as total, COUNT(DISTINCT location_id) as registered')->groupBy('product_id')->get()->keyBy('product_id');
+        $physicalRows = $balances->selectRaw('product_id, SUM(quantity) as total, COUNT(DISTINCT location_id) as registered, SUM(CASE WHEN initial_balance_pending = 1 THEN 1 ELSE 0 END) as initial_pending')->groupBy('product_id')->get()->keyBy('product_id');
 
         return [
+            'initial_pending_counts' => $physicalRows->map(fn ($row) => $row->initial_pending),
             'registered_counts' => $physicalRows->map(fn ($row) => $row->registered),
             'pending_sales' => $pendingSales->selectRaw('product_id, SUM(quantity) as total')->groupBy('product_id')->pluck('total', 'product_id'),
             'pending_commercial' => $pendingCommercial->selectRaw('product_id, SUM(quantity_milli)/1000.0 as total')->groupBy('product_id')->pluck('total', 'product_id'),
@@ -146,13 +147,14 @@ class InventoryAvailabilityService
 
         $registered = (int) ($context['registered_counts'][$product->id] ?? 0);
         $expected = (int) ($context['storage_count'] ?? 0);
-        $registration = ! $product->tracks_inventory ? 'not_tracked' : ($registered === 0 ? 'unknown' : ($registered < $expected ? 'partial' : 'registered'));
+        $initialPending = (int) ($context['initial_pending_counts'][$product->id] ?? 0) > 0;
+        $registration = ! $product->tracks_inventory ? 'not_tracked' : ($registered === 0 ? 'unknown' : ($initialPending || $registered < $expected ? 'partial' : 'registered'));
         $pendingSales = (float) ($context['pending_sales'][$product->id] ?? 0);
         $pendingCommercial = (float) ($context['pending_commercial'][$product->id] ?? 0);
 
         return ['stock_registration' => $registration, 'registered_locations' => $registered, 'expected_locations' => $expected,
             'physical_stock_known' => $registration === 'registered', 'pending_sale_stock' => $pendingSales, 'pending_commercial_stock' => $pendingCommercial,
-            'needs_reconciliation' => $pendingSales > 0 || $pendingCommercial > 0,
+            'initial_balance_pending' => $initialPending, 'needs_reconciliation' => $initialPending || $pendingSales > 0 || $pendingCommercial > 0,
             'product_id' => $product->id, 'physical_stock' => $physical, 'reserved_stock' => $reservedStock,
             'protected_stock' => $protection['protected_stock'], 'available_stock' => $available,
             'future_demand' => $demand, 'incoming_stock' => $incomingStock, 'in_transit_stock' => $transit, 'minimum_stock' => $minimum,
