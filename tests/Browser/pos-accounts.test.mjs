@@ -321,3 +321,16 @@ test("cold redacted backups hydrate server contact without turning a clean accou
     assert.equal(JSON.stringify(m.draftSnapshot()), m.draftSavedJson);
     assert.equal(m.accountConflict, false);
 });
+
+test('account labels follow the assigned customer immediately and remain isolated between accounts', async (t) => {
+    const {m}=await model(t);
+    m.form.client_name='María López';
+    assert.equal(m.computeActiveAccountLabel(),'María López');
+    assert.equal(m.accountDisplayName({uuid:a,number:1,customer_name:'Nombre anterior'}),'María López');
+    assert.equal(m.accountDisplayName({uuid:b,number:2,customer_name:'José Pérez'}),'José Pérez');
+    m.form.client_name='';
+    assert.match(m.computeActiveAccountLabel(),/^Cuenta 01/);
+    m.form.client_name='Venta al público';
+    assert.match(m.computeActiveAccountLabel(),/^Cuenta 01/);
+    assert.equal(m.accountDisplayName({uuid:b,number:2,alias:'Entrega',customer_name:''}),'Cuenta 02 · Entrega');
+});

@@ -1,3 +1,4 @@
+import { accountDisplayName as displayAccount } from './pos-account-label.js';
 import { posToday } from './pos-date.js';
 import {accessHeaders} from "./access-context.js";
 import { posDraft } from "./pos-draft.js";
@@ -204,14 +205,14 @@ export function posAccounts(
         accountTokenTo: 20,
         accountTokenBusy: false,
         accountTokenReason: "",
+        accountDisplayName(account) {
+            const current = account.uuid && account.uuid === this.activeAccountUuid;
+            return displayAccount(current ? {...account, customer_name:this.form?.client_name ?? account.customer_name} : account);
+        },
         computeActiveAccountLabel() {
             return this.accountMeta
-                ? "Cuenta " +
-                      String(this.accountMeta.number || "…").padStart(2, "0") +
-                      (this.accountMeta.alias
-                          ? " · " + this.accountMeta.alias
-                          : "")
-                : "Cuenta nueva";
+                ? this.accountDisplayName({...this.accountMeta,customer_name:this.form?.client_name ?? this.accountMeta.customer_name})
+                : 'Cuenta nueva';
         },
         computeAccountState() {
             return this.accountMeta?.state || "OPEN";

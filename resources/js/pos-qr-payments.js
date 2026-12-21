@@ -1,3 +1,4 @@
+import { accountDisplayName } from './pos-account-label.js';
 import { accessHeaders } from './access-context.js';
 import { posToday } from './pos-date.js';
 const terminal = new Set(['cancelled', 'expired', 'refunded']);
@@ -8,6 +9,7 @@ export function posQrPayments(user) {
         qrReport: null, qrEvents: [], qrFilters: {from: '', to: '', status: '', location_id: '', seller_id: '', reference: '', method: ''}, qrSound: false, qrAudio: null,
         qrCashPlan: '0.00', qrTransferPlan: '0.00', qrReference: '',
         qrCashReceived: '0.00', qrTransferReceived: '0.00', qrNotice: '', qrListener: null,
+        qrAccountName(p) {return accountDisplayName({number:p.account_number||p.reference,alias:p.account_alias,customer_name:p.account_customer_name});},
         currentQrHeld() {
             const p = this.qrPayments[this.draftUuid];
             return this.qrCreatingAccount===this.draftUuid || !!p && !terminal.has(p.status) && !p.applied_at;
@@ -34,7 +36,7 @@ export function posQrPayments(user) {
                 if (this.qrInitialized && before && !before.paid_at && p.paid_at) {
                     let seen=[];try{seen=JSON.parse(localStorage.getItem('pos.qr.seen.'+user)||'[]');}catch{}
                     if(!seen.includes(p.uuid)){this.qrBeep();try{localStorage.setItem('pos.qr.seen.'+user,JSON.stringify([...seen,p.uuid].slice(-100)));}catch{}}
-                    this.qrNotice = `Pago recibido · Cuenta ${p.account_number || p.reference} · ${this.money(BigInt(p.amount_cents))}`;
+                    this.qrNotice = `Pago recibido · ${this.qrAccountName(p)} · ${this.money(BigInt(p.amount_cents))}`;
                 }
                 next[p.account_uuid] = p;
                 if (this.qrSelected?.uuid === p.uuid) this.qrSelected = p;
