@@ -1,0 +1,338 @@
+{
+  "results": [
+    {
+      "width": 1024,
+      "preset": "standard",
+      "buttons": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "overflow": false,
+      "prices": [
+        {
+          "text": "$123456.78",
+          "width": 93,
+          "scroll": 93,
+          "height": 18.234375,
+          "line": 18.24
+        },
+        {
+          "text": "$123456.78",
+          "width": 93,
+          "scroll": 93,
+          "height": 18.234375,
+          "line": 18.24
+        },
+        {
+          "text": "$12345.67",
+          "width": 83,
+          "scroll": 83,
+          "height": 18.234375,
+          "line": 18.24
+        },
+        {
+          "text": "$123456.78",
+          "width": 93,
+          "scroll": 93,
+          "height": 18.234375,
+          "line": 18.24
+        },
+        {
+          "text": "$12345.67",
+          "width": 83,
+          "scroll": 83,
+          "height": 18.234375,
+          "line": 18.24
+        },
+        {
+          "text": "$123456.78",
+          "width": 93,
+          "scroll": 93,
+          "height": 18.234375,
+          "line": 18.24
+        },
+        {
+          "text": "$123456.78",
+          "width": 93,
+          "scroll": 93,
+          "height": 18.234375,
+          "line": 18.24
+        },
+        {
+          "text": "$12345.67",
+          "width": 83,
+          "scroll": 83,
+          "height": 18.234375,
+          "line": 18.24
+        },
+        {
+          "text": "$123456.78",
+          "width": 93,
+          "scroll": 93,
+          "height": 18.234375,
+          "line": 18.24
+        },
+        {
+          "text": "$12345.67",
+          "width": 83,
+          "scroll": 83,
+          "height": 18.234375,
+          "line": 18.24
+        }
+      ]
+    },
+    {
+      "width": 390,
+      "preset": "standard",
+      "buttons": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "overflow": false,
+      "prices": [
+        {
+          "text": "$123456.78",
+          "width": 93,
+          "scroll": 93,
+          "height": 18.234375,
+          "line": 18.24
+        },
+        {
+          "text": "$123456.78",
+          "width": 93,
+          "scroll": 93,
+          "height": 18.234375,
+          "line": 18.24
+        },
+        {
+          "text": "$12345.67",
+          "width": 83,
+          "scroll": 83,
+          "height": 18.234375,
+          "line": 18.24
+        },
+        {
+          "text": "$123456.78",
+          "width": 93,
+          "scroll": 93,
+          "height": 18.234375,
+          "line": 18.24
+        },
+        {
+          "text": "$12345.67",
+          "width": 83,
+          "scroll": 83,
+          "height": 18.234375,
+          "line": 18.24
+        },
+        {
+          "text": "$123456.78",
+          "width": 93,
+          "scroll": 93,
+          "height": 18.234375,
+          "line": 18.24
+        },
+        {
+          "text": "$123456.78",
+          "width": 93,
+          "scroll": 93,
+          "height": 18.234375,
+          "line": 18.24
+        },
+        {
+          "text": "$12345.67",
+          "width": 83,
+          "scroll": 83,
+          "height": 18.234375,
+          "line": 18.24
+        },
+        {
+          "text": "$123456.78",
+          "width": 93,
+          "scroll": 93,
+          "height": 18.234375,
+          "line": 18.24
+        },
+        {
+          "text": "$12345.67",
+          "width": 83,
+          "scroll": 83,
+          "height": 18.234375,
+          "line": 18.24
+        }
+      ]
+    },
+    {
+      "width": 1024,
+      "preset": "accessible",
+      "buttons": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "overflow": false,
+      "prices": [
+        {
+          "text": "$123456.78",
+          "width": 102,
+          "scroll": 102,
+          "height": 20.15625,
+          "line": 20.16
+        },
+        {
+          "text": "$123456.78",
+          "width": 102,
+          "scroll": 102,
+          "height": 20.15625,
+          "line": 20.16
+        },
+        {
+          "text": "$12345.67",
+          "width": 91,
+          "scroll": 91,
+          "height": 20.15625,
+          "line": 20.16
+        },
+        {
+          "text": "$123456.78",
+          "width": 102,
+          "scroll": 102,
+          "height": 20.15625,
+          "line": 20.16
+        },
+        {
+          "text": "$12345.67",
+          "width": 91,
+          "scroll": 91,
+          "height": 20.15625,
+          "line": 20.16
+        },
+        {
+          "text": "$123456.78",
+          "width": 102,
+          "scroll": 102,
+          "height": 20.15625,
+          "line": 20.16
+        },
+        {
+          "text": "$123456.78",
+          "width": 102,
+          "scroll": 102,
+          "height": 20.15625,
+          "line": 20.16
+        },
+        {
+          "text": "$12345.67",
+          "width": 91,
+          "scroll": 91,
+          "height": 20.15625,
+          "line": 20.16
+        },
+        {
+          "text": "$123456.78",
+          "width": 102,
+          "scroll": 102,
+          "height": 20.15625,
+          "line": 20.16
+        },
+        {
+          "text": "$12345.67",
+          "width": 91,
+          "scroll": 91,
+          "height": 20.15625,
+          "line": 20.16
+        }
+      ]
+    },
+    {
+      "width": 1024,
+      "preset": "compact",
+      "buttons": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "overflow": false,
+      "prices": [
+        {
+          "text": "$123456.78",
+          "width": 102,
+          "scroll": 102,
+          "height": 20.15625,
+          "line": 20.16
+        },
+        {
+          "text": "$123456.78",
+          "width": 102,
+          "scroll": 102,
+          "height": 20.15625,
+          "line": 20.16
+        },
+        {
+          "text": "$12345.67",
+          "width": 91,
+          "scroll": 91,
+          "height": 20.15625,
+          "line": 20.16
+        },
+        {
+          "text": "$123456.78",
+          "width": 102,
+          "scroll": 102,
+          "height": 20.15625,
+          "line": 20.16
+        },
+        {
+          "text": "$12345.67",
+          "width": 91,
+          "scroll": 91,
+          "height": 20.15625,
+          "line": 20.16
+        },
+        {
+          "text": "$123456.78",
+          "width": 102,
+          "scroll": 102,
+          "height": 20.15625,
+          "line": 20.16
+        },
+        {
+          "text": "$123456.78",
+          "width": 102,
+          "scroll": 102,
+          "height": 20.15625,
+          "line": 20.16
+        },
+        {
+          "text": "$12345.67",
+          "width": 91,
+          "scroll": 91,
+          "height": 20.15625,
+          "line": 20.16
+        },
+        {
+          "text": "$123456.78",
+          "width": 102,
+          "scroll": 102,
+          "height": 20.15625,
+          "line": 20.16
+        },
+        {
+          "text": "$12345.67",
+          "width": 91,
+          "scroll": 91,
+          "height": 20.15625,
+          "line": 20.16
+        }
+      ]
+    }
+  ],
+  "inventoryContext": true,
+  "errors": []
+}

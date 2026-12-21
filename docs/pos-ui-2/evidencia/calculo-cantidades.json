@@ -1,0 +1,29 @@
+{
+  "scope": "Quantity projection only; not full DOM or network latency",
+  "results": [
+    {
+      "products": 100,
+      "accounts": 20,
+      "linesPerAccount": 50,
+      "oldMedianMs": 3.259083000000004,
+      "indexedMedianMs": 0.7420419999999979,
+      "checksum": 10500
+    },
+    {
+      "products": 500,
+      "accounts": 20,
+      "linesPerAccount": 50,
+      "oldMedianMs": 2.6619170000000167,
+      "indexedMedianMs": 0.7860830000000192,
+      "checksum": 10500
+    },
+    {
+      "products": 1000,
+      "accounts": 20,
+      "linesPerAccount": 50,
+      "oldMedianMs": 5.105500000000006,
+      "indexedMedianMs": 1.3609589999999798,
+      "checksum": 10500
+    }
+  ]
+}

@@ -1,0 +1,42 @@
+{
+  "pirotecnia-sr-web": {
+    "modified_existing": [
+      "docs/CODEX_Accesos_y_Clientes_San_Rafael.md",
+      "docs/accesos/avance.md",
+      "docs/consignaciones/ACEPTACION.md",
+      "docs/consignaciones/README.md",
+      "docs/consignaciones/avance.md",
+      "resources/js/consignment-admin.js",
+      "resources/js/pos-consignments.js",
+      "resources/views/panel/commercial/consignment-detail.blade.php",
+      "tests/Browser/pos-consignments.test.mjs",
+      "tests/Feature/Commercial/HybridConsignmentConcurrencyTest.php",
+      "tests/Feature/Commercial/HybridConsignmentTest.php",
+      "database/migrations/2026_12_04_000005_consolidate_catalog_presentations.php"
+    ],
+    "new_files": [
+      "docs/consignaciones/cierre-local-2026-12-20.md",
+      "docs/consignaciones/evidencia/cierre-local-2026-12-20/reapertura-1366.png",
+      "docs/consignaciones/evidencia/cierre-local-2026-12-20/reapertura-390.png",
+      "docs/consignaciones/evidencia/cierre-local-2026-12-20/reapertura-768.png",
+      "docs/consignaciones/evidencia/cierre-local-2026-12-20/resultado.json",
+      "docs/consignaciones/evidencia/cierre-local-2026-12-20/verificacion.json",
+      "tests/Browser/consignment-admin.test.mjs",
+      "tests/Browser/hybrid-consignments-completion.test.mjs",
+      "tests/Feature/Products/CatalogReferenceMigrationGuardTest.php",
+      "tests/Integration/CatalogReferenceMigrationMysqlTest.php",
+      "tests/Integration/HybridConsignmentMysqlConcurrencyTest.php",
+      "tests/Integration/HybridConsignmentMysqlTest.php",
+      "tests/Support/DisposableMysqlDatabase.php"
+    ],
+    "head": "f65dc0229ab533de0e485821afeaa0a39a47f6be"
+  },
+  "pirotecnia_san_rafael_app": {
+    "modified_existing": [
+      "docs/consignaciones/MODELO_HIBRIDO.md",
+      "test/features/pos/consignments_test.dart"
+    ],
+    "new_files": [],
+    "head": "1fc1c6a664f1c2f18b4c254c697b1e5a2588400b"
+  }
+}

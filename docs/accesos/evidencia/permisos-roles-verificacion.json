@@ -1,0 +1,40 @@
+{
+  "date": "2026-12-18",
+  "local_only": true,
+  "database": "sqlite :memory:",
+  "targeted_final": {
+    "tests": 42,
+    "assertions": 496,
+    "failures": 0,
+    "log": "/private/tmp/psr-role-matrix-final.log"
+  },
+  "broader_regression": {
+    "tests": 352,
+    "assertions": 4029,
+    "failures": 4,
+    "log": "/private/tmp/psr-role-matrix-regression.log",
+    "known_failures": {
+      "PosCameraScannerTest": 1,
+      "ProductIdentificationTest": 3
+    },
+    "note": "Coinciden con fallos históricos; corrida anterior a las últimas adiciones de operaciones de almacén/compras de finanzas, cubiertas en la suite dirigida."
+  },
+  "formatting": {
+    "pint_files": 7,
+    "status": "pass"
+  },
+  "syntax_checks": [
+    "app/Services/Cashier/CashierService.php",
+    "app/Services/Technicians/EarningsService.php"
+  ],
+  "new_seeder": "RolePermissionsSeeder",
+  "business_database_seed_executed": false,
+  "migrations_added": false,
+  "commits_created": false,
+  "limitations": [
+    "Fases 5–8 pendientes",
+    "Alta heredada de eventos aún requiere events.manage; events.create declarado sin ampliar ese permiso",
+    "Acceso externo condicionado por vínculos/membresías; el rol no concede facultades internas",
+    "No ensayo MySQL ni builds Flutter/Vite en esta entrega"
+  ]
+}

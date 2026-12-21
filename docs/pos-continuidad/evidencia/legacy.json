@@ -1,0 +1,14 @@
+{
+  "mode": "legacy",
+  "localRecoveryWithoutServerRetention": true,
+  "recoveryMs": 591,
+  "failedAutosaveContinued": true,
+  "sessionExpiredPreserves": true,
+  "lifecycleEvents": true,
+  "physicalSafariSuspension": false,
+  "offline": true,
+  "units": 10,
+  "duplicates": 0,
+  "lost": 0,
+  "errors": []
+}

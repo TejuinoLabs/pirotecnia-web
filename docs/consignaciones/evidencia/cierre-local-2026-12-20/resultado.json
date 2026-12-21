@@ -1,0 +1,21 @@
+[
+  {
+    "settled_account_reopened_in_ui": true,
+    "reason_visible_when_settled": true,
+    "independent_identity": true,
+    "balance_preserved": true
+  },
+  {
+    "real_session_and_csrf": true,
+    "customer_context": true,
+    "existing_cart_delivery": true,
+    "durable_consignment_intent": true,
+    "ordinary_sale_preserves_customer": true,
+    "admin_listing": true,
+    "widths": [
+      1440,
+      768,
+      390
+    ]
+  }
+]

@@ -1,0 +1,151 @@
+{
+  "phase": 3,
+  "date": "2026-12-18",
+  "status": "implemented and verified locally",
+  "next_phase": 4,
+  "future_phases_started": false,
+  "laravel": {
+    "framework": "12.53.0",
+    "php": "8.5.10",
+    "isolated_database": "SQLite :memory:; disposable browser fixture; no business database changes",
+    "tests": 258,
+    "assertions": 3093,
+    "failures": 0,
+    "final_context_subset": {
+      "tests": 8,
+      "assertions": 66,
+      "failures": 0,
+      "note": "Focused rerun after the final projection/session fallback correction; not additional unique tests."
+    },
+    "pint_files": 11
+  },
+  "flutter": {
+    "framework": "3.44.7",
+    "dart": "3.12.2",
+    "tests": 154,
+    "failures": 0,
+    "target_analyzer": "No issues found; 19 files",
+    "whole_analyzer": {
+      "previous_diagnostics": 34,
+      "current_diagnostics": 34,
+      "new_diagnostics": []
+    },
+    "android_debug_apk": {
+      "built": true,
+      "installed": false,
+      "published": false,
+      "sha256": "a6aeb01b3eddbcab7f6d7dd318d947931f477441124c8128a8db0a5c98ab077e",
+      "bytes": 232735687
+    },
+    "ios_and_physical_devices_tested": false
+  },
+  "web": {
+    "javascript_tests": 10,
+    "vite_build": true,
+    "connected_browser": [
+      {
+        "real_login": true,
+        "context_switch_without_second_password": true,
+        "personal_direct_route_denied": true,
+        "return_to_operation": true,
+        "multirole_union": true,
+        "responsive": true
+      },
+      {
+        "role_revocation_refreshes_menu": true,
+        "direct_inventory_denied": true,
+        "second_role_kept": true
+      }
+    ],
+    "viewports": [
+      {
+        "width": 1440,
+        "height": 1000
+      },
+      {
+        "width": 768,
+        "height": 1024
+      },
+      {
+        "width": 390,
+        "height": 844
+      }
+    ],
+    "synthetic_accounts_only": true
+  },
+  "files": {
+    "laravel": [
+      "app/Http/Controllers/API/AuthorizationController.php",
+      "app/Http/Middleware/AuthorizationBoundary.php",
+      "app/Services/Authorization/AuthorizationService.php",
+      "app/Services/Authorization/NavigationContext.php",
+      "app/Services/AuthorizationScopes/WarehouseScope.php",
+      "app/Services/Cashier/CashierService.php",
+      "app/Services/Commercial/CommercialAccess.php",
+      "app/Services/Panel/PanelNavigation.php",
+      "docs/accesos/avance.md",
+      "docs/accesos/evidencia/fase-3-escritorio.png",
+      "docs/accesos/evidencia/fase-3-ipad.png",
+      "docs/accesos/evidencia/fase-3-movil.png",
+      "docs/accesos/evidencia/fase-3-verificacion.json",
+      "docs/accesos/fase-3.md",
+      "docs/accesos/matriz-fase-3.md",
+      "docs/adr/0003-contextos-de-navegacion-y-sesion.md",
+      "resources/js/access-context.js",
+      "resources/js/administrative-workflows.js",
+      "resources/js/app.js",
+      "resources/js/authorization-panel.js",
+      "resources/js/cashier-pos.js",
+      "resources/js/commercial-panel.js",
+      "resources/js/event-preparation.js",
+      "resources/js/inventory-panel.js",
+      "resources/js/pos-device.js",
+      "resources/views/panel/authorization/workspace.blade.php",
+      "resources/views/templates/adminlte.blade.php",
+      "resources/views/templates/adminlte/grouped-sidebar.blade.php",
+      "routes/authorization.php",
+      "routes/web.php",
+      "tests/Browser/access-context.test.mjs",
+      "tests/Browser/navigation-context-connected.test.mjs",
+      "tests/Feature/Authorization/NavigationContextTest.php"
+    ],
+    "flutter": [
+      "docs/accesos/FASE_3.md",
+      "lib/core/authorization/authorization.dart",
+      "lib/core/authorization/authorization_service.dart",
+      "lib/core/constants/app_data_manager.dart",
+      "lib/core/lib/injection.dart",
+      "lib/core/network/lib/src/auth_interceptor.dart",
+      "lib/core/network/lib/src/request_headers_interceptor.dart",
+      "lib/core/router/app_router.dart",
+      "lib/core/services/app_initializer_service.dart",
+      "lib/core/services/secure_token_service.dart",
+      "lib/features/commercial/presentation/commercial_screen.dart",
+      "lib/features/employee/dispatch_receipt/data/receipt_repository.dart",
+      "lib/features/employee/event_progress/data/event_progress_repository.dart",
+      "lib/features/employee/events/event_details/data/services/event_lifecycle_sync_service.dart",
+      "lib/features/employee/material_control/data/material_control_repository.dart",
+      "lib/features/intelligent_inventory/presentation/capture_screen.dart",
+      "lib/features/pos/pos_model.dart",
+      "lib/features/pos/pos_screen.dart",
+      "lib/features/workspace/workspace_screen.dart",
+      "test/core/authorization/navigation_context_test.dart"
+    ]
+  },
+  "limits": [
+    "Existing global-suite failures were not reclassified as passing.",
+    "No iOS, native keychain migration on device, physical iPad, external push or SMTP verification.",
+    "Granular domain authorization remains in phases 4 and 5; unsupported scoped surfaces stay disabled.",
+    "Gradle/Kotlin and Vite chunk warnings remain; dependencies were not upgraded."
+  ],
+  "production_modified": false,
+  "business_migrations_executed": false,
+  "new_dependencies": false,
+  "new_commits": false,
+  "pushed": false,
+  "integrity": {
+    "master_and_unrelated_pending_markdown_preserved": true,
+    "previous_commits_preserved": true,
+    "index_empty_both_repositories": true
+  }
+}

@@ -1,0 +1,97 @@
+{
+  "date": "2026-12-20",
+  "environment": "local_disposable_fixtures",
+  "php_sqlite_regression": {
+    "tests": 129,
+    "assertions": 1357,
+    "failures": 0
+  },
+  "mysql": {
+    "version": "9.2.0",
+    "engine": "InnoDB",
+    "strict_mode": "ONLY_FULL_GROUP_BY",
+    "full_migration_chain": true,
+    "domain_and_passport": {
+      "tests": 20,
+      "assertions": 198,
+      "failures": 0
+    },
+    "concurrent_processes": {
+      "tests": 4,
+      "assertions": 39,
+      "failures": 0
+    },
+    "duplicate_reference_guard": {
+      "tests": 1,
+      "assertions": 4,
+      "failures": 0
+    },
+    "remaining_test_schemas": 0
+  },
+  "javascript": {
+    "tests": 70,
+    "failures": 0
+  },
+  "flutter_pos": {
+    "tests": 106,
+    "failures": 0,
+    "includes_reopening_widget": true
+  },
+  "dart_analysis": {
+    "files": 2,
+    "issues": 0
+  },
+  "chrome_connected": {
+    "passed": true,
+    "real_session_csrf": true,
+    "independent_reviewer": true,
+    "reopening_reason_visible": true,
+    "dashboard_totals_refreshed": true,
+    "balance_preserved": true,
+    "javascript_exceptions": 0,
+    "pos_sizes": [
+      [
+        1440,
+        1000
+      ],
+      [
+        768,
+        1024
+      ],
+      [
+        390,
+        1000
+      ]
+    ],
+    "admin_sizes": [
+      [
+        390,
+        844
+      ],
+      [
+        768,
+        1024
+      ],
+      [
+        1366,
+        768
+      ]
+    ]
+  },
+  "passport_http": {
+    "real_bearer": true,
+    "valid_identity_status": 200,
+    "foreign_account_status": 404,
+    "revoked_token_status": 401,
+    "temporary_keys_removed": true
+  },
+  "vite": "built; existing large chunk warning",
+  "main_database_modified": false,
+  "production_modified": false,
+  "new_dependencies": false,
+  "remaining_manual_checks": [
+    "physical iOS/iPad/Android camera, printer, scanner and screen reader",
+    "performance profile on representative devices",
+    "pre-deployment rehearsal against a representative data copy"
+  ]
+}

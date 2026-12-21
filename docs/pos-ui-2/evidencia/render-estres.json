@@ -1,0 +1,30 @@
+{
+  "scope": "Actual DOM only, synthetic visual data; persistence disabled only inside test page",
+  "results": [
+    {
+      "products": 100,
+      "lines": 50,
+      "accounts": 24,
+      "renderMs": 1059,
+      "heapDeltaBytes": 60199796,
+      "nodes": 100
+    },
+    {
+      "products": 500,
+      "lines": 50,
+      "accounts": 24,
+      "renderMs": 4924.899999976158,
+      "heapDeltaBytes": 329079107,
+      "nodes": 500
+    },
+    {
+      "products": 1000,
+      "lines": 50,
+      "accounts": 24,
+      "renderMs": 12328.09999999404,
+      "heapDeltaBytes": 487077449,
+      "nodes": 1000
+    }
+  ],
+  "errors": []
+}

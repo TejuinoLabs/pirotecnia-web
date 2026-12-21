@@ -1,0 +1,21 @@
+{
+  "results": [
+    {
+      "authenticatedPhoto": true,
+      "expiredStoredUrlReplaced": true,
+      "shippingTotal": 7600,
+      "pdfBytes": 308458,
+      "pdfPending": true,
+      "altXClosed": true
+    },
+    {
+      "publicOrder": true,
+      "delivery": "scheduled",
+      "payment": "transfer",
+      "pickupAddressOptional": true,
+      "deliveryAddressRequired": true,
+      "mercadoPagoDisabledWithoutCredentials": true
+    }
+  ],
+  "errors": []
+}

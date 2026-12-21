@@ -1,0 +1,27 @@
+{
+  "cartCounts": [
+    0,
+    1,
+    5,
+    20
+  ],
+  "lineQuantityDelegation": true,
+  "originalControlIdentity": true,
+  "additionalPresentationKeyboardFocus": true,
+  "independentScroll": true,
+  "discount": true,
+  "promotionRealEngine": true,
+  "saleModes": 4,
+  "accountSwitch": true,
+  "viewportDoesNotQueryCatalog": true,
+  "keyboardViewportSimulated": true,
+  "physicalKeyboard": false,
+  "physicalIpad": false,
+  "accessible": true,
+  "enlargedText": true,
+  "visibleBackupError": true,
+  "pendingPrices": true,
+  "scannerDialog": true,
+  "physicalCamera": false,
+  "errors": []
+}

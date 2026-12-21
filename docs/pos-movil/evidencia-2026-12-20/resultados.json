@@ -1,0 +1,621 @@
+{
+  "matrix": [
+    {
+      "width": 320,
+      "height": 568,
+      "count": 0,
+      "compact": true,
+      "listHeight": 221,
+      "overflow": false,
+      "lastReachable": true,
+      "checkoutBelow": true
+    },
+    {
+      "width": 320,
+      "height": 568,
+      "count": 1,
+      "compact": true,
+      "listHeight": 212,
+      "overflow": false,
+      "lastReachable": true,
+      "checkoutBelow": true
+    },
+    {
+      "width": 320,
+      "height": 568,
+      "count": 2,
+      "compact": true,
+      "listHeight": 212,
+      "overflow": false,
+      "lastReachable": true,
+      "checkoutBelow": true
+    },
+    {
+      "width": 320,
+      "height": 568,
+      "count": 5,
+      "compact": true,
+      "listHeight": 212,
+      "overflow": false,
+      "lastReachable": true,
+      "checkoutBelow": true
+    },
+    {
+      "width": 320,
+      "height": 568,
+      "count": 20,
+      "compact": true,
+      "listHeight": 194,
+      "overflow": false,
+      "lastReachable": true,
+      "checkoutBelow": true
+    },
+    {
+      "width": 320,
+      "height": 568,
+      "count": 50,
+      "compact": true,
+      "listHeight": 194,
+      "overflow": false,
+      "lastReachable": true,
+      "checkoutBelow": true
+    },
+    {
+      "width": 375,
+      "height": 667,
+      "count": 0,
+      "compact": true,
+      "listHeight": 320,
+      "overflow": false,
+      "lastReachable": true,
+      "checkoutBelow": true
+    },
+    {
+      "width": 375,
+      "height": 667,
+      "count": 1,
+      "compact": true,
+      "listHeight": 320,
+      "overflow": false,
+      "lastReachable": true,
+      "checkoutBelow": true
+    },
+    {
+      "width": 375,
+      "height": 667,
+      "count": 2,
+      "compact": true,
+      "listHeight": 320,
+      "overflow": false,
+      "lastReachable": true,
+      "checkoutBelow": true
+    },
+    {
+      "width": 375,
+      "height": 667,
+      "count": 5,
+      "compact": true,
+      "listHeight": 320,
+      "overflow": false,
+      "lastReachable": true,
+      "checkoutBelow": true
+    },
+    {
+      "width": 375,
+      "height": 667,
+      "count": 20,
+      "compact": true,
+      "listHeight": 311,
+      "overflow": false,
+      "lastReachable": true,
+      "checkoutBelow": true
+    },
+    {
+      "width": 375,
+      "height": 667,
+      "count": 50,
+      "compact": true,
+      "listHeight": 311,
+      "overflow": false,
+      "lastReachable": true,
+      "checkoutBelow": true
+    },
+    {
+      "width": 360,
+      "height": 800,
+      "count": 0,
+      "compact": true,
+      "listHeight": 453,
+      "overflow": false,
+      "lastReachable": true,
+      "checkoutBelow": true
+    },
+    {
+      "width": 360,
+      "height": 800,
+      "count": 1,
+      "compact": true,
+      "listHeight": 453,
+      "overflow": false,
+      "lastReachable": true,
+      "checkoutBelow": true
+    },
+    {
+      "width": 360,
+      "height": 800,
+      "count": 2,
+      "compact": true,
+      "listHeight": 453,
+      "overflow": false,
+      "lastReachable": true,
+      "checkoutBelow": true
+    },
+    {
+      "width": 360,
+      "height": 800,
+      "count": 5,
+      "compact": true,
+      "listHeight": 453,
+      "overflow": false,
+      "lastReachable": true,
+      "checkoutBelow": true
+    },
+    {
+      "width": 360,
+      "height": 800,
+      "count": 20,
+      "compact": true,
+      "listHeight": 444,
+      "overflow": false,
+      "lastReachable": true,
+      "checkoutBelow": true
+    },
+    {
+      "width": 360,
+      "height": 800,
+      "count": 50,
+      "compact": true,
+      "listHeight": 444,
+      "overflow": false,
+      "lastReachable": true,
+      "checkoutBelow": true
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "count": 0,
+      "compact": true,
+      "listHeight": 497,
+      "overflow": false,
+      "lastReachable": true,
+      "checkoutBelow": true
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "count": 1,
+      "compact": true,
+      "listHeight": 497,
+      "overflow": false,
+      "lastReachable": true,
+      "checkoutBelow": true
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "count": 2,
+      "compact": true,
+      "listHeight": 497,
+      "overflow": false,
+      "lastReachable": true,
+      "checkoutBelow": true
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "count": 5,
+      "compact": true,
+      "listHeight": 497,
+      "overflow": false,
+      "lastReachable": true,
+      "checkoutBelow": true
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "count": 20,
+      "compact": true,
+      "listHeight": 497,
+      "overflow": false,
+      "lastReachable": true,
+      "checkoutBelow": true
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "count": 50,
+      "compact": true,
+      "listHeight": 497,
+      "overflow": false,
+      "lastReachable": true,
+      "checkoutBelow": true
+    },
+    {
+      "width": 430,
+      "height": 932,
+      "count": 0,
+      "compact": true,
+      "listHeight": 585,
+      "overflow": false,
+      "lastReachable": true,
+      "checkoutBelow": true
+    },
+    {
+      "width": 430,
+      "height": 932,
+      "count": 1,
+      "compact": true,
+      "listHeight": 585,
+      "overflow": false,
+      "lastReachable": true,
+      "checkoutBelow": true
+    },
+    {
+      "width": 430,
+      "height": 932,
+      "count": 2,
+      "compact": true,
+      "listHeight": 585,
+      "overflow": false,
+      "lastReachable": true,
+      "checkoutBelow": true
+    },
+    {
+      "width": 430,
+      "height": 932,
+      "count": 5,
+      "compact": true,
+      "listHeight": 585,
+      "overflow": false,
+      "lastReachable": true,
+      "checkoutBelow": true
+    },
+    {
+      "width": 430,
+      "height": 932,
+      "count": 20,
+      "compact": true,
+      "listHeight": 585,
+      "overflow": false,
+      "lastReachable": true,
+      "checkoutBelow": true
+    },
+    {
+      "width": 430,
+      "height": 932,
+      "count": 50,
+      "compact": true,
+      "listHeight": 585,
+      "overflow": false,
+      "lastReachable": true,
+      "checkoutBelow": true
+    },
+    {
+      "width": 412,
+      "height": 915,
+      "count": 0,
+      "compact": true,
+      "listHeight": 568,
+      "overflow": false,
+      "lastReachable": true,
+      "checkoutBelow": true
+    },
+    {
+      "width": 412,
+      "height": 915,
+      "count": 1,
+      "compact": true,
+      "listHeight": 568,
+      "overflow": false,
+      "lastReachable": true,
+      "checkoutBelow": true
+    },
+    {
+      "width": 412,
+      "height": 915,
+      "count": 2,
+      "compact": true,
+      "listHeight": 568,
+      "overflow": false,
+      "lastReachable": true,
+      "checkoutBelow": true
+    },
+    {
+      "width": 412,
+      "height": 915,
+      "count": 5,
+      "compact": true,
+      "listHeight": 568,
+      "overflow": false,
+      "lastReachable": true,
+      "checkoutBelow": true
+    },
+    {
+      "width": 412,
+      "height": 915,
+      "count": 20,
+      "compact": true,
+      "listHeight": 568,
+      "overflow": false,
+      "lastReachable": true,
+      "checkoutBelow": true
+    },
+    {
+      "width": 412,
+      "height": 915,
+      "count": 50,
+      "compact": true,
+      "listHeight": 568,
+      "overflow": false,
+      "lastReachable": true,
+      "checkoutBelow": true
+    },
+    {
+      "width": 768,
+      "height": 1024,
+      "count": 0,
+      "compact": true,
+      "listHeight": 677,
+      "overflow": false,
+      "lastReachable": true,
+      "checkoutBelow": true
+    },
+    {
+      "width": 768,
+      "height": 1024,
+      "count": 1,
+      "compact": true,
+      "listHeight": 677,
+      "overflow": false,
+      "lastReachable": true,
+      "checkoutBelow": true
+    },
+    {
+      "width": 768,
+      "height": 1024,
+      "count": 2,
+      "compact": true,
+      "listHeight": 677,
+      "overflow": false,
+      "lastReachable": true,
+      "checkoutBelow": true
+    },
+    {
+      "width": 768,
+      "height": 1024,
+      "count": 5,
+      "compact": true,
+      "listHeight": 677,
+      "overflow": false,
+      "lastReachable": true,
+      "checkoutBelow": true
+    },
+    {
+      "width": 768,
+      "height": 1024,
+      "count": 20,
+      "compact": true,
+      "listHeight": 677,
+      "overflow": false,
+      "lastReachable": true,
+      "checkoutBelow": true
+    },
+    {
+      "width": 768,
+      "height": 1024,
+      "count": 50,
+      "compact": true,
+      "listHeight": 677,
+      "overflow": false,
+      "lastReachable": true,
+      "checkoutBelow": true
+    },
+    {
+      "width": 1024,
+      "height": 768,
+      "count": 0,
+      "compact": false,
+      "listHeight": 218,
+      "overflow": false,
+      "lastReachable": true,
+      "checkoutBelow": true
+    },
+    {
+      "width": 1024,
+      "height": 768,
+      "count": 1,
+      "compact": false,
+      "listHeight": 218,
+      "overflow": false,
+      "lastReachable": true,
+      "checkoutBelow": true
+    },
+    {
+      "width": 1024,
+      "height": 768,
+      "count": 2,
+      "compact": false,
+      "listHeight": 218,
+      "overflow": false,
+      "lastReachable": true,
+      "checkoutBelow": true
+    },
+    {
+      "width": 1024,
+      "height": 768,
+      "count": 5,
+      "compact": false,
+      "listHeight": 218,
+      "overflow": false,
+      "lastReachable": true,
+      "checkoutBelow": true
+    },
+    {
+      "width": 1024,
+      "height": 768,
+      "count": 20,
+      "compact": false,
+      "listHeight": 218,
+      "overflow": false,
+      "lastReachable": true,
+      "checkoutBelow": true
+    },
+    {
+      "width": 1024,
+      "height": 768,
+      "count": 50,
+      "compact": false,
+      "listHeight": 218,
+      "overflow": false,
+      "lastReachable": true,
+      "checkoutBelow": true
+    },
+    {
+      "width": 1366,
+      "height": 768,
+      "count": 0,
+      "compact": false,
+      "listHeight": 218,
+      "overflow": false,
+      "lastReachable": true,
+      "checkoutBelow": true
+    },
+    {
+      "width": 1366,
+      "height": 768,
+      "count": 1,
+      "compact": false,
+      "listHeight": 218,
+      "overflow": false,
+      "lastReachable": true,
+      "checkoutBelow": true
+    },
+    {
+      "width": 1366,
+      "height": 768,
+      "count": 2,
+      "compact": false,
+      "listHeight": 218,
+      "overflow": false,
+      "lastReachable": true,
+      "checkoutBelow": true
+    },
+    {
+      "width": 1366,
+      "height": 768,
+      "count": 5,
+      "compact": false,
+      "listHeight": 218,
+      "overflow": false,
+      "lastReachable": true,
+      "checkoutBelow": true
+    },
+    {
+      "width": 1366,
+      "height": 768,
+      "count": 20,
+      "compact": false,
+      "listHeight": 218,
+      "overflow": false,
+      "lastReachable": true,
+      "checkoutBelow": true
+    },
+    {
+      "width": 1366,
+      "height": 768,
+      "count": 50,
+      "compact": false,
+      "listHeight": 218,
+      "overflow": false,
+      "lastReachable": true,
+      "checkoutBelow": true
+    },
+    {
+      "width": 1920,
+      "height": 1080,
+      "count": 0,
+      "compact": false,
+      "listHeight": 520,
+      "overflow": false,
+      "lastReachable": true,
+      "checkoutBelow": true
+    },
+    {
+      "width": 1920,
+      "height": 1080,
+      "count": 1,
+      "compact": false,
+      "listHeight": 520,
+      "overflow": false,
+      "lastReachable": true,
+      "checkoutBelow": true
+    },
+    {
+      "width": 1920,
+      "height": 1080,
+      "count": 2,
+      "compact": false,
+      "listHeight": 520,
+      "overflow": false,
+      "lastReachable": true,
+      "checkoutBelow": true
+    },
+    {
+      "width": 1920,
+      "height": 1080,
+      "count": 5,
+      "compact": false,
+      "listHeight": 520,
+      "overflow": false,
+      "lastReachable": true,
+      "checkoutBelow": true
+    },
+    {
+      "width": 1920,
+      "height": 1080,
+      "count": 20,
+      "compact": false,
+      "listHeight": 520,
+      "overflow": false,
+      "lastReachable": true,
+      "checkoutBelow": true
+    },
+    {
+      "width": 1920,
+      "height": 1080,
+      "count": 50,
+      "compact": false,
+      "listHeight": 520,
+      "overflow": false,
+      "lastReachable": true,
+      "checkoutBelow": true
+    }
+  ],
+  "interactions": [
+    "manual quantity and rejection",
+    "context / Escape / focus",
+    "all sheets",
+    "no stacked dialogs",
+    "original control identity",
+    "pane scroll preservation",
+    "four sale modes",
+    "pending recovery",
+    "200% text and reachable quantity / checkout",
+    "missing price guards",
+    "discount signal",
+    "frozen promotion visibility",
+    "short viewport and focused input",
+    "offline / online"
+  ],
+  "errors": []
+}

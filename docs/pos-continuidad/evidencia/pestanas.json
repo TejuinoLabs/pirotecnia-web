@@ -1,0 +1,9 @@
+{
+  "twoRealTabs": true,
+  "independentBackupPages": true,
+  "staleSaveRejected409": true,
+  "localUnits": 2,
+  "serverUnits": 3,
+  "cartPreserved": true,
+  "errors": []
+}

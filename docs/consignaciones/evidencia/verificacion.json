@@ -1,0 +1,53 @@
+{
+  "date": "2026-12-20",
+  "environment": "local_disposable_fixtures",
+  "php_regression": {
+    "tests": 171,
+    "assertions": 1974,
+    "failures": 0
+  },
+  "hybrid_domain_and_concurrency": {
+    "tests": 23,
+    "assertions": 222,
+    "failures": 0,
+    "overlaps_regression": true,
+    "concurrency_engine": "SQLite separate processes"
+  },
+  "javascript": {
+    "tests": 50,
+    "failures": 0
+  },
+  "flutter_regression": {
+    "tests": 128,
+    "failures": 0
+  },
+  "flutter_connected": {
+    "tests": 1,
+    "failures": 0,
+    "transport": "normal web login/CSRF, shared cashier policy and routes"
+  },
+  "chrome_connected": {
+    "passed": true,
+    "widths": [
+      1440,
+      768,
+      390
+    ],
+    "javascript_exceptions": 0
+  },
+  "android_debug_apk": "built",
+  "dart_analysis": "no issues in 10 files",
+  "vite": "built; existing large chunk warning",
+  "mysql": "new additive DDL passed in random temporary schema; schema removed",
+  "main_database_modified": false,
+  "production_modified": false,
+  "new_dependencies": false,
+  "owned_fixture_server": "stopped, loopback port 8804 no longer listening",
+  "not_certified": [
+    "full historical MySQL migration chain",
+    "financial concurrency on InnoDB",
+    "physical camera, printer, scanner and screen reader",
+    "physical iOS/iPad/Android devices",
+    "Passport transport by this session test"
+  ]
+}

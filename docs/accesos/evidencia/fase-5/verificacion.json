@@ -1,0 +1,32 @@
+{
+  "phase": 5,
+  "status": "pending_business_clarification",
+  "php_targeted": {
+    "tests": 59,
+    "assertions": 726,
+    "failures": 0
+  },
+  "php_regression": {
+    "tests": 451,
+    "assertions": 5043,
+    "failures": 4,
+    "known_existing_failures": [
+      "PosCameraScannerTest: explicit classification",
+      "ProductIdentificationTest: three classification assertions"
+    ]
+  },
+  "node_passed": 12,
+  "flutter_regression_passed": 165,
+  "flutter_connected_passed": 1,
+  "flutter_analysis": "no issues",
+  "android_debug": "built",
+  "chrome_connected": "passed",
+  "php_syntax_files": 41,
+  "mysql_new_ddl": "passed_disposable_schema",
+  "mysql_full_chain": "blocked_historical_migration_2026_12_04_000005_error_1055",
+  "production_changed": false,
+  "pending": [
+    "Resolve per-line versus amount allocation requirement",
+    "Stop local fixture server; automatic approval review unavailable due workspace credits"
+  ]
+}

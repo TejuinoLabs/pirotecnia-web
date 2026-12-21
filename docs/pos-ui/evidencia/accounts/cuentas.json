@@ -1,0 +1,26 @@
+{
+  "matrix": [
+    {
+      "count": 4,
+      "stripHeight": 58,
+      "activeVisible": true,
+      "amountButtons": true
+    },
+    {
+      "count": 10,
+      "stripHeight": 58,
+      "activeVisible": true,
+      "amountButtons": true
+    },
+    {
+      "count": 20,
+      "stripHeight": 58,
+      "activeVisible": true,
+      "amountButtons": true
+    }
+  ],
+  "alt2": true,
+  "altB": true,
+  "physicalKeyboard": false,
+  "errors": []
+}
