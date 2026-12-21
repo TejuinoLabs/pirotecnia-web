@@ -17,17 +17,18 @@ export function installAccessRefresh() {
     if (!globalThis.document || !globalThis.window) return;
     const headers = accessHeaders(), owner = headers['X-Access-User'];
     if (!owner) return;
+    const protectPos = reason => {if(!document.querySelector('.pos'))return false;const e=new CustomEvent('access:recovery-required',{cancelable:true,detail:{reason}});window.dispatchEvent(e);return e.defaultPrevented;};
     let checking = false;
     const refresh = async () => {
         if (checking || document.visibilityState === 'hidden') return;
         checking = true;
         try {
             const response = await fetch('/workspace/access', {headers: {...headers, Accept: 'application/json'}, credentials: 'same-origin', cache: 'no-store'});
-            if ([401,403].includes(response.status)) { window.location.replace('/workspace'); return; }
+            if ([401,403].includes(response.status)) { if(!protectPos('session'))window.location.replace('/workspace'); return; }
             if (!response.ok) return;
             const grants = (await response.json()).data;
             if (grants.revision !== headers['X-Access-Revision'] || !grants.contexts.some(c => c.id === headers['X-Access-Context'])) {
-                window.location.replace('/workspace');
+                if(!protectPos('permissions'))window.location.replace('/workspace');
             }
         } catch { /* Server still revalidates every protected write. */ }
         finally { checking = false; }
@@ -35,6 +36,7 @@ export function installAccessRefresh() {
     try { localStorage.setItem('psr.access-user', owner); } catch { /* Context headers remain mandatory for this page's transports. */ }
     window.addEventListener('storage', event => {
         if (event.key === 'psr.access-user' && event.newValue !== owner) {
+            if(protectPos('identity'))return;
             document.body.inert = true;
             window.location.replace('/workspace');
         }

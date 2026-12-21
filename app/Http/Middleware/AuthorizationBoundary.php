@@ -16,6 +16,14 @@ class AuthorizationBoundary
         $r->attributes->set('authorization_request_id', (string) Str::uuid());
         $class = $r->route()?->getControllerClass();
         $action = $r->route()?->getActionMethod();
+        // Public receipts validate their own temporary signature and do not depend on a visitor's session/context.
+        if ($class === \App\Http\Controllers\PublicReceiptController::class && $r->isMethod('GET')) {
+            return $next($r);
+        }
+        // Public payment capabilities are validated by tracking access or provider signature.
+        if ($class === \App\Http\Controllers\Website\PublicPaymentController::class && $r->isMethod('POST') && in_array($action, ['start', 'webhook'], true)) {
+            return $next($r);
+        }
         $credentialRoute = $class && str_contains($class, '\\Auth\\');
         $user = $r->user();
         if ($user) {
@@ -60,7 +68,7 @@ class AuthorizationBoundary
             return $next($r);
         }
         // These surfaces enforce action+resource scopes in their services.
-        if (in_array($short, ['ConsignmentController', 'EventChangeController', 'EventTechnicianSheetController', 'EventOperationEvidenceController', 'EventOperationDocumentController', 'EventOperationControlController', 'EventEquipmentController', 'EventCustodyController', 'EventDepartureController', 'CollaborationController', 'ProductIdentificationController', 'EarningsController', 'ProductPresentationController', 'ProductCsvController', 'InventoryOperationsController', 'CommercialController', 'IntelligentInventoryController', 'OperationalInventoryController', 'InventoryCatalogController', 'DeparturePassController', 'TechnicianMobileController', 'MobileEventController', 'MobileController', 'CashierController', 'PublicRequestController', 'AdjustmentRequestController', 'AuthorizationController'])) {
+        if (in_array($short, ['PosContinuityController', 'PublicReceiptController', 'PosAccountController', 'PosAccountTokenController', 'ConsignmentController', 'EventChangeController', 'EventTechnicianSheetController', 'EventOperationEvidenceController', 'EventOperationDocumentController', 'EventOperationControlController', 'EventEquipmentController', 'EventCustodyController', 'EventDepartureController', 'CollaborationController', 'ProductIdentificationController', 'EarningsController', 'ProductPresentationController', 'ProductCsvController', 'InventoryOperationsController', 'CommercialController', 'IntelligentInventoryController', 'OperationalInventoryController', 'InventoryCatalogController', 'DeparturePassController', 'TechnicianMobileController', 'MobileEventController', 'MobileController', 'CashierController', 'PublicRequestController', 'AdjustmentRequestController', 'AuthorizationController'])) {
             return $next($r);
         }
         if (str_contains($class, '\\Auth\\') || $short === 'AuthController') {
@@ -119,7 +127,7 @@ class AuthorizationBoundary
         } elseif ($short === 'AdminCatalogController') {
             $permission = $read ? 'events.view' : 'settings.manage';
         } elseif ($short === 'AdminMediaController') {
-            $permission = $action === 'download' ? null : 'events.manage';
+            $permission = in_array($action, ['download', 'productImage'], true) ? null : 'events.manage';
         } elseif ($short === 'OperationalInventoryPanelController') {
             $permission = $r->route('section') === 'event-operations' ? null : ($r->route('section') === 'audit' ? 'audit.view' : (($action === 'consolidated' || in_array($r->route('section'), ['events', 'preparation'], true) || $r->route('event')) ? 'events.prepare' : 'inventory.view'));
         } elseif ($short === 'InventorySettingsController') {
