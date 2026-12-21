@@ -33,6 +33,16 @@ class ProductAdminCatalogController extends Controller
         return response()->json(['data' => app(\App\Services\Products\ProductPresentationCatalog::class)->createBasic($r->user(), $product, $r->all())])->header('Cache-Control', 'private, no-store');
     }
 
+    public function stockPreview(Request $r)
+    {
+        return ['data' => app(\App\Services\Inventory\CatalogStockBatch::class)->preview($r->user(), $r->all())];
+    }
+
+    public function stockConfirm(Request $r)
+    {
+        return ['data' => app(\App\Services\Inventory\CatalogStockBatch::class)->confirm($r->user(), $r->all())];
+    }
+
     public function bulk(Request $r)
     {
         return ['data' => app(ProductAdminCatalog::class)->bulk($r->user(), $r->all())];

@@ -20,7 +20,7 @@ class ProductAdminCatalog
 
         $summary = Product::whereNull('catalog_parent_id')->selectRaw('COUNT(*) as total, COALESCE(SUM(CASE WHEN active = 1 THEN 1 ELSE 0 END), 0) as active_count')->first();
 
-        return ['summary' => ['total' => (int) $summary->total, 'active' => (int) $summary->active_count, 'inactive' => (int) $summary->total - (int) $summary->active_count], 'categories' => DB::table('categories')->orderBy('name')->get(['id', 'name']), 'families' => DB::table('product_families')->orderBy('name')->get(['id', 'name', 'active'])];
+        return ['inventory_locations' => app(\App\Services\Inventory\CatalogStockBatch::class)->locations($actor), 'summary' => ['total' => (int) $summary->total, 'active' => (int) $summary->active_count, 'inactive' => (int) $summary->total - (int) $summary->active_count], 'categories' => DB::table('categories')->orderBy('name')->get(['id', 'name']), 'families' => DB::table('product_families')->orderBy('name')->get(['id', 'name', 'active'])];
     }
 
     private function priceState()
@@ -93,7 +93,7 @@ class ProductAdminCatalog
                 'inventory' => $canStock ? ($members[$p->id] ?? collect())->map(function ($s) use ($context) {
                     $stock = app(InventoryAvailabilityService::class)->stock($s, demandProjection: [], context: $context);
 
-                    return ['id' => $s->id, 'sku' => $s->sku, 'unit' => $s->unit, 'registration' => $stock['stock_registration'], 'physical' => $stock['physical_stock'], 'pending' => $stock['needs_reconciliation']];
+                    return ['id' => $s->id, 'sku' => $s->sku, 'unit' => $s->unit, 'registration' => $stock['stock_registration'], 'physical' => $stock['physical_stock'], 'pending' => $stock['needs_reconciliation'], 'initial_balance_pending' => $stock['initial_balance_pending']];
                 })->values() : null];
         });
     }

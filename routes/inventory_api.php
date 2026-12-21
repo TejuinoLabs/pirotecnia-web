@@ -27,6 +27,8 @@ return function (string $auth, string $prefix = '') {
         Route::get('products/admin-table/options', [$adminCatalog, 'options']);
         Route::post('products/admin-table/{product}/sku', [$adminCatalog, 'generateSku'])->whereNumber('product');
         Route::post('products/admin-table/{product}/basic-presentation', [$adminCatalog, 'createBasicPresentation'])->whereNumber('product');
+        Route::post('products/admin-table/stock/preview', [$adminCatalog, 'stockPreview']);
+        Route::post('products/admin-table/stock/confirm', [$adminCatalog, 'stockConfirm']);
         Route::post('products/admin-table/bulk', [$adminCatalog, 'bulk']);
         Route::post('products/admin-table/export', [$adminCatalog, 'export']);
         Route::post('products/admin-table/labels', [$adminCatalog, 'labels']);
