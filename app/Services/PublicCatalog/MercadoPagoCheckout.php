@@ -45,7 +45,7 @@ final class MercadoPagoCheckout
         }
         $payment = $this->payment($request->id);
         if ($payment) {
-            return ['label' => $this->label($payment->status), 'status' => $payment->status, 'amount_cents' => (int) $payment->amount_cents];
+            return ['label' => $this->label($payment->status), 'status' => $payment->status, 'amount_cents' => (int) $payment->amount_cents, 'provider' => $payment->provider ?? 'mercadopago'];
         }
         $customer = json_decode(Crypt::decryptString($request->customer), true);
         if (($customer['payment_method'] ?? null) !== 'mercadopago') {
@@ -61,7 +61,7 @@ final class MercadoPagoCheckout
     public function assertMutable(int $id): void
     {
         $payment = $this->payment($id);
-        Data::assert(! $payment || in_array($payment->status, ['cancelled', 'refunded'], true), 'El pedido tiene un pago de Mercado Pago. Cancela o concilia ese pago antes de cambiar importes.');
+        Data::assert(! $payment || in_array($payment->status, ['cancelled', 'refunded'], true), 'El pedido tiene un pago registrado. Cancela o concilia ese pago antes de cambiar importes.');
     }
 
     public function assertDraftUnchanged(object $draft, array $input): void
@@ -72,7 +72,7 @@ final class MercadoPagoCheckout
         }
         $normalize = fn ($lines) => collect($lines)->map(fn ($l) => [(int) $l['product_id'], (int) ($l['presentation_id'] ?? 0), $l['price_tier'] ?? 'unit', Fixed::parse((string) $l['quantity'], 3), $l['unit_price'] === null ? null : Fixed::parse((string) $l['unit_price'])])->sortBy(fn ($l) => json_encode($l))->values()->all();
         $before = DB::table('pos_draft_items')->where('draft_id', $draft->id)->get()->map(fn ($l) => (array) $l)->all();
-        Data::assert($normalize($before) === $normalize($input['items'] ?? []) && Fixed::parse($input['shipping_cost'] ?? Fixed::money($draft->shipping_cents ?? 0)) === (int) ($draft->shipping_cents ?? 0) && ($input['sale_mode'] ?? 'cash') === 'cash' && (int) ($input['client_type_id'] ?? 0) === (int) $draft->client_type_id && Data::json($draft->discounts) === ($input['discounts'] ?? []), 'El pedido tiene un pago de Mercado Pago: conserva los productos, tarifas, envío y descuentos originales.');
+        Data::assert($normalize($before) === $normalize($input['items'] ?? []) && Fixed::parse($input['shipping_cost'] ?? Fixed::money($draft->shipping_cents ?? 0)) === (int) ($draft->shipping_cents ?? 0) && ($input['sale_mode'] ?? 'cash') === 'cash' && (int) ($input['client_type_id'] ?? 0) === (int) $draft->client_type_id && Data::json($draft->discounts) === ($input['discounts'] ?? []), 'El pedido tiene un pago registrado: conserva los productos, tarifas, envío y descuentos originales.');
     }
 
     public function snapshot(object $request): array
@@ -104,6 +104,7 @@ final class MercadoPagoCheckout
             $hash = hash('sha256', json_encode($snapshot, JSON_THROW_ON_ERROR));
             $old = $this->payment($r->id);
             if ($old) {
+                Data::assert(($old->provider ?? 'mercadopago') === 'mercadopago', 'El pedido ya tiene una transferencia registrada.');
                 Data::assert(hash_equals($old->snapshot_hash, $hash), 'El pedido cambió; revisa el pago anterior antes de continuar.');
 
                 return $old;
@@ -151,6 +152,7 @@ final class MercadoPagoCheckout
             if (! $payment) {
                 return;
             }
+            Data::assert(($payment->provider ?? 'mercadopago') === 'mercadopago', 'El pago no pertenece a Mercado Pago.');
             Data::assert(($data['id'] ?? null) === $order && (! $payment->provider_id || $payment->provider_id === $order) && (string) ($data['user_id'] ?? '') === (string) config('mercadopago.seller_id') && ($data['currency'] ?? '') === 'MXN', 'El pago no corresponde a esta cuenta de Mercado Pago.');
             Data::assert(Fixed::parse((string) ($data['total_amount'] ?? '-1')) === (int) $payment->amount_cents, 'El importe del proveedor no coincide con el pedido.');
             $approved = ($data['status'] ?? '') === 'processed' && ($data['status_detail'] ?? '') === 'accredited' && Fixed::parse((string) ($data['total_paid_amount'] ?? '0')) === (int) $payment->amount_cents;

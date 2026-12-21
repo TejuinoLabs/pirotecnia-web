@@ -39,6 +39,7 @@ return function (string $auth, string $prefix = '') {
         Route::put('public-requests/configuration', [\App\Http\Controllers\API\PublicRequestController::class, 'configure']);
         Route::put('public-products/{product}', [\App\Http\Controllers\API\PublicRequestController::class, 'approveProduct'])->whereNumber('product');
         Route::get('public-requests/{id}', [\App\Http\Controllers\API\PublicRequestController::class, 'detail'])->whereNumber('id');
+        Route::post('public-requests/{id}/approve-transfer', [\App\Http\Controllers\API\PublicRequestController::class, 'approveTransfer'])->whereNumber('id');
         Route::post('public-requests/{id}/review', [\App\Http\Controllers\API\PublicRequestController::class, 'review'])->whereNumber('id');
         Route::post('public-requests/{id}/assign', [\App\Http\Controllers\API\PublicRequestController::class, 'assign'])->whereNumber('id');
         Route::post('public-requests/{id}/delivery', [\App\Http\Controllers\API\PublicRequestController::class, 'delivery'])->whereNumber('id');
