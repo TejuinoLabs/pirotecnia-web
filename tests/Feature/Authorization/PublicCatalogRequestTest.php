@@ -760,4 +760,145 @@ class PublicCatalogRequestTest extends TestCase
         $this->assertSame($original, Product::findOrFail($this->product)->getAttributes());
         $this->assertDatabaseHas('product_families', ['id' => $family, 'active' => true]);
     }
+
+    public function test_delivery_modes_use_panel_rates_and_pickup_does_not_require_address(): void
+    {
+        $this->configure(true);
+        $service = app(PublicCatalogService::class);
+        $service->configure($this->admin, array_replace($service->settings(), ['revision' => 1]));
+        $config = $service->settings();
+        $config['rapid_fee'] = '149.90';
+        $config['scheduled_fee'] = '55.50';
+        $config['revision'] = 2;
+        $service->configure($this->admin, $config);
+        foreach (['rapid' => 14990, 'scheduled' => 5550, 'pickup' => null] as $method => $fee) {
+            $body = $this->body();
+            $body['delivery_method'] = $method;
+            $body['payment_method'] = 'transfer';
+            $body['delivery'] = false;
+            if ($method === 'pickup') {
+                unset($body['address']);
+            }
+            $this->postJson('/catalogo/solicitudes', $body)->assertCreated();
+            $r = DB::table('public_catalog_requests')->where('uuid', $body['request_id'])->first();
+            $customer = json_decode(\Illuminate\Support\Facades\Crypt::decryptString($r->customer), true);
+            $this->assertSame($method, $customer['delivery_method']);
+            $this->assertSame('transfer', $customer['payment_method']);
+            $this->assertSame($fee, $r->delivery_quote ? json_decode($r->delivery_quote, true)['fee_cents'] : null);
+        }
+        $body = $this->body();
+        $body['delivery_method'] = 'rapid';
+        unset($body['address']);
+        $this->postJson('/catalogo/solicitudes', $body)->assertUnprocessable();
+    }
+
+    private function enableMercadoPago(): void
+    {
+        config(['mercadopago.enabled' => true, 'mercadopago.access_token' => 'synthetic-access-token', 'mercadopago.webhook_secret' => 'synthetic-webhook-secret', 'mercadopago.seller_id' => '12345']);
+        \Illuminate\Support\Facades\Http::preventStrayRequests();
+    }
+
+    public function test_checkout_uses_server_total_and_one_durable_order_and_rejects_fake_return_status(): void
+    {
+        $this->configure(true);
+        $this->enableMercadoPago();
+        \Illuminate\Support\Facades\Http::fake(['api.mercadopago.com/v1/orders' => \Illuminate\Support\Facades\Http::response(['id' => 'ORD_TEST', 'checkout_url' => 'https://www.mercadopago.com.mx/checkout/v1/redirect?order_id=ORD_TEST'])]);
+        $body = $this->body();
+        $body['delivery_method'] = 'scheduled';
+        $body['payment_method'] = 'mercadopago';
+        $body['amount_cents'] = 1;
+        $result = $this->postJson('/catalogo/solicitudes', $body)->assertCreated()->assertJsonPath('data.checkout_url', 'https://www.mercadopago.com.mx/checkout/v1/redirect?order_id=ORD_TEST')->json('data');
+        $this->postJson('/catalogo/solicitudes', $body)->assertCreated();
+        \Illuminate\Support\Facades\Http::assertSentCount(1);
+        \Illuminate\Support\Facades\Http::assertSent(fn ($r) => $r['total_amount'] === '90.00' && $r['config']['online']['auto_return'] === 'all' && $r->hasHeader('X-Idempotency-Key'));
+        $this->assertDatabaseHas('public_request_payments', ['amount_cents' => 9000, 'status' => 'created']);
+        $this->get($result['tracking_url'].'?status=approved&collection_status=approved')->assertOk()->assertDontSee('Pago confirmado');
+        $this->assertDatabaseCount('sales', 0);
+    }
+
+    public function test_checkout_reuses_exact_idempotency_key_after_unknown_response(): void
+    {
+        $this->configure();
+        $this->enableMercadoPago();
+        $body = $this->body();
+        $body['payment_method'] = 'mercadopago';
+        $calls = [];
+        \Illuminate\Support\Facades\Http::fake(function ($r) use (&$calls) {
+            $calls[] = ['key' => $r->header('X-Idempotency-Key'), 'body' => $r->data()];
+            if (count($calls) === 1) {
+                throw new \Illuminate\Http\Client\ConnectionException('Synthetic timeout');
+            }
+
+            return \Illuminate\Support\Facades\Http::response(['id' => 'ORD_TIMEOUT', 'checkout_url' => 'https://www.mercadopago.com.mx/checkout/v1/redirect?order_id=ORD_TIMEOUT']);
+        });
+        $this->postJson('/catalogo/solicitudes', $body)->assertStatus(503);
+        $this->postJson('/catalogo/solicitudes', $body)->assertCreated();
+        $this->assertSame($calls[0], $calls[1]);
+        $this->assertDatabaseCount('public_request_payments', 1);
+        $this->assertDatabaseCount('public_catalog_requests', 1);
+    }
+
+    public function test_webhook_requires_signature_and_queries_provider_before_confirming_money(): void
+    {
+        $this->configure();
+        $this->enableMercadoPago();
+        \Illuminate\Support\Facades\Http::fake(['api.mercadopago.com/v1/orders' => \Illuminate\Support\Facades\Http::response(['id' => 'ORD_SIGNED', 'checkout_url' => 'https://www.mercadopago.com.mx/checkout/v1/redirect?order_id=ORD_SIGNED'])]);
+        $body = $this->body();
+        $body['payment_method'] = 'mercadopago';
+        $this->postJson('/catalogo/solicitudes', $body)->assertCreated();
+        $row = DB::table('public_request_payments')->first();
+        $this->postJson('/payments/mercadopago/webhook?data.id=ORD_SIGNED&type=order', ['type' => 'order'])->assertUnauthorized();
+        $provider = ['id' => 'ORD_SIGNED', 'external_reference' => $row->uuid, 'user_id' => '12345', 'currency' => 'MXN', 'total_amount' => '20.00', 'total_paid_amount' => '20.00', 'status' => 'processed', 'status_detail' => 'accredited', 'last_updated_date' => now()->toIso8601String()];
+        \Illuminate\Support\Facades\Http::fake(['api.mercadopago.com/v1/orders/ORD_SIGNED' => \Illuminate\Support\Facades\Http::response($provider)]);
+        $ts = (string) time();
+        $rid = 'synthetic-notification';
+        $sig = hash_hmac('sha256', 'id:ORD_SIGNED;request-id:'.$rid.';ts:'.$ts.';', 'synthetic-webhook-secret');
+        $headers = ['x-request-id' => $rid, 'x-signature' => 'ts='.$ts.',v1='.$sig];
+        $this->withHeaders($headers)->postJson('/payments/mercadopago/webhook?data.id=ORD_SIGNED&type=order', ['type' => 'order', 'data' => ['id' => 'FORGED_BODY']])->assertOk();
+        $this->withHeaders($headers)->postJson('/payments/mercadopago/webhook?data.id=ORD_SIGNED&type=order', ['type' => 'order'])->assertOk();
+        $this->assertDatabaseHas('public_request_payments', ['id' => $row->id, 'status' => 'approved']);
+        $this->assertDatabaseCount('public_request_payments', 1);
+        $this->assertDatabaseCount('sales', 0);
+        $this->assertDatabaseCount('cashier_receipts', 0);
+        $this->assertNotNull(DB::table('public_request_payments')->value('verified_at'));
+    }
+
+    public function test_wrong_provider_amount_or_merchant_cannot_mark_a_payment_as_paid(): void
+    {
+        $this->configure();
+        $this->enableMercadoPago();
+        \Illuminate\Support\Facades\Http::fake(['api.mercadopago.com/v1/orders' => \Illuminate\Support\Facades\Http::response(['id' => 'ORD_WRONG', 'checkout_url' => 'https://www.mercadopago.com.mx/checkout/v1/redirect?order_id=ORD_WRONG'])]);
+        $body = $this->body();
+        $body['payment_method'] = 'mercadopago';
+        $this->postJson('/catalogo/solicitudes', $body)->assertCreated();
+        $row = DB::table('public_request_payments')->first();
+        $provider = ['id' => 'ORD_WRONG', 'external_reference' => $row->uuid, 'user_id' => '12345', 'currency' => 'MXN', 'total_amount' => '20.00', 'total_paid_amount' => '20.00', 'status' => 'processed', 'status_detail' => 'accredited', 'last_updated_date' => now()->toIso8601String()];
+        foreach ([['user_id' => 'OTHER'], ['currency' => 'USD'], ['total_amount' => '0.01']] as $invalid) {
+            \Illuminate\Support\Facades\Http::fake(['api.mercadopago.com/v1/orders/ORD_WRONG' => \Illuminate\Support\Facades\Http::response(array_replace($provider, $invalid))]);
+            try {
+                app(\App\Services\PublicCatalog\MercadoPagoCheckout::class)->synchronize('ORD_WRONG');
+                $this->fail('Payment mismatch accepted');
+            } catch (\App\Services\Inventory\InventoryException) {
+            }
+            $this->assertDatabaseHas('public_request_payments', ['id' => $row->id, 'status' => 'created', 'verified_at' => null]);
+        }
+
+    }
+
+    public function test_old_provider_state_cannot_undo_verified_approval(): void
+    {
+        $this->configure();
+        $this->enableMercadoPago();
+        \Illuminate\Support\Facades\Http::fake(['api.mercadopago.com/v1/orders' => \Illuminate\Support\Facades\Http::response(['id' => 'ORD_ORDERED', 'checkout_url' => 'https://www.mercadopago.com.mx/checkout/v1/redirect?order_id=ORD_ORDERED'])]);
+        $body = $this->body();
+        $body['payment_method'] = 'mercadopago';
+        $this->postJson('/catalogo/solicitudes', $body)->assertCreated();
+        $payment = DB::table('public_request_payments')->first();
+        $provider = ['id' => 'ORD_ORDERED', 'external_reference' => $payment->uuid, 'user_id' => '12345', 'currency' => 'MXN', 'total_amount' => '20.00', 'total_paid_amount' => '20.00', 'status' => 'processed', 'status_detail' => 'accredited', 'last_updated_date' => now()->startOfSecond()->addMilliseconds(900)->toISOString()];
+        \Illuminate\Support\Facades\Http::fake(['api.mercadopago.com/v1/orders/ORD_ORDERED' => \Illuminate\Support\Facades\Http::sequence()->push($provider)->push(array_replace($provider, ['status' => 'processing', 'total_paid_amount' => '0.00', 'last_updated_date' => now()->startOfSecond()->addMilliseconds(100)->toISOString()]))]);
+        $checkout = app(\App\Services\PublicCatalog\MercadoPagoCheckout::class);
+        $checkout->synchronize('ORD_ORDERED');
+        $checkout->synchronize('ORD_ORDERED');
+        $this->assertDatabaseHas('public_request_payments', ['id' => $payment->id, 'status' => 'approved']);
+    }
 }

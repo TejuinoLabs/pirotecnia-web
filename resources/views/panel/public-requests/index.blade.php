@@ -101,6 +101,9 @@
                                     <dd x-text="detail.customer.email||'No proporcionado'"></dd>
                                 </div>
                             </dl>
+                            <p x-text="'Entrega: '+({rapid:'A domicilio rápido',scheduled:'A domicilio programado por ruta',pickup:'Recoger en sucursal',legacy:'Envío previamente solicitado'}[detail.customer.delivery_method]||(detail.delivery_quote?'Envío a domicilio':'Recoger en sucursal'))"></p>
+                            <p x-text="'Pago elegido: '+({cash:'Efectivo',transfer:'Transferencia',mercadopago:'Mercado Pago'}[detail.customer.payment_method]||'Por confirmar')"></p>
+                            <p x-show="detail.payment" x-text="'Estado de pago en línea: '+(detail.payment?.label||'Pendiente')"></p>
                             <p x-show="detail.customer.notes" x-text="detail.customer.notes"></p>
                         </section>
                         <section class="admin-section" x-show="detail.can_manage_catalog_families"

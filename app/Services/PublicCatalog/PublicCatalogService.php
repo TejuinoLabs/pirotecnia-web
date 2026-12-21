@@ -4,10 +4,10 @@ namespace App\Services\PublicCatalog;
 
 use App\Models\Product;
 use App\Models\User;
+use App\Services\Cashier\PosAccess as InventoryAccess;
 use App\Services\Cashier\PosDraftService;
 use App\Services\Cashier\PosPriceService;
 use App\Services\Inventory\AuditService;
-use App\Services\Cashier\PosAccess as InventoryAccess;
 use App\Services\Inventory\InventoryData as Data;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
@@ -21,7 +21,7 @@ class PublicCatalogService
 
     public function settings(): array
     {
-        return Data::json(DB::table('public_catalog_settings')->where('id', 1)->value('configuration')) + ['enabled' => false, 'delivery_enabled' => false, 'distance_method' => 'radius', 'ranges' => [], 'minimum_fee' => '0.00'];
+        return Data::json(DB::table('public_catalog_settings')->where('id', 1)->value('configuration')) + ['enabled' => false, 'delivery_enabled' => false, 'distance_method' => 'radius', 'ranges' => [], 'minimum_fee' => '0.00', 'rapid_fee' => '120.00', 'scheduled_fee' => '70.00'];
     }
 
     public function configure(User $actor, array $input): array
@@ -35,6 +35,7 @@ class PublicCatalogService
             'max_km' => ['required_if:delivery_enabled,true', 'nullable', 'numeric', 'gt:0', 'max:1000'],
             'distance_method' => ['required', 'in:radius,road'], 'minimum_fee' => ['required', 'string', 'regex:/^\d{1,9}(?:\.\d{1,2})?$/D'],
             'ranges' => ['present', 'array', 'max:30'], 'ranges.*.up_to_km' => ['required', 'numeric', 'gt:0'], 'ranges.*.fee' => ['required', 'string', 'regex:/^\d{1,9}(?:\.\d{1,2})?$/D'],
+            'rapid_fee' => ['sometimes', 'string', 'regex:/^\d{1,9}(?:\.\d{1,2})?$/D'], 'scheduled_fee' => ['sometimes', 'string', 'regex:/^\d{1,9}(?:\.\d{1,2})?$/D'],
             'exceptions' => ['nullable', 'string', 'max:1000'],
         ])->setCustomMessages(\App\Support\SpanishValidation::messages())->setAttributeNames(\App\Support\SpanishValidation::attributes())->validate();
         if ($data['delivery_enabled']) {
@@ -238,7 +239,7 @@ class PublicCatalogService
         $data = $this->validateCustomerRequest($input);
         Data::assert(empty($data['assistance']) || app(RequestCollaboration::class)->available(), 'La asistencia colaborativa no está habilitada. Puedes enviar una solicitud normal.');
 
-        return DB::transaction(function () use ($data) {
+        $result = DB::transaction(function () use ($data) {
             // Serialize request UUID creation without storing any network/device fingerprint.
             DB::table('public_catalog_settings')->where('id', 1)->lockForUpdate()->first();
             $grant = app(CustomerCatalogAccess::class)->forUser(request()->user(), true);
@@ -252,7 +253,7 @@ class PublicCatalogService
             }
             $items = $this->resolveItems($data['items'], true);
             $quote = $data['delivery'] ? app(DeliveryFeeService::class)->quote($this->settings(), $data) : null;
-            $customer = array_intersect_key($data, array_flip(['name', 'phone', 'email', 'address', 'address_references', 'notes', 'latitude', 'longitude', 'privacy_consent']));
+            $customer = array_intersect_key($data, array_flip(['name', 'phone', 'email', 'address', 'address_references', 'notes', 'latitude', 'longitude', 'privacy_consent', 'delivery_method', 'payment_method']));
             $reference = 'SOL-'.strtoupper(substr(str_replace('-', '', $data['request_id']), 0, 16));
             $id = Data::insert('public_catalog_requests', ['uuid' => $data['request_id'], 'reference' => $reference, 'payload_hash' => $hash, 'customer' => Crypt::encryptString(json_encode($customer, JSON_THROW_ON_ERROR)), 'items' => $items, 'delivery_quote' => $quote, 'status' => 'received'] + $pricing);
             app(\App\Services\Promotions\PromotionEligibilityService::class)->refreshRequest($id, request()->hasSession() ? app(\App\Services\Promotions\CustomerIdentityResolver::class)->current(request()) : null, $data['promotion_code'] ?? null);
@@ -266,18 +267,34 @@ class PublicCatalogService
                 DB::table('notifications')->insertOrIgnore(['id' => $uuid, 'type' => 'public_catalog_request', 'notifiable_type' => $user->getMorphClass(), 'notifiable_id' => $user->id, 'data' => json_encode(['title' => 'Nueva solicitud del catálogo', 'body' => 'Requiere revisión autorizada.', 'request_id' => $id, 'reference' => $reference, 'submitted_at' => now()->toIso8601String()], JSON_THROW_ON_ERROR), 'created_at' => now(), 'updated_at' => now()]);
             }
 
+            if (($data['payment_method'] ?? null) === 'mercadopago') {
+                app(MercadoPagoCheckout::class)->snapshot(Data::get('public_catalog_requests', $id));
+            }
+
             return ['reference' => $reference, 'status' => 'received', 'tracking_url' => $this->trackingUrl(Data::get('public_catalog_requests', $id)), 'message' => 'Solicitud recibida. Requiere revisión de disponibilidad, permisos y condiciones; todavía no es una venta confirmada.'];
         });
+        if (($data['payment_method'] ?? null) === 'mercadopago') {
+            $result += app(MercadoPagoCheckout::class)->start(DB::table('public_catalog_requests')->where('uuid', $data['request_id'])->firstOrFail());
+        }
+
+        return $result;
     }
 
     public function validateCustomerRequest(array $input): array
     {
-        $data = Validator::make($input, ['promotion_code' => ['nullable', 'string', 'max:40'],
+        if (isset($input['delivery_method'])) {
+            $input['delivery'] = $input['delivery_method'] !== 'pickup';
+        }
+        $data = Validator::make($input, ['delivery_method' => ['sometimes', 'in:rapid,scheduled,pickup,legacy'], 'payment_method' => ['sometimes', 'in:cash,transfer,mercadopago'], 'promotion_code' => ['nullable', 'string', 'max:40'],
             'request_id' => ['required', 'uuid'], 'name' => ['required', 'string', 'max:255'], 'phone' => ['required', 'string', 'max:100'],
             'assistance' => ['sometimes', 'boolean'], 'email' => ['required_if:assistance,true', 'nullable', 'email', 'max:255'], 'address' => ['required_if:delivery,true', 'nullable', 'string', 'max:255'], 'address_references' => ['nullable', 'string', 'max:500'], 'notes' => ['nullable', 'string', 'max:1000'], 'privacy_consent' => ['accepted'],
             'delivery' => ['required', 'boolean'], 'latitude' => ['nullable', 'numeric', 'between:-90,90'], 'longitude' => ['nullable', 'numeric', 'between:-180,180'],
             'items' => ['required', 'array', 'min:1', 'max:50'], 'items.*.presentation_id' => ['required', 'integer', 'distinct'], 'items.*.quantity' => ['required', 'integer', 'min:1', 'max:999999'],
         ], ['privacy_consent.accepted' => 'Acepta el tratamiento de tus datos para atender esta solicitud.'])->setCustomMessages(\App\Support\SpanishValidation::messages())->setAttributeNames(\App\Support\SpanishValidation::attributes())->validate();
+        if (($data['payment_method'] ?? null) === 'mercadopago') {
+            Data::assert(app(MercadoPagoCheckout::class)->enabled(), 'El pago con Mercado Pago no está disponible en este momento.');
+            Data::assert(empty($data['assistance']), 'Envía el pedido completo antes de pagar.');
+        }
         $phone = \App\Services\Cashier\PosCustomerService::phoneKey($data['phone']);
         Data::assert(strlen($phone) >= 7 && strlen($phone) <= 15, 'Captura un teléfono válido.');
 
@@ -348,6 +365,7 @@ class PublicCatalogService
             $r = Data::get('public_catalog_requests', $id, true);
             Data::assert((int) $r->revision === $data['revision'], 'La solicitud cambió. Recarga antes de guardar.', 'REQUEST_REVISION_CONFLICT');
             Data::assert($r->assigned_to === null || (int) $r->assigned_to === (int) $actor->id, 'Otra persona está atendiendo esta solicitud.', 'REQUEST_ALREADY_ASSIGNED');
+            app(MercadoPagoCheckout::class)->assertMutable($r->id);
             Data::assert(! $r->draft_id && in_array($r->status, ['received', 'under_review', 'pending_information', 'confirmed', 'preparing', 'ready']), 'Cambia los productos de la venta preparada desde el POS; esta solicitud ya no permite cambios.');
             $old = Data::json($r->items);
             $items = $this->resolveItems($data['items'], false, $r);
@@ -390,7 +408,7 @@ class PublicCatalogService
         $r = DB::table('public_catalog_requests')->where('id', $payload['id'])->where('uuid', $payload['uuid'])->first();
         abort_unless($r, 404);
 
-        return ['reference' => $r->reference, 'status_label' => PublicRequestWorkspace::LABELS[$r->status], 'updated' => app(PublicRequestWorkspace::class)->date($r->updated_at)];
+        return ['payment' => app(MercadoPagoCheckout::class)->summary($r, true), 'reference' => $r->reference, 'status_label' => PublicRequestWorkspace::LABELS[$r->status], 'updated' => app(PublicRequestWorkspace::class)->date($r->updated_at)];
     }
 
     public function saleConfirmed(User $actor, int $draftId): void
@@ -419,6 +437,8 @@ class PublicCatalogService
         $result['customer'] = json_decode(Crypt::decryptString($r->customer), true, flags: JSON_THROW_ON_ERROR);
         $result['items'] = Data::json($r->items);
         $result['delivery_quote'] = Data::json($r->delivery_quote);
+        $payment = app(MercadoPagoCheckout::class)->payment($r->id);
+        $result['payment'] = $payment ? ['label' => app(MercadoPagoCheckout::class)->label($payment->status), 'status' => $payment->status, 'amount_cents' => (int) $payment->amount_cents] : null;
         $result['tracking_url'] = $this->trackingUrl($r);
 
         return app(PublicRequestWorkspace::class)->decorate($actor, $result);
@@ -447,6 +467,9 @@ class PublicCatalogService
                 app(RequestCollaboration::class)->assertReady($id);
                 app(InventoryAccess::class)->authorize($actor, 'settings.manage');
                 Data::assert($data['regulatory_reviewed'] ?? false, 'Revisa los permisos y condiciones antes de confirmar.');
+            }
+            if (in_array($data['status'], ['cancelled', 'rejected'], true)) {
+                app(MercadoPagoCheckout::class)->assertMutable($r->id);
             }
             if ($data['status'] === 'authorized_delivery') {
                 app(InventoryAccess::class)->authorize($actor, 'inventory.dispatch');
@@ -497,9 +520,10 @@ class PublicCatalogService
             Data::assert($r->assigned_to === $actor->id && (int) $r->revision === $data['revision'], 'La solicitud cambió o tiene otro responsable.');
             Data::assert(! in_array($r->status, ['authorized_delivery', 'completed', 'cancelled', 'rejected']), 'La entrega ya no permite revisar tarifas.');
             Data::assert($r->delivery_quote !== null, 'La solicitud no incluye entrega.');
+            app(MercadoPagoCheckout::class)->assertMutable($r->id);
             $old = Data::json($r->delivery_quote);
             $config = $old['configuration']; // Preserve the originally quoted tariff schedule.
-            $new = app(DeliveryFeeService::class)->reviewedQuote($config, $data);
+            $new = app(DeliveryFeeService::class)->reviewedQuote($config, $data + ['delivery_method' => $old['delivery_method'] ?? null]);
             Data::assert($new['status'] === 'quoted', 'Completa la ubicación o distancia verificada.');
             if (($data['fee_override'] ?? null) !== null) {
                 $new['original_fee_cents'] = $new['fee_cents'];
@@ -550,6 +574,7 @@ class PublicCatalogService
             }
             app(RequestCollaboration::class)->assertReady($id);
             Data::assert(in_array($r->status, ['confirmed', 'preparing', 'ready', 'authorized_delivery', 'completed']), 'Confirma la revisión antes de preparar la operación.');
+            Data::assert($r->delivery_quote === null || isset(Data::json($r->delivery_quote)['fee_cents']), 'Confirma el costo de envío antes de preparar la cuenta.');
             $customer = json_decode(Crypt::decryptString($r->customer), true, flags: JSON_THROW_ON_ERROR);
             $service = app(PosDraftService::class);
             $this->suspendCurrentForRequest($actor);
@@ -565,7 +590,7 @@ class PublicCatalogService
                 ]);
             }
             $items = array_map(fn ($l) => ['line_uuid' => (string) \Illuminate\Support\Str::uuid(), 'product_id' => $l['product_id'], 'presentation_id' => $l['presentation_id'], 'captured_name' => $l['name'], 'presentation_label' => $l['presentation_label'], 'quantity' => $l['quantity'], 'unit_price' => $l['unit_price'], 'price_state' => $l['unit_price'] === null ? 'pending' : 'registered'], Data::json($r->items));
-            $service->save($actor, $d['uuid'], ['request_id' => (string) \Illuminate\Support\Str::uuid(), 'revision' => $d['revision'], 'date' => now(config('mobile.event_timezone'))->toDateString(), 'location_id' => $data['location_id'], 'customer_id' => $r->catalog_client_id ?? null, 'client_type_id' => app(CustomerCatalogAccess::class)->priceType($r), 'client_name' => $customer['name'], 'client_phone' => $customer['phone'], 'client_address' => $customer['address'] ?? '', 'sale_mode' => collect($items)->contains(fn ($l) => $l['unit_price'] === null) ? 'consignment' : 'cash', 'items' => $items]);
+            $service->save($actor, $d['uuid'], ['request_id' => (string) \Illuminate\Support\Str::uuid(), 'revision' => $d['revision'], 'date' => now(config('mobile.event_timezone'))->toDateString(), 'location_id' => $data['location_id'], 'customer_id' => $r->catalog_client_id ?? null, 'client_type_id' => app(CustomerCatalogAccess::class)->priceType($r), 'client_name' => $customer['name'], 'client_phone' => $customer['phone'], 'client_address' => $customer['address'] ?? '', 'shipping_cost' => \App\Services\Commercial\Fixed::money((int) (Data::json($r->delivery_quote)['fee_cents'] ?? 0)), 'sale_mode' => collect($items)->contains(fn ($l) => $l['unit_price'] === null) ? 'consignment' : 'cash', 'items' => $items]);
             $service->suspend($actor, $d['uuid']);
             $draftId = DB::table('pos_drafts')->where('uuid', $d['uuid'])->value('id');
             Data::update('public_catalog_requests', $id, ['draft_id' => $draftId, 'status' => in_array($r->status, ['confirmed', 'preparing']) ? 'preparing' : $r->status, 'revision' => $r->revision + 1]);
