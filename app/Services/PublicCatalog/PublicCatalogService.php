@@ -15,13 +15,29 @@ use Illuminate\Support\Facades\Validator;
 
 class PublicCatalogService
 {
+    private const TRANSFER_DEFAULTS = ['enabled' => false, 'bank' => '', 'beneficiary' => '', 'clabe' => '', 'account' => '', 'instructions' => ''];
+
     public const STATES = ['received', 'under_review', 'pending_information', 'confirmed', 'preparing', 'ready', 'authorized_delivery', 'completed', 'cancelled', 'rejected'];
 
     public const TRANSITIONS = ['received' => ['under_review', 'rejected', 'cancelled'], 'under_review' => ['pending_information', 'confirmed', 'rejected', 'cancelled'], 'pending_information' => ['under_review', 'rejected', 'cancelled'], 'confirmed' => ['preparing', 'cancelled'], 'preparing' => ['ready', 'cancelled'], 'ready' => ['completed', 'authorized_delivery', 'cancelled'], 'authorized_delivery' => ['completed', 'cancelled']];
 
     public function settings(): array
     {
-        return Data::json(DB::table('public_catalog_settings')->where('id', 1)->value('configuration')) + ['enabled' => false, 'delivery_enabled' => false, 'distance_method' => 'radius', 'ranges' => [], 'minimum_fee' => '0.00', 'rapid_fee' => '120.00', 'scheduled_fee' => '70.00'];
+        $settings = Data::json(DB::table('public_catalog_settings')->where('id', 1)->value('configuration')) + ['enabled' => false, 'delivery_enabled' => false, 'distance_method' => 'radius', 'ranges' => [], 'minimum_fee' => '0.00', 'rapid_fee' => '120.00', 'scheduled_fee' => '70.00'];
+        $settings['bank_transfer'] = array_replace(self::TRANSFER_DEFAULTS, $settings['bank_transfer'] ?? []);
+
+        return $settings;
+    }
+
+    /** Only merchant-approved receiving instructions belong in the public projection. */
+    public function bankTransferInstructions(): ?array
+    {
+        $transfer = $this->settings()['bank_transfer'];
+        if (! $transfer['enabled'] || ! $transfer['bank'] || ! $transfer['beneficiary'] || (! $transfer['clabe'] && ! $transfer['account'])) {
+            return null;
+        }
+
+        return array_intersect_key($transfer, array_flip(['bank', 'beneficiary', 'clabe', 'account', 'instructions']));
     }
 
     public function configure(User $actor, array $input): array
@@ -37,7 +53,17 @@ class PublicCatalogService
             'ranges' => ['present', 'array', 'max:30'], 'ranges.*.up_to_km' => ['required', 'numeric', 'gt:0'], 'ranges.*.fee' => ['required', 'string', 'regex:/^\d{1,9}(?:\.\d{1,2})?$/D'],
             'rapid_fee' => ['sometimes', 'string', 'regex:/^\d{1,9}(?:\.\d{1,2})?$/D'], 'scheduled_fee' => ['sometimes', 'string', 'regex:/^\d{1,9}(?:\.\d{1,2})?$/D'],
             'exceptions' => ['nullable', 'string', 'max:1000'],
+            'bank_transfer' => ['sometimes', 'array:enabled,bank,beneficiary,clabe,account,instructions'],
+            'bank_transfer.enabled' => ['required_with:bank_transfer', 'boolean'],
+            'bank_transfer.bank' => ['required_if:bank_transfer.enabled,true', 'nullable', 'string', 'max:100'],
+            'bank_transfer.beneficiary' => ['required_if:bank_transfer.enabled,true', 'nullable', 'string', 'max:150'],
+            'bank_transfer.clabe' => ['nullable', 'string', 'regex:/^[0-9]{18}$/D'],
+            'bank_transfer.account' => ['nullable', 'string', 'regex:/^[0-9]{6,20}$/D'],
+            'bank_transfer.instructions' => ['nullable', 'string', 'max:1000'],
         ])->setCustomMessages(\App\Support\SpanishValidation::messages())->setAttributeNames(\App\Support\SpanishValidation::attributes())->validate();
+        if (! empty($data['bank_transfer']['enabled']) && empty($data['bank_transfer']['clabe']) && empty($data['bank_transfer']['account'])) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['bank_transfer.clabe' => 'Captura una CLABE de 18 dígitos o un número de cuenta para mostrar los datos de transferencia.']);
+        }
         if ($data['delivery_enabled']) {
             $previous = 0;
             foreach ($data['ranges'] as $range) {
@@ -51,6 +77,8 @@ class PublicCatalogService
             DB::table('users')->where('id', $actor->id)->lockForUpdate()->first();
             $old = DB::table('public_catalog_settings')->where('id', 1)->lockForUpdate()->first();
             Data::assert(($old?->revision ?? 0) === $data['revision'], 'La configuración cambió. Recarga antes de guardar.');
+            $previous = Data::json($old?->configuration);
+            $data['bank_transfer'] = array_replace(self::TRANSFER_DEFAULTS, $data['bank_transfer'] ?? $previous['bank_transfer'] ?? []);
             DB::table('public_catalog_settings')->updateOrInsert(['id' => 1], ['configuration' => json_encode($data, JSON_THROW_ON_ERROR), 'revision' => $data['revision'] + 1, 'updated_by' => $actor->id, 'created_at' => $old?->created_at ?? now(), 'updated_at' => now()]);
             app(AuditService::class)->record($actor->id, 'public_catalog_configured', 'public_catalog_settings', 1, ['enabled' => $data['enabled'], 'delivery_enabled' => $data['delivery_enabled'], 'revision' => $data['revision'] + 1]);
 
@@ -408,7 +436,11 @@ class PublicCatalogService
         $r = DB::table('public_catalog_requests')->where('id', $payload['id'])->where('uuid', $payload['uuid'])->first();
         abort_unless($r, 404);
 
-        return ['payment' => app(MercadoPagoCheckout::class)->summary($r, true), 'reference' => $r->reference, 'status_label' => PublicRequestWorkspace::LABELS[$r->status], 'updated' => app(PublicRequestWorkspace::class)->date($r->updated_at)];
+        $customer = json_decode(Crypt::decryptString($r->customer), true, flags: JSON_THROW_ON_ERROR);
+        $transferSelected = ($customer['payment_method'] ?? null) === 'transfer' && ! in_array($r->status, ['completed', 'cancelled', 'rejected']);
+        $transfer = $transferSelected ? $this->bankTransferInstructions() : null;
+
+        return ['transfer_selected' => $transferSelected, 'bank_transfer' => $transfer, 'payment' => app(MercadoPagoCheckout::class)->summary($r, true), 'reference' => $r->reference, 'status_label' => PublicRequestWorkspace::LABELS[$r->status], 'updated' => app(PublicRequestWorkspace::class)->date($r->updated_at)];
     }
 
     public function saleConfirmed(User $actor, int $draftId): void
