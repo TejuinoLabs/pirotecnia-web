@@ -56,6 +56,14 @@ class AdminMediaService
         return hash('sha256', json_encode([app(\App\Services\Authorization\AuthorizationService::class)->effective($user), DB::table('authorization_scopes')->where('user_id', $user->id)->orderBy('id')->get(['kind', 'resource_id'])->all()], JSON_THROW_ON_ERROR));
     }
 
+    /** Session-authorized product photos must not expire while the POS stays open. */
+    public function presentForPos(?string $url, int $product): ?string
+    {
+        return $url && preg_match('~/admin/media/([a-f0-9-]{36})(?:\?|$)~i', $url)
+            ? url('/cashier/products/'.$product.'/image')
+            : $url;
+    }
+
     public function present(?string $url): ?string
     {
         if ($url && preg_match('~/admin/media/([a-f0-9-]{36})(?:\?|$)~i', $url, $match)) {
