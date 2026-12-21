@@ -230,4 +230,24 @@ class PosScopedAccessTest extends TestCase
         $this->postJson('/api/cashier/drafts/'.$draft['uuid'].'/confirm', ['revision' => $draft['revision'], 'date' => now()->toDateString(), 'cash_received_cents' => 5000, 'expected_total_cents' => 5000, 'physical_stock_confirmed' => true])->assertOk();
         $this->assertEquals(100, $this->product->fresh()->sale_price);
     }
+    public function test_ready_account_can_be_charged_by_an_authorized_cashier_and_original_seller_can_read_receipt(): void
+    {
+        config(['pos.accounts.enabled'=>true]);
+        $device=(string) Str::uuid();$this->withHeader('X-POS-Device',$device);
+        $a=$this->postJson('/api/cashier/accounts',['request_id'=>(string)Str::uuid(),'uuid'=>(string)Str::uuid(),'location_id'=>$this->matriz])->assertOk()->json('data');
+        $a=$this->putJson('/api/cashier/accounts/'.$a['uuid'],['request_id'=>(string)Str::uuid(),'revision'=>$a['revision'],'date'=>now()->toDateString(),'location_id'=>$this->matriz,'client_name'=>'Cliente de cuenta','items'=>[['line_uuid'=>(string)Str::uuid(),'product_id'=>$this->product->id,'price_tier'=>'unit','captured_name'=>'Artículo','quantity'=>'1','unit_price'=>'100.00','reference_price'=>'100.00','price_state'=>'registered']]])->assertOk()->json('data');
+        $a=$this->postJson('/api/cashier/accounts/'.$a['uuid'].'/ready',['request_id'=>(string)Str::uuid(),'revision'=>$a['revision']])->assertOk()->json('data');
+        $second=User::factory()->create(['phone'=>'3125555997','role_id'=>Role::where('canonical_key','cashier')->value('id'),'authorization_version'=>2]);$this->grant($second,'cashier',$this->matriz);
+        $register=$this->actingAs($this->root,'api')->postJson('/api/cashier/registers',['location_id'=>$this->matriz,'name'=>'Segunda caja de cuentas'])->assertOk()->json('data');
+        $this->actingAs($second,'api')->postJson('/api/cashier/shifts',['uuid'=>(string)Str::uuid(),'register_id'=>$register['id'],'opening_cents'=>0])->assertOk();
+        $this->getJson('/api/cashier/accounts?scope=authorized&state=READY_FOR_CHECKOUT')->assertOk()->assertJsonPath('data.total',1);
+        $this->getJson('/api/cashier/accounts/'.$a['uuid'])->assertOk();
+        $sale=$this->postJson('/api/cashier/drafts/'.$a['uuid'].'/confirm',['revision'=>$a['revision'],'date'=>now()->toDateString(),'cash_received_cents'=>10000,'expected_total_cents'=>10000,'physical_stock_confirmed'=>true])->assertOk()->json('data');
+        $this->actingAs($this->carlos,'api')->getJson('/api/cashier/sales/'.$sale['sale']['id'])->assertOk();
+        $this->getJson('/api/cashier/accounts/'.$a['uuid'])->assertJsonPath('data.account.state','COMPLETED');
+        $foreign=User::factory()->create(['phone'=>'3125555998','role_id'=>$second->role_id,'authorization_version'=>2]);$this->grant($foreign,'cashier',$this->foreign);
+        $this->actingAs($foreign,'api')->getJson('/api/cashier/accounts/'.$a['uuid'])->assertNotFound();
+        $this->getJson('/api/cashier/accounts?scope=authorized')->assertOk()->assertJsonPath('data.total',0);
+    }
+
 }

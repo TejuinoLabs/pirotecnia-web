@@ -1,0 +1,12 @@
+PHPUnit 13.0.5 by Sebastian Bergmann and contributors.
+
+Runtime:       PHP 8.5.10
+Configuration: /Users/sergiolopez/Projects/TejuinoLabs/Pirotecnia_san_rafel/pirotecnia-sr-web/phpunit.xml
+
+...............................................................  63 / 168 ( 37%)
+............................................................... 126 / 168 ( 75%)
+..........................................                      168 / 168 (100%)
+
+Time: 00:27.895, Memory: 151.50 MB
+
+OK (168 tests, 1903 assertions)

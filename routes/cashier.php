@@ -4,8 +4,14 @@ use App\Http\Controllers\API\CashierController as Cashier;
 use Illuminate\Support\Facades\Route;
 
 return function (string $auth, string $prefix = '') {
+    (require __DIR__.'/pos_accounts.php')($auth, $prefix);
     (require __DIR__.'/consignments.php')($auth, $prefix);
-    Route::middleware([$auth, \App\Http\Middleware\PosProjection::class, 'throttle:90,1'])->prefix($prefix.'/cashier')->group(function () {
+    Route::middleware([$auth, \App\Http\Middleware\PosProjection::class, 'throttle:pos'])->prefix($prefix.'/cashier')->group(function () {
+        Route::get('session', [\App\Http\Controllers\API\PosContinuityController::class, 'session']);
+        Route::get('recovery/bootstrap', [\App\Http\Controllers\API\PosContinuityController::class, 'bootstrap']);
+        Route::get('recovery/requests/{uuid}', [\App\Http\Controllers\API\PosContinuityController::class, 'result'])->whereUuid('uuid');
+        Route::post('incidents', [\App\Http\Controllers\API\PosContinuityController::class, 'incident']);
+        Route::post('receipt-share', [Cashier::class, 'shareReceipt']);
         Route::get('payments/pending', [Cashier::class, 'pendingPayments']);
         Route::post('payments/{operation}/approve', [Cashier::class, 'approvePayment'])->whereNumber('operation');
         Route::get('operations', [Cashier::class, 'operationsState']);

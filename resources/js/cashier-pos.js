@@ -1,3 +1,4 @@
+import { posAccounts } from "./pos-accounts.js";
 import { posMobileUi } from "./pos-mobile-ui.js";
 import { posConsignments } from './pos-consignments.js';
 import { posOperations } from './pos-operations.js';
@@ -10,6 +11,9 @@ import { posCatalogColumns, watchCatalogWidth } from "./pos-layout.js";
 import { watchPosViewport } from "./pos-viewport.js";
 import { posPreferences } from "./pos-preferences.js";
 import { createLiveSearch } from "./live-search.js";
+import {posContinuity} from "./pos-continuity.js";
+import {posRequest} from "./pos-http.js";
+import {posPriceReview} from "./pos-price-review.js";
 import { posScanner } from "./pos-scanner.js";
 
 // Preferences contain only accessibility options, keyed to the signed-in user.
@@ -19,6 +23,12 @@ window.cashierPOS = (user, review, own, record) => ({
     ...posScanner(user),
     scannerCartEnabled: true,
     ...posDraft(),
+    ...posAccounts(user),
+    ...posPriceReview(),
+    ...posContinuity(user),
+    get activeAccountLabel() { return this.computeActiveAccountLabel(); },
+    get accountState() { return this.computeAccountState(); },
+    get accountEditable() { return this.computeAccountEditable(); },
     ...posCommercial(),
     ...posOperations(),
     ...posConsignments(),
@@ -95,6 +105,7 @@ window.cashierPOS = (user, review, own, record) => ({
     prefError: "",
     status: "",
     async init() {
+        this.setupPosContinuity();
         this.form.sale_mode = "cash";
         this.$watch("form.customer_id", () => this.refreshConsignments());
         this.$watch("consignmentMoney",()=>this.queueConsignmentPreview());
@@ -145,6 +156,8 @@ window.cashierPOS = (user, review, own, record) => ({
                 );
             }
         });
+        if(this.canRecord)await this.openContinuityVault();
+        if(this.accountsEnabled && !this.activeAccountUuid && this.accountsCanCreate) await this.newAccount();
         if (this.canRecord && this.draftReady) { await this.openRequestSale(); await this.refreshConsignments(); await this.loadConsignmentLink(); }
     },
     preference() {
@@ -288,6 +301,7 @@ window.cashierPOS = (user, review, own, record) => ({
     },
     showDialog(name, focus) {
         const current = this.$root.querySelector("dialog[open]");
+        if(current===this.$refs[name]){if(focus)this.$refs[focus]?.focus();return;}
         if (!current?.contains(document.activeElement)) this.dialogTrigger = document.activeElement;
         current?.close();
         this.$nextTick(() => {
@@ -319,12 +333,15 @@ window.cashierPOS = (user, review, own, record) => ({
         return this.search();
     },
     openPayment() {
+        if(this.customerRequest){this.posNotice='Recupera el registro pendiente del cliente antes de cobrar. Puedes continuar agregando productos.';return;}
+        if(this.posLegacyConflict){this.inspectPosRecovery();return;}
         if (this.pending) {
             this.paymentOpen = true;
             this.showDialog("paymentDialog");
             return;
         }
-        if (this.locked) return;
+        const ready=this.accountsEnabled&&this.accountState==='READY_FOR_CHECKOUT'&&this.accountMeta?.permissions?.checkout&&!this.busy&&!this.promotionApplying&&!this.recoveryRequired&&!this.accountLoading&&!this.catalogLoading&&!this.customerRequest&&!this.priceDraft&&!this.captureDraft;
+        if (this.locked&&!ready) return;
         if (this.allocationDifference !== 0n) {
             this.error =
                 "La distribución debe sumar el total neto de la venta.";
@@ -351,7 +368,7 @@ window.cashierPOS = (user, review, own, record) => ({
             this.openClient();
             return;
         }
-        if (this.form.sale_mode === "cash")
+        if (this.form.sale_mode === "cash" && (!this.accountsEnabled || this.accountState==='OPEN'))
             this.form.client_name =
                 this.form.client_name.trim() || "Venta al público";
         this.physicalConfirmed = false;
@@ -363,11 +380,7 @@ window.cashierPOS = (user, review, own, record) => ({
         this.showDialog("paymentDialog", "cashInput");
     },
     closePayment() {
-        if (this.pending || this.busy) {
-            this.paymentError =
-                "Recupera el comprobante de la misma operación antes de cerrar.";
-            return;
-        }
+        if(this.accountsEnabled){this.captureAccount();this.paymentOpen=false;this.closeDialog("paymentDialog");return;}
         this.paymentOpen = false;
         this.closeDialog("paymentDialog");
     },
@@ -390,6 +403,7 @@ window.cashierPOS = (user, review, own, record) => ({
         }
     },
     async newSale() {
+        if(this.accountsEnabled){this.selected=null;this.history=false;this.paymentOpen=false;await this.newAccount();return;}
         if (this.pending || this.busy) return;
         this.selected = null;
         this.history = false;
@@ -407,14 +421,12 @@ window.cashierPOS = (user, review, own, record) => ({
     },
     get locked() {
         return (
+            (this.accountsEnabled && !this.accountEditable) ||
             this.consignmentPending !== null || this.consignmentIntent !== null ||
-            this.promotionApplying ||
             this.recoveryRequired ||
             !this.draftReady ||
-            this.catalogLoading ||
             this.busy ||
             this.pending !== null ||
-            this.customerRequest !== null ||
             this.priceDraft !== null ||
             this.captureDraft !== null
         );
@@ -431,7 +443,7 @@ window.cashierPOS = (user, review, own, record) => ({
         return this.discountSummary.discount.reduce((sum, amount) => sum + amount, 0n);
     },
     get total() {
-        return this.discountSummary.total;
+        return this.discountSummary.total + this.shippingAmount();
     },
     cents(price) {
         const [whole, decimal = ""] = String(price).split(".");
@@ -554,7 +566,7 @@ window.cashierPOS = (user, review, own, record) => ({
             id = o.product_id || p.product_id || p.id,
             tier = o.price_tier || o.key,
             line = this.form.items.find(
-                (l) => l.product_id === id && (l.price_tier || "unit") === tier,
+                (l) => p.line_uuid ? l.line_uuid === p.line_uuid : l.product_id === id && (l.price_tier || "unit") === tier,
             );
         if (!line) return;
         if (quantity === 0)
@@ -585,6 +597,7 @@ window.cashierPOS = (user, review, own, record) => ({
             location: this.form.warehouse_location_id,
             clientType: this.form.client_type_id,
             saleDate: this.form.date,
+            account: this.activeAccountUuid||null,
         };
     },
     searchController() {
@@ -611,6 +624,7 @@ window.cashierPOS = (user, review, own, record) => ({
                             }), 'GET', undefined, signal,
                     ),
                 apply: (c, query) => {
+                    if(this.accountsEnabled&&query.account!==this.activeAccountUuid)return;
                     this.context = c.data;
                     if (
                         !this.form.client_type_id &&
@@ -684,6 +698,8 @@ window.cashierPOS = (user, review, own, record) => ({
         this.destroyScanner();
         clearInterval(this.requestTimer);
         clearTimeout(this.draftTimer);
+        this.destroyPosContinuity();
+        this.destroyAccounts();
         this.destroyMobileUi();
         this.viewportCleanup?.();
         this.catalogWidthCleanup?.();
@@ -863,7 +879,7 @@ window.cashierPOS = (user, review, own, record) => ({
             return;
         }
         const line = this.form.items.find(
-            (l) =>
+            (l) => p.line_uuid ? l.line_uuid === p.line_uuid :
                 l.product_id === id &&
                 (l.price_tier || "unit") === (o.price_tier || o.key),
         );
@@ -896,7 +912,9 @@ window.cashierPOS = (user, review, own, record) => ({
         this.stockReason = "";
         this.stockStatus = "";
         this.priceReason = line?.notes || "";
+        this.priceSaving=false;
         this.priceDraft = {
+            id:crypto.randomUUID(),origin:{account:this.activeAccountUuid||this.draftUuid,location:this.form.warehouse_location_id,type:this.form.client_type_id||null},originalLineUuid:line?.line_uuid,originalLineCount:line?.count,autoAdd:false,added:false,state:'LOCAL_PENDING',
             current_price: line?.unit_price ?? null,
             product: { ...p },
             offer: { ...o },
@@ -1013,6 +1031,9 @@ window.cashierPOS = (user, review, own, record) => ({
             message: this.status,
         };
         this.scannerLineProcessed?.(id, tier, result);
+        this.accountProductAdded?.();
+        this.recordPosAction?.('product_added',{account:this.activeAccountUuid||this.draftUuid});
+        void this.protectPosState?.();
         return result;
     },
     async requestStockCount() {
@@ -1056,115 +1077,6 @@ window.cashierPOS = (user, review, own, record) => ({
             this.stockSaving = false;
         }
     },
-    async confirmPrice(saveCatalog = false) {
-        if (!this.priceDraft || this.priceSaving || this.pending) return;
-        const raw = String(this.priceInput).trim().replace(",", ".");
-        if (
-            !/^\d{1,9}(?:\.\d{1,2})?$/.test(raw) ||
-            (this.cents(raw) === 0n && !(this.context?.can_override_prices || this.context?.can_request_exceptions))
-        ) {
-            this.priceError =
-                "Captura un precio válido; cero requiere autorización, con máximo dos decimales.";
-            return;
-        }
-        const draft = this.priceDraft,
-            o = draft.offer,
-            price = this.money(this.cents(raw)).slice(1),
-            configured = this.cents(o.unit_price || "0") > 0n;
-        if (
-            configured &&
-            this.cents(price) !== this.cents(o.unit_price) &&
-            !(this.context?.can_override_prices || this.context?.can_request_exceptions)
-        ) {
-            this.priceError =
-                "Tu perfil permite usar el precio configurado; su modificación requiere autorización.";
-            return;
-        }
-        if (saveCatalog) {
-            if (!this.context?.can_save_prices) {
-                this.priceError =
-                    "No tienes permiso para modificar precios del catálogo.";
-                return;
-            }
-            this.priceSaving = true;
-            try {
-                draft.request ??= {
-                    ...(this.form.client_type_id
-                        ? { client_type_id: this.form.client_type_id }
-                        : {}),
-                    request_id: crypto.randomUUID(),
-                    location_id: this.form.warehouse_location_id,
-                    product_id:
-                        o.product_id ||
-                        draft.product.product_id ||
-                        draft.product.id,
-                    ...(o.presentation_id
-                        ? { presentation_id: o.presentation_id }
-                        : {}),
-                    price_tier: o.price_tier || o.key,
-                    expected_price: o.unit_price || "0.00",
-                    unit_price: price,
-                };
-                const result = (
-                    await this.api("/prices", "POST", draft.request)
-                ).data;
-                for (const p of [...this.visibleProducts, ...this.form.items])
-                    for (const offer of p.price_options || []) {
-                        if (
-                            (offer.product_id || p.product_id || p.id) ===
-                                result.product_id &&
-                            (offer.price_tier || offer.key) ===
-                                result.price_tier
-                        ) {
-                            offer.unit_price = result.unit_price;
-                            offer.requires_price = false;
-                        }
-                    }
-                o.unit_price = result.unit_price;
-                if (result.presentation_id)
-                    o.presentation_id = result.presentation_id;
-            } catch (e) {
-                this.priceError =
-                    e.message +
-                    " Puedes volver a pulsar Guardar para recuperar la misma operación.";
-                return;
-            } finally {
-                this.priceSaving = false;
-            }
-        }
-        const manual =
-            !saveCatalog &&
-            (!configured || this.cents(price) !== this.cents(o.unit_price));
-        this.priceDraft = null;
-        this.$refs.priceDialog.close();
-        this.appendLine(draft.product, o, draft.amount, {
-            edit: draft.edit,
-            price: saveCatalog ? o.unit_price : price,
-            manual,
-            notes: this.priceReason || null,
-        });
-    },
-    pendingPrice() {
-        if (!this.priceDraft || this.priceSaving) return;
-        const d = this.priceDraft;
-        this.priceDraft = null;
-        this.$refs.priceDialog.close();
-        this.appendLine(d.product, d.offer, d.amount, {
-            edit: d.edit,
-            pending: true,
-        });
-    },
-    cancelPrice() {
-        if (this.priceSaving) return;
-        this.finishScannerReview({
-            status: "cancelled",
-            message: "Revisión cancelada. No se agregó el producto.",
-        });
-        this.priceDraft = null;
-        this.priceInput = "";
-        this.priceError = "";
-        this.$refs.priceDialog.close();
-    },
     decrease(l) {
         if (!this.locked && l.count > 1) l.count--;
     },
@@ -1172,8 +1084,10 @@ window.cashierPOS = (user, review, own, record) => ({
         if (
             !this.locked &&
             window.confirm("¿Quitar " + l.name + " del borrador?")
-        )
+        ) {
             this.form.items = this.form.items.filter((v) => v !== l);
+            if (l.line_uuid && this.form.discounts?.lines) delete this.form.discounts.lines[l.line_uuid];
+        }
     },
     async downloadReceipt() {
         if (this.pdfBusy || !this.selected?.receipt) return;
@@ -1214,6 +1128,8 @@ window.cashierPOS = (user, review, own, record) => ({
         }
     },
     async save(fromPayment = false) {
+        if(this.posLegacyConflict){this.error='Compara el carrito local y el servidor antes de cobrar.';return;}
+        if(this.accountsEnabled){try{return await this.saveAccountPayment(fromPayment);}catch(e){this.paymentError=e.message;this.error=e.message;return;}}
         if (this.busy) return;
         if (
             !this.pending &&
@@ -1280,49 +1196,7 @@ window.cashierPOS = (user, review, own, record) => ({
         });
     },
     async api(path = "", method = "GET", body, signal) {
-        const r = await fetch(this.base + path, {
-            method,
-            signal,
-            headers: {
-                ...accessHeaders(),
-                Accept: "application/json",
-                "Content-Type": "application/json",
-                ...(this.deviceId ? { "X-POS-Device": this.deviceId } : {}),
-                "X-CSRF-TOKEN": document.querySelector("[data-workflow-csrf]")
-                    .dataset.workflowCsrf,
-            },
-            body: body ? JSON.stringify(body) : undefined,
-        });
-        requestAccessRefresh(r.status);
-        const j = await r.json();
-        if (!r.ok) {
-            const detail =
-                Object.values(j.errors || {})
-                    .flat()
-                    .join(" ") ||
-                j.message ||
-                "";
-            const messages = {
-                401: "Tu sesión expiró. Inicia sesión nuevamente y consulta el historial antes de volver a cobrar.",
-                403: "Ya no tienes permiso para esta operación. Consulta a tu responsable.",
-                404: "El registro o punto de venta ya no está disponible para tu cuenta.",
-                409: "La operación cambió. Recupera su comprobante antes de volver a cobrar.",
-                429: "Hay demasiadas solicitudes. Espera un momento y vuelve a intentar.",
-                500: "El servidor no pudo completar la solicitud. Consulta al administrador; si estabas cobrando, recupera la misma operación antes de reintentar.",
-            };
-            const e = Error(
-                messages[r.status] ||
-                    (r.status === 422
-                        ? detail && !detail.startsWith("The ")
-                            ? detail
-                            : "Revisa cliente, fecha, punto de venta y cantidades antes de confirmar."
-                        : "No se pudo comunicar con el punto de venta. No hay confirmación del servidor; reintenta la misma operación."),
-            );
-            e.status = r.status;
-            e.code = j.code;
-            throw e;
-        }
-        return j;
+        return posRequest(this.base+path,{method,body,signal,headers:{...accessHeaders(),Accept:'application/json','Content-Type':'application/json',...(this.deviceId?{'X-POS-Device':this.deviceId}:{}),'X-CSRF-TOKEN':document.querySelector('[data-workflow-csrf]')?.dataset.workflowCsrf||document.querySelector('meta[name=csrf-token]')?.content||''},refreshSession:()=>this.refreshPosSession?.(),onEvent:event=>this.recordPosRequest?.(path,{...event,operationId:body?.request_id})}).catch(e=>{if(path!=='/incidents')this.reportPosError?.(e,'request',this.activeAccountUuid||this.draftUuid);throw e;});
     },
     async cancel() {
         if (

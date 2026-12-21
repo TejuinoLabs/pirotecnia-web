@@ -99,7 +99,7 @@ class StatementService
                 $differences[] = ['product_id' => $id, 'expected_milli' => $expected[$id] ?? 0, 'physical_milli' => $physical[$id] ?? 0, 'difference_milli' => $delta];
             }
         }
-        $posAllocations = (int) DB::table('commercial_ledger')->where('account_id', $account)->where('business_date', '<=', $until)->where(fn ($q) => $q->where('entry_key', 'like', 'pos-allocation-%')->orWhere('entry_key', 'like', 'pos-return-%')->orWhere('entry_key', 'season-close'))->sum('amount_cents');
+        $posAllocations = (int) DB::table('commercial_ledger')->where('account_id', $account)->where('business_date', '<=', $until)->where(fn ($q) => $q->where('entry_key', 'like', 'pos-allocation-%')->orWhere('entry_key', 'like', 'pos-return-%')->orWhere('entry_key', 'like', 'pos-shipping-%')->orWhere('entry_key', 'season-close'))->sum('amount_cents');
         $expectedBalance = $posAllocations + (int) collect($custody)->where('mode', 'credit')->sum(fn ($l) => $l['amount_cents'] - $l['returned_cents']) + (int) collect($custody)->where('mode', 'consignment')->sum('sold_cents') + (int) $posted->where('type', 'adjustment')->sum('amount_cents') - $applied - $seasonPaid;
         $page = max(1, (int) ($filters['page'] ?? 1));
 
@@ -114,7 +114,7 @@ class StatementService
 
     public function cut(int $account, User $actor, array $input): array
     {
-        Data::assert(DB::table('commercial_accounts')->where('id',$account)->value('consignment_model') !== 'hybrid', 'Usa los cortes de consignación del POS.');
+        Data::assert(DB::table('commercial_accounts')->where('id', $account)->value('consignment_model') !== 'hybrid', 'Usa los cortes de consignación del POS.');
         app(CommercialAccess::class)->authorize($actor, $account, 'finance');
         $data = \Illuminate\Support\Facades\Validator::make($input, ['from' => ['required', 'date_format:Y-m-d'], 'to' => ['required', 'date_format:Y-m-d', 'after_or_equal:from', 'before_or_equal:'.app(OperationService::class)->today()], 'season' => ['nullable', 'string', 'max:255']])->validate();
 

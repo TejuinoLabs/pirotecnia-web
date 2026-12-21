@@ -1,0 +1,1782 @@
+TAP version 13
+# Subtest: page transport freezes owner context and revision without credentials
+ok 1 - page transport freezes owner context and revision without credentials
+  ---
+  duration_ms: 1.812792
+  type: 'test'
+  ...
+# Subtest: lost confirmation retries exactly the reviewed payload and nonce
+ok 2 - lost confirmation retries exactly the reviewed payload and nonce
+  ---
+  duration_ms: 4.064083
+  type: 'test'
+  ...
+# Subtest: stale review preserves inputs and requires a new review
+ok 3 - stale review preserves inputs and requires a new review
+  ---
+  duration_ms: 0.265083
+  type: 'test'
+  ...
+# Subtest: new concessions preserve request IDs and convert amounts to integer minor units
+ok 4 - new concessions preserve request IDs and convert amounts to integer minor units
+  ---
+  duration_ms: 2.096166
+  type: 'test'
+  ...
+# Subtest: revocation marks one grant without removing another grant with the same numeric ID
+ok 5 - revocation marks one grant without removing another grant with the same numeric ID
+  ---
+  duration_ms: 0.117417
+  type: 'test'
+  ...
+# Subtest: a slower old search cannot overwrite the most recent result
+ok 6 - a slower old search cannot overwrite the most recent result
+  ---
+  duration_ms: 0.174291
+  type: 'test'
+  ...
+# Subtest: explicit employee selection rejects an existing account instead of duplicating it
+ok 7 - explicit employee selection rejects an existing account instead of duplicating it
+  ---
+  duration_ms: 0.08525
+  type: 'test'
+  ...
+# Subtest: view-only editors never submit grants or commercial links
+ok 8 - view-only editors never submit grants or commercial links
+  ---
+  duration_ms: 0.107667
+  type: 'test'
+  ...
+# Subtest: role confirmation uses a frozen review rather than subsequent local edits
+ok 9 - role confirmation uses a frozen review rather than subsequent local edits
+  ---
+  duration_ms: 0.110667
+  type: 'test'
+  ...
+# Subtest: a confirmed consignment command refreshes administrative rows and totals
+ok 10 - a confirmed consignment command refreshes administrative rows and totals
+  ---
+  duration_ms: 44.029208
+  type: 'test'
+  ...
+# Subtest: a lost response preserves its pending command without announcing refreshed totals
+ok 11 - a lost response preserves its pending command without announcing refreshed totals
+  ---
+  duration_ms: 0.16475
+  type: 'test'
+  ...
+# Subtest: matrix pivots existing identities and preserves canonical cell references
+ok 12 - matrix pivots existing identities and preserves canonical cell references
+  ---
+  duration_ms: 0.991375
+  type: 'test'
+  ...
+# Subtest: null, zero, invalid and positive are distinct; names never define modes
+ok 13 - null, zero, invalid and positive are distinct; names never define modes
+  ---
+  duration_ms: 0.39525
+  type: 'test'
+  ...
+# Subtest: missing cross-product cells are unavailable instead of fabricated prices
+ok 14 - missing cross-product cells are unavailable instead of fabricated prices
+  ---
+  duration_ms: 0.067708
+  type: 'test'
+  ...
+# Subtest: units use verified metadata or explicit uncertainty, never names
+ok 15 - units use verified metadata or explicit uncertainty, never names
+  ---
+  duration_ms: 1.365291
+  type: 'test'
+  ...
+# Subtest: phone presentation switching edits same cells and locked requests stay immutable
+ok 16 - phone presentation switching edits same cells and locked requests stay immutable
+  ---
+  duration_ms: 0.800167
+  type: 'test'
+  ...
+# Subtest: missing physical records are distinct from a verified zero
+ok 17 - missing physical records are distinct from a verified zero
+  ---
+  duration_ms: 1.074875
+  type: 'test'
+  ...
+# Subtest: aggregate partial stock labels the known subtotal without changing reservations
+ok 18 - aggregate partial stock labels the known subtotal without changing reservations
+  ---
+  duration_ms: 0.092958
+  type: 'test'
+  ...
+# Subtest: inventory workspace distinguishes unknown, zero, partial, absent and not tracked
+ok 19 - inventory workspace distinguishes unknown, zero, partial, absent and not tracked
+  ---
+  duration_ms: 2.23425
+  type: 'test'
+  ...
+# Subtest: registration labels use the server state and never infer registration from an absent value
+ok 20 - registration labels use the server state and never infer registration from an absent value
+  ---
+  duration_ms: 0.231916
+  type: 'test'
+  ...
+# Subtest: typing coalesces requests and clearing searches the complete catalog
+ok 21 - typing coalesces requests and clearing searches the complete catalog
+  ---
+  duration_ms: 4.385416
+  type: 'test'
+  ...
+# Subtest: an old response cannot render even while a new query is waiting for debounce
+ok 22 - an old response cannot render even while a new query is waiting for debounce
+  ---
+  duration_ms: 1.211416
+  type: 'test'
+  ...
+# Subtest: older success and errors cannot overwrite a newer success
+ok 23 - older success and errors cannot overwrite a newer success
+  ---
+  duration_ms: 0.302959
+  type: 'test'
+  ...
+# Subtest: Enter runs immediately and cancels the queued duplicate
+ok 24 - Enter runs immediately and cancels the queued duplicate
+  ---
+  duration_ms: 1.274291
+  type: 'test'
+  ...
+# Subtest: current errors are visible and a later search recovers
+ok 25 - current errors are visible and a later search recovers
+  ---
+  duration_ms: 0.659209
+  type: 'test'
+  ...
+# Subtest: disposing prevents timers and in-flight results from touching a replaced view
+ok 26 - disposing prevents timers and in-flight results from touching a replaced view
+  ---
+  duration_ms: 0.349166
+  type: 'test'
+  ...
+# Subtest: typing and disposal abort the previous transport without changing focus ownership
+ok 27 - typing and disposal abort the previous transport without changing focus ownership
+  ---
+  duration_ms: 0.515792
+  type: 'test'
+  ...
+# Subtest: navigation preferences tolerate invalid storage and unknown modes
+ok 28 - navigation preferences tolerate invalid storage and unknown modes
+  ---
+  duration_ms: 1.912916
+  type: 'test'
+  ...
+# Subtest: current route always expands its group while keeping user preferences
+ok 29 - current route always expands its group while keeping user preferences
+  ---
+  duration_ms: 1.073834
+  type: 'test'
+  ...
+# Subtest: an out-of-order save belongs only to its captured account
+ok 30 - an out-of-order save belongs only to its captured account
+  ---
+  duration_ms: 10.747209
+  type: 'test'
+  ...
+# Subtest: customer, discount, payment and consignment state do not leak to another account
+ok 31 - customer, discount, payment and consignment state do not leak to another account
+  ---
+  duration_ms: 1.147084
+  type: 'test'
+  ...
+# Subtest: failed synchronization retains the frozen request for the same account
+ok 32 - failed synchronization retains the frozen request for the same account
+  ---
+  duration_ms: 2.731583
+  type: 'test'
+  ...
+# Subtest: Alt shortcuts select numbered accounts and previous/next without confirming payment
+ok 33 - Alt shortcuts select numbered accounts and previous/next without confirming payment
+  ---
+  duration_ms: 2.13375
+  type: 'test'
+  ...
+# Subtest: pending checkout blocks only its own cart and survives dismissing the payment sheet
+ok 34 - pending checkout blocks only its own cart and survives dismissing the payment sheet
+  ---
+  duration_ms: 3.016167
+  type: 'test'
+  ...
+# Subtest: Mac Option symbols use the physical shortcut key and preserve cursor movement in text fields
+ok 35 - Mac Option symbols use the physical shortcut key and preserve cursor movement in text fields
+  ---
+  duration_ms: 1.164792
+  type: 'test'
+  ...
+# Subtest: a late alias update cannot replace another account metadata
+ok 36 - a late alias update cannot replace another account metadata
+  ---
+  duration_ms: 4.196333
+  type: 'test'
+  ...
+# Subtest: an uncertain transfer keeps the same protected request for retry
+ok 37 - an uncertain transfer keeps the same protected request for retry
+  ---
+  duration_ms: 1.719083
+  type: 'test'
+  ...
+# Subtest: cold redacted backups hydrate server contact without turning a clean account into a dirty empty-contact save
+ok 38 - cold redacted backups hydrate server contact without turning a clean account into a dirty empty-contact save
+  ---
+  duration_ms: 1.466125
+  type: 'test'
+  ...
+# Subtest: 400ms and three consecutive matching observations are both mandatory
+ok 39 - 400ms and three consecutive matching observations are both mandatory
+  ---
+  duration_ms: 0.763041
+  type: 'test'
+  ...
+# Subtest: 10 seconds of a held code yields exactly one identification
+ok 40 - 10 seconds of a held code yields exactly one identification
+  ---
+  duration_ms: 0.228458
+  type: 'test'
+  ...
+# Subtest: temporary failures, ambiguity and one blank frame cannot rearm a code
+ok 41 - temporary failures, ambiguity and one blank frame cannot rearm a code
+  ---
+  duration_ms: 0.081
+  type: 'test'
+  ...
+# Subtest: confirmed removal permits intentional rescan; different codes independently stabilize
+ok 42 - confirmed removal permits intentional rescan; different codes independently stabilize
+  ---
+  duration_ms: 0.696667
+  type: 'test'
+  ...
+# Subtest: partial, competing and rapidly changing codes are rejected
+ok 43 - partial, competing and rapidly changing codes are rejected
+  ---
+  duration_ms: 0.145542
+  type: 'test'
+  ...
+# Subtest: missed observation resets consecutive stability without clearing accepted identities
+ok 44 - missed observation resets consecutive stability without clearing accepted identities
+  ---
+  duration_ms: 0.057375
+  type: 'test'
+  ...
+# Subtest: object-fit cover maps portrait, landscape, crop and mirroring correctly
+ok 45 - object-fit cover maps portrait, landscape, crop and mirroring correctly
+  ---
+  duration_ms: 0.43875
+  type: 'test'
+  ...
+# Subtest: identification preserves leading zeros and package identity; mandatory physical review has no mutation capability
+ok 46 - identification preserves leading zeros and package identity; mandatory physical review has no mutation capability
+  ---
+  duration_ms: 3.0905
+  type: 'test'
+  ...
+# Subtest: unknown, malformed, rejected and failed lookups never produce identification success
+ok 47 - unknown, malformed, rejected and failed lookups never produce identification success
+  ---
+  duration_ms: 0.6925
+  type: 'test'
+  ...
+# Subtest: slow lookup cannot overlap; closing and reopening ignores stale completion and stale finally
+ok 48 - slow lookup cannot overlap; closing and reopening ignores stale completion and stale finally
+  ---
+  duration_ms: 0.891041
+  type: 'test'
+  ...
+# Subtest: camera switching invalidates outstanding resolution; interruptions require restart
+ok 49 - camera switching invalidates outstanding resolution; interruptions require restart
+  ---
+  duration_ms: 0.41325
+  type: 'test'
+  ...
+# Subtest: invalid state transitions are rejected
+ok 50 - invalid state transitions are rejected
+  ---
+  duration_ms: 0.144042
+  type: 'test'
+  ...
+# Subtest: camera resources stop after late permission grant and camera requests prefer 1080p rear
+ok 51 - camera resources stop after late permission grant and camera requests prefer 1080p rear
+  ---
+  duration_ms: 0.801708
+  type: 'test'
+  ...
+# Subtest: autofocus failures do not block camera; unsupported and bounded controls are safe
+ok 52 - autofocus failures do not block camera; unsupported and bounded controls are safe
+  ---
+  duration_ms: 0.18075
+  type: 'test'
+  ...
+# Subtest: native absence and runtime failure use the existing compatible fallback
+ok 53 - native absence and runtime failure use the existing compatible fallback
+  ---
+  duration_ms: 0.170417
+  type: 'test'
+  ...
+# Subtest: POS adapter uses read-only endpoint and manual identification never invokes add or draft persistence
+ok 54 - POS adapter uses read-only endpoint and manual identification never invokes add or draft persistence
+  ---
+  duration_ms: 0.273791
+  type: 'test'
+  ...
+# Subtest: interruption preserves the pending physical review until operator explicitly resolves it
+ok 55 - interruption preserves the pending physical review until operator explicitly resolves it
+  ---
+  duration_ms: 0.124792
+  type: 'test'
+  ...
+# Subtest: QR quiet-zone near the crop edge is rejected even if decoder found all corners
+ok 56 - QR quiet-zone near the crop edge is rejected even if decoder found all corners
+  ---
+  duration_ms: 0.043166
+  type: 'test'
+  ...
+# Subtest: a failed decoding frame interrupts candidate stability but never confirms code removal
+ok 57 - a failed decoding frame interrupts candidate stability but never confirms code removal
+  ---
+  duration_ms: 0.187709
+  type: 'test'
+  ...
+# Subtest: cancel returns to the same cart and prefilled search remains editable
+ok 58 - cancel returns to the same cart and prefilled search remains editable
+  ---
+  duration_ms: 2.637917
+  type: 'test'
+  ...
+# Subtest: save adds the exact created presentation with the requested quantity and preserves existing lines
+ok 59 - save adds the exact created presentation with the requested quantity and preserves existing lines
+  ---
+  duration_ms: 0.333125
+  type: 'test'
+  ...
+# Subtest: lost create response can be closed and reopened with the identical recovery request
+ok 60 - lost create response can be closed and reopened with the identical recovery request
+  ---
+  duration_ms: 0.385958
+  type: 'test'
+  ...
+# Subtest: catalog lookup failure after creation recovers without creating a second product
+ok 61 - catalog lookup failure after creation recovers without creating a second product
+  ---
+  duration_ms: 0.3985
+  type: 'test'
+  ...
+# Subtest: validation errors allow correcting the input without losing the sale
+ok 62 - validation errors allow correcting the input without losing the sale
+  ---
+  duration_ms: 0.456625
+  type: 'test'
+  ...
+# Subtest: linking a candidate selects its root without automatically creating or selling anything
+ok 63 - linking a candidate selects its root without automatically creating or selling anything
+  ---
+  duration_ms: 0.219875
+  type: 'test'
+  ...
+# Subtest: commercial quantities stay 5/2/1 and do not convert 100 individual units into a pack
+ok 64 - commercial quantities stay 5/2/1 and do not convert 100 individual units into a pack
+  ---
+  duration_ms: 2.419958
+  type: 'test'
+  ...
+# Subtest: same presentation with manual conditions is summed only for display, retains exact line identity and prices
+ok 65 - same presentation with manual conditions is summed only for display, retains exact line identity and prices
+  ---
+  duration_ms: 0.202542
+  type: 'test'
+  ...
+# Subtest: real IDs separate presentations with equal names/prices and legacy references remain readable
+ok 66 - real IDs separate presentations with equal names/prices and legacy references remain readable
+  ---
+  duration_ms: 0.939541
+  type: 'test'
+  ...
+# Subtest: rebuilding from another account, removal and recovered arrays never retain stale counts
+ok 67 - rebuilding from another account, removal and recovered arrays never retain stale counts
+  ---
+  duration_ms: 0.38425
+  type: 'test'
+  ...
+# Subtest: transition counters stay neutral until their derived source matches the visible account
+ok 68 - transition counters stay neutral until their derived source matches the visible account
+  ---
+  duration_ms: 0.266666
+  type: 'test'
+  ...
+# Subtest: sync derives Guardado
+ok 69 - sync derives Guardado
+  ---
+  duration_ms: 0.192
+  type: 'test'
+  ...
+# Subtest: sync derives Cambios pendientes
+ok 70 - sync derives Cambios pendientes
+  ---
+  duration_ms: 0.199375
+  type: 'test'
+  ...
+# Subtest: sync derives Cambios pendientes
+ok 71 - sync derives Cambios pendientes
+  ---
+  duration_ms: 0.067166
+  type: 'test'
+  ...
+# Subtest: sync derives Guardando…
+ok 72 - sync derives Guardando…
+  ---
+  duration_ms: 0.922708
+  type: 'test'
+  ...
+# Subtest: sync derives El guardado está tardando
+ok 73 - sync derives El guardado está tardando
+  ---
+  duration_ms: 0.266959
+  type: 'test'
+  ...
+# Subtest: sync derives Esperando confirmación
+ok 74 - sync derives Esperando confirmación
+  ---
+  duration_ms: 0.078459
+  type: 'test'
+  ...
+# Subtest: sync derives Sin conexión
+ok 75 - sync derives Sin conexión
+  ---
+  duration_ms: 0.029041
+  type: 'test'
+  ...
+# Subtest: sync derives Confirmación pendiente
+ok 76 - sync derives Confirmación pendiente
+  ---
+  duration_ms: 0.02025
+  type: 'test'
+  ...
+# Subtest: sync derives Error al guardar
+ok 77 - sync derives Error al guardar
+  ---
+  duration_ms: 0.019417
+  type: 'test'
+  ...
+# Subtest: sync derives Revisar cambios
+ok 78 - sync derives Revisar cambios
+  ---
+  duration_ms: 0.020125
+  type: 'test'
+  ...
+# Subtest: sync derives Cargando cuenta
+ok 79 - sync derives Cargando cuenta
+  ---
+  duration_ms: 0.017667
+  type: 'test'
+  ...
+# Subtest: sync derives Sin confirmar
+ok 80 - sync derives Sin confirmar
+  ---
+  duration_ms: 0.017083
+  type: 'test'
+  ...
+# Subtest: expired connectivity does not imply saved and changing data after an acknowledgment wins over clean flags
+ok 81 - expired connectivity does not imply saved and changing data after an acknowledgment wins over clean flags
+  ---
+  duration_ms: 0.05625
+  type: 'test'
+  ...
+# Subtest: one physical presentation aggregates different commercial rates without merging their lines
+ok 82 - one physical presentation aggregates different commercial rates without merging their lines
+  ---
+  duration_ms: 0.054708
+  type: 'test'
+  ...
+# Subtest: a legacy line without presentation ID is never duplicated across ambiguous catalog presentations
+ok 83 - a legacy line without presentation ID is never duplicated across ambiguous catalog presentations
+  ---
+  duration_ms: 0.064042
+  type: 'test'
+  ...
+# Subtest: a rejected payment preserves the original cart and the request for retry
+ok 84 - a rejected payment preserves the original cart and the request for retry
+  ---
+  duration_ms: 5.64125
+  type: 'test'
+  ...
+# Subtest: a pending payment cannot be mistaken for a delivery response and clear the cart
+ok 85 - a pending payment cannot be mistaken for a delivery response and clear the cart
+  ---
+  duration_ms: 0.216791
+  type: 'test'
+  ...
+# Subtest: return search uses only exact deliveries provided by the server
+ok 86 - return search uses only exact deliveries provided by the server
+  ---
+  duration_ms: 0.087958
+  type: 'test'
+  ...
+# Subtest: a definitive validation failure lets the user correct and submit a new request
+ok 87 - a definitive validation failure lets the user correct and submit a new request
+  ---
+  duration_ms: 0.078792
+  type: 'test'
+  ...
+# Subtest: an access revocation after a lost response preserves the frozen request
+ok 88 - an access revocation after a lost response preserves the frozen request
+  ---
+  duration_ms: 0.149959
+  type: 'test'
+  ...
+# Subtest: changing customer cannot display a late account from the previous customer
+ok 89 - changing customer cannot display a late account from the previous customer
+  ---
+  duration_ms: 0.166958
+  type: 'test'
+  ...
+# Subtest: selecting another account invalidates an older detail response and its errors
+ok 90 - selecting another account invalidates an older detail response and its errors
+  ---
+  duration_ms: 0.069666
+  type: 'test'
+  ...
+# Subtest: a payment preview cannot overwrite a later return or another account
+ok 91 - a payment preview cannot overwrite a later return or another account
+  ---
+  duration_ms: 0.109042
+  type: 'test'
+  ...
+# Subtest: editing an amount invalidates an in-flight preview before the debounce expires
+ok 92 - editing an amount invalidates an in-flight preview before the debounce expires
+  ---
+  duration_ms: 0.281708
+  type: 'test'
+  ...
+# Subtest: refresh preserves a frozen pending operation and its account for retry
+ok 93 - refresh preserves a frozen pending operation and its account for retry
+  ---
+  duration_ms: 0.27275
+  type: 'test'
+  ...
+# Subtest: line and global discounts preserve exact cents across mixed modalities
+ok 94 - line and global discounts preserve exact cents across mixed modalities
+  ---
+  duration_ms: 3.355041
+  type: 'test'
+  ...
+# Subtest: quantity bonus and full bonus retain zero as an explicitly calculated net
+ok 95 - quantity bonus and full bonus retain zero as an explicitly calculated net
+  ---
+  duration_ms: 0.30825
+  type: 'test'
+  ...
+# Subtest: several general discounts apply in order to the whole sale
+ok 96 - several general discounts apply in order to the whole sale
+  ---
+  duration_ms: 0.394875
+  type: 'test'
+  ...
+# Subtest: promotion total uses the server snapshot only while the captured cart is unchanged
+ok 97 - promotion total uses the server snapshot only while the captured cart is unchanged
+  ---
+  duration_ms: 2.585333
+  type: 'test'
+  ...
+# Subtest: lost save response retries identical UUID/body and then persists edits made while awaiting response
+ok 98 - lost save response retries identical UUID/body and then persists edits made while awaiting response
+  ---
+  duration_ms: 4.6995
+  type: 'test'
+  ...
+# Subtest: revision conflict preserves the local cart and request for explicit recovery
+ok 99 - revision conflict preserves the local cart and request for explicit recovery
+  ---
+  duration_ms: 0.520959
+  type: 'test'
+  ...
+# Subtest: server restoration keeps pending manual prices and stable presentation identities
+ok 100 - server restoration keeps pending manual prices and stable presentation identities
+  ---
+  duration_ms: 0.409041
+  type: 'test'
+  ...
+# Subtest: a new sale restores the server public default instead of the previous negotiated type
+ok 101 - a new sale restores the server public default instead of the previous negotiated type
+  ---
+  duration_ms: 0.254125
+  type: 'test'
+  ...
+# Subtest: recovering an existing draft keeps its chosen type even when the public default differs
+ok 102 - recovering an existing draft keeps its chosen type even when the public default differs
+  ---
+  duration_ms: 0.160875
+  type: 'test'
+  ...
+# Subtest: browser installation identity is shared across accounts but carts are fetched per authenticated device
+ok 103 - browser installation identity is shared across accounts but carts are fetched per authenticated device
+  ---
+  duration_ms: 1.004375
+  type: 'test'
+  ...
+# Subtest: cart saving is off by default; payment preparation can persist its recovery record
+ok 104 - cart saving is off by default; payment preparation can persist its recovery record
+  ---
+  duration_ms: 0.14425
+  type: 'test'
+  ...
+# Subtest: ordinary unretained carts are not restored while pending payment is always recovered
+ok 105 - ordinary unretained carts are not restored while pending payment is always recovered
+  ---
+  duration_ms: 0.444833
+  type: 'test'
+  ...
+# Subtest: applying a code recalculates an unretained cart and refreshes an unchanged saved snapshot
+ok 106 - applying a code recalculates an unretained cart and refreshes an unchanged saved snapshot
+  ---
+  duration_ms: 0.851958
+  type: 'test'
+  ...
+# Subtest: promotion application prevents repeated submissions and clears stale amounts on failure
+ok 107 - promotion application prevents repeated submissions and clears stale amounts on failure
+  ---
+  duration_ms: 6.134292
+  type: 'test'
+  ...
+# Subtest: promotion labels show the configured name and percentage only for the current valid quote
+ok 108 - promotion labels show the configured name and percentage only for the current valid quote
+  ---
+  duration_ms: 12.495333
+  type: 'test'
+  ...
+# Subtest: preserves HTTP 400 even for an HTML error
+ok 109 - preserves HTTP 400 even for an HTML error
+  ---
+  duration_ms: 24.786083
+  type: 'test'
+  ...
+# Subtest: preserves HTTP 401 even for an HTML error
+ok 110 - preserves HTTP 401 even for an HTML error
+  ---
+  duration_ms: 0.361542
+  type: 'test'
+  ...
+# Subtest: preserves HTTP 403 even for an HTML error
+ok 111 - preserves HTTP 403 even for an HTML error
+  ---
+  duration_ms: 0.200084
+  type: 'test'
+  ...
+# Subtest: preserves HTTP 404 even for an HTML error
+ok 112 - preserves HTTP 404 even for an HTML error
+  ---
+  duration_ms: 0.195375
+  type: 'test'
+  ...
+# Subtest: preserves HTTP 408 even for an HTML error
+ok 113 - preserves HTTP 408 even for an HTML error
+  ---
+  duration_ms: 0.274209
+  type: 'test'
+  ...
+# Subtest: preserves HTTP 409 even for an HTML error
+ok 114 - preserves HTTP 409 even for an HTML error
+  ---
+  duration_ms: 0.184333
+  type: 'test'
+  ...
+# Subtest: preserves HTTP 419 even for an HTML error
+ok 115 - preserves HTTP 419 even for an HTML error
+  ---
+  duration_ms: 0.167416
+  type: 'test'
+  ...
+# Subtest: preserves HTTP 422 even for an HTML error
+ok 116 - preserves HTTP 422 even for an HTML error
+  ---
+  duration_ms: 0.124125
+  type: 'test'
+  ...
+# Subtest: preserves HTTP 429 even for an HTML error
+ok 117 - preserves HTTP 429 even for an HTML error
+  ---
+  duration_ms: 0.984208
+  type: 'test'
+  ...
+# Subtest: preserves HTTP 500 even for an HTML error
+ok 118 - preserves HTTP 500 even for an HTML error
+  ---
+  duration_ms: 0.472917
+  type: 'test'
+  ...
+# Subtest: preserves HTTP 502 even for an HTML error
+ok 119 - preserves HTTP 502 even for an HTML error
+  ---
+  duration_ms: 0.187333
+  type: 'test'
+  ...
+# Subtest: preserves HTTP 503 even for an HTML error
+ok 120 - preserves HTTP 503 even for an HTML error
+  ---
+  duration_ms: 0.125167
+  type: 'test'
+  ...
+# Subtest: preserves HTTP 504 even for an HTML error
+ok 121 - preserves HTTP 504 even for an HTML error
+  ---
+  duration_ms: 0.096541
+  type: 'test'
+  ...
+# Subtest: distinguishes empty and invalid success responses from confirmed operations
+ok 122 - distinguishes empty and invalid success responses from confirmed operations
+  ---
+  duration_ms: 0.407208
+  type: 'test'
+  ...
+# Subtest: offline, network loss after send, cancellation and never resolving fetch are bounded
+ok 123 - offline, network loss after send, cancellation and never resolving fetch are bounded
+  ---
+  duration_ms: 10.366666
+  type: 'test'
+  ...
+# Subtest: 419 refreshes once with same payload and correlation without disabling CSRF
+ok 124 - 419 refreshes once with same payload and correlation without disabling CSRF
+  ---
+  duration_ms: 1.023125
+  type: 'test'
+  ...
+# Subtest: login redirects and HTML forms are session expiry, not JSON/network failures
+ok 125 - login redirects and HTML forms are session expiry, not JSON/network failures
+  ---
+  duration_ms: 0.317042
+  type: 'test'
+  ...
+# Subtest: columns use actual catalog width and density rather than whole viewport
+ok 126 - columns use actual catalog width and density rather than whole viewport
+  ---
+  duration_ms: 0.339166
+  type: 'test'
+  ...
+# Subtest: text enlargement and explicit column caps never force inaccessible narrow cards
+ok 127 - text enlargement and explicit column caps never force inaccessible narrow cards
+  ---
+  duration_ms: 0.160083
+  type: 'test'
+  ...
+# Subtest: density is a validated visual preference and preserves legacy accessibility settings
+ok 128 - density is a validated visual preference and preserves legacy accessibility settings
+  ---
+  duration_ms: 0.412125
+  type: 'test'
+  ...
+# Subtest: opening approvals persists a non-retained cart before reading its requirements
+ok 129 - opening approvals persists a non-retained cart before reading its requirements
+  ---
+  duration_ms: 0.723916
+  type: 'test'
+  ...
+# Subtest: an API rejection keeps the original cart and never confirms a sale as a fallback
+ok 130 - an API rejection keeps the original cart and never confirms a sale as a fallback
+  ---
+  duration_ms: 0.148375
+  type: 'test'
+  ...
+# (node:18181) ExperimentalWarning: The MockTimers API is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: Alt+X delegates one close, ignores repeat and requires permission/confirmation
+ok 131 - Alt+X delegates one close, ignores repeat and requires permission/confirmation
+  ---
+  duration_ms: 0.590708
+  type: 'test'
+  ...
+# Subtest: shipping is collected now without discounting goods or moving it into credit/consignment
+ok 132 - shipping is collected now without discounting goods or moving it into credit/consignment
+  ---
+  duration_ms: 0.467625
+  type: 'test'
+  ...
+# Subtest: incomplete or invalid shipping input never throws while typing, decimal comma is supported
+ok 133 - incomplete or invalid shipping input never throws while typing, decimal comma is supported
+  ---
+  duration_ms: 0.080375
+  type: 'test'
+  ...
+# Subtest: an expired login HTML response is never downloaded as a PDF
+ok 134 - an expired login HTML response is never downloaded as a PDF
+  ---
+  duration_ms: 0.244292
+  type: 'test'
+  ...
+# Subtest: Alt+P prints once, ignores repeat, disabled shortcuts and open dialogs
+ok 135 - Alt+P prints once, ignores repeat, disabled shortcuts and open dialogs
+  ---
+  duration_ms: 0.153417
+  type: 'test'
+  ...
+# Subtest: printing waits for saved PDF, opens a preview and sends it to print on load
+ok 136 - printing waits for saved PDF, opens a preview and sends it to print on load
+  ---
+  duration_ms: 1.332208
+  type: 'test'
+  ...
+# Subtest: blocked popups and failed saves do not print or download stale notes
+ok 137 - blocked popups and failed saves do not print or download stale notes
+  ---
+  duration_ms: 0.124291
+  type: 'test'
+  ...
+# Subtest: failed price 419 permits temporary price without losing seven lines
+ok 138 - failed price 419 permits temporary price without losing seven lines
+  ---
+  duration_ms: 4.114667
+  type: 'test'
+  ...
+# Subtest: failed price 422 permits temporary price without losing seven lines
+ok 139 - failed price 422 permits temporary price without losing seven lines
+  ---
+  duration_ms: 0.3655
+  type: 'test'
+  ...
+# Subtest: failed price 409 permits temporary price without losing seven lines
+ok 140 - failed price 409 permits temporary price without losing seven lines
+  ---
+  duration_ms: 0.16475
+  type: 'test'
+  ...
+# Subtest: failed price 429 permits temporary price without losing seven lines
+ok 141 - failed price 429 permits temporary price without losing seven lines
+  ---
+  duration_ms: 0.26925
+  type: 'test'
+  ...
+# Subtest: failed price 500 permits temporary price without losing seven lines
+ok 142 - failed price 500 permits temporary price without losing seven lines
+  ---
+  duration_ms: 0.266541
+  type: 'test'
+  ...
+# Subtest: failed price 502 permits temporary price without losing seven lines
+ok 143 - failed price 502 permits temporary price without losing seven lines
+  ---
+  duration_ms: 0.24775
+  type: 'test'
+  ...
+# Subtest: failed price 503 permits temporary price without losing seven lines
+ok 144 - failed price 503 permits temporary price without losing seven lines
+  ---
+  duration_ms: 0.151709
+  type: 'test'
+  ...
+# Subtest: failed price 504 permits temporary price without losing seven lines
+ok 145 - failed price 504 permits temporary price without losing seven lines
+  ---
+  duration_ms: 0.12375
+  type: 'test'
+  ...
+# Subtest: close during a slow save permits another account; late response never adds there
+ok 146 - close during a slow save permits another account; late response never adds there
+  ---
+  duration_ms: 0.736833
+  type: 'test'
+  ...
+# Subtest: temporary add during catalog save and repeated acknowledgement add only once
+ok 147 - temporary add during catalog save and repeated acknowledgement add only once
+  ---
+  duration_ms: 0.986375
+  type: 'test'
+  ...
+# Subtest: unknown result retry uses exact original request and price after modal was closed
+ok 148 - unknown result retry uses exact original request and price after modal was closed
+  ---
+  duration_ms: 0.88375
+  type: 'test'
+  ...
+# Subtest: failed catalog save permits pendingPrice
+ok 149 - failed catalog save permits pendingPrice
+  ---
+  duration_ms: 0.2685
+  type: 'test'
+  ...
+# Subtest: failed catalog save permits cancelPrice
+ok 150 - failed catalog save permits cancelPrice
+  ---
+  duration_ms: 0.101125
+  type: 'test'
+  ...
+# Subtest: failed catalog save permits existingPrice
+ok 151 - failed catalog save permits existingPrice
+  ---
+  duration_ms: 0.11275
+  type: 'test'
+  ...
+# Subtest: out of order acknowledgements keep captured prices and account identity
+ok 152 - out of order acknowledgements keep captured prices and account identity
+  ---
+  duration_ms: 0.215375
+  type: 'test'
+  ...
+# Subtest: a newer local cart is archived before a server version is accepted
+ok 153 - a newer local cart is archived before a server version is accepted
+  ---
+  duration_ms: 3.031292
+  type: 'test'
+  ...
+# Subtest: choosing local changes keeps all seven lines and blocks stale synchronization
+ok 154 - choosing local changes keeps all seven lines and blocks stale synchronization
+  ---
+  duration_ms: 0.609
+  type: 'test'
+  ...
+# Subtest: completed server accounts are never reopened from an old local cart
+ok 155 - completed server accounts are never reopened from an old local cart
+  ---
+  duration_ms: 0.259667
+  type: 'test'
+  ...
+# Subtest: IndexedDB failure is visible and does not discard the cart or reject new local edits
+ok 156 - IndexedDB failure is visible and does not discard the cart or reject new local edits
+  ---
+  duration_ms: 0.669291
+  type: 'test'
+  ...
+# Subtest: acknowledged backup omits unnecessary contact information and diagnostic payloads
+ok 157 - acknowledged backup omits unnecessary contact information and diagnostic payloads
+  ---
+  duration_ms: 1.981834
+  type: 'test'
+  ...
+# Subtest: two page instances retain independent local backups of the same account
+ok 158 - two page instances retain independent local backups of the same account
+  ---
+  duration_ms: 1.602
+  type: 'test'
+  ...
+# Subtest: recovery requires a successful terminal-state check before replacing the cart
+ok 159 - recovery requires a successful terminal-state check before replacing the cart
+  ---
+  duration_ms: 0.801208
+  type: 'test'
+  ...
+# Subtest: simultaneous startup and pageshow initialize recovery once without duplicate row keys
+ok 160 - simultaneous startup and pageshow initialize recovery once without duplicate row keys
+  ---
+  duration_ms: 1.055625
+  type: 'test'
+  ...
+# Subtest: a payment-pending server account restores only its frozen confirmation, never local editable lines
+ok 161 - a payment-pending server account restores only its frozen confirmation, never local editable lines
+  ---
+  duration_ms: 1.893208
+  type: 'test'
+  ...
+# Subtest: out of order recovery queries never associate an older response with the latest comparison
+ok 162 - out of order recovery queries never associate an older response with the latest comparison
+  ---
+  duration_ms: 4.75275
+  type: 'test'
+  ...
+# Subtest: one scan adds exactly one presentation, preserving prior cart units and idempotent local result
+ok 163 - one scan adds exactly one presentation, preserving prior cart units and idempotent local result
+  ---
+  duration_ms: 1.550292
+  type: 'test'
+  ...
+# Subtest: unclassified and regulated identification never invokes commercial resolver or add
+ok 164 - unclassified and regulated identification never invokes commercial resolver or add
+  ---
+  duration_ms: 0.187
+  type: 'test'
+  ...
+# Subtest: slow request is serial; closure and location/customer changes cannot apply stale results
+ok 165 - slow request is serial; closure and location/customer changes cannot apply stale results
+  ---
+  duration_ms: 0.341875
+  type: 'test'
+  ...
+# Subtest: identity changes, missing prices requiring review, unknown or network failure cannot silently add
+ok 166 - identity changes, missing prices requiring review, unknown or network failure cannot silently add
+  ---
+  duration_ms: 0.314166
+  type: 'test'
+  ...
+# Subtest: failed optional draft save never replays the successful local cart mutation
+ok 167 - failed optional draft save never replays the successful local cart mutation
+  ---
+  duration_ms: 0.431834
+  type: 'test'
+  ...
+# Subtest: POS integration uses existing add with exact offer and waits for existing price review
+ok 168 - POS integration uses existing add with exact offer and waits for existing price review
+  ---
+  duration_ms: 0.748708
+  type: 'test'
+  ...
+# Subtest: inventory adapter does not enable cart handling and cancelled review has no success feedback
+ok 169 - inventory adapter does not enable cart handling and cancelled review has no success feedback
+  ---
+  duration_ms: 0.158083
+  type: 'test'
+  ...
+# Subtest: switching account with the same branch and price type cancels a late scan
+ok 170 - switching account with the same branch and price type cancels a late scan
+  ---
+  duration_ms: 0.254541
+  type: 'test'
+  ...
+# Subtest: POS composes its modules and computes reactive cash and transfer amounts
+ok 171 - POS composes its modules and computes reactive cash and transfer amounts
+  ---
+  duration_ms: 3.852833
+  type: 'test'
+  ...
+# Subtest: current season is automatic for a single responsible and follows the same account across years
+ok 172 - current season is automatic for a single responsible and follows the same account across years
+  ---
+  duration_ms: 0.31475
+  type: 'test'
+  ...
+# Subtest: multiple responsible accounts are never selected arbitrarily
+ok 173 - multiple responsible accounts are never selected arbitrarily
+  ---
+  duration_ms: 0.189167
+  type: 'test'
+  ...
+# Subtest: operation context asks only for the selections that are actually missing
+ok 174 - operation context asks only for the selections that are actually missing
+  ---
+  duration_ms: 0.195458
+  type: 'test'
+  ...
+# Subtest: unknown prices force consignment while known and manual line values remain intact
+ok 175 - unknown prices force consignment while known and manual line values remain intact
+  ---
+  duration_ms: 0.530958
+  type: 'test'
+  ...
+# Subtest: public request inbox uses the existing safe POS exit flow
+ok 176 - public request inbox uses the existing safe POS exit flow
+  ---
+  duration_ms: 0.289625
+  type: 'test'
+  ...
+# Subtest: retries preserve frozen payload, Retry-After and latest intent until confirmation
+ok 177 - retries preserve frozen payload, Retry-After and latest intent until confirmation
+  ---
+  duration_ms: 0.612209
+  type: 'test'
+  ...
+# Subtest: one pending account does not block another and each account is serial
+ok 178 - one pending account does not block another and each account is serial
+  ---
+  duration_ms: 0.984625
+  type: 'test'
+  ...
+# Subtest: validation/authentication conflicts stop rather than leave SYNCING forever; finance is never automatic
+ok 179 - validation/authentication conflicts stop rather than leave SYNCING forever; finance is never automatic
+  ---
+  duration_ms: 0.154583
+  type: 'test'
+  ...
+# Subtest: transient failures stop after a finite budget
+ok 180 - transient failures stop after a finite budget
+  ---
+  duration_ms: 0.304875
+  type: 'test'
+  ...
+# Subtest: reactive Alpine payloads are serialized without retaining proxies
+ok 181 - reactive Alpine payloads are serialized without retaining proxies
+  ---
+  duration_ms: 0.100833
+  type: 'test'
+  ...
+# Subtest: later operations cannot overtake an earlier Retry-After in the same account
+ok 182 - later operations cannot overtake an earlier Retry-After in the same account
+  ---
+  duration_ms: 0.106708
+  type: 'test'
+  ...
+# Subtest: quantity labels remove trailing zeros while preserving three-decimal source values
+ok 183 - quantity labels remove trailing zeros while preserving three-decimal source values
+  ---
+  duration_ms: 0.717625
+  type: 'test'
+  ...
+# Subtest: a selected additional presentation stays visible without changing selection or option order
+ok 184 - a selected additional presentation stays visible without changing selection or option order
+  ---
+  duration_ms: 0.515375
+  type: 'test'
+  ...
+# Subtest: quantity editor continues delegating validation and changes to the existing operation
+ok 185 - quantity editor continues delegating validation and changes to the existing operation
+  ---
+  duration_ms: 0.1895
+  type: 'test'
+  ...
+# Subtest: visual ordering remains stable while keyboard navigation follows the displayed tabs without mutating server rows
+ok 186 - visual ordering remains stable while keyboard navigation follows the displayed tabs without mutating server rows
+  ---
+  duration_ms: 0.203417
+  type: 'test'
+  ...
+# Subtest: normal viewport uses visible dimensions without compacting
+ok 187 - normal viewport uses visible dimensions without compacting
+  ---
+  duration_ms: 0.547708
+  type: 'test'
+  ...
+# Subtest: Safari keyboard resizes and pans the shell
+ok 188 - Safari keyboard resizes and pans the shell
+  ---
+  duration_ms: 0.094375
+  type: 'test'
+  ...
+# Subtest: keyboard detection also works when layout height shrinks
+ok 189 - keyboard detection also works when layout height shrinks
+  ---
+  duration_ms: 0.053125
+  type: 'test'
+  ...
+# Subtest: numeric and payment keyboards never hide the search header as search mode
+ok 190 - numeric and payment keyboards never hide the search header as search mode
+  ---
+  duration_ms: 0.041125
+  type: 'test'
+  ...
+# Subtest: pinch zoom is not treated as a software keyboard
+ok 191 - pinch zoom is not treated as a software keyboard
+  ---
+  duration_ms: 0.21075
+  type: 'test'
+  ...
+# Subtest: transient zero height does not collapse the workspace
+ok 192 - transient zero height does not collapse the workspace
+  ---
+  duration_ms: 0.1395
+  type: 'test'
+  ...
+# Subtest: Display preserves significant decimals and hides only empty presentations
+ok 193 - Display preserves significant decimals and hides only empty presentations
+  ---
+  duration_ms: 0.494166
+  type: 'test'
+  ...
+# Subtest: saving one product retains edits to the other products and all their customer types
+ok 194 - saving one product retains edits to the other products and all their customer types
+  ---
+  duration_ms: 3.607042
+  type: 'test'
+  ...
+# Subtest: uncertain saves retry the same frozen operation before refreshing the matrix
+ok 195 - uncertain saves retry the same frozen operation before refreshing the matrix
+  ---
+  duration_ms: 0.425041
+  type: 'test'
+  ...
+# Subtest: completing the final filtered product returns to the last available page
+ok 196 - completing the final filtered product returns to the last available page
+  ---
+  duration_ms: 0.137584
+  type: 'test'
+  ...
+# Subtest: pending and zero prices remain distinct in product counters
+ok 197 - pending and zero prices remain distinct in product counters
+  ---
+  duration_ms: 0.276958
+  type: 'test'
+  ...
+# Subtest: the API receives the selected price status together with the customer type
+ok 198 - the API receives the selected price status together with the customer type
+  ---
+  duration_ms: 0.46975
+  type: 'test'
+  ...
+# Subtest: only explicitly selected and mapped rows are submitted for review
+ok 199 - only explicitly selected and mapped rows are submitted for review
+  ---
+  duration_ms: 2.523709
+  type: 'test'
+  ...
+# Subtest: unmatched selected rows block review without losing manual choices
+ok 200 - unmatched selected rows block review without losing manual choices
+  ---
+  duration_ms: 0.370625
+  type: 'test'
+  ...
+# Subtest: presentation search retains the selected identity even outside the search results
+ok 201 - presentation search retains the selected identity even outside the search results
+  ---
+  duration_ms: 1.159458
+  type: 'test'
+  ...
+# Subtest: a lost confirmation response retries exactly the signed plan and operation UUID
+ok 202 - a lost confirmation response retries exactly the signed plan and operation UUID
+  ---
+  duration_ms: 1.627
+  type: 'test'
+  ...
+# Subtest: a confirmed conflict unlocks review and preserves the selected rows
+ok 203 - a confirmed conflict unlocks review and preserves the selected rows
+  ---
+  duration_ms: 0.189833
+  type: 'test'
+  ...
+# Subtest: row pagination preserves choices across pages
+ok 204 - row pagination preserves choices across pages
+  ---
+  duration_ms: 1.556542
+  type: 'test'
+  ...
+# Subtest: bulk preparation creates only selected unknown articles and leaves ambiguous matches untouched
+ok 205 - bulk preparation creates only selected unknown articles and leaves ambiguous matches untouched
+  ---
+  duration_ms: 0.931625
+  type: 'test'
+  ...
+# Subtest: new articles carry reviewed type and unit choices without a fabricated existing identity
+ok 206 - new articles carry reviewed type and unit choices without a fabricated existing identity
+  ---
+  duration_ms: 0.253916
+  type: 'test'
+  ...
+# Subtest: cake names propose the word after CAKE and keep Pachanga and Pachanga Plus as separate choices
+ok 207 - cake names propose the word after CAKE and keep Pachanga and Pachanga Plus as separate choices
+  ---
+  duration_ms: 13.628208
+  type: 'test'
+  ...
+# Subtest: typing in the single field clears the previously linked identity until a result is chosen
+ok 208 - typing in the single field clears the previously linked identity until a result is chosen
+  ---
+  duration_ms: 0.761875
+  type: 'test'
+  ...
+# Subtest: keyboard navigation chooses among multiple options and opens only one list
+ok 209 - keyboard navigation chooses among multiple options and opens only one list
+  ---
+  duration_ms: 0.321791
+  type: 'test'
+  ...
+# Subtest: an empty result permits preparing a new article without submitting or losing its Excel name
+ok 210 - an empty result permits preparing a new article without submitting or losing its Excel name
+  ---
+  duration_ms: 0.14525
+  type: 'test'
+  ...
+# Subtest: bulk creation does not duplicate products that have keyword search candidates
+ok 211 - bulk creation does not duplicate products that have keyword search candidates
+  ---
+  duration_ms: 0.098
+  type: 'test'
+  ...
+# Subtest: omitted rows and a pending import cannot change an existing link through the search
+ok 212 - omitted rows and a pending import cannot change an existing link through the search
+  ---
+  duration_ms: 0.075708
+  type: 'test'
+  ...
+# Subtest: unlinked rows come first and linking a row moves it after all pending rows
+ok 213 - unlinked rows come first and linking a row moves it after all pending rows
+  ---
+  duration_ms: 0.267291
+  type: 'test'
+  ...
+# Subtest: reupload restores omitted rows, reviewed new articles, types and the saved page
+ok 214 - reupload restores omitted rows, reviewed new articles, types and the saved page
+  ---
+  duration_ms: 0.566833
+  type: 'test'
+  ...
+# Subtest: progress can be saved with unresolved rows and partial customer types without applying prices
+ok 215 - progress can be saved with unresolved rows and partial customer types without applying prices
+  ---
+  duration_ms: 0.157125
+  type: 'test'
+  ...
+# Subtest: a lost progress response retries the frozen choices then saves edits made after the failure
+ok 216 - a lost progress response retries the frozen choices then saves edits made after the failure
+  ---
+  duration_ms: 0.336333
+  type: 'test'
+  ...
+# Subtest: a stale tab does not silently overwrite another saved draft
+ok 217 - a stale tab does not silently overwrite another saved draft
+  ---
+  duration_ms: 0.133666
+  type: 'test'
+  ...
+# Subtest: saving twice while a progress request is in flight sends only one request
+ok 218 - saving twice while a progress request is in flight sends only one request
+  ---
+  duration_ms: 0.121
+  type: 'test'
+  ...
+# Subtest: review waits for durable progress and keeps choices if the progress write fails
+ok 219 - review waits for durable progress and keeps choices if the progress write fails
+  ---
+  duration_ms: 0.176208
+  type: 'test'
+  ...
+# Subtest: revisiting review pages does not replace the saved matching page
+ok 220 - revisiting review pages does not replace the saved matching page
+  ---
+  duration_ms: 0.074833
+  type: 'test'
+  ...
+# Subtest: duplicate presentations identify every affected product and move their rows before unresolved articles
+ok 221 - duplicate presentations identify every affected product and move their rows before unresolved articles
+  ---
+  duration_ms: 0.328334
+  type: 'test'
+  ...
+# Subtest: server field errors map selected indexes to the original Excel rows and remain visible across pages
+ok 222 - server field errors map selected indexes to the original Excel rows and remain visible across pages
+  ---
+  duration_ms: 0.4125
+  type: 'test'
+  ...
+# Subtest: omitting one of the duplicate rows removes the conflict without deleting the saved link
+ok 223 - omitting one of the duplicate rows removes the conflict without deleting the saved link
+  ---
+  duration_ms: 0.0845
+  type: 'test'
+  ...
+# Subtest: wizard advances only after section validation and keeps previous capture
+ok 224 - wizard advances only after section validation and keeps previous capture
+  ---
+  duration_ms: 3.407834
+  type: 'test'
+  ...
+# Subtest: lost draft response freezes the original UUID and body for retry
+ok 225 - lost draft response freezes the original UUID and body for retry
+  ---
+  duration_ms: 1.10525
+  type: 'test'
+  ...
+# Subtest: saving one section never erases another section or upgrades its stale version
+ok 226 - saving one section never erases another section or upgrades its stale version
+  ---
+  duration_ms: 0.252292
+  type: 'test'
+  ...
+# Subtest: restored edit draft keeps its original concurrency versions
+ok 227 - restored edit draft keeps its original concurrency versions
+  ---
+  duration_ms: 0.749709
+  type: 'test'
+  ...
+# Subtest: unsubmitted alias text is protected and included in the draft
+ok 228 - unsubmitted alias text is protected and included in the draft
+  ---
+  duration_ms: 0.323625
+  type: 'test'
+  ...
+# Subtest: wizard matrix adapts draft identities and writes the existing price map
+ok 229 - wizard matrix adapts draft identities and writes the existing price map
+  ---
+  duration_ms: 0.463916
+  type: 'test'
+  ...
+# Subtest: Enter adds an existing family once using exact or unique normalized match
+ok 230 - Enter adds an existing family once using exact or unique normalized match
+  ---
+  duration_ms: 1.345042
+  type: 'test'
+  ...
+# Subtest: family search never chooses an ambiguous match, creates unknown names or reactivates families
+ok 231 - family search never chooses an ambiguous match, creates unknown names or reactivates families
+  ---
+  duration_ms: 0.111
+  type: 'test'
+  ...
+# Subtest: photo upload reads the existing top-level media response and marks general information dirty
+ok 232 - photo upload reads the existing top-level media response and marks general information dirty
+  ---
+  duration_ms: 8.975
+  type: 'test'
+  ...
+# Subtest: failed or unconfirmed upload preserves the previous photograph and permits retry
+ok 233 - failed or unconfirmed upload preserves the previous photograph and permits retry
+  ---
+  duration_ms: 0.549709
+  type: 'test'
+  ...
+# Subtest: single presentation is explicitly prepared from the base identity without assumed equivalence or prices
+ok 234 - single presentation is explicitly prepared from the base identity without assumed equivalence or prices
+  ---
+  duration_ms: 0.208209
+  type: 'test'
+  ...
+# Subtest: changing display mode preserves row identities and captured prices, never collapses multiple references
+ok 235 - changing display mode preserves row identities and captured prices, never collapses multiple references
+  ---
+  duration_ms: 0.078375
+  type: 'test'
+  ...
+# Subtest: an unknown base unit cannot prepare or verify a single presentation
+ok 236 - an unknown base unit cannot prepare or verify a single presentation
+  ---
+  duration_ms: 0.039833
+  type: 'test'
+  ...
+# Subtest: single display mode survives private draft recovery without becoming operational product data
+ok 237 - single display mode survives private draft recovery without becoming operational product data
+  ---
+  duration_ms: 0.211916
+  type: 'test'
+  ...
+# Subtest: product removal requires confirmation and sends only logical deactivation
+ok 238 - product removal requires confirmation and sends only logical deactivation
+  ---
+  duration_ms: 0.221125
+  type: 'test'
+  ...
+# Subtest: blocked removal retains the product and unsaved capture and does not redirect
+ok 239 - blocked removal retains the product and unsaved capture and does not redirect
+  ---
+  duration_ms: 0.081708
+  type: 'test'
+  ...
+# Subtest: new products and pending saves cannot be removed
+ok 240 - new products and pending saves cannot be removed
+  ---
+  duration_ms: 0.058833
+  type: 'test'
+  ...
+# Subtest: catalog preferences survive malformed storage and preserve mandatory identity/actions
+ok 241 - catalog preferences survive malformed storage and preserve mandatory identity/actions
+  ---
+  duration_ms: 1.054
+  type: 'test'
+  ...
+# Subtest: stock labels distinguish unknown, partial, recorded zero and non-applicable
+ok 242 - stock labels distinguish unknown, partial, recorded zero and non-applicable
+  ---
+  duration_ms: 0.211333
+  type: 'test'
+  ...
+# Subtest: legacy category column preference becomes sales group without restoring category controls
+ok 243 - legacy category column preference becomes sales group without restoring category controls
+  ---
+  duration_ms: 0.136334
+  type: 'test'
+  ...
+# Subtest: SKU generation suppresses double clicks for one row
+ok 244 - SKU generation suppresses double clicks for one row
+  ---
+  duration_ms: 0.12875
+  type: 'test'
+  ...
+# Subtest: an uncertain SKU response keeps the same request UUID for retry
+ok 245 - an uncertain SKU response keeps the same request UUID for retry
+  ---
+  duration_ms: 0.273333
+  type: 'test'
+  ...
+# Subtest: a definite SKU conflict clears the operation and does not block other rows
+ok 246 - a definite SKU conflict clears the operation and does not block other rows
+  ---
+  duration_ms: 0.083083
+  type: 'test'
+  ...
+# Subtest: guest changes save automatically and survive closing and reopening without an opt-in
+ok 247 - guest changes save automatically and survive closing and reopening without an opt-in
+  ---
+  duration_ms: 3.821167
+  type: 'test'
+  ...
+# Subtest: two devices use the account cart and increments do not overwrite each other
+ok 248 - two devices use the account cart and increments do not overwrite each other
+  ---
+  duration_ms: 4.056459
+  type: 'test'
+  ...
+# Subtest: a committed operation with a lost response is retried with the same UUID after reopening
+ok 249 - a committed operation with a lost response is retried with the same UUID after reopening
+  ---
+  duration_ms: 1.271875
+  type: 'test'
+  ...
+# Subtest: offline capture remains local and reconciles after reconnection
+ok 250 - offline capture remains local and reconciles after reconnection
+  ---
+  duration_ms: 1.048375
+  type: 'test'
+  ...
+# Subtest: guest cart is imported on login once and different accounts have separate local copies
+ok 251 - guest cart is imported on login once and different accounts have separate local copies
+  ---
+  duration_ms: 0.394375
+  type: 'test'
+  ...
+# Subtest: previous administrator opt-in carts migrate into account persistence
+ok 252 - previous administrator opt-in carts migrate into account persistence
+  ---
+  duration_ms: 0.082292
+  type: 'test'
+  ...
+# Subtest: stale absolute edits are rejected and remote quantity is kept with an explanation
+ok 253 - stale absolute edits are rejected and remote quantity is kept with an explanation
+  ---
+  duration_ms: 0.762334
+  type: 'test'
+  ...
+# Subtest: successful submission consumes only submitted units and preserves additions on another device
+ok 254 - successful submission consumes only submitted units and preserves additions on another device
+  ---
+  duration_ms: 0.553959
+  type: 'test'
+  ...
+# Subtest: an expired session blocks further writes without moving capture to another account
+ok 255 - an expired session blocks further writes without moving capture to another account
+  ---
+  duration_ms: 0.57675
+  type: 'test'
+  ...
+# Subtest: blocked browser storage is reported without claiming the guest selection is saved
+ok 256 - blocked browser storage is reported without claiming the guest selection is saved
+  ---
+  duration_ms: 0.605209
+  type: 'test'
+  ...
+# Subtest: WhatsApp prepares the requested message with saved products and delivery options
+ok 257 - WhatsApp prepares the requested message with saved products and delivery options
+  ---
+  duration_ms: 11.845208
+  type: 'test'
+  ...
+# Subtest: WhatsApp preserves international numbers and omits links for missing or invalid phones
+ok 258 - WhatsApp preserves international numbers and omits links for missing or invalid phones
+  ---
+  duration_ms: 0.395625
+  type: 'test'
+  ...
+# Subtest: request errors remain Spanish and never expose server implementation details
+ok 259 - request errors remain Spanish and never expose server implementation details
+  ---
+  duration_ms: 0.512917
+  type: 'test'
+  ...
+# Subtest: out of order employee search cannot replace the current results
+ok 260 - out of order employee search cannot replace the current results
+  ---
+  duration_ms: 0.1255
+  type: 'test'
+  ...
+# Subtest: network error preserves captured review and blocks duplicate mutations
+ok 261 - network error preserves captured review and blocks duplicate mutations
+  ---
+  duration_ms: 0.136375
+  type: 'test'
+  ...
+# Subtest: delivery remains blocked until every explicit authorization is captured
+ok 262 - delivery remains blocked until every explicit authorization is captured
+  ---
+  duration_ms: 0.104792
+  type: 'test'
+  ...
+# Subtest: known amount preserves exact cents and excludes unknown subtotals
+ok 263 - known amount preserves exact cents and excludes unknown subtotals
+  ---
+  duration_ms: 0.196959
+  type: 'test'
+  ...
+# Subtest: administrator cancellation is visible outside secondary options and requires confirmation
+ok 264 - administrator cancellation is visible outside secondary options and requires confirmation
+  ---
+  duration_ms: 0.341041
+  type: 'test'
+  ...
+# Subtest: internal product pagination preserves selections and ignores outdated search pages
+ok 265 - internal product pagination preserves selections and ignores outdated search pages
+  ---
+  duration_ms: 0.361
+  type: 'test'
+  ...
+# Subtest: family selection participates in unsaved-change protection and saves numeric ids with revision
+ok 266 - family selection participates in unsaved-change protection and saves numeric ids with revision
+  ---
+  duration_ms: 0.430375
+  type: 'test'
+  ...
+# Subtest: failed family grant preserves selection and other editing captures block grant writes
+ok 267 - failed family grant preserves selection and other editing captures block grant writes
+  ---
+  duration_ms: 0.141875
+  type: 'test'
+  ...
+# Subtest: unknown amounts remain distinct from explicit zero
+ok 268 - unknown amounts remain distinct from explicit zero
+  ---
+  duration_ms: 0.500417
+  type: 'test'
+  ...
+# Subtest: line rounding matches domain per-line then subtotal, with thousandths
+ok 269 - line rounding matches domain per-line then subtotal, with thousandths
+  ---
+  duration_ms: 0.380708
+  type: 'test'
+  ...
+# Subtest: current origin uses explicit operational flag, never status or year
+ok 270 - current origin uses explicit operational flag, never status or year
+  ---
+  duration_ms: 0.054875
+  type: 'test'
+  ...
+# Subtest: remote changes preserve unsaved input and require an explicit conflict decision
+ok 271 - remote changes preserve unsaved input and require an explicit conflict decision
+  ---
+  duration_ms: 1.022042
+  type: 'test'
+  ...
+# Subtest: choosing saved version explicitly discards capture and resets pending request
+ok 272 - choosing saved version explicitly discards capture and resets pending request
+  ---
+  duration_ms: 0.131041
+  type: 'test'
+  ...
+# Subtest: lost response keeps exact operation identifier for retry without sending a different action
+ok 273 - lost response keeps exact operation identifier for retry without sending a different action
+  ---
+  duration_ms: 1.111
+  type: 'test'
+  ...
+# Subtest: stale GET response cannot overwrite a successfully saved newer revision
+ok 274 - stale GET response cannot overwrite a successfully saved newer revision
+  ---
+  duration_ms: 0.101833
+  type: 'test'
+  ...
+# Subtest: slower updates and responses after destruction cannot replace current state
+ok 275 - slower updates and responses after destruction cannot replace current state
+  ---
+  duration_ms: 0.148167
+  type: 'test'
+  ...
+# Subtest: permission loss locks the request without clearing unsaved capture
+ok 276 - permission loss locks the request without clearing unsaved capture
+  ---
+  duration_ms: 0.071375
+  type: 'test'
+  ...
+# Subtest: concurrent save calls are serialized and carry exact revision and presentation
+ok 277 - concurrent save calls are serialized and carry exact revision and presentation
+  ---
+  duration_ms: 0.138625
+  type: 'test'
+  ...
+# Subtest: notification denial is handled with visual guidance
+ok 278 - notification denial is handled with visual guidance
+  ---
+  duration_ms: 0.775708
+  type: 'test'
+  ...
+# Subtest: visible tabs share an exclusive announcement claim and reconnect does not repeat it
+ok 279 - visible tabs share an exclusive announcement claim and reconnect does not repeat it
+  ---
+  duration_ms: 0.989625
+  type: 'test'
+  ...
+# Subtest: a failed event connection falls back to polling and reconciles before resubscribing
+ok 280 - a failed event connection falls back to polling and reconciles before resubscribing
+  ---
+  duration_ms: 0.430875
+  type: 'test'
+  ...
+# Subtest: private-link access loads the request without automatically sending an email code
+ok 281 - private-link access loads the request without automatically sending an email code
+  ---
+  duration_ms: 0.150125
+  type: 'test'
+  ...
+# Subtest: optional code errors stay inside verification and do not block private-link access
+ok 282 - optional code errors stay inside verification and do not block private-link access
+  ---
+  duration_ms: 0.121
+  type: 'test'
+  ...
+# Subtest: authenticated recovery copy uses encryption and rejects a different key
+ok 283 - authenticated recovery copy uses encryption and rejects a different key
+  ---
+  duration_ms: 5.987417
+  type: 'test'
+  ...
+# Subtest: latest proposal restores into isolated selection and private cart keys are untouched
+ok 284 - latest proposal restores into isolated selection and private cart keys are untouched
+  ---
+  duration_ms: 1.071459
+  type: 'test'
+  ...
+# Subtest: unsent items and customer corrections survive refresh with encrypted recovery
+ok 285 - unsent items and customer corrections survive refresh with encrypted recovery
+  ---
+  duration_ms: 1.616209
+  type: 'test'
+  ...
+# Subtest: temporary failure keeps the same save operation and preserves newer capture
+ok 286 - temporary failure keeps the same save operation and preserves newer capture
+  ---
+  duration_ms: 1.543792
+  type: 'test'
+  ...
+# Subtest: administrative update does not overwrite capture and requires explicit reconciliation
+ok 287 - administrative update does not overwrite capture and requires explicit reconciliation
+  ---
+  duration_ms: 1.798542
+  type: 'test'
+  ...
+# Subtest: explicitly choosing administrative selection replaces only the unsent capture
+ok 288 - explicitly choosing administrative selection replaces only the unsent capture
+  ---
+  duration_ms: 0.590375
+  type: 'test'
+  ...
+# Subtest: lost submission response can be retried after refresh without a duplicate revision
+ok 289 - lost submission response can be retried after refresh without a duplicate revision
+  ---
+  duration_ms: 0.827959
+  type: 'test'
+  ...
+# Subtest: cancel clears only its recovery copy and never submits
+ok 290 - cancel clears only its recovery copy and never submits
+  ---
+  duration_ms: 0.772708
+  type: 'test'
+  ...
+# Subtest: a draft cancelled on another device locks stale capture with a useful message instead of rejecting in the background
+ok 291 - a draft cancelled on another device locks stale capture with a useful message instead of rejecting in the background
+  ---
+  duration_ms: 0.62325
+  type: 'test'
+  ...
+# Subtest: sale totals use decimal cents and quantities without binary rounding
+ok 292 - sale totals use decimal cents and quantities without binary rounding
+  ---
+  duration_ms: 8.928292
+  type: 'test'
+  ...
+# Subtest: lost response keeps identical correction body and idempotency key
+ok 293 - lost response keeps identical correction body and idempotency key
+  ---
+  duration_ms: 0.575416
+  type: 'test'
+  ...
+# Subtest: new product starts with its actual presentation price or an empty amount requiring capture
+ok 294 - new product starts with its actual presentation price or an empty amount requiring capture
+  ---
+  duration_ms: 0.157625
+  type: 'test'
+  ...
+# Subtest: recorded product remains available outside the first search results without changing saved values
+ok 295 - recorded product remains available outside the first search results without changing saved values
+  ---
+  duration_ms: 0.365542
+  type: 'test'
+  ...
+1..295
+# tests 295
+# suites 0
+# pass 295
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 324.898959

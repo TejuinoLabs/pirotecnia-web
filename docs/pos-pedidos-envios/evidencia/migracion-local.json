@@ -1,0 +1,6 @@
+{
+    "migration_exit": 0,
+    "existing_row_counts_preserved": true,
+    "shipping_column": true,
+    "payments_table": true
+}

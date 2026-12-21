@@ -154,6 +154,7 @@ class PosShiftService
         abort_unless($shift->status === 'open' && $shift->owner_id === $user->id && app(PosAccess::class)->at($user, $kind === 'consignment' ? 'sales.shift.own' : ($kind === 'refund' ? 'sales.return.accept' : 'sales.record_own'), $location), 403);
         $transfer = (int) ($receipt['transfer_received_cents'] ?? 0);
         $amount = (int) $receipt['amount_cents'];
-        DB::table('pos_shift_documents')->insertOrIgnore(['shift_id' => $shift->id, 'document_type' => $kind, 'document_id' => $document, 'cash_cents' => $amount - $transfer, 'transfer_cents' => $transfer, ...($kind === 'consignment' ? ['card_cents' => (int) ($receipt['card_cents'] ?? 0), 'other_cents' => (int) ($receipt['other_cents'] ?? 0)] : []), 'created_at' => now()]);
+        $other = (int) ($receipt['other_cents'] ?? 0);
+        DB::table('pos_shift_documents')->insertOrIgnore(['shift_id' => $shift->id, 'document_type' => $kind, 'document_id' => $document, 'cash_cents' => $amount - $transfer - $other, 'transfer_cents' => $transfer, 'other_cents' => $other, ...($kind === 'consignment' ? ['card_cents' => (int) ($receipt['card_cents'] ?? 0), 'other_cents' => (int) ($receipt['other_cents'] ?? 0)] : []), 'created_at' => now()]);
     }
 }

@@ -1,0 +1,58 @@
+{
+  "scenarios": [
+    {
+      "status": 419,
+      "preserved": true,
+      "continued": true
+    },
+    {
+      "status": 500,
+      "preserved": true,
+      "continued": true
+    },
+    {
+      "status": 502,
+      "preserved": true,
+      "continued": true
+    },
+    {
+      "status": 503,
+      "preserved": true,
+      "continued": true
+    },
+    {
+      "status": 504,
+      "preserved": true,
+      "continued": true
+    },
+    {
+      "status": 429,
+      "preserved": true,
+      "continued": true
+    },
+    {
+      "status": 422,
+      "preserved": true,
+      "continued": true
+    },
+    {
+      "status": 409,
+      "preserved": true,
+      "continued": true
+    },
+    {
+      "late15000ms": true,
+      "accountIsolation": true
+    },
+    {
+      "lostAcknowledgement": true,
+      "idempotent": true
+    },
+    {
+      "storageFailure": true,
+      "cartPreserved": true
+    }
+  ],
+  "reload": true,
+  "errors": []
+}

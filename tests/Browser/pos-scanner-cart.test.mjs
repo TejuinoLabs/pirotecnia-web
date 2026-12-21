@@ -14,3 +14,7 @@ test('POS integration uses existing add with exact offer and waits for existing 
     const p=m.addScannerIdentification(entry);await Promise.resolve();await Promise.resolve();await Promise.resolve();assert.ok(m.scannerCartReview);assert.equal(m.sounds,undefined);m.scannerLineProcessed(1,'unit',{status:'added',quantity:8,message:'Se agregó una presentación.'});await p;assert.equal(m.sounds,1);assert.equal(m.scannerCartPending,false);
 });
 test('inventory adapter does not enable cart handling and cancelled review has no success feedback',async()=>{assert.equal(posScanner().scannerCartEnabled,false);const e=consumer({add:async()=>({status:'cancelled'})});assert.equal((await e.c.handle(entry,()=>true)).status,'cancelled');assert.equal(e.count(),7);});
+test('switching account with the same branch and price type cancels a late scan',async()=>{
+ let done,account='A';const e=consumer({context:()=>({account,location:1,type:2}),resolve:()=>new Promise(r=>done=r)});
+ const pending=e.c.handle({...entry,id:'account-race'},()=>true);account='B';done(resolved);assert.equal((await pending).status,'cancelled');assert.equal(e.count(),7);
+});

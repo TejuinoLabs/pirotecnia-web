@@ -5,6 +5,7 @@
         <header class="sheet-heading"><h2 id="pos-{{ $sheet }}-title">{{ $sheetTitle }}</h2><button type="button"
             @click="closeDialog('{{ $sheet }}Dialog')" aria-label="Cerrar {{ mb_strtolower($sheetTitle) }}">×</button></header>
         <div data-ui-slot="{{ $slot }}"></div>
+        @if($sheet === 'totals')<dl class="pos-checkout-breakdown"><div><dt>Subtotal</dt><dd x-text="money(cartSubtotal)"></dd></div><div><dt>Descuento</dt><dd x-text="money(cartDiscount)"></dd></div><div><dt>Total</dt><dd x-text="money(total)"></dd></div></dl>@endif
         @if($sheet === 'context')
             <button type="button" @click="closeDialog('contextDialog');openClient()" :disabled="locked"
                 x-text="form.client_name&&form.client_name!=='Venta al público'?form.client_name:'+ Agregar cliente'"></button>
@@ -25,6 +26,9 @@
         <button @click="closeDialog('lineActionsDialog');openQuantity(activeLine)" :disabled="locked">Editar cantidad</button>
         <button @click="closeDialog('lineActionsDialog');editPresentation(activeLine)" :disabled="locked">Cambiar presentación</button>
         <button @click="closeDialog('lineActionsDialog');editPrice(activeLine)" :disabled="locked">Asignar o editar precio</button>
+        <button @click="closeDialog('lineActionsDialog');openProductInfo(activeLine)">Consultar información</button>
+        <button x-show="context?.can_discount" @click="closeDialog('lineActionsDialog');openSaleDiscounts()" :disabled="locked">Descuentos de la venta</button>
+        <button x-show="accountsEnabled&&accountEditable&&(accountMeta?.permissions?.move||accountMeta?.permissions?.split||accountMeta?.permissions?.merge)" @click="closeDialog('lineActionsDialog');openAccountMove()" :disabled="locked">Organizar productos entre cuentas</button>
         <button @click="closeDialog('lineActionsDialog');remove(activeLine)" :disabled="locked">Eliminar producto</button>
     </div>
 </dialog>

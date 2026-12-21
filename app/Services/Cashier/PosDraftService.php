@@ -3,10 +3,9 @@
 namespace App\Services\Cashier;
 
 use App\Models\User;
-use App\Services\Authorization\AuthorizationService;
+use App\Services\Cashier\PosAccess as InventoryAccess;
 use App\Services\Commercial\Fixed;
 use App\Services\Inventory\AuditService;
-use App\Services\Cashier\PosAccess as InventoryAccess;
 use App\Services\Inventory\InventoryData;
 use App\Services\Inventory\InventoryException;
 use App\Services\Inventory\InventoryTransaction;
@@ -37,13 +36,23 @@ class PosDraftService
     }
 
     /** Drafts are strictly per owner: another seller never sees or edits them. */
-    private function owned(User $actor, string $uuid, bool $lock = false): object
+    private function owned(User $actor, string $uuid, bool $lock = false, string $action = 'edit'): object
     {
-        $query = DB::table('pos_drafts')->where('uuid', $uuid)->where('owner_id', $actor->id)->where('device_id', $this->device());
+        $query = DB::table('pos_drafts')->where('uuid', $uuid);
         $draft = ($lock ? $query->lockForUpdate() : $query)->first();
-        abort_unless($draft, 404, 'El borrador no existe o pertenece a otro usuario.');
+        abort_unless($draft, 404);
+        if (! empty($draft->is_account)) {
+            app(PosAccountAccess::class)->authorize($actor, $draft, $action);
+        } else {
+            abort_unless((int) $draft->owner_id === (int) $actor->id && $draft->device_id === $this->device(), 404, 'El borrador no existe o pertenece a otro usuario.');
+        }
 
         return $draft;
+    }
+
+    private function legacyOnly($query)
+    {
+        return \Illuminate\Support\Facades\Schema::hasColumn('pos_drafts', 'is_account') ? $query->where('is_account', false) : $query;
     }
 
     /** Old clients remain in the legacy namespace; a device header is never an auth token. */
@@ -82,7 +91,7 @@ class PosDraftService
     public function drafts(User $actor): array
     {
         $this->permit($actor, 'sales.record_own');
-        $rows = DB::table('pos_drafts')->where('owner_id', $actor->id)->where('device_id', $this->device())->whereIn('status', self::EDITABLE)
+        $rows = $this->legacyOnly(DB::table('pos_drafts'))->where('owner_id', $actor->id)->where('device_id', $this->device())->whereIn('status', self::EDITABLE)
             ->where(fn ($q) => $q->where('preserve_cart', true)->orWhereNotNull('payment_request')->orWhereIn('id', DB::table('public_catalog_requests')->whereNotNull('draft_id')->select('draft_id')))
             ->orderByDesc('last_activity_at')->orderByDesc('id')->limit(50)->get();
 
@@ -101,12 +110,12 @@ class PosDraftService
     public function current(User $actor): ?array
     {
         $this->permit($actor, 'sales.record_own');
-        $draft = DB::table('pos_drafts')->where('owner_id', $actor->id)->where('device_id', $this->device())->whereIn('status', ['open', 'payment_pending', 'confirmed'])->orderByDesc('id')->first();
+        $draft = $this->legacyOnly(DB::table('pos_drafts'))->where('owner_id', $actor->id)->where('device_id', $this->device())->whereIn('status', ['open', 'payment_pending', 'confirmed'])->orderByDesc('id')->first();
 
         return $draft ? $this->presenter->present($actor, $draft) : null;
     }
 
-    public function open(User $actor, array $input): array
+    public function open(User $actor, array $input, bool $managed = false): array
     {
         $this->permit($actor, 'sales.record_own');
         $data = Validator::make($input, [
@@ -117,7 +126,7 @@ class PosDraftService
         ])->setCustomMessages(\App\Support\SpanishValidation::messages())->setAttributeNames(\App\Support\SpanishValidation::attributes())->validate();
         $this->assertLocation($actor, isset($data['location_id']) ? (int) $data['location_id'] : null);
 
-        return app(InventoryTransaction::class)->run(function () use ($actor, $data) {
+        return app(InventoryTransaction::class)->run(function () use ($actor, $data, $managed) {
             DB::table('users')->where('id', $actor->id)->lockForUpdate()->first();
             $existing = DB::table('pos_drafts')->where('uuid', $data['uuid'])->first();
             if ($existing) {
@@ -125,12 +134,13 @@ class PosDraftService
 
                 return $this->presenter->present($actor, $existing);
             }
-            $open = DB::table('pos_drafts')->where('owner_id', $actor->id)->where('device_id', $this->device())->whereIn('status', ['open', 'payment_pending'])->first();
+            $open = $managed ? null : $this->legacyOnly(DB::table('pos_drafts'))->where('owner_id', $actor->id)->where('device_id', $this->device())->whereIn('status', ['open', 'payment_pending'])->first();
             if ($open) {
                 throw new InventoryException('Ya hay una venta en preparación. Recupérala antes de abrir otra.', 'DRAFT_ALREADY_OPEN', [], 409);
             }
             $id = InventoryData::insert('pos_drafts', [
-                'uuid' => $data['uuid'], 'owner_id' => $actor->id, 'device_id' => $this->device(), 'active_device_key' => $this->activeKey($actor),
+                'uuid' => $data['uuid'], 'owner_id' => $actor->id, 'device_id' => $this->device(), 'active_device_key' => $managed ? null : $this->activeKey($actor),
+                ...($managed ? ['is_account' => true, 'preserve_cart' => true, 'account_created_by' => $actor->id] : []),
                 'location_id' => $data['location_id'] ?? null, 'label' => $data['label'] ?? null,
                 'client_type_id' => app(PosPriceService::class)->defaultClientTypeId(),
                 'client_name' => $data['client_name'] ?? '', 'status' => 'open', 'last_activity_at' => now(),
@@ -158,7 +168,7 @@ class PosDraftService
         return app(InventoryTransaction::class)->run(function () use ($actor, $uuid) {
             DB::table('users')->where('id', $actor->id)->lockForUpdate()->first();
             $draft = DB::table('pos_drafts')->where('uuid', $uuid)->where('owner_id', $actor->id)->lockForUpdate()->first();
-            abort_unless($draft && ($draft->device_id === null || $draft->device_id === $this->device()), 404);
+            abort_unless($draft && empty($draft->is_account) && ($draft->device_id === null || $draft->device_id === $this->device()), 404);
             if ($draft->device_id === $this->device()) {
                 return $this->presenter->present($actor, $draft);
             }
@@ -177,7 +187,7 @@ class PosDraftService
     {
         $this->permit($actor, 'sales.record_own');
 
-        return $this->presenter->present($actor, $this->owned($actor, $uuid));
+        return $this->presenter->present($actor, $this->owned($actor, $uuid, false, 'view'));
     }
 
     /**
@@ -188,8 +198,12 @@ class PosDraftService
     public function save(User $actor, string $uuid, array $input): array
     {
         $this->permit($actor, 'sales.record_own');
-        $data = $this->validateSave($input);
-        if (! empty($data['preserve_cart'])) {
+        $managed = ! empty($this->owned($actor, $uuid)->is_account);
+        $data = $this->validateSave($input, $managed);
+        if ($managed) {
+            $data['preserve_cart'] = true;
+        }
+        if (! $managed && ! empty($data['preserve_cart'])) {
             $this->permit($actor, 'settings.manage');
         }
         $this->assertLocation($actor, isset($data['location_id']) ? (int) $data['location_id'] : null);
@@ -197,7 +211,17 @@ class PosDraftService
         return app(InventoryTransaction::class)->run(function () use ($actor, $uuid, $data) {
             $draft = $this->owned($actor, $uuid, true);
             $this->assertEditable($draft);
-            if ($data['preserve_cart'] ?? $draft->preserve_cart) {
+            InventoryData::assert(empty($draft->is_account) || ! $draft->ready_at, 'Vuelve la cuenta a selección antes de modificarla.', 'ACCOUNT_READY');
+            if (! empty($draft->is_account)) {
+                InventoryData::assert(! $draft->location_id || (int) ($data['location_id'] ?? 0) === (int) $draft->location_id, 'La sucursal de una cuenta abierta no puede cambiar.');
+                if (! $draft->location_id && ! empty($data['location_id'])) {
+                    abort_unless(app(PosAccountAccess::class)->at($actor, 'edit_own', (int) $data['location_id']), 403);
+                    $scope = (int) $data['location_id'];
+                    $number = 1 + (int) DB::table('pos_drafts')->where('account_scope', $scope)->max('account_number');
+                    InventoryData::update('pos_drafts', $draft->id, ['account_scope' => $scope, 'account_number' => $number, 'account_color' => ($number - 1) % 8]);
+                }
+            }
+            if (empty($draft->is_account) && ($data['preserve_cart'] ?? $draft->preserve_cart)) {
                 $this->permit($actor, 'settings.manage');
             }
             $hash = hash('sha256', json_encode($data, JSON_THROW_ON_ERROR));
@@ -214,6 +238,7 @@ class PosDraftService
                     409
                 );
             }
+            app(\App\Services\PublicCatalog\MercadoPagoCheckout::class)->assertDraftUnchanged($draft, $data);
             if (! empty($data['season_id'])) {
                 $selected = InventoryData::get('commercial_seasons', (int) $data['season_id']);
                 $current = app(\App\Services\Commercial\SeasonService::class)->ensureCurrent((int) $selected->account_id, $actor);
@@ -243,11 +268,13 @@ class PosDraftService
             $priceContext->client_type_id = $data['client_type_id'] ?? null;
             $priceContext->reprice = (int) $priceContext->client_type_id !== (int) $draft->client_type_id;
             $this->syncItems($actor, $priceContext, $data['items'] ?? []);
+            InventoryData::assert(! ($draft->consignment_season_id ?? null) || Fixed::parse($data['shipping_cost'] ?? Fixed::money($draft->shipping_cents ?? 0)) === 0, 'El costo de envío se registra al cobrar una venta ordinaria; retira ese costo antes de una entrega de consignación.');
             $aggregate = $this->aggregate((int) $draft->id);
             if (array_key_exists('preserve_cart', $data) && (bool) $draft->preserve_cart !== (bool) $data['preserve_cart']) {
                 app(AuditService::class)->record($actor->id, 'pos_cart_retention_changed', 'pos_draft', $draft->id, ['preserve_cart' => (bool) $data['preserve_cart']]);
             }
-            InventoryData::update('pos_drafts', $draft->id, array_merge($aggregate, [
+            InventoryData::update('pos_drafts', $draft->id, array_merge($aggregate, ['known_total_cents' => $aggregate['known_total_cents'] + (isset($data['shipping_cost']) ? Fixed::parse($data['shipping_cost']) : ($draft->shipping_cents ?? 0)),
+                'shipping_cents' => isset($data['shipping_cost']) ? Fixed::parse($data['shipping_cost']) : ($draft->shipping_cents ?? 0),
                 'revision' => (int) $draft->revision + 1,
                 'last_save_id' => $data['request_id'], 'last_save_hash' => $hash,
                 'location_id' => $data['location_id'] ?? null,
@@ -261,18 +288,25 @@ class PosDraftService
                 'last_activity_at' => now(), 'sale_date' => $data['date'] ?? $draft->sale_date,
             ]));
 
-            return $this->presenter->present($actor, $this->byId((int) $draft->id));
+            $projection = $this->presenter->present($actor, $this->byId((int) $draft->id));
+            if (! empty($draft->is_account)) {
+                InventoryData::update('pos_drafts', $draft->id, ['account_total_cents' => $projection['totals']['known_total_cents']]);
+                app(AuditService::class)->record($actor->id, 'pos_account_saved', 'pos_draft', $draft->id, ['revision' => $projection['revision'], 'device_id' => $this->device(), 'items' => array_map(fn ($l) => ['line_uuid' => $l['line_uuid'], 'product_id' => $l['product_id'], 'quantity' => $l['quantity'], 'unit_price' => $l['unit_price']], $data['items'])]);
+            }
+
+            return $projection;
         });
     }
 
-    private function validateSave(array $input): array
+    private function validateSave(array $input, bool $managed = false): array
     {
         return Validator::make($input, [
             'request_id' => ['required', 'uuid'],
             'preserve_cart' => ['sometimes', 'boolean'],
             'date' => ['required', 'date_format:Y-m-d'],
+            'shipping_cost' => ['sometimes', 'string', 'regex:/^\d{1,9}(?:\.\d{1,2})?$/D'],
             'sale_mode' => ['sometimes', 'in:cash,credit,consignment,mixed'], 'mode_amounts' => ['sometimes', 'nullable', 'array:cash,credit,consignment'], 'mode_amounts.*' => ['nullable', 'string', 'regex:/^\d{1,9}(?:\.\d{1,2})?$/D'],
-            'promotion_code' => ['nullable', 'string', 'max:40'], 'discounts' => ['sometimes', 'nullable', 'array:total'], 'discounts.lines' => ['prohibited'],
+            'promotion_code' => ['nullable', 'string', 'max:40'], 'discounts' => ['sometimes', 'nullable', $managed ? 'array:total,lines' : 'array:total'], 'discounts.lines' => $managed ? ['sometimes', 'array'] : ['prohibited'],
             'client_type_id' => ['nullable', 'integer', 'exists:client_types,id'], 'customer_id' => ['nullable', 'integer', 'exists:clients,id'], 'season_id' => ['nullable', 'integer', 'exists:commercial_seasons,id'],
             'revision' => ['required', 'integer', 'min:0'],
             'location_id' => ['nullable', 'integer'],
@@ -353,6 +387,7 @@ class PosDraftService
         }
 
         return [
+            ...(! empty($draft->is_account) ? ['account_units_milli' => Fixed::parse((string) ($offer['units'] ?? 1), 3)] : []),
             'position' => $position, 'commercial_mode' => $item['commercial_mode'] ?? 'cash',
             'product_id' => $productId,
             'presentation_id' => isset($item['presentation_id']) ? (int) $item['presentation_id'] : null,
@@ -405,6 +440,7 @@ class PosDraftService
         return app(InventoryTransaction::class)->run(function () use ($actor, $uuid, $status) {
             DB::table('users')->where('id', $actor->id)->lockForUpdate()->first();
             $draft = $this->owned($actor, $uuid, true);
+            InventoryData::assert(empty($draft->is_account), 'Usa las acciones de la cuenta abierta.');
             $this->assertEditable($draft);
             if ($status === 'open') {
                 InventoryData::assert(! DB::table('pos_drafts')->where('owner_id', $actor->id)->where('device_id', $this->device())->where('id', '!=', $draft->id)->whereIn('status', ['open', 'payment_pending'])->exists(), 'Suspende la venta actual antes de recuperar otra.', 'DRAFT_ALREADY_OPEN');
@@ -433,7 +469,11 @@ class PosDraftService
 
         return app(InventoryTransaction::class)->run(function () use ($actor, $uuid) {
             $draft = $this->owned($actor, $uuid, true);
+            InventoryData::assert(empty($draft->is_account), 'Usa las acciones de la cuenta abierta.');
             $this->assertEditable($draft);
+            if ($requestId = DB::table('public_catalog_requests')->where('draft_id', $draft->id)->value('id')) {
+                app(\App\Services\PublicCatalog\MercadoPagoCheckout::class)->assertMutable($requestId);
+            }
             InventoryData::update('pos_drafts', $draft->id, ['status' => 'cancelled', 'active_device_key' => null, 'revision' => (int) $draft->revision + 1]);
             DB::table('pos_regularization_issues')->where('draft_id', $draft->id)->where('status', 'open')->update(['status' => 'dismissed', 'resolved_at' => now(), 'updated_at' => now()]);
             app(AuditService::class)->record($actor->id, 'pos_draft_cancelled', 'pos_draft', $draft->id, ['uuid' => $draft->uuid]);
@@ -455,7 +495,7 @@ class PosDraftService
         $this->permit($actor, 'sales.record_own');
         // Freeze a durable request before starting the sale. A lost response is recoverable by GET current.
         $prepared = app(InventoryTransaction::class)->run(function () use ($actor, $uuid, $input) {
-            $draft = $this->owned($actor, $uuid, true);
+            $draft = $this->owned($actor, $uuid, true, 'checkout');
             if ($draft->payment_request !== null) {
                 $body = json_decode(Crypt::decryptString($draft->payment_request), true, flags: JSON_THROW_ON_ERROR);
                 if ($input && $input != $body) {
@@ -465,7 +505,7 @@ class PosDraftService
                 return [$draft, $body];
             }
             $this->assertEditable($draft);
-            InventoryData::assert(! $draft->consignment_season_id, 'Este carrito está destinado a consignación. Entrega desde esa cuenta o vuelve explícitamente a venta ordinaria.');
+            InventoryData::assert(! ($draft->consignment_season_id ?? null), 'Este carrito está destinado a consignación. Entrega desde esa cuenta o vuelve explícitamente a venta ordinaria.');
             $data = Validator::make($input, [
                 'revision' => ['required', 'integer', 'min:0'],
                 'date' => ['required', 'date_format:Y-m-d'],
@@ -491,7 +531,7 @@ class PosDraftService
         }
         try {
             return app(InventoryTransaction::class)->run(function () use ($actor, $uuid, $data) {
-                $draft = $this->owned($actor, $uuid, true);
+                $draft = $this->owned($actor, $uuid, true, 'checkout');
                 if ($draft->status === 'confirmed') {
                     return $this->result($actor, $draft);
                 }
@@ -499,18 +539,29 @@ class PosDraftService
                 $this->assertLocation($actor, $draft->location_id ? (int) $draft->location_id : null);
                 $projection = $this->presenter->present($actor, $draft);
                 InventoryData::assert(! $projection['blockers'], implode(' ', $projection['blockers']), 'DRAFT_BLOCKED');
+                $onlinePayment = app(\App\Services\PublicCatalog\MercadoPagoCheckout::class)->forDraft($draft->id);
+                if ($onlinePayment && $onlinePayment->status !== 'approved') {
+                    $onlinePayment = null;
+                }
+                if ($onlinePayment) {
+                    InventoryData::assert($data['cash_received_cents'] === 0 && ($data['transfer_received_cents'] ?? 0) === 0, 'Este pedido ya está pagado con Mercado Pago; no recibas otro cobro.');
+                }
                 $payload = [
                     'promotion_code' => $draft->promotion_code ?? null, 'request_id' => $draft->uuid, 'date' => $data['date'],
                     'client_name' => trim($draft->client_name) ?: 'Venta al público',
                     'client_address' => $draft->client_address, 'client_phone' => $draft->client_phone, 'client_permit' => $draft->client_permit,
-                    'customer_id' => $draft->customer_id, 'client_type_id' => $draft->client_type_id, 'warehouse_location_id' => (int) $draft->location_id, 'method' => $data['method'] ?? 'cash', 'transfer_received_cents' => $data['transfer_received_cents'] ?? 0, 'transfer_reference' => $data['transfer_reference'] ?? null,
+                    'customer_id' => $draft->customer_id, 'client_type_id' => $draft->client_type_id, 'warehouse_location_id' => (int) $draft->location_id, 'method' => $onlinePayment ? 'mercadopago' : ($data['method'] ?? 'cash'), 'transfer_received_cents' => $data['transfer_received_cents'] ?? 0, 'transfer_reference' => $data['transfer_reference'] ?? null,
                     'expected_total_cents' => $data['expected_total_cents'], 'cash_received_cents' => $data['cash_received_cents'],
                     'physical_stock_confirmed' => $data['physical_stock_confirmed'],
+                    'shipping_cost' => Fixed::money($draft->shipping_cents ?? 0),
                     'items' => array_map(fn (array $item) => $this->saleLine($item), $projection['items']),
                 ];
                 $mixed = $draft->sale_mode !== 'cash';
-                $sale = $mixed ? app(PosCheckoutService::class)->create($actor, $draft, $projection, $data, $payload) : app(CashierService::class)->create($actor, $payload, array_values($projection['manual_discount_summary']['lines']));
+                $sale = $mixed ? app(PosCheckoutService::class)->create($actor, $draft, $projection, $data, $payload) : app(CashierService::class)->create($actor, $payload, array_values($projection['manual_discount_summary']['lines']), $onlinePayment);
                 InventoryData::update('pos_drafts', $draft->id, ['status' => 'confirmed', 'active_device_key' => null, 'sale_id' => $sale['sale']['id'] ?? null, 'revision' => (int) $draft->revision + 1, 'last_activity_at' => now()]);
+                if (! empty($draft->is_account)) {
+                    app(PosAccountService::class)->finished($draft->id, $actor);
+                }
                 app(\App\Services\PublicCatalog\PublicCatalogService::class)->saleConfirmed($actor, $draft->id);
                 app(AuditService::class)->record($actor->id, 'pos_draft_confirmed', 'pos_draft', $draft->id, ['sale_id' => $sale['sale']['id'] ?? null, 'uuid' => $draft->uuid]);
 
@@ -519,7 +570,7 @@ class PosDraftService
         } catch (InventoryException|\Illuminate\Validation\ValidationException $error) {
             // Known business rejection means no sale committed; allow a reviewed correction.
             app(InventoryTransaction::class)->run(function () use ($actor, $uuid) {
-                $current = $this->owned($actor, $uuid, true);
+                $current = $this->owned($actor, $uuid, true, 'checkout');
                 if ($current->status === 'payment_pending') {
                     InventoryData::update('pos_drafts', $current->id, ['status' => 'open', 'payment_request' => null]);
                 }

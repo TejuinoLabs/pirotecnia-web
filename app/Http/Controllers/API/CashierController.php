@@ -19,6 +19,11 @@ class CashierController extends Controller
         return view('panel.cashier.index', ['canRecord' => $access->allows($request->user(), 'sales.record_own'), 'canReview' => $access->allows($request->user(), 'sales.cancel.approve')]);
     }
 
+    public function shareReceipt(Request $r): array
+    {
+        return ['data' => app(\App\Services\Cashier\PublicReceiptService::class)->share($r->user(), $r->all())];
+    }
+
     public function customers(Request $r)
     {
         return ['data' => app(\App\Services\Cashier\PosCustomerService::class)->search($r->user(), $r->all())];

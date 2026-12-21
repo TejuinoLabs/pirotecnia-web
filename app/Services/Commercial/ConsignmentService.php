@@ -79,6 +79,10 @@ final class ConsignmentService
 
         return app(IdempotencyService::class)->run($actor->id, $v['request_id'], 'hybrid:draft:'.$uuid, $v, function () use ($actor, $uuid, $v) {
             $d = DB::table('pos_drafts')->where('uuid', $uuid)->lockForUpdate()->first();
+            if (! empty($d->is_account)) {
+                app(\App\Services\Cashier\PosAccountAccess::class)->authorize($actor, $d, 'edit');
+            }
+            Data::assert(empty($d->ready_at), 'Vuelve la cuenta a selección antes de cambiar la consignación.');
             Data::assert($d->status === 'open' && (int) $d->revision === (int) $v['revision'], 'El carrito cambió.');
             if (! empty($v['season_id'])) {
                 $s = $this->season($v['season_id']);
@@ -86,6 +90,7 @@ final class ConsignmentService
                 $this->access->authorize($actor, 'deliver', $a);
                 Data::assert((int) $d->customer_id === (int) $a->client_id && (int) $d->location_id === (int) $a->pos_location_id && $s->operating_status === 'open', 'Selecciona el cliente y sucursal de esta cuenta abierta.');
             }
+            Data::assert(empty($v['season_id']) || (int) ($d->shipping_cents ?? 0) === 0, 'Retira el costo de envío de la venta antes de vincular una entrega de consignación.');
             Data::update('pos_drafts', $d->id, ['consignment_season_id' => $v['season_id'] ?? null, 'revision' => $d->revision + 1]);
 
             return ['consignment_season_id' => $v['season_id'] ?? null, 'revision' => $d->revision + 1];
@@ -461,6 +466,11 @@ final class ConsignmentService
         if (! empty($v['draft_uuid'])) {
             app(\App\Services\Cashier\PosDraftService::class)->show($actor, $v['draft_uuid']);
             $draft = DB::table('pos_drafts')->where('uuid', $v['draft_uuid'])->lockForUpdate()->first();
+            if ($draft && ! empty($draft->is_account)) {
+                app(\App\Services\Cashier\PosAccountAccess::class)->authorize($actor, $draft, 'checkout');
+            }
+            Data::assert(empty($draft->ready_at), 'Vuelve la cuenta a selección antes de entregar.');
+            Data::assert((int) ($draft->shipping_cents ?? 0) === 0, 'El envío de una venta ordinaria debe cobrarse antes de preparar esta entrega de consignación.');
             Data::assert($draft && (int) $draft->consignment_season_id === (int) $s->id && $draft->status === 'open' && $draft->revision === ($v['revision'] ?? null), 'El carrito cambió; recarga antes de entregar.');
             Data::assert((int) $draft->customer_id === (int) $a->client_id && (int) $draft->location_id === (int) $a->pos_location_id, 'El cliente o sucursal del carrito no coincide.');
             Data::assert(! Data::json($draft->discounts), 'Retira descuentos del carrito; una entrega no es una venta definitiva.');
@@ -518,6 +528,9 @@ final class ConsignmentService
         Data::update('commercial_operations', $op, ['pricing_status' => collect($prepared)->contains(fn ($line) => $line[5] === null) ? 'partial' : 'valued']);
         if ($draft) {
             Data::update('pos_drafts', $draft->id, ['status' => 'consigned', 'active_device_key' => null, 'revision' => $draft->revision + 1]);
+            if (! empty($draft->is_account)) {
+                app(\App\Services\Cashier\PosAccountService::class)->finished($draft->id, $actor);
+            }
         }
 
         return $this->result($actor, $s->id, $op);

@@ -119,11 +119,14 @@ export function posScanner(user) {
             return controllers.get(this.$root)?.review(outcome);
         },
         async resolveScannerCode(code, signal, format = "exact") {
+            if(String(code).startsWith('PSR-POS-TOKEN:')){if(!this.accountsEnabled||!this.accountsTokensEnabled)return {status:'blocked',cart_eligible:false,message:'Las fichas de cuentas no están habilitadas.'};return this.scanAccountToken(String(code));}
+            const origin=this.activeAccountUuid||this.draftUuid;
             if(this.consignmentScanning) return this.resolveConsignmentScan(code,signal,format);
             const base = this.base.replace(/\/cashier\/?$/, '');
             const response = await fetch(base + '/products/identify?' + new URLSearchParams({scan_code: code, scan_format: format}), {signal, credentials: 'same-origin', headers: {Accept: 'application/json'}});
             const result = await response.json();
             if (!response.ok) throw new Error(({401: 'Tu sesión expiró. Inicia sesión nuevamente.', 403: 'No tienes permiso para consultar productos.', 429: 'Espera un momento antes de volver a identificar.'})[response.status] || 'No se pudo consultar el identificador. Revisa la conexión.');
+            if(origin!==(this.activeAccountUuid||this.draftUuid))return {status:'blocked',cart_eligible:false,message:'La cuenta cambió. Vuelve a escanear el producto.'};
             return result.data;
         },
         scannerManual() {
@@ -142,7 +145,7 @@ export function posScanner(user) {
             let consumer = cartConsumers.get(this.$root);
             if (!consumer) {
                 consumer = new PosScannerCart({
-                context: () => ({location: this.form.warehouse_location_id, type: this.form.client_type_id || null}),
+                context: () => ({account: this.activeAccountUuid||this.draftUuid, location: this.form.warehouse_location_id, type: this.form.client_type_id || null}),
                 resolve: async (identified, context, signal) => {
                     if (!context.location) return {status: 'blocked', message: 'Selecciona un punto de venta antes de agregar al carrito.'};
                     return (await this.api('/barcode?' + new URLSearchParams({scan_code: identified.code, scan_format: identified.scanFormat || 'exact', identification_cart: '1', location_id: context.location, ...(context.type ? {client_type_id: context.type} : {})}), 'GET', undefined, signal)).data;

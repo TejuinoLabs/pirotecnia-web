@@ -78,7 +78,12 @@ class ProductPresentationCatalog
         $default = DB::table('product_presentations')->where('product_id', $root)->orderByRaw('CASE WHEN inventory_product_id = ? THEN 0 ELSE 1 END', [$root])->orderBy('id')->value('id');
 
         $result = ['product_id' => $root, 'name' => Product::findOrFail($root)->catalog_name ?: Product::findOrFail($root)->name, 'presentations' => DB::table('product_presentations as v')->leftJoin('products as s', 's.id', '=', 'v.inventory_product_id')->where('v.product_id', $root)->select('v.*', 's.unit', 's.tracks_inventory', 's.is_sellable', 's.requires_document_review', 's.inventory_pack_size', 's.open_unit_name', 's.image_url')->orderBy('v.id')->get()->map(fn ($row) => array_merge((array) $row, ['base_unit' => $baseUnit, 'is_default' => (int) $row->id === (int) $default, 'requires_document_review' => (bool) ($row->requires_document_review ?? true), 'is_active' => (bool) $row->is_active, 'tracks_inventory' => (bool) $row->tracks_inventory, 'is_sellable' => (bool) $row->is_sellable]))->all()];
-        if (! app(\App\Services\Authorization\AuthorizationService::class)->canViewCosts($actor)) foreach ($result['presentations'] as $index => $row) unset($result['presentations'][$index]['cost']);
+        if (! app(\App\Services\Authorization\AuthorizationService::class)->canViewCosts($actor)) {
+            foreach ($result['presentations'] as $index => $row) {
+                unset($result['presentations'][$index]['cost']);
+            }
+        }
+
         return $result;
     }
 
@@ -281,7 +286,7 @@ class ProductPresentationCatalog
                 }
             }$first = $options[0] ?? [];
 
-            return ['search_match' => $root->search_match, 'id' => $root->id, 'name' => $root->catalog_name ?: $root->display_name, 'variant' => $root->caliber, 'unit' => $root->unit, 'sales_group' => $root->sales_group, 'image_url' => app(\App\Services\Admin\AdminMediaService::class)->present($photo), 'price_options' => $options, 'unit_price' => $first['unit_price'] ?? '0.00', 'can_sell' => collect($options)->contains(fn ($o) => $o['can_sell']), 'sale_blockers' => $first['sale_blockers'] ?? ['No hay presentaciones activas.'], 'allows_unrecorded_stock' => true, 'available_stock' => $first['available_stock'] ?? null, 'physical_stock' => $first['physical_stock'] ?? null, 'location_id' => $location, 'category_id' => $root->category_id, 'status_label' => $first['availability_label'] ?? 'Sin presentaciones activas'];
+            return ['search_match' => $root->search_match, 'id' => $root->id, 'name' => $root->catalog_name ?: $root->display_name, 'variant' => $root->caliber, 'unit' => $root->unit, 'sales_group' => $root->sales_group, 'image_url' => app(\App\Services\Admin\AdminMediaService::class)->presentForPos($photo, $root->id), 'price_options' => $options, 'unit_price' => $first['unit_price'] ?? '0.00', 'can_sell' => collect($options)->contains(fn ($o) => $o['can_sell']), 'sale_blockers' => $first['sale_blockers'] ?? ['No hay presentaciones activas.'], 'allows_unrecorded_stock' => true, 'available_stock' => $first['available_stock'] ?? null, 'physical_stock' => $first['physical_stock'] ?? null, 'location_id' => $location, 'category_id' => $root->category_id, 'status_label' => $first['availability_label'] ?? 'Sin presentaciones activas'];
         });
         $page->setCollection($rows);
 

@@ -1,0 +1,98 @@
+{
+  "date": "2026-12-18",
+  "scope": "Ajuste aprobado del panel interno después de fase 4; fase 5 pendiente",
+  "local_only": true,
+  "laravel": {
+    "tests": 300,
+    "assertions": 3770,
+    "failures": 0,
+    "database": "SQLite :memory:",
+    "log": "/private/tmp/psr-unified-php-regression.log"
+  },
+  "flutter": {
+    "tests": 160,
+    "failures": 0,
+    "log": "/private/tmp/psr-unified-flutter-regression.log",
+    "targeted_analysis": "No issues found",
+    "debug_apk": "compiled"
+  },
+  "javascript": {
+    "tests": 10,
+    "failures": 0
+  },
+  "pint": {
+    "files": 7,
+    "status": "pass"
+  },
+  "vite": "compiled; existing chunk-size warning",
+  "browser": [
+    {
+      "single_internal_panel": true,
+      "no_global_resource_or_space_chooser": true,
+      "unique_function_links": true,
+      "module_filter_stays_in_module": true,
+      "original_pending_key_preserved": true
+    },
+    {
+      "two_roles_one_panel": true,
+      "revocation_updates_same_panel": true,
+      "direct_inventory_denied": true,
+      "second_role_preserved": true,
+      "responsive_widths": [
+        1440,
+        768,
+        390
+      ]
+    }
+  ],
+  "changed_since_task_start": {
+    "pirotecnia-sr-web": [
+      "app/Http/Controllers/API/AuthorizationController.php",
+      "app/Services/Authorization/AuthorizationService.php",
+      "app/Services/Authorization/NavigationContext.php",
+      "app/Services/Panel/PanelNavigation.php",
+      "config/panel-navigation.php",
+      "docs/accesos/avance.md",
+      "docs/accesos/evidencia/panel-unificado-escritorio.png",
+      "docs/accesos/evidencia/panel-unificado-ipad.png",
+      "docs/accesos/evidencia/panel-unificado-movil.png",
+      "docs/accesos/panel-interno-unificado.md",
+      "docs/adr/0005-panel-interno-unificado.md",
+      "resources/views/panel/authorization/workspace.blade.php",
+      "resources/views/templates/adminlte.blade.php",
+      "resources/views/templates/adminlte/grouped-sidebar.blade.php",
+      "resources/views/templates/adminlte/module-scope.blade.php",
+      "tests/Browser/unified-panel-connected.test.mjs",
+      "tests/Feature/Authorization/NavigationContextTest.php",
+      "tests/Feature/Authorization/UnifiedPanelNavigationTest.php"
+    ],
+    "pirotecnia_san_rafael_app": [
+      "docs/accesos/PANEL_INTERNO_UNIFICADO.md",
+      "lib/core/authorization/authorization.dart",
+      "lib/features/employee/dashboard/presentation/employee_dashboard_screen.dart",
+      "lib/features/employee/earnings/earnings_screen.dart",
+      "lib/features/employee/material_control/presentation/event_operations_screen.dart",
+      "lib/features/inventory/inventory_screen.dart",
+      "lib/features/pos/pos_screen.dart",
+      "lib/features/workspace/module_scope_selector.dart",
+      "lib/features/workspace/workspace_screen.dart",
+      "test/core/authorization/navigation_context_test.dart",
+      "test/core/authorization/unified_panel_test.dart"
+    ]
+  },
+  "preservation": {
+    "pirotecnia-sr-web": {
+      "head_unchanged": true,
+      "previous_files_missing": []
+    },
+    "pirotecnia_san_rafael_app": {
+      "head_unchanged": true,
+      "previous_files_missing": []
+    }
+  },
+  "limitations": [
+    "Selected regression suites, not all repository tests",
+    "No physical devices or iOS certification",
+    "No production access, commits or new migrations"
+  ]
+}

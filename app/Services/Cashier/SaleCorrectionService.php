@@ -4,9 +4,9 @@ namespace App\Services\Cashier;
 
 use App\Models\Product;
 use App\Models\User;
+use App\Services\Cashier\PosAccess as InventoryAccess;
 use App\Services\Commercial\Fixed;
 use App\Services\Inventory\AuditService;
-use App\Services\Cashier\PosAccess as InventoryAccess;
 use App\Services\Inventory\InventoryData as Data;
 use App\Services\Inventory\InventoryTransaction;
 use App\Services\Inventory\SaleService;
@@ -21,7 +21,9 @@ class SaleCorrectionService
         app(InventoryAccess::class)->authorize($actor, 'sales.manage');
         app(InventoryAccess::class)->authorize($actor, 'sales.view');
         app(InventoryAccess::class)->authorize($actor, 'sales.correct');
-        if (app(PosAccess::class)->scoped($actor)) app(PosAccess::class)->authorize($actor, 'finance.amounts.edit');
+        if (app(PosAccess::class)->scoped($actor)) {
+            app(PosAccess::class)->authorize($actor, 'finance.amounts.edit');
+        }
     }
 
     private function decimal(mixed $value, int $scale = 2): string
@@ -83,9 +85,9 @@ class SaleCorrectionService
             $pairs = array_map(fn ($l) => $l['product_id'].':'.($l['price_tier'] ?? 'unit'), $items);
             Data::assert(count($pairs) === count(array_unique($pairs)), 'Combina las cantidades de una misma presentación en una sola partida.');
             $gross = array_sum(array_map(fn ($l) => Fixed::line(Fixed::parse($l['quantity'], 3), Fixed::parse($l['unit_price'])), $items));
-            $total = $gross - Fixed::parse($this->decimal($data['discount'])) + Fixed::parse($this->decimal($data['tax']));
+            $total = $gross - Fixed::parse($this->decimal($data['discount'])) + Fixed::parse($this->decimal($data['tax'])) + Fixed::parse((string) ($sale->shipping_cost ?? '0.00'));
             $payload = array_intersect_key($data, array_flip(['client_name', 'client_phone', 'client_email', 'client_address', 'client_permit', 'discount', 'tax', 'notes']));
-            $payload += ['date' => $sale->date, 'status' => $sale->status, 'warehouse_location_id' => $sale->warehouse_location_id, 'client_id' => $sale->client_id, 'customer_id' => $sale->customer_id ?? null, 'client_type_id' => $sale->client_type_id, 'items' => $items];
+            $payload += ['shipping_cost' => (string) ($sale->shipping_cost ?? '0.00'), 'date' => $sale->date, 'status' => $sale->status, 'warehouse_location_id' => $sale->warehouse_location_id, 'client_id' => $sale->client_id, 'customer_id' => $sale->customer_id ?? null, 'client_type_id' => $sale->client_type_id, 'items' => $items];
             $normalize = fn ($rows) => collect($rows)->map(fn ($l) => [(int) $l['product_id'], (int) ($l['presentation_id'] ?? 0), $l['price_tier'] ?? 'unit', Fixed::parse($this->decimal($l['quantity'], 3), 3), Fixed::parse($this->decimal($l['unit_price']))])->sortBy(fn ($l) => json_encode($l))->values()->all();
             $normalized = $normalize($items);
             $previousNormalized = $normalize(array_map(fn ($l) => (array) $l, $before['items']));
@@ -93,6 +95,7 @@ class SaleCorrectionService
             $stockChanged = array_map(fn ($l) => array_slice($l, 0, 4), $normalized) !== array_map(fn ($l) => array_slice($l, 0, 4), $previousNormalized);
             Data::assert(Fixed::parse($this->decimal($data['discount'])) <= $gross, 'El descuento no puede superar el subtotal.');
             $amountsChanged = Fixed::parse($this->decimal($sale->discount)) !== Fixed::parse($this->decimal($data['discount'])) || Fixed::parse($this->decimal($sale->tax)) !== Fixed::parse($this->decimal($data['tax']));
+            Data::assert(($receipt['method'] ?? null) !== 'mercadopago' || (! $goodsChanged && ! $amountsChanged), 'La venta se pagó con Mercado Pago. Concilia el pago antes de cambiar sus importes.');
             if (! $stockChanged) {
                 if ($record) {
                     app(CashierCustomerService::class)->update($actor, $id, array_intersect_key($data, array_flip(['client_name', 'client_phone', 'client_email', 'client_address', 'client_permit'])));

@@ -106,9 +106,10 @@ class SeasonService
             $s = DB::table('commercial_seasons')->where('id', $season)->where('account_id', $account)->first();
             abort_unless($s, 404);
             if ($s->consignment_kind !== null) {
-                $hybrid=app(ConsignmentService::class)->show($actor,$season);
-                $sum=$hybrid['summary'];
-                return ['season'=>(array)$s,'model'=>'hybrid','currency'=>'MXN','delivered_cents'=>$sum['delivered_cents'],'returned_cents'=>$sum['returned_cents'],'paid_cents'=>$sum['paid_cents'],'refunded_cents'=>$sum['refunded_cents'],'settlement_cents'=>$sum['balance_cents'],'remaining_cents'=>max(0,$sum['balance_cents']),'credit_cents'=>max(0,-$sum['balance_cents']),'pending_count'=>$sum['pending_movements'],'amounts_are_partial'=>$sum['provisional'],'pending_valuation_count'=>$sum['pending_prices'],'is_final'=>$sum['state']==='settled','operations'=>$hybrid['movements']];
+                $hybrid = app(ConsignmentService::class)->show($actor, $season);
+                $sum = $hybrid['summary'];
+
+                return ['season' => (array) $s, 'model' => 'hybrid', 'currency' => 'MXN', 'delivered_cents' => $sum['delivered_cents'], 'returned_cents' => $sum['returned_cents'], 'paid_cents' => $sum['paid_cents'], 'refunded_cents' => $sum['refunded_cents'], 'settlement_cents' => $sum['balance_cents'], 'remaining_cents' => max(0, $sum['balance_cents']), 'credit_cents' => max(0, -$sum['balance_cents']), 'pending_count' => $sum['pending_movements'], 'amounts_are_partial' => $sum['provisional'], 'pending_valuation_count' => $sum['pending_prices'], 'is_final' => $sum['state'] === 'settled', 'operations' => $hybrid['movements']];
             }
             if ($s->closing_snapshot) {
                 return json_decode(\Illuminate\Support\Facades\Crypt::decryptString($s->closing_snapshot), true, flags: JSON_THROW_ON_ERROR);
@@ -118,9 +119,11 @@ class SeasonService
             $delivered = (int) $posted->where('type', 'delivery')->sum('amount_cents');
             $returned = (int) $posted->where('type', 'return')->sum('amount_cents');
             $paid = (int) $posted->where('type', 'payment')->sum('amount_cents') - (int) $posted->where('type', 'payment_reversal')->sum('amount_cents');
-            $balance = $delivered - $returned - $paid;
+            $checkoutIds = $posted->where('type', 'delivery')->pluck('pos_checkout_id')->filter()->unique()->values();
+            $shipping = $checkoutIds->isEmpty() ? 0 : (int) DB::table('pos_checkouts')->whereIn('id', $checkoutIds)->pluck('receipt')->sum(fn ($receipt) => json_decode(\Illuminate\Support\Facades\Crypt::decryptString($receipt), true)['shipping_cents'] ?? 0);
+            $balance = $delivered + $shipping - $returned - $paid;
 
-            return ['season' => (array) $s, 'currency' => 'MXN', 'delivered_cents' => $delivered, 'returned_cents' => $returned, 'paid_cents' => $paid,
+            return ['season' => (array) $s, 'currency' => 'MXN', 'delivered_cents' => $delivered, 'returned_cents' => $returned, 'paid_cents' => $paid, 'shipping_cents' => $shipping,
                 'settlement_cents' => $balance, 'remaining_cents' => max(0, $balance), 'credit_cents' => max(0, -$balance),
                 'pending_count' => $ops->whereIn('status', ['draft', 'pending'])->count(),
                 'amounts_are_partial' => $posted->where('pricing_status', '!=', 'valued')->isNotEmpty(), 'pending_valuation_count' => $posted->where('pricing_status', '!=', 'valued')->count(), 'is_final' => false, 'operations' => $ops->map(fn ($op) => ['id' => $op->id, 'type' => $op->type, 'status' => $op->status, 'business_date' => $op->business_date, 'amount_cents' => (int) $op->amount_cents, 'method' => $op->method, 'registered_by' => $op->created_by])->all()];

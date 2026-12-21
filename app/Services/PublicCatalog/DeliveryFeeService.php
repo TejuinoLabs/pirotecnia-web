@@ -9,6 +9,9 @@ class DeliveryFeeService
 {
     public function reviewedQuote(array $config, array $input): array
     {
+        if (in_array($input['delivery_method'] ?? null, ['rapid', 'scheduled'], true)) {
+            return $this->quote($config, $input);
+        }
         if (($config['distance_method'] ?? 'radius') === 'radius') {
             return $this->quote($config, $input);
         }
@@ -27,6 +30,11 @@ class DeliveryFeeService
     public function quote(array $config, array $destination): array
     {
         Data::assert($config['delivery_enabled'] ?? false, 'La entrega a domicilio no está habilitada.');
+        if (in_array($destination['delivery_method'] ?? null, ['rapid', 'scheduled'], true)) {
+            $method = $destination['delivery_method'];
+
+            return ['configuration' => $config, 'status' => 'quoted', 'method' => 'flat', 'delivery_method' => $method, 'fee_cents' => Fixed::parse($config[$method.'_fee'] ?? ($method === 'rapid' ? '120.00' : '70.00')), 'authorized' => false, 'quoted_at' => now()->toIso8601String()];
+        }
         $snapshot = ['configuration' => $config, 'destination' => array_intersect_key($destination, array_flip(['latitude', 'longitude'])), 'authorized' => false, 'quoted_at' => now()->toIso8601String()];
         if (($config['distance_method'] ?? 'radius') !== 'radius' || ! isset($destination['latitude'], $destination['longitude'])) {
             return $snapshot + ['status' => 'manual_review', 'fee_cents' => null, 'method' => $config['distance_method'] ?? 'radius'];

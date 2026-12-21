@@ -1,5 +1,7 @@
 import { discountSummary } from './pos-discounts.js';
 export function posCommercial(){return {
+ shippingCostValid(){return /^\d{1,9}(?:\.\d{1,2})?$/.test(String(this.form.shipping_cost||'0').replace(',','.'));},
+ shippingAmount(){return this.shippingCostValid()?this.cents(String(this.form.shipping_cost||'0').replace(',','.')):0n;},
  requestStatusLabel(s){return {received:'Recibida',under_review:'En revisión',pending_information:'Pendiente de información',confirmed:'Revisión confirmada',preparing:'Preparando',ready:'Lista para recoger',authorized_delivery:'Entrega autorizada',completed:'Completada',cancelled:'Cancelada',rejected:'Rechazada'}[s]||s;},
  publicPage:1,requestTimer:null,publicInbox:null,publicLatest:null,publicConfig:null,publicConfigRevision:0,publicProductReference:'',publicImageApproved:false,
  async pollPublicRequests(){if(!this.canRecord||document.visibilityState==='hidden')return;try{const cached=window.__psrRequestAttention;this.publicInbox=cached&&Date.now()-cached.at<6000?cached.data:(await this.api('/request-attention')).data;}catch{}},
@@ -12,8 +14,8 @@ export function posCommercial(){return {
  customerEditId:null,customerRequest:null,customerQuery:'',customerRows:[],customerSearchVersion:0,transferReceived:'0.00',paymentMethod:'cash',transferReference:'',
  checkoutHistory:[],seasonPayment:null,seasonPaymentRequest:null,seasonPaymentReceipt:null,
  computeDiscountSummary(){const manual=discountSummary(this.form.items,this.form.discounts||{});if(this.draftPromotionSummary&&this.draftPromotion?.discount_cents>0&&JSON.stringify(this.draftSnapshot())===this.draftSavedJson){const summary=this.draftPromotionSummary;const discounts=this.form.items.map(l=>BigInt(summary.lines[l.line_uuid]||0));return {gross:manual.gross,discount:discounts,net:manual.gross.map((v,i)=>v-discounts[i]),total:BigInt(summary.total_cents)};}return manual;},
- computeAllocations(){const total=this.total,mode=this.form.sale_mode||'cash',values={cash:0n,credit:0n,consignment:0n};if(mode==='mixed'){for(const key of Object.keys(values)){const value=this.form.mode_amounts?.[key]||'0';values[key]=/^\d{1,9}(?:\.\d{1,2})?$/.test(value)?this.cents(value):0n;}}else values[mode]=total;return values;},
- computeDueNow(){return this.computeAllocations().cash;},
+ computeAllocations(){const total=this.total,mode=this.form.sale_mode||'cash',values={cash:0n,credit:0n,consignment:0n};if(mode==='mixed'){for(const key of Object.keys(values)){const value=this.form.mode_amounts?.[key]||'0';values[key]=/^\d{1,9}(?:\.\d{1,2})?$/.test(value)?this.cents(value):0n;}}else {const shipping=this.shippingAmount();values[mode]=total-shipping;values.cash+=shipping;}return values;},
+ computeDueNow(){return this.draftOnlinePayment?.status==='approved'?0n:this.computeAllocations().cash;},
  computeAllocationDifference(){const values=this.computeAllocations();return this.total-values.cash-values.credit-values.consignment;},
  globalDiscounts(){const value=this.form.discounts?.total;return Array.isArray(value)?value:value?[value]:[];},
  addGlobalDiscount(){if(this.locked)return;const rules=this.globalDiscounts();if(rules.length>=10)return;this.form.discounts={total:[...rules,{type:'amount',value:'0'}]};},

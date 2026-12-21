@@ -1,0 +1,59 @@
+{
+  "php_acceptance": {
+    "tests": 29,
+    "assertions": 279,
+    "passed": true
+  },
+  "native_mysql": {
+    "tests": 18,
+    "assertions": 166,
+    "passed": true,
+    "concurrent_process_cases": [
+      "single_checkout",
+      "revision_conflict",
+      "unique_token_assignment",
+      "sequential_numbers"
+    ]
+  },
+  "node": {
+    "tests": 62,
+    "passed": true
+  },
+  "regression": {
+    "tests": 202,
+    "assertions": 1917,
+    "passed": 198,
+    "failed": 4,
+    "failures_reproduced_on_unmodified_head": true
+  },
+  "browser": {
+    "four_carts": true,
+    "twenty_and_fifty_accounts": true,
+    "real_keyboard_events": true,
+    "offline_reconnect": true,
+    "reload": true,
+    "anonymous_receipt": true,
+    "token_namespace_and_reuse": true,
+    "pdf_generated": true,
+    "charge_visible_five_resolutions": true
+  },
+  "not_verified_physically": [
+    "iPad Safari",
+    "Android camera",
+    "printed QR scanning"
+  ],
+  "production_changed": false,
+  "habitual_database_changed": false,
+  "commits_created": false,
+  "formatting": {
+    "pint_files": 16,
+    "passed": true
+  },
+  "syntax": {
+    "php_files": 36,
+    "php_errors": 0,
+    "javascript_modules": true,
+    "git_diff_check": true
+  },
+  "baseline_commit": "831b6519"
+}

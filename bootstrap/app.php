@@ -12,6 +12,7 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware) {
+        $middleware->append(\App\Http\Middleware\PosIncidentContext::class);
         $middleware->trimStrings(except: ['scan_code']);
         $middleware->appendToPriorityList(\Illuminate\Auth\Middleware\Authenticate::class, \App\Http\Middleware\AuthorizationBoundary::class);
         $middleware->appendToGroup('api', \App\Http\Middleware\AuthorizationBoundary::class);
@@ -20,6 +21,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->prependToGroup('web', \App\Http\Middleware\MeasurePerformance::class);
         $middleware->validateCsrfTokens(except: [
             '/print-ticket',
+            '/payments/mercadopago/webhook',
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {

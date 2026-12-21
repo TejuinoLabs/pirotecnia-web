@@ -1,0 +1,19 @@
+{
+  "priorFilesChangedInThisIteration": [
+    "resources/js/pos-continuity.js",
+    "resources/views/panel/cashier/partials/accounts.blade.php",
+    "resources/views/panel/cashier/partials/continuity.blade.php",
+    "tests/Browser/pos-ui-presentation.test.mjs",
+    "tests/Browser/pos-ui-states.test.mjs",
+    "resources/css/cashier-pos.css",
+    "resources/js/pos-mobile-ui.js",
+    "resources/views/panel/cashier/index.blade.php"
+  ],
+  "preservedOtherPreviouslyExistingFiles": true,
+  "backendPhpChanges": false,
+  "databaseChanges": false,
+  "flutterChanges": false,
+  "newDependencies": false,
+  "commits": false,
+  "productionChanges": false
+}

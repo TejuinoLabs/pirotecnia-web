@@ -1,0 +1,337 @@
+{
+  "timings": [
+    {
+      "kind": "create",
+      "size": 20,
+      "ms": 25.900000005960464
+    },
+    {
+      "kind": "create",
+      "size": 20,
+      "ms": 15
+    },
+    {
+      "kind": "create",
+      "size": 20,
+      "ms": 9.699999988079071
+    },
+    {
+      "kind": "create",
+      "size": 20,
+      "ms": 22.299999982118607
+    },
+    {
+      "kind": "create",
+      "size": 20,
+      "ms": 20.599999994039536
+    },
+    {
+      "kind": "create",
+      "size": 20,
+      "ms": 16.80000001192093
+    },
+    {
+      "kind": "create",
+      "size": 20,
+      "ms": 7
+    },
+    {
+      "kind": "create",
+      "size": 20,
+      "ms": 12
+    },
+    {
+      "kind": "create",
+      "size": 20,
+      "ms": 12
+    },
+    {
+      "kind": "create",
+      "size": 20,
+      "ms": 9.599999994039536
+    },
+    {
+      "kind": "create",
+      "size": 20,
+      "ms": 22.900000005960464
+    },
+    {
+      "kind": "create",
+      "size": 20,
+      "ms": 6.4000000059604645
+    },
+    {
+      "kind": "create",
+      "size": 20,
+      "ms": 15.5
+    },
+    {
+      "kind": "create",
+      "size": 20,
+      "ms": 19.900000005960464
+    },
+    {
+      "kind": "create",
+      "size": 20,
+      "ms": 27.80000001192093
+    },
+    {
+      "kind": "create",
+      "size": 20,
+      "ms": 15.099999994039536
+    },
+    {
+      "kind": "cached-switch",
+      "size": 20,
+      "ms": 3.7999999821186066
+    },
+    {
+      "kind": "cached-switch",
+      "size": 20,
+      "ms": 33.70000001788139
+    },
+    {
+      "kind": "cached-switch",
+      "size": 20,
+      "ms": 30.599999994039536
+    },
+    {
+      "kind": "cached-switch",
+      "size": 20,
+      "ms": 33.5
+    },
+    {
+      "kind": "cached-switch",
+      "size": 20,
+      "ms": 31.399999976158142
+    },
+    {
+      "kind": "cached-switch",
+      "size": 20,
+      "ms": 30.80000001192093
+    },
+    {
+      "kind": "cached-switch",
+      "size": 20,
+      "ms": 33
+    },
+    {
+      "kind": "cached-switch",
+      "size": 20,
+      "ms": 32.80000001192093
+    },
+    {
+      "kind": "cached-switch",
+      "size": 20,
+      "ms": 30.400000005960464
+    },
+    {
+      "kind": "cached-switch",
+      "size": 20,
+      "ms": 33.599999994039536
+    },
+    {
+      "kind": "create",
+      "size": 50,
+      "ms": 29.19999998807907
+    },
+    {
+      "kind": "create",
+      "size": 50,
+      "ms": 24.19999998807907
+    },
+    {
+      "kind": "create",
+      "size": 50,
+      "ms": 11.099999994039536
+    },
+    {
+      "kind": "create",
+      "size": 50,
+      "ms": 17.69999998807907
+    },
+    {
+      "kind": "create",
+      "size": 50,
+      "ms": 4.299999982118607
+    },
+    {
+      "kind": "create",
+      "size": 50,
+      "ms": 4.699999988079071
+    },
+    {
+      "kind": "create",
+      "size": 50,
+      "ms": 20.69999998807907
+    },
+    {
+      "kind": "create",
+      "size": 50,
+      "ms": 12.700000017881393
+    },
+    {
+      "kind": "create",
+      "size": 50,
+      "ms": 23.69999998807907
+    },
+    {
+      "kind": "create",
+      "size": 50,
+      "ms": 13.199999988079071
+    },
+    {
+      "kind": "create",
+      "size": 50,
+      "ms": 20.299999982118607
+    },
+    {
+      "kind": "create",
+      "size": 50,
+      "ms": 5
+    },
+    {
+      "kind": "create",
+      "size": 50,
+      "ms": 31.600000023841858
+    },
+    {
+      "kind": "create",
+      "size": 50,
+      "ms": 6.100000023841858
+    },
+    {
+      "kind": "create",
+      "size": 50,
+      "ms": 15.200000017881393
+    },
+    {
+      "kind": "create",
+      "size": 50,
+      "ms": 13.400000005960464
+    },
+    {
+      "kind": "create",
+      "size": 50,
+      "ms": 16.80000001192093
+    },
+    {
+      "kind": "create",
+      "size": 50,
+      "ms": 10.700000017881393
+    },
+    {
+      "kind": "create",
+      "size": 50,
+      "ms": 14.400000005960464
+    },
+    {
+      "kind": "create",
+      "size": 50,
+      "ms": 10.599999994039536
+    },
+    {
+      "kind": "create",
+      "size": 50,
+      "ms": 6.399999976158142
+    },
+    {
+      "kind": "create",
+      "size": 50,
+      "ms": 14
+    },
+    {
+      "kind": "create",
+      "size": 50,
+      "ms": 6.299999982118607
+    },
+    {
+      "kind": "create",
+      "size": 50,
+      "ms": 6.800000011920929
+    },
+    {
+      "kind": "create",
+      "size": 50,
+      "ms": 10.5
+    },
+    {
+      "kind": "create",
+      "size": 50,
+      "ms": 11.099999994039536
+    },
+    {
+      "kind": "create",
+      "size": 50,
+      "ms": 5.300000011920929
+    },
+    {
+      "kind": "create",
+      "size": 50,
+      "ms": 26.69999998807907
+    },
+    {
+      "kind": "create",
+      "size": 50,
+      "ms": 27.69999998807907
+    },
+    {
+      "kind": "create",
+      "size": 50,
+      "ms": 7.300000011920929
+    },
+    {
+      "kind": "cached-switch",
+      "size": 50,
+      "ms": 6
+    },
+    {
+      "kind": "cached-switch",
+      "size": 50,
+      "ms": 29.400000005960464
+    },
+    {
+      "kind": "cached-switch",
+      "size": 50,
+      "ms": 31.80000001192093
+    },
+    {
+      "kind": "cached-switch",
+      "size": 50,
+      "ms": 31.700000017881393
+    },
+    {
+      "kind": "cached-switch",
+      "size": 50,
+      "ms": 31.19999998807907
+    },
+    {
+      "kind": "cached-switch",
+      "size": 50,
+      "ms": 30.400000005960464
+    },
+    {
+      "kind": "cached-switch",
+      "size": 50,
+      "ms": 33.400000005960464
+    },
+    {
+      "kind": "cached-switch",
+      "size": 50,
+      "ms": 31.400000005960464
+    },
+    {
+      "kind": "cached-switch",
+      "size": 50,
+      "ms": 30
+    },
+    {
+      "kind": "cached-switch",
+      "size": 50,
+      "ms": 33.29999998211861
+    }
+  ],
+  "keyboard": true,
+  "offline": true,
+  "publicReceipt": true
+}

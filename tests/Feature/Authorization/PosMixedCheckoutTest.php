@@ -200,10 +200,22 @@ class PosMixedCheckoutTest extends TestCase
         $this->postJson($base.'/seasons/'.$this->season.'/close')->assertOk()->assertJsonPath('data.settlement_cents', 4000);
     }
 
-    public function test_general_allocation_returns_goods_once_and_conserves_credit_on_full_return(): void
+    public static function shippingForReturns(): array
+    {
+        return ['without shipping' => ['0.00'], 'with separately collected shipping' => ['70.00']];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('shippingForReturns')]
+    public function test_general_allocation_returns_goods_once_and_conserves_credit_on_full_return(string $shipping): void
     {
         $d = $this->draft();
-        $this->postJson('/api/cashier/drafts/'.$d['uuid'].'/confirm', $this->payment($d))->assertOk();
+        if ($shipping !== '0.00') {
+            $rows = array_map(fn ($l) => ['line_uuid' => $l['line_uuid'], 'product_id' => $l['product_id'], 'quantity' => (string) (int) $l['quantity'], 'captured_name' => $l['captured_name'], 'unit_price' => $l['unit_price'], 'reference_price' => $l['reference_price'], 'price_state' => 'registered'], $d['items']);
+            $d = $this->putJson('/api/cashier/drafts/'.$d['uuid'], ['request_id' => (string) Str::uuid(), 'revision' => $d['revision'], 'date' => '2026-12-06', 'location_id' => $this->location, 'season_id' => $this->season, 'sale_mode' => 'mixed', 'mode_amounts' => ['cash' => '90.00', 'credit' => '30.00', 'consignment' => '40.00'], 'shipping_cost' => $shipping, 'items' => $rows])->assertOk()->json('data');
+        }
+        $payment = $this->payment($d);
+        $payment['cash_received_cents'] += \App\Services\Commercial\Fixed::parse($shipping);
+        $this->postJson('/api/cashier/drafts/'.$d['uuid'].'/confirm', $payment)->assertOk();
         $delivery = DB::table('commercial_operations')->where('pos_checkout_id', DB::table('pos_checkouts')->value('id'))->where('type', 'delivery')->first();
         $lines = DB::table('commercial_lines')->where('operation_id', $delivery->id)->get();
         $base = '/api/commercial/accounts/'.$this->account;
@@ -350,5 +362,21 @@ class PosMixedCheckoutTest extends TestCase
         $this->postJson('/api/cashier/payments/'.$reported['id'].'/approve', ['reason' => 'Comprobante de abono revisado'])->assertOk();
         $this->assertDatabaseCount('pos_shift_documents', 1);
         $this->assertSame(1500, (int) DB::table('commercial_operations')->where('type', 'payment')->whereNotNull('confirmed_at')->sum('amount_cents'));
+    }
+
+    public function test_consignment_shipping_is_collected_once_and_does_not_become_inventory(): void
+    {
+        $d = $this->draft(['consignment']);
+        $line = $d['items'][0];
+        $d = $this->putJson('/api/cashier/drafts/'.$d['uuid'], ['request_id' => (string) Str::uuid(), 'revision' => $d['revision'], 'date' => '2026-12-06', 'location_id' => $this->location, 'season_id' => $this->season, 'sale_mode' => 'consignment', 'shipping_cost' => '70.00', 'items' => [['line_uuid' => $line['line_uuid'], 'product_id' => $line['product_id'], 'quantity' => (string) (int) $line['quantity'], 'captured_name' => 'Artículo', 'price_state' => 'registered', 'unit_price' => '10.00', 'reference_price' => '10.00']]])->assertOk()->assertJsonPath('data.allocations.cash', 7000)->assertJsonPath('data.allocations.consignment', 4000)->assertJsonPath('data.totals.known_total_cents', 11000)->json('data');
+        $payment = $this->payment($d);
+        $payment['cash_received_cents'] = 7000;
+        $payment['transfer_received_cents'] = 0;
+        $payment['method'] = 'cash';
+        $this->postJson('/api/cashier/drafts/'.$d['uuid'].'/confirm', $payment)->assertOk()->assertJsonPath('data.receipt.shipping_cents', 7000)->assertJsonPath('data.receipt.amount_cents', 7000);
+        $this->postJson('/api/cashier/drafts/'.$d['uuid'].'/confirm', $payment)->assertOk();
+        $this->assertSame(0, (int) DB::table('commercial_ledger')->sum('amount_cents'));
+        $this->assertSame(7000, (int) DB::table('commercial_operations')->where('type', 'payment')->sum('amount_cents'));
+        $this->assertDatabaseHas('inventory_balances', ['product_id' => $this->product->id, 'location_id' => $this->location, 'quantity' => 11]);
     }
 }

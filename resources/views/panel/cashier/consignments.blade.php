@@ -1,4 +1,4 @@
-<section data-ui-group="operations" x-show="form.customer_id" class="pos-feedback" aria-label="Consignación del cliente">
+<section data-ui-group="operations" data-ui-placement="dialog" x-show="form.customer_id" class="pos-feedback" aria-label="Consignación del cliente">
  <p x-show="consignmentMode" role="status" class="font-bold" x-text="'CONSIGNACIÓN · '+(consignment?.account.name||form.client_name)"></p>
  <p x-show="consignment" x-text="consignment?.summary.message"></p>
  <button type="button" @click="openConsignment()" :disabled="busy">Consignaciones del cliente</button>

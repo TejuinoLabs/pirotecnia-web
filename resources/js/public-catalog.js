@@ -10,8 +10,8 @@ const storage={getItem:key=>localStorage.getItem(key),setItem:(key,value)=>local
 const cartStatus=message=>document.querySelectorAll('[data-cart-save-status],[data-draft-save-status]').forEach(node=>node.textContent=message);
 async function draftRequest(path,method='GET',data){const response=await fetch(path,{method,credentials:'same-origin',headers:{Accept:'application/json','Content-Type':'application/json','X-CSRF-TOKEN':document.querySelector('meta[name=csrf-token]').content},body:data?JSON.stringify(data):undefined});const json=await response.json();if(!response.ok){const error=Error(Object.values(json.errors||{}).flat().join(' ')||json.message||'No pudimos guardar tus cambios.');error.status=response.status;throw error;}return json.data;}
 const cartStore = revisionContext ? createRequestRevisionCart({context:revisionContext,storage,request:draftRequest,onChange:()=>renderCart(),onNotice:notice,onStatus:cartStatus,
- readCustomer:()=>{const values={};for(const name of ['name','phone','email','address','address_references','notes'])values[name]=form.elements[name].value;values.delivery=form.elements.delivery.type==='checkbox'&&form.elements.delivery.checked;values.privacy_consent=form.elements.privacy_consent.checked;return values;},
- onCustomer:customer=>{for(const [name,value] of Object.entries(customer)){const input=form.elements[name];if(!input)continue;if(input.type==='checkbox')input.checked=!!value;else input.value=value??'';}updateAddressRequired();updateCustomerSummary();},
+ readCustomer:()=>{const values={};for(const name of ['name','phone','email','address','address_references','notes','delivery_method','payment_method'])values[name]=form.elements[name].value;values.delivery=form.elements.delivery_method.value!=='pickup';values.privacy_consent=form.elements.privacy_consent.checked;return values;},
+ onCustomer:customer=>{if(!customer.delivery_method)form.elements.delivery_method.value=customer.delivery?'legacy':'pickup';for(const [name,value] of Object.entries(customer)){const input=form.elements[name];if(!input)continue;if(input.type==='checkbox')input.checked=!!value;else input.value=value??'';}updateAddressRequired();updateCustomerSummary();},
  onConflict:remote=>{const node=document.querySelector('[data-draft-conflict]');node.hidden=!remote;node.querySelector('ul').replaceChildren();if(remote)for(const item of remote.latest.items){const li=document.createElement('li');li.textContent=item.name+' · '+item.presentation_label+' · '+item.quantity;node.querySelector('ul').append(li);}}
 }) : createPublicCart({account,storage, onChange:()=>renderCart(), onNotice:notice,
  onStatus:cartStatus,isBusy:()=>sending,
@@ -61,7 +61,8 @@ function updateSummary() {
  for (const node of document.querySelectorAll('[data-public-summary]')) {
   if(node.closest('[data-cart-summary]')){renderRequestCard();continue;}
   node.replaceChildren();
-  for (const [label, value] of [['Productos', `${cart.size} presentaciones · ${quantity} artículos`], [pending ? 'Importe conocido' : 'Importe de referencia', money(known)]]) {
+  const deliveryControl=form.elements.delivery_method,method=deliveryControl.value,fee=method==='rapid'?deliveryControl.dataset.rapidFee:method==='scheduled'?deliveryControl.dataset.scheduledFee:'0';const shipping=cents(fee||'0');
+  for (const [label, value] of [['Productos', `${cart.size} presentaciones · ${quantity} artículos`], [pending ? 'Importe conocido' : 'Importe de referencia', money(known)],['Envío',method==='legacy'?'Por confirmar':money(shipping)],['Total antes de beneficios',money(known+shipping)]]) {
    const row = document.createElement('p'), text = document.createElement('span'), amount = document.createElement('strong'); text.textContent = label; amount.textContent = value; row.append(text, amount); node.append(row);
   }
   if (pending) { const note = document.createElement('p'); note.className = 'shop-pending'; note.textContent = `${pending} ${pending === 1 ? 'precio pendiente' : 'precios pendientes'} de confirmar`; node.append(note); }
@@ -156,8 +157,8 @@ form?.addEventListener('submit', async event => {
  event.preventDefault(); if (sending) return;
  const error = form.querySelector('[data-request-error]'), button = form.querySelector('[type=submit]'); error.hidden = true;
  if (!cart.size) { location.hash = 'carrito'; notice('Agrega productos antes de enviar la solicitud.'); return; }
- const data = Object.fromEntries(new FormData(form)); data.promotion_code=appliedPromotionCode||null; data.items = [...cart].map(([id, line]) => ({ presentation_id: id, quantity: line.quantity })); data.delivery = form.elements.delivery.type === 'checkbox' && form.elements.delivery.checked; data.privacy_consent = form.elements.privacy_consent.checked; if (event.submitter?.name === 'assistance') data.assistance = true;
- sending = true; form.querySelectorAll('input,textarea,button').forEach(control => { control.disabled = true; }); button.disabled = true; button.textContent = 'Enviando solicitud…'; form.setAttribute('aria-busy', 'true');
+ const data = Object.fromEntries(new FormData(form)); data.promotion_code=appliedPromotionCode||null; data.items = [...cart].map(([id, line]) => ({ presentation_id: id, quantity: line.quantity })); data.delivery = form.elements.delivery_method.value !== 'pickup'; data.privacy_consent = form.elements.privacy_consent.checked; if (event.submitter?.name === 'assistance') data.assistance = true;
+ sending = true; form.querySelectorAll('input,textarea,select,button').forEach(control => { control.disabled = true; }); button.disabled = true; button.textContent = 'Enviando solicitud…'; form.setAttribute('aria-busy', 'true');
  try {
   if(revisionContext){await cartStore.submit();location.assign(revisionContext.tracking);return;}
   const response = await fetch('/catalogo/solicitudes', { method: 'POST', headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content }, body: JSON.stringify(data) });
@@ -174,11 +175,11 @@ form?.addEventListener('submit', async event => {
   const tracking=document.querySelector('[data-tracking-link]');tracking.href=trackingUrl;tracking.hidden=!trackingUrl;
   const copyTracking=document.querySelector('[data-copy-tracking]');copyTracking.hidden=!trackingUrl;copyTracking.textContent='Copiar enlace de seguimiento';
   document.querySelector('[data-copy-tracking-status]').textContent='';document.querySelector('[data-copy-tracking-fallback]').hidden=true;document.querySelector('[data-copy-tracking-value]').value=trackingUrl;
-  confirmed = true; cartStore.consume(data.items); form.reset(); form.elements.request_id.value = crypto.randomUUID();
+  confirmed = true; cartStore.consume(data.items); form.reset();updateAddressRequired(); form.elements.request_id.value = crypto.randomUUID();
   try { localStorage.setItem('psr.public.request', form.elements.request_id.value); } catch {}
-  sending = false; location.hash = 'confirmacion';
+  sending = false; if(json.data.checkout_url){location.assign(json.data.checkout_url);return;}location.hash = 'confirmacion';
  } catch (e) { error.textContent = e instanceof TypeError || e instanceof SyntaxError ? 'No se pudo confirmar el envío. Conservamos tu carrito y tus datos; revisa tu conexión y reintenta la misma solicitud.' : (e.message || 'No se pudo enviar la solicitud. Reintenta sin cambiar la referencia.'); error.hidden = false; error.focus(); }
- finally { sending = false; form.querySelectorAll('input,textarea,button').forEach(control => { control.disabled = false; }); button.disabled = false; button.textContent = revisionContext?'Volver a enviar solicitud':'Enviar mi solicitud →'; form.removeAttribute('aria-busy');if(revisionContext&&cartStore.submissionPending())form.querySelectorAll('input,textarea').forEach(control=>control.disabled=true);updateProductQuantities();void cartStore.sync(); }
+ finally { sending = false; form.querySelectorAll('input,textarea,select,button').forEach(control => { control.disabled = false; }); button.disabled = false; button.textContent = revisionContext?'Volver a enviar solicitud':'Enviar mi solicitud →'; form.removeAttribute('aria-busy');if(revisionContext&&cartStore.submissionPending())form.querySelectorAll('input,textarea').forEach(control=>control.disabled=true);updateProductQuantities();void cartStore.sync(); }
 });
 window.addEventListener('hashchange', navigate);
 window.addEventListener('beforeunload', event => { if (sending||cartStore.hasPendingWrites?.()) { event.preventDefault(); event.returnValue = ''; } });
@@ -191,8 +192,8 @@ resumeCartSync();window.addEventListener('pageshow',event=>{if(event.persisted){
 window.addEventListener('pagehide',()=>clearInterval(cartSyncTimer),{once:true});
 
 function updateCustomerSummary(){const node=document.querySelector('[data-existing-customer-summary]');if(node&&form)node.textContent='Datos de contacto: '+(form.elements.name.value||'por completar')+' · '+(form.elements.phone.value||'por completar');}
-function updateAddressRequired(){if(form)form.elements.address.required=form.elements.delivery.type==='checkbox'&&form.elements.delivery.checked;}
-form?.elements.delivery.addEventListener('change',updateAddressRequired);updateAddressRequired();
+function updateAddressRequired(){if(form)form.elements.address.required=form.elements.delivery_method.value!=='pickup';}
+form?.elements.delivery_method.addEventListener('change',()=>{updateAddressRequired();updateSummary();});updateAddressRequired();
 if(revisionContext){
  form.addEventListener('input',()=>{cartStore.customerChanged();updateCustomerSummary();});form.addEventListener('change',()=>{cartStore.customerChanged();updateCustomerSummary();});
  form.addEventListener('invalid',()=>{location.hash='datos';},true);

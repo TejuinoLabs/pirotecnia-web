@@ -394,3 +394,10 @@ Route::middleware(['auth:web', 'auth.session'])->prefix('panel/clientes')->group
     Route::post('/', [\App\Http\Controllers\Panel\CustomerCatalogController::class, 'store'])->name('customers.admin.store');
     Route::put('/{id}', [\App\Http\Controllers\Panel\CustomerCatalogController::class, 'update'])->whereNumber('id')->name('customers.admin.update');
 });
+
+Route::get('/nota-publica/{reference}', [\App\Http\Controllers\PublicReceiptController::class, 'show'])->where('reference', '[A-Za-z0-9=+\/_-]+')->middleware('throttle:60,1')->name('pos.public-receipt');
+
+Route::get('/cashier/products/{product}/image', [\App\Http\Controllers\API\AdminMediaController::class, 'productImage'])->whereNumber('product')->middleware(['auth', 'throttle:120,1']);
+
+Route::post('/payments/mercadopago/webhook', [\App\Http\Controllers\Website\PublicPaymentController::class, 'webhook'])->middleware('throttle:120,1');
+Route::post('/pedido/{token}/pago', [\App\Http\Controllers\Website\PublicPaymentController::class, 'start'])->middleware('throttle:20,1');

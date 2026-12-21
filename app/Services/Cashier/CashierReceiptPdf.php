@@ -35,8 +35,14 @@ class CashierReceiptPdf
         if ($cancelled) {
             $data['sale']['status'] = 'cancelled';
         }
+
+        return $this->render($data);
+    }
+
+    public function render(array $data)
+    {
         $receipt = $data['receipt'];
-        $data['customer'] = $receipt['customer'] ?? [
+        $data['customer'] = $receipt['customer'] ?? $data['customer'] ?? [
             'name' => $data['sale']['client_name'],
             'address' => $data['sale']['client_address'] ?? '',
             'phone' => $data['sale']['client_phone'] ?? '',

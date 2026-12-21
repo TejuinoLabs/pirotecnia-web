@@ -1,0 +1,18 @@
+[
+  {
+    "actual_login_and_csrf": true,
+    "scoped_two_role_cashier": true,
+    "open_shift_from_pos": true,
+    "independent_approval": true,
+    "self_approval_denied": true,
+    "same_payment_retried_without_duplicate": true,
+    "change_cents": 2100,
+    "cut_expected_cents": 12900,
+    "unauthorized_export_denied": true,
+    "responsive_widths": [
+      1440,
+      768,
+      390
+    ]
+  }
+]

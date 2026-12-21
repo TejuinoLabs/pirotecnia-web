@@ -4,8 +4,8 @@ namespace App\Services\Cashier;
 
 use App\Models\Product;
 use App\Models\User;
-use App\Services\Commercial\Fixed;
 use App\Services\Cashier\PosAccess as InventoryAccess;
+use App\Services\Commercial\Fixed;
 use App\Services\Inventory\InventoryAvailabilityService;
 use App\Services\Inventory\InventoryException;
 use Illuminate\Support\Facades\Crypt;
@@ -16,9 +16,15 @@ class PosDraftPresenter
 {
     public function present(User $actor, object $draft): array
     {
-        app(InventoryAccess::class)->authorize($actor, 'sales.record_own');
+        if (empty($draft->is_account)) {
+            app(InventoryAccess::class)->authorize($actor, 'sales.record_own');
+        }
         app(InventoryAccess::class)->authorize($actor, 'prices.view');
-        abort_unless((int) $draft->owner_id === $actor->id, 404);
+        if (! empty($draft->is_account)) {
+            app(PosAccountAccess::class)->authorize($actor, $draft);
+        } else {
+            abort_unless((int) $draft->owner_id === $actor->id, 404);
+        }
         $allowed = $draft->location_id && app(CashierService::class)->locations($actor)->where('id', $draft->location_id)->exists();
         abort_if($draft->location_id !== null && ! $allowed, 404, 'El punto de venta ya no está autorizado.');
         $lines = DB::table('pos_draft_items')->where('draft_id', $draft->id)->orderBy('position')->orderBy('id')->get();
@@ -120,7 +126,9 @@ class PosDraftPresenter
         }
         $manualDiscountSummary = $discountSummary;
         $requiredAuthorizations = app(PosAuthorizationService::class)->requirements($actor, $draft, $items, $discountSummary);
-        foreach ($requiredAuthorizations as $requirement) $blockers[] = $requirement['label'].'. El carrito se conserva.';
+        foreach ($requiredAuthorizations as $requirement) {
+            $blockers[] = $requirement['label'].'. El carrito se conserva.';
+        }
 
         $engine = app(\App\Services\Promotions\PromotionEligibilityService::class);
         [$channel, $identity] = $engine->channel($draft->uuid);
@@ -145,17 +153,31 @@ class PosDraftPresenter
         }
         $discountSummary['discount_cents'] += $promotionResult['discount_cents'];
         $discountSummary['total_cents'] -= $promotionResult['discount_cents'];
+        $shipping = (int) ($draft->shipping_cents ?? 0);
+        $grandTotal = $discountSummary['total_cents'] + $shipping;
         $amounts = \App\Services\Inventory\InventoryData::json($draft->mode_amounts);
         $allocations = ['cash' => 0, 'credit' => 0, 'consignment' => 0];
         if ($draft->sale_mode === 'mixed') {
             foreach ($allocations as $mode => $_) {
                 $allocations[$mode] = Fixed::parse($amounts[$mode] ?? '0.00');
             }
-            if (array_sum($allocations) !== $discountSummary['total_cents']) {
+            if (array_sum($allocations) !== $grandTotal) {
                 $blockers[] = 'La distribución por importes debe sumar el total neto de la venta.';
             }
         } else {
             $allocations[$draft->sale_mode] = $discountSummary['total_cents'];
+            $allocations['cash'] += $shipping;
+        }
+        if ($draft->sale_mode === 'mixed' && $allocations['cash'] < $shipping) {
+            $blockers[] = 'El importe de contado debe cubrir el costo de envío.';
+        }
+        $online = app(\App\Services\PublicCatalog\MercadoPagoCheckout::class)->forDraft($draft->id);
+        if ($online && ! in_array($online->status, ['cancelled', 'refunded'], true)) {
+            if ($online->status !== 'approved' || ! $online->verified_at) {
+                $blockers[] = 'Confirma el pago pendiente de Mercado Pago antes de finalizar el pedido.';
+            } elseif ((int) $online->amount_cents !== $grandTotal || $draft->sale_mode !== 'cash') {
+                $blockers[] = 'El pedido pagado cambió de importe o modalidad. Concilia Mercado Pago antes de continuar.';
+            }
         }
         if (! $items) {
             $blockers[] = 'Agrega al menos un artículo.';
@@ -167,8 +189,9 @@ class PosDraftPresenter
             'client_type_id' => $draft->client_type_id, 'customer_id' => $draft->customer_id, 'season_id' => $draft->season_id, 'checkout_uuid' => $draft->status === 'confirmed' && DB::table('pos_checkouts')->where('draft_id', $draft->id)->exists() ? $draft->uuid : null, 'location_id' => $allowed ? (int) $draft->location_id : null, 'sale_date' => $draft->sale_date,
             'client_name' => $draft->client_name, 'client_address' => $draft->client_address,
             'client_phone' => $draft->client_phone, 'client_email' => $draft->client_email, 'client_permit' => $draft->client_permit,
-            'pricing_status' => $pendingPrices === 0 ? 'valued' : ($pendingPrices === count($items) ? 'pending' : 'partial'), 'pending_prices' => $pendingPrices, 'sale_mode' => $draft->sale_mode, 'mode_amounts' => $amounts ?: (object) [], 'allocations' => $allocations, 'discounts' => $discounts ?: (object) [], 'discount_summary' => $discountSummary, 'manual_discount_summary' => $manualDiscountSummary, 'promotion_summary' => $promotionSummary, 'promotion_code_result' => $promotionCodeResult, 'promotion_code' => $draft->promotion_code ?? null, 'items' => $items, 'totals' => ['known_total_cents' => $discountSummary['total_cents']], 'blockers' => array_values(array_unique($blockers)),
+            'pricing_status' => $pendingPrices === 0 ? 'valued' : ($pendingPrices === count($items) ? 'pending' : 'partial'), 'pending_prices' => $pendingPrices, 'sale_mode' => $draft->sale_mode, 'mode_amounts' => $amounts ?: (object) [], 'allocations' => $allocations, 'discounts' => $discounts ?: (object) [], 'discount_summary' => $discountSummary, 'manual_discount_summary' => $manualDiscountSummary, 'promotion_summary' => $promotionSummary, 'promotion_code_result' => $promotionCodeResult, 'promotion_code' => $draft->promotion_code ?? null, 'items' => $items, 'online_payment' => $online ? ['status' => $online->status, 'amount_cents' => (int) $online->amount_cents] : null, 'shipping_cost' => Fixed::money($shipping), 'totals' => ['known_total_cents' => $grandTotal], 'blockers' => array_values(array_unique($blockers)),
             'can_confirm' => ! $blockers && in_array($draft->status, PosDraftService::EDITABLE, true),
+            ...(! empty($draft->is_account) ? ['account' => ['uuid' => $draft->uuid, 'number' => $draft->account_number, 'alias' => $draft->label, 'color' => $draft->account_color, 'state' => PosAccountState::of($draft)->value, 'owner_id' => $draft->owner_id, 'opened_at' => $draft->created_at, 'ready_at' => $draft->ready_at, 'token' => DB::table('pos_account_tokens')->where('current_draft_id', $draft->id)->first(['id', 'number']), 'permissions' => collect(['edit', 'checkout', 'cancel', 'move', 'merge', 'split', 'transfer', 'tokens', 'audit'])->mapWithKeys(fn ($action) => [$action => app(PosAccountAccess::class)->allows($actor, $draft, $action)])->all()], 'last_save_id' => $draft->last_save_id] : []),
             'sale_id' => $draft->sale_id, 'confirmation' => $draft->payment_request ? json_decode(Crypt::decryptString($draft->payment_request), true, flags: JSON_THROW_ON_ERROR) : null];
     }
 }

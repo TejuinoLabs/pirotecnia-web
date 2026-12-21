@@ -15,7 +15,7 @@ class PosAuthorizationService
 
     public function draft(): ?object
     {
-        if (! request()->is('*cashier/drafts/*')) {
+        if (! request()->is('*cashier/drafts/*', '*cashier/accounts/*')) {
             return null;
         }
         $uuid = request()->route('uuid');
@@ -53,7 +53,7 @@ class PosAuthorizationService
 
     public function approval(User $user, object $draft, string $permission): ?object
     {
-        if ((int) $draft->owner_id !== $user->id || ! $draft->location_id) {
+        if ((! empty($draft->is_account) ? ! app(PosAccountAccess::class)->allows($user, $draft, 'checkout') : (int) $draft->owner_id !== $user->id) || ! $draft->location_id) {
             return null;
         }
         $rows = DB::table('pos_authorizations')->where('draft_id', $draft->id)->where('permission', $permission)->where('fingerprint', $this->fingerprint($draft))->where('status', 'approved')->get();
@@ -175,7 +175,9 @@ class PosAuthorizationService
         app(PosDraftService::class)->show($user, $uuid); // Preserve the existing device/owner boundary.
 
         return DB::transaction(function () use ($user, $uuid, $data) {
-            $draft = DB::table('pos_drafts')->where('uuid', $uuid)->where('owner_id', $user->id)->lockForUpdate()->first();
+            $draft = DB::table('pos_drafts')->where('uuid', $uuid)->lockForUpdate()->first();
+            if ($draft && ! empty($draft->is_account)) app(PosAccountAccess::class)->authorize($user, $draft, 'checkout');
+            else abort_unless($draft && (int) $draft->owner_id === (int) $user->id, 404);
             abort_unless($draft && $draft->location_id && in_array($draft->status, ['open', 'suspended']), 404);
             abort_unless(app(PosAccess::class)->at($user, 'sales.record_own', $draft->location_id), 403);
             if ($data['permission'] === 'sales.discounts.authorize') {

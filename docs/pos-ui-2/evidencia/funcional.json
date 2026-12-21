@@ -1,0 +1,54 @@
+{
+  "results": [
+    {
+      "check": {
+        "counts": [
+          {
+            "stock": 49,
+            "count": 5
+          },
+          {
+            "stock": 50,
+            "count": 2
+          },
+          {
+            "stock": 51,
+            "count": 1
+          }
+        ],
+        "items": [
+          {
+            "id": 49,
+            "count": 5,
+            "price": "3.00"
+          },
+          {
+            "id": 50,
+            "count": 2,
+            "price": "25.00"
+          },
+          {
+            "id": 51,
+            "count": 1,
+            "price": "200.00"
+          }
+        ],
+        "selected": true,
+        "sync": {
+          "key": "saved",
+          "label": "Guardado",
+          "detail": "La instantánea actual coincide con la última versión confirmada por el servidor.",
+          "pending": 0,
+          "lastSync": 1797825871288,
+          "localLatest": true,
+          "localAvailable": true
+        },
+        "uuid": "23ae12e5-8b21-4a35-9845-0b9ea6d5a7c0"
+      },
+      "saving": "Guardando…",
+      "slow": "El guardado está tardando",
+      "waiting": "Esperando confirmación"
+    }
+  ],
+  "errors": []
+}

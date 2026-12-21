@@ -72,6 +72,8 @@ class RequestCollaboration
         if ($actor) {
             $this->authorizeStaff($actor, $request);
         }
+        $payment = app(MercadoPagoCheckout::class)->payment($id);
+        $paymentLocked = $payment && ! in_array($payment->status, ['cancelled', 'refunded'], true);
         $this->initialize($request);
         $hub = DB::table('public_request_collaborations')->where('request_id', $id)->first();
         $decode = fn ($payload) => json_decode(Crypt::decryptString($payload), true, flags: JSON_THROW_ON_ERROR);
@@ -85,7 +87,7 @@ class RequestCollaboration
         $staffMessage = DB::table('public_request_activities')->where('request_id', $id)->where('actor_kind', 'staff')->whereIn('action', ['propose', 'comment', 'information'])->where('revision', '>=', $hub->proposal_revision ?? 0)->orderByDesc('revision')->first();
         $staffPayload = $staffMessage ? $decode($staffMessage->payload) : [];
 
-        return ['proposal_author' => $proposal?->actor_kind, 'administrator_action' => $staffMessage?->action, 'administrator_message' => $staffPayload['message'] ?? null, 'change_summary' => $proposal?->actor_kind === 'staff' ? $this->summarize($prior, $proposalData['snapshot'] ?? []) : [], 'customer' => json_decode(Crypt::decryptString($request->customer), true, flags: JSON_THROW_ON_ERROR), 'reference' => $request->reference, 'status' => PublicRequestWorkspace::LABELS[$request->status] ?? 'Solicitud de asistencia', 'revision' => (int) $hub->revision, 'original' => $decode($hub->original_snapshot), 'draft' => $decode($hub->snapshot), 'phase' => $hub->phase, 'proposal_revision' => $hub->proposal_revision === null ? null : (int) $hub->proposal_revision, 'accepted_revision' => $hub->accepted_revision === null ? null : (int) $hub->accepted_revision, 'accepted_at' => $hub->accepted_at ? \Carbon\Carbon::parse($hub->accepted_at, config('app.timezone'))->toIso8601String() : null, 'customer_unread' => max(0, $hub->revision - $hub->customer_read_revision), 'attention' => $hub->attention, 'history' => $history, 'history_before' => count($history) === 100 ? min(array_column($history, 'revision')) : null, 'read_only' => (bool) $request->draft_id || in_array($request->status, ['completed', 'cancelled', 'rejected'])];
+        return ['proposal_author' => $proposal?->actor_kind, 'administrator_action' => $staffMessage?->action, 'administrator_message' => $staffPayload['message'] ?? null, 'change_summary' => $proposal?->actor_kind === 'staff' ? $this->summarize($prior, $proposalData['snapshot'] ?? []) : [], 'customer' => json_decode(Crypt::decryptString($request->customer), true, flags: JSON_THROW_ON_ERROR), 'reference' => $request->reference, 'status' => PublicRequestWorkspace::LABELS[$request->status] ?? 'Solicitud de asistencia', 'revision' => (int) $hub->revision, 'original' => $decode($hub->original_snapshot), 'draft' => $decode($hub->snapshot), 'phase' => $hub->phase, 'proposal_revision' => $hub->proposal_revision === null ? null : (int) $hub->proposal_revision, 'accepted_revision' => $hub->accepted_revision === null ? null : (int) $hub->accepted_revision, 'accepted_at' => $hub->accepted_at ? \Carbon\Carbon::parse($hub->accepted_at, config('app.timezone'))->toIso8601String() : null, 'customer_unread' => max(0, $hub->revision - $hub->customer_read_revision), 'attention' => $hub->attention, 'history' => $history, 'history_before' => count($history) === 100 ? min(array_column($history, 'revision')) : null, 'read_only' => $paymentLocked || (bool) $request->draft_id || in_array($request->status, ['completed', 'cancelled', 'rejected'])];
     }
 
     public function mutate(int $id, array $input, ?User $actor = null): array
@@ -129,6 +131,9 @@ class RequestCollaboration
             if (! $actor) {
                 $update['customer_read_revision'] = $revision;
             }
+            if (in_array($action, ['propose', 'resubmit'], true)) {
+                app(MercadoPagoCheckout::class)->assertMutable($id);
+            }
             if ($action === 'propose') {
                 DB::table('public_catalog_requests')->where('id', $id)->update(['revision' => $request->revision + 1, 'status' => 'under_review', 'review_notes' => null, 'delivery_quote' => $this->invalidateDelivery($request->delivery_quote), 'updated_at' => now()]);
                 $catalog = app(PublicCatalogService::class);
@@ -139,6 +144,7 @@ class RequestCollaboration
             }
             if ($action === 'resubmit') {
                 $revised = app(CustomerRequestDraft::class)->prepareSubmission($request, $data);
+                app(MercadoPagoCheckout::class)->assertMutable($request->id);
                 $snapshot = ['items' => $revised['items'], 'customer' => $revised['customer'], 'delivery' => $this->publicDelivery($revised['quote'])];
                 DB::table('public_catalog_requests')->where('id', $id)->update(['items' => json_encode($revised['items'], JSON_THROW_ON_ERROR), 'customer' => Crypt::encryptString(json_encode($revised['customer'], JSON_THROW_ON_ERROR)), 'delivery_quote' => $revised['quote'] ? json_encode($revised['quote'], JSON_THROW_ON_ERROR) : null, 'status' => 'under_review', 'review_notes' => null, 'revision' => $request->revision + 1, 'updated_at' => now()]);
                 app(\App\Services\Promotions\PromotionEligibilityService::class)->refreshRequest($id);

@@ -1,0 +1,176 @@
+{
+  "phase": 4,
+  "scope": "local_only",
+  "date": "2026-12-18",
+  "next_phase": 5,
+  "production_modified": false,
+  "business_database_migrated": false,
+  "new_dependencies": false,
+  "committed": false,
+  "phpunit_extended": {
+    "tests": 551,
+    "assertions": 6235,
+    "failures": 5,
+    "passed": 546,
+    "same_failure_subset_as_phase_2": true,
+    "failure_names": [
+      "Tests\\Feature\\Authorization\\PosCameraScannerTest::test_scanner_cart_lookup_requires_explicit_non_pyrotechnic_classification_and_no_document_review",
+      "Tests\\Feature\\Authorization\\ProductIdentificationTest::test_read_only_identity_is_independent_of_sales_prices_and_stock",
+      "Tests\\Feature\\Authorization\\ProductIdentificationTest::test_unknown_ambiguous_and_inactive_identifiers_do_not_create_or_modify_records",
+      "Tests\\Feature\\Authorization\\ProductIdentificationTest::test_non_pyrotechnic_classification_is_explicit_permission_protected_and_never_changes_identifiers",
+      "Tests\\Feature\\Inventory\\InventorySupplyTest::test_web_inventory_needs_transfers_and_event_supply_render_with_original_shell"
+    ],
+    "whole_application_green": false
+  },
+  "phpunit_after_last_projection_hardening": {
+    "tests": 77,
+    "assertions": 705,
+    "failures": 0
+  },
+  "flutter": {
+    "tests": 157,
+    "failures": 0,
+    "analyzed_phase_files": 8,
+    "analysis_issues": 0,
+    "debug_apk_built": true,
+    "physical_device_tested": false,
+    "ios_tested": false
+  },
+  "web": {
+    "vite_build": true,
+    "node_tests": 10,
+    "node_failures": 0,
+    "chunk_warning_over_500kb": true
+  },
+  "connected_acceptance": {
+    "two_independent_reviews": true,
+    "difference_recorded": true,
+    "only_changed_line_invalidated": true,
+    "new_review_confirmed": true,
+    "history_preserved": true,
+    "other_technician_forbidden": true,
+    "one_shared_kit": true,
+    "release_retry_same_uuid": true,
+    "flutter_prepare_passed": true,
+    "flutter_review_passed": true,
+    "panel_preparation_and_delivery_passed": true,
+    "panel_reflects_technician_review": true,
+    "radio_stock_expected": 15,
+    "radio_stock_actual": 15.0,
+    "responsive_widths": [
+      1440,
+      768,
+      390
+    ],
+    "horizontal_overflow_detected": false,
+    "fixture_authentication": "Synthetic identities selected by the loopback-only fixture; no production login",
+    "fixture_icon_font_limitation": true
+  },
+  "migration": {
+    "file": "database/migrations/2026_12_18_230000_create_event_change_requests_table.php",
+    "mode": "Additive table; run only in isolated SQLite fixtures/RefreshDatabase",
+    "mysql_native_rehearsal": false
+  },
+  "repositories": [
+    {
+      "name": "pirotecnia-sr-web",
+      "code_files": [
+        "app/Http/Controllers/API/AdminIntegrationController.php",
+        "app/Http/Controllers/API/EventController.php",
+        "app/Http/Controllers/API/EventEquipmentController.php",
+        "app/Http/Controllers/API/InventoryOperationsController.php",
+        "app/Http/Controllers/API/OperationalInventoryController.php",
+        "app/Http/Controllers/Panel/EventController.php",
+        "app/Http/Controllers/Technicians/EarningsController.php",
+        "app/Http/Middleware/AuthorizationBoundary.php",
+        "app/Http/Middleware/InventoryPermission.php",
+        "app/Livewire/Panel/Events/EventForm.php",
+        "app/Services/Admin/AdminEventService.php",
+        "app/Services/Authorization/CanonicalRoles.php",
+        "app/Services/Authorization/PermissionCatalog.php",
+        "app/Services/AuthorizationScopes/EventResourceAccess.php",
+        "app/Services/AuthorizationScopes/WarehouseScope.php",
+        "app/Services/Events/EventOperationDocumentService.php",
+        "app/Services/Events/EventPdfDocument.php",
+        "app/Services/Events/EventTechnicianSheet.php",
+        "app/Services/Events/MobileEventPdfLink.php",
+        "app/Services/Inventory/EventAssetIdentityService.php",
+        "app/Services/Inventory/EventCollectionService.php",
+        "app/Services/Inventory/EventCustodyReconciliationService.php",
+        "app/Services/Inventory/EventCustodyService.php",
+        "app/Services/Inventory/EventCustodyTransferService.php",
+        "app/Services/Inventory/EventDepartureService.php",
+        "app/Services/Inventory/EventKitService.php",
+        "app/Services/Inventory/EventOperationIncidentService.php",
+        "app/Services/Inventory/EventPhysicalPreparation.php",
+        "app/Services/Inventory/EventPreparationBoard.php",
+        "app/Services/Inventory/EventPreparationOperations.php",
+        "app/Services/Inventory/EventPreparationService.php",
+        "app/Services/Inventory/InventoryAccess.php",
+        "app/Services/Inventory/InventoryTransferService.php",
+        "app/Services/Mobile/TechnicianEventService.php",
+        "app/Services/Panel/InventoryPanelView.php",
+        "app/Services/Performance/EventPdfCache.php",
+        "app/Services/Products/ProductCsvService.php",
+        "app/Services/Technicians/EarningsService.php",
+        "config/authorization.php",
+        "resources/views/panel/events/show.blade.php",
+        "resources/views/whatsapp/event_details_pdf_view_api.blade.php",
+        "routes/inventory_api.php",
+        "routes/web.php",
+        "tests/Browser/event-operations.test.mjs",
+        "tests/Feature/Authorization/UserAccessManagementTest.php",
+        "tests/Feature/Inventory/EventDepartureOperationsTest.php",
+        "tests/Feature/Inventory/EventTechnicianSheetTest.php",
+        "app/Http/Controllers/API/EventChangeController.php",
+        "app/Http/Controllers/Panel/EventChangeController.php",
+        "app/Services/Authorization/EventAccess.php",
+        "app/Services/Authorization/EventPermissions.php",
+        "app/Services/Authorization/NavigationContext.php",
+        "app/Services/Events/EventChanges.php",
+        "database/migrations/2026_12_18_230000_create_event_change_requests_table.php",
+        "resources/views/panel/events/changes.blade.php",
+        "resources/views/panel/events/operational-index.blade.php",
+        "resources/views/panel/events/operational-show.blade.php",
+        "tests/Browser/seed-event-scoped-access.php",
+        "tests/Feature/Authorization/EventScopedAccessTest.php"
+      ],
+      "documentation_and_evidence": [
+        "docs/accesos/avance.md",
+        "docs/accesos/fase-4.md",
+        "docs/accesos/matriz-fase-4.md",
+        "docs/adr/0004-autorizacion-contextual-de-eventos.md",
+        "docs/accesos/evidencia/fase-4-verificacion.json",
+        "docs/accesos/evidencia/fase-4-hoja-escritorio.png",
+        "docs/accesos/evidencia/fase-4-hoja-ipad.png",
+        "docs/accesos/evidencia/fase-4-hoja-movil.png"
+      ]
+    },
+    {
+      "name": "pirotecnia_san_rafael_app",
+      "code_files": [
+        "lib/core/authorization/authorization.dart",
+        "lib/core/constants/app_data_manager.dart",
+        "lib/features/employee/material_control/data/material_control_repository.dart",
+        "lib/features/employee/material_control/presentation/event_operation_detail.dart",
+        "lib/features/employee/material_control/presentation/event_operations_screen.dart",
+        "lib/features/employee/material_control/presentation/event_technician_sheet_view.dart",
+        "lib/features/employee/material_control/presentation/event_changes_view.dart",
+        "test/features/event_access_phase4_test.dart"
+      ],
+      "documentation_and_evidence": [
+        "docs/accesos/FASE_4.md"
+      ]
+    }
+  ],
+  "preserved_heads": {
+    "laravel": "f65dc0229ab533de0e485821afeaa0a39a47f6be",
+    "flutter": "1fc1c6a664f1c2f18b4c254c697b1e5a2588400b"
+  },
+  "limitations": [
+    "Five previously documented failures remain in the extended suite.",
+    "No production, native MySQL concurrency, push/SMTP, iOS or physical device verification.",
+    "Legacy PDF capability links retain anonymous external-browser compatibility with origin access revalidation.",
+    "No automatic grants to customized roles or real account activation."
+  ]
+}
