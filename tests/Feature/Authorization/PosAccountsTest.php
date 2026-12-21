@@ -383,6 +383,59 @@ class PosAccountsTest extends TestCase
         $this->get('/cashier/products/'.$p->id.'/image')->assertRedirect('/login');
     }
 
+    public function test_pos_photo_is_compressed_cached_and_keeps_the_private_original(): void
+    {
+        [$url, $path, $bytes] = $this->largeProductPhoto();
+        $this->actingAs($this->seller, 'web');
+        $response = $this->get($url)->assertOk()->assertHeader('content-type', 'image/webp')->assertHeader('cache-control', 'no-store, private');
+        $optimized = file_get_contents($response->baseResponse->getFile()->getPathname());
+        $dimensions = getimagesizefromstring($optimized);
+        $this->assertSame([640, 320], array_slice($dimensions, 0, 2));
+        $this->assertLessThan(strlen($bytes), strlen($optimized));
+        $disk = \Illuminate\Support\Facades\Storage::disk('local');
+        $this->assertSame($bytes, $disk->get($path));
+        $this->assertCount(1, $disk->allFiles('admin-media/thumbnails'));
+        $again = $this->get($url)->assertOk();
+        $this->assertSame($optimized, file_get_contents($again->baseResponse->getFile()->getPathname()));
+        $this->assertCount(1, $disk->allFiles('admin-media/thumbnails'));
+        $disk->delete($path);
+        $this->get($url)->assertNotFound(); // An old derivative cannot bypass a removed original.
+    }
+
+    public function test_compressed_photo_respects_portrait_exif_orientation(): void
+    {
+        [$url] = $this->largeProductPhoto(6);
+        $this->actingAs($this->seller, 'web');
+        $response = $this->get($url)->assertOk()->assertHeader('content-type', 'image/webp');
+        $dimensions = getimagesize($response->baseResponse->getFile()->getPathname());
+        $this->assertSame([240, 480], array_slice($dimensions, 0, 2));
+    }
+
+    private function largeProductPhoto(int $orientation = 1): array
+    {
+        \Illuminate\Support\Facades\Storage::fake('local');
+        $image = imagecreatetruecolor(1600, 800);
+        for ($x = 0; $x < 1600; $x += 8) {
+            for ($y = 0; $y < 800; $y += 8) {
+                imagefilledrectangle($image, $x, $y, $x + 7, $y + 7, imagecolorallocate($image, ($x * 13 + $y) % 256, ($x + $y * 7) % 256, ($x * 3 + $y * 11) % 256));
+            }
+        }
+        ob_start();
+        imagejpeg($image, null, 95);
+        $bytes = ob_get_clean();
+        if ($orientation !== 1) {
+            $exif = "Exif\0\0II".pack('vVv', 42, 8, 1).pack('vvVv', 0x0112, 3, 1, $orientation)."\0\0".pack('V', 0);
+            $bytes = substr($bytes, 0, 2)."\xff\xe1".pack('n', strlen($exif) + 2).$exif.substr($bytes, 2);
+        }
+        $id = (string) Str::uuid();
+        $path = 'admin-media/'.$id.'.jpg';
+        \Illuminate\Support\Facades\Storage::disk('local')->put($path, $bytes);
+        DB::table('admin_media')->insert(['id' => $id, 'path' => $path, 'kind' => 'image', 'mime_type' => 'image/jpeg', 'size' => strlen($bytes), 'created_by' => $this->seller->id, 'created_at' => now(), 'updated_at' => now()]);
+        $this->products[0]->forceFill(['image_url' => url('/admin/media/'.$id).'?expires=1&signature=expired'])->save();
+
+        return ['/cashier/products/'.$this->products[0]->id.'/image', $path, $bytes];
+    }
+
     public function test_verified_online_payment_finishes_without_collecting_cash_twice(): void
     {
         $a = $this->account();

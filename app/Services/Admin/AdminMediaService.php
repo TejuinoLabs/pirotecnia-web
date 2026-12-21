@@ -64,6 +64,73 @@ class AdminMediaService
             : $url;
     }
 
+    /** Card-size derivative; the original and its signed download remain unchanged. */
+    public function productThumbnail(object $media): array
+    {
+        $disk = Storage::disk('local');
+        $source = $disk->path($media->path);
+        $original = ['path' => $source, 'mime_type' => $media->mime_type];
+        if (! function_exists('imagewebp') || ! function_exists('imagecreatefromstring')) {
+            return $original;
+        }
+        $size = filesize($source);
+        $dimensions = @getimagesize($source);
+        if (! $dimensions || ($dimensions[0] <= 640 && $dimensions[1] <= 480 && $size <= 131072)) {
+            return $original;
+        }
+        $version = hash('sha256', $media->path.'|'.$size.'|'.filemtime($source).'|640x480-webp76-v1');
+        $cache = 'admin-media/thumbnails/'.$media->id.'/'.$version.'.webp';
+        if ($disk->exists($cache) && $disk->size($cache) > 0) {
+            return ['path' => $disk->path($cache), 'mime_type' => 'image/webp'];
+        }
+        $orientation = $media->mime_type === 'image/jpeg' && function_exists('exif_read_data')
+            ? (int) ((@exif_read_data($source, 'IFD0')['Orientation']) ?? 1) : 1;
+        // Avoid exhausting a worker while decoding a large original or rotating it.
+        $required = $dimensions[0] * $dimensions[1] * ($orientation === 1 ? 6 : 10) + $size + 12 * 1024 * 1024;
+        $limit = ini_parse_quantity(ini_get('memory_limit'));
+        if ($dimensions[0] * $dimensions[1] > 40000000 || ($limit > 0 && memory_get_usage(true) + $required > $limit)) {
+            return $original;
+        }
+        $temporary = null;
+        try {
+            $image = @imagecreatefromstring(file_get_contents($source));
+            if (! $image) {
+                return $original;
+            }
+            $rotation = match ($orientation) {
+                3, 4 => 180, 5, 6 => -90, 7, 8 => 90, default => 0
+            };
+            if ($rotation) {
+                $image = imagerotate($image, $rotation, 0);
+            }
+            if (in_array($orientation, [2, 4, 5, 7], true)) {
+                imageflip($image, IMG_FLIP_HORIZONTAL);
+            }
+            $ratio = min(1, 640 / imagesx($image), 480 / imagesy($image));
+            $thumbnail = imagecreatetruecolor(max(1, (int) round(imagesx($image) * $ratio)), max(1, (int) round(imagesy($image) * $ratio)));
+            imagealphablending($thumbnail, false);
+            imagesavealpha($thumbnail, true);
+            imagecopyresampled($thumbnail, $image, 0, 0, 0, 0, imagesx($thumbnail), imagesy($thumbnail), imagesx($image), imagesy($image));
+            $disk->makeDirectory(dirname($cache));
+            $temporary = tempnam(dirname($disk->path($cache)), '.thumbnail-');
+            if (! $temporary || ! imagewebp($thumbnail, $temporary, 76) || filesize($temporary) === 0 || filesize($temporary) >= $size) {
+                return $original;
+            }
+            // Publish a complete derivative atomically when concurrent cards request it.
+            if (! rename($temporary, $disk->path($cache))) {
+                return $original;
+            }
+
+            return ['path' => $disk->path($cache), 'mime_type' => 'image/webp'];
+        } catch (\Throwable) {
+            return $original;
+        } finally {
+            if ($temporary && is_file($temporary)) {
+                unlink($temporary);
+            }
+        }
+    }
+
     public function present(?string $url): ?string
     {
         if ($url && preg_match('~/admin/media/([a-f0-9-]{36})(?:\?|$)~i', $url, $match)) {
@@ -128,6 +195,7 @@ class AdminMediaService
                 if (! Storage::disk('local')->delete($row->path)) {
                     return 0;
                 }
+                Storage::disk('local')->deleteDirectory('admin-media/thumbnails/'.$media->id);
                 DB::table('admin_media')->where('id', $media->id)->delete();
 
                 return 1;
