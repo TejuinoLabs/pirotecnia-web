@@ -53,6 +53,65 @@ class PublicCatalogRequestTest extends TestCase
         return ['request_id' => (string) Str::uuid(), 'name' => 'Solicitante de prueba', 'phone' => '3125551234', 'email' => 'solicitud@example.test', 'address' => 'Dirección de prueba', 'privacy_consent' => true, 'delivery' => false, 'items' => [['presentation_id' => $this->presentation, 'quantity' => 2]]];
     }
 
+    private function transferSettings(): array
+    {
+        return ['enabled' => true, 'bank' => 'Banco sintético de prueba', 'beneficiary' => 'Negocio <em>prueba</em>', 'clabe' => '012345678901234567', 'account' => '', 'instructions' => 'Usa tu folio y espera la validación del equipo.'];
+    }
+
+    private function configurationPayload(array $transfer): array
+    {
+        return array_replace(app(PublicCatalogService::class)->settings(), ['revision' => (int) DB::table('public_catalog_settings')->value('revision'), 'bank_transfer' => $transfer]);
+    }
+
+    public function test_admin_configures_transfer_instructions_and_customer_sees_reference_without_a_payment(): void
+    {
+        $this->configure();
+        $this->actingAs($this->admin, 'api')->putJson('/api/cashier/public-requests/configuration', $this->configurationPayload($this->transferSettings()))->assertOk()->assertJsonPath('data.configuration.bank_transfer.clabe', '012345678901234567');
+        $this->get('/catalogo')->assertOk()->assertSee('Banco sintético de prueba')->assertSee('Negocio &lt;em&gt;prueba&lt;/em&gt;', false)->assertDontSee('<em>prueba</em>', false);
+        $result = $this->postJson('/catalogo/solicitudes', array_replace($this->body(), ['payment_method' => 'transfer']))->assertCreated()->json('data');
+        $this->get($result['tracking_url'])->assertOk()->assertSee('Banco sintético de prueba')->assertSee('012345678901234567')->assertSee($result['reference'])->assertSee('Elegir este método no confirma el pago.')->assertDontSee('Pago confirmado');
+        $this->assertDatabaseCount('public_request_payments', 0);
+        $this->assertDatabaseCount('cashier_receipts', 0);
+        $this->assertDatabaseCount('sales', 0);
+    }
+
+    public function test_transfer_configuration_requires_bank_beneficiary_and_a_valid_receiving_identifier(): void
+    {
+        $this->configure();
+        $this->actingAs($this->admin, 'api');
+        $url = '/api/cashier/public-requests/configuration';
+        $this->putJson($url, $this->configurationPayload(['enabled' => true]))->assertUnprocessable()->assertJsonValidationErrors(['bank_transfer.bank', 'bank_transfer.beneficiary']);
+        $this->putJson($url, $this->configurationPayload(array_replace($this->transferSettings(), ['clabe' => ''])))->assertUnprocessable()->assertJsonValidationErrors('bank_transfer.clabe');
+        $this->putJson($url, $this->configurationPayload(array_replace($this->transferSettings(), ['clabe' => '123'])))->assertUnprocessable()->assertJsonValidationErrors('bank_transfer.clabe');
+        $this->putJson($url, $this->configurationPayload(array_replace($this->transferSettings(), ['clabe' => '', 'account' => '0001234567'])))->assertOk()->assertJsonPath('data.configuration.bank_transfer.account', '0001234567');
+    }
+
+    public function test_disabled_transfer_details_are_not_published_and_other_payment_methods_do_not_show_them_in_tracking(): void
+    {
+        $this->configure();
+        $service = app(PublicCatalogService::class);
+        $service->configure($this->admin, $this->configurationPayload(array_replace($this->transferSettings(), ['enabled' => false])));
+        $this->get('/catalogo')->assertOk()->assertDontSee('Banco sintético de prueba')->assertSee('El equipo te compartirá los datos bancarios');
+        $service->configure($this->admin, $this->configurationPayload($this->transferSettings()));
+        $result = $this->postJson('/catalogo/solicitudes', array_replace($this->body(), ['payment_method' => 'cash']))->assertCreated()->json('data');
+        $this->get($result['tracking_url'])->assertOk()->assertDontSee('Banco sintético de prueba')->assertDontSee('012345678901234567');
+        DB::table('public_catalog_requests')->update(['status' => 'cancelled', 'customer' => \Illuminate\Support\Facades\Crypt::encryptString(json_encode(['payment_method' => 'transfer']))]);
+        $this->get($result['tracking_url'])->assertOk()->assertDontSee('Banco sintético de prueba');
+    }
+
+    public function test_legacy_configuration_preserves_bank_details_and_stale_revisions_are_rejected(): void
+    {
+        $this->configure();
+        $service = app(PublicCatalogService::class);
+        $service->configure($this->admin, $this->configurationPayload($this->transferSettings()));
+        $legacy = $this->configurationPayload([]);
+        unset($legacy['bank_transfer']);
+        $this->actingAs($this->admin, 'api')->putJson('/api/cashier/public-requests/configuration', $legacy)->assertOk()->assertJsonPath('data.configuration.bank_transfer.clabe', '012345678901234567');
+        $this->putJson('/api/cashier/public-requests/configuration', $legacy)->assertUnprocessable();
+        $other = User::factory()->create(['role_id' => null, 'phone' => '3125550009']);
+        $this->actingAs($other, 'api')->putJson('/api/cashier/public-requests/configuration', $this->configurationPayload($this->transferSettings()))->assertForbidden();
+    }
+
     public function test_catalog_reads_do_not_exhaust_the_order_submission_limit(): void
     {
         $this->configure();

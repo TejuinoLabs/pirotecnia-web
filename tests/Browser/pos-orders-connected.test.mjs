@@ -178,6 +178,19 @@ try {
                 "base64",
             ),
         );
+    await evaluate(`${pos}.openPublicConfig()`);
+    await wait(`${pos}.$refs.publicConfigDialog.open&&!!${pos}.publicConfig?.bank_transfer`);
+    const configRevision = await evaluate(`${pos}.publicConfigRevision`);
+    await evaluate(`document.querySelector('[x-model="publicConfig.bank_transfer.enabled"]').closest('details').open=true;${pos}.publicConfig.bank_transfer.enabled=true;`);
+    await fill('[x-model="publicConfig.bank_transfer.bank"]', 'Banco sintético de aceptación');
+    await fill('[x-model="publicConfig.bank_transfer.beneficiary"]', 'Beneficiario sintético');
+    await fill('[x-model="publicConfig.bank_transfer.clabe"]', '012345678901234567');
+    await fill('[x-model="publicConfig.bank_transfer.instructions"]', 'Usa el folio del pedido; espera la validación del equipo.');
+    await evaluate(`${pos}.savePublicConfig()`);
+    await wait(`${pos}.publicConfigRevision>${configRevision}&&!${pos}.busy`);
+    assert.equal((await api('/public-requests/configuration')).data.configuration.bank_transfer.clabe,'012345678901234567');
+    await shot('transferencia-configuracion');
+    await evaluate(`${pos}.closeDialog('publicConfigDialog')`);
     await evaluate(
         `${pos}.form.warehouse_location_id=${fixture.phase5.matriz}`,
     );
@@ -300,7 +313,13 @@ try {
     await fill("[name=phone]", "3125550123");
     await fill("[name=address]", "Domicilio sintético de aceptación");
     await fill("[name=delivery_method]", "scheduled");
+    assert.equal(await evaluate(`document.querySelector('[data-transfer-selection]').hidden`),true);
     await fill("[name=payment_method]", "transfer");
+    assert.equal(await evaluate(`document.querySelector('[data-transfer-selection]').hidden`),false);
+    assert.ok(await evaluate(`document.querySelector('[data-transfer-selection]').textContent.includes('012345678901234567')`));
+    await fill('[name=payment_method]', 'cash');
+    assert.equal(await evaluate(`document.querySelector('[data-transfer-selection]').hidden`),true);
+    await fill('[name=payment_method]', 'transfer');
     assert.equal(
         await evaluate(`document.querySelector('[name=address]').required`),
         true,
@@ -334,11 +353,22 @@ try {
         await evaluate(`!!window.__orderResult?.data?.checkout_url`),
         false,
     );
+    assert.equal(await evaluate(`document.querySelector('[data-transfer-confirmation]').hidden`),false);
+    assert.equal(await evaluate(`document.querySelector('[data-transfer-confirmation] [data-transfer-reference]').textContent`),await evaluate('window.__orderResult.data.reference'));
+    await shot('transferencia-confirmacion');
+    const trackingBank = await evaluate(`(async()=>{const r=await fetch(window.__orderResult.data.tracking_url);return{status:r.status,text:await r.text()};})()`);
+    assert.equal(trackingBank.status,200);
+    assert.ok(trackingBank.text.includes('Banco sintético de aceptación'));
+    assert.ok(trackingBank.text.includes('012345678901234567'));
+    assert.ok(!trackingBank.text.includes('Pago confirmado'));
     const mercadoPagoDisabled = await evaluate(
         `document.querySelector('[name=payment_method] option[value=mercadopago]').disabled`,
     );
     assert.equal(mercadoPagoDisabled, true);
     results.push({
+        bankTransferConfigured: true,
+        bankTransferVisibleOnSelectionAndTracking: true,
+        referenceShownAfterSubmission: true,
         publicOrder: true,
         delivery: "scheduled",
         payment: "transfer",
