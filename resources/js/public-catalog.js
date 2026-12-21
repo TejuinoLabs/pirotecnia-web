@@ -11,7 +11,7 @@ const cartStatus=message=>document.querySelectorAll('[data-cart-save-status],[da
 async function draftRequest(path,method='GET',data){const response=await fetch(path,{method,credentials:'same-origin',headers:{Accept:'application/json','Content-Type':'application/json','X-CSRF-TOKEN':document.querySelector('meta[name=csrf-token]').content},body:data?JSON.stringify(data):undefined});const json=await response.json();if(!response.ok){const error=Error(Object.values(json.errors||{}).flat().join(' ')||json.message||'No pudimos guardar tus cambios.');error.status=response.status;throw error;}return json.data;}
 const cartStore = revisionContext ? createRequestRevisionCart({context:revisionContext,storage,request:draftRequest,onChange:()=>renderCart(),onNotice:notice,onStatus:cartStatus,
  readCustomer:()=>{const values={};for(const name of ['name','phone','email','address','address_references','notes','delivery_method','payment_method'])values[name]=form.elements[name].value;values.delivery=form.elements.delivery_method.value!=='pickup';values.privacy_consent=form.elements.privacy_consent.checked;return values;},
- onCustomer:customer=>{if(!customer.delivery_method)form.elements.delivery_method.value=customer.delivery?'legacy':'pickup';for(const [name,value] of Object.entries(customer)){const input=form.elements[name];if(!input)continue;if(input.type==='checkbox')input.checked=!!value;else input.value=value??'';}updateAddressRequired();updateCustomerSummary();},
+ onCustomer:customer=>{if(!customer.delivery_method)form.elements.delivery_method.value=customer.delivery?'legacy':'pickup';for(const [name,value] of Object.entries(customer)){const input=form.elements[name];if(!input)continue;if(input.type==='checkbox')input.checked=!!value;else input.value=value??'';}updateAddressRequired();updateTransferInstructions();updateCustomerSummary();},
  onConflict:remote=>{const node=document.querySelector('[data-draft-conflict]');node.hidden=!remote;node.querySelector('ul').replaceChildren();if(remote)for(const item of remote.latest.items){const li=document.createElement('li');li.textContent=item.name+' · '+item.presentation_label+' · '+item.quantity;node.querySelector('ul').append(li);}}
 }) : createPublicCart({account,storage, onChange:()=>renderCart(), onNotice:notice,
  onStatus:cartStatus,isBusy:()=>sending,
@@ -175,7 +175,9 @@ form?.addEventListener('submit', async event => {
   const tracking=document.querySelector('[data-tracking-link]');tracking.href=trackingUrl;tracking.hidden=!trackingUrl;
   const copyTracking=document.querySelector('[data-copy-tracking]');copyTracking.hidden=!trackingUrl;copyTracking.textContent='Copiar enlace de seguimiento';
   document.querySelector('[data-copy-tracking-status]').textContent='';document.querySelector('[data-copy-tracking-fallback]').hidden=true;document.querySelector('[data-copy-tracking-value]').value=trackingUrl;
-  confirmed = true; cartStore.consume(data.items); form.reset();updateAddressRequired(); form.elements.request_id.value = crypto.randomUUID();
+  const transferConfirmation=document.querySelector('[data-transfer-confirmation]');
+  if(transferConfirmation){transferConfirmation.hidden=data.payment_method!=='transfer';transferConfirmation.querySelectorAll('[data-transfer-reference]').forEach(node=>node.textContent=json.data.reference);}
+  confirmed = true; cartStore.consume(data.items); form.reset();updateAddressRequired();updateTransferInstructions(); form.elements.request_id.value = crypto.randomUUID();
   try { localStorage.setItem('psr.public.request', form.elements.request_id.value); } catch {}
   sending = false; if(json.data.checkout_url){location.assign(json.data.checkout_url);return;}location.hash = 'confirmacion';
  } catch (e) { error.textContent = e instanceof TypeError || e instanceof SyntaxError ? 'No se pudo confirmar el envío. Conservamos tu carrito y tus datos; revisa tu conexión y reintenta la misma solicitud.' : (e.message || 'No se pudo enviar la solicitud. Reintenta sin cambiar la referencia.'); error.hidden = false; error.focus(); }
@@ -192,6 +194,8 @@ resumeCartSync();window.addEventListener('pageshow',event=>{if(event.persisted){
 window.addEventListener('pagehide',()=>clearInterval(cartSyncTimer),{once:true});
 
 function updateCustomerSummary(){const node=document.querySelector('[data-existing-customer-summary]');if(node&&form)node.textContent='Datos de contacto: '+(form.elements.name.value||'por completar')+' · '+(form.elements.phone.value||'por completar');}
+function updateTransferInstructions(){const node=document.querySelector('[data-transfer-selection]');if(node&&form)node.hidden=form.elements.payment_method.value!=='transfer';}
+form?.elements.payment_method.addEventListener('change',updateTransferInstructions);updateTransferInstructions();
 function updateAddressRequired(){if(form)form.elements.address.required=form.elements.delivery_method.value!=='pickup';}
 form?.elements.delivery_method.addEventListener('change',()=>{updateAddressRequired();updateSummary();});updateAddressRequired();
 if(revisionContext){
