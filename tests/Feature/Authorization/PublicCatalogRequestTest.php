@@ -112,6 +112,87 @@ class PublicCatalogRequestTest extends TestCase
         $this->actingAs($other, 'api')->putJson('/api/cashier/public-requests/configuration', $this->configurationPayload($this->transferSettings()))->assertForbidden();
     }
 
+    public function test_verified_transfer_is_idempotent_grouped_paid_and_not_collected_twice_at_pos(): void
+    {
+        $this->configure();
+        $order = $this->postJson('/catalogo/solicitudes', array_replace($this->body(), ['payment_method' => 'transfer']))->assertCreated()->json('data');
+        $id = (int) DB::table('public_catalog_requests')->value('id');
+        $this->actingAs($this->admin, 'api');
+        $url = '/api/cashier/public-requests/'.$id;
+        $approval = ['request_id' => (string) Str::uuid(), 'revision' => 0, 'amount' => '20.00', 'reference' => 'BANCO-SINTETICO-001', 'verified' => true];
+        $this->getJson('/api/cashier/public-requests?group=all&payment_group=pending')->assertOk()->assertJsonPath('data.requests.total', 1);
+        $this->getJson($url)->assertOk()->assertJsonPath('data.can_approve_transfer', true)->assertJsonPath('data.transfer_total_cents', 2000);
+        $this->postJson($url.'/approve-transfer', $approval)->assertOk()->assertJsonPath('data.payment.status', 'approved');
+        $this->postJson($url.'/approve-transfer', $approval)->assertOk();
+        $this->assertDatabaseCount('public_request_payments', 1);
+        $this->assertDatabaseCount('cashier_receipts', 0);
+        $this->getJson('/api/cashier/public-requests?group=all&payment_group=paid')->assertOk()->assertJsonPath('data.requests.total', 1)->assertJsonPath('data.requests.data.0.payment_label', 'Pagado');
+        $this->getJson('/api/cashier/public-requests?group=all&payment_group=pending')->assertOk()->assertJsonPath('data.requests.total', 0);
+        $this->get($order['tracking_url'])->assertOk()->assertSee('Pago confirmado')->assertSee('Pago por transferencia')->assertDontSee('Enviar comprobante por WhatsApp');
+        $this->putJson($url.'/items', ['revision' => 1, 'items' => [['presentation_id' => $this->presentation, 'quantity' => 1]]])->assertUnprocessable();
+        $this->postJson($url.'/review', ['revision' => 1, 'status' => 'under_review'])->assertOk();
+        $this->postJson($url.'/review', ['revision' => 2, 'status' => 'confirmed', 'regulatory_reviewed' => true])->assertOk();
+        $this->withHeader('X-POS-Device', (string) Str::uuid());
+        $uuid = $this->postJson($url.'/prepare', ['location_id' => $this->location])->assertOk()->json('data.draft_uuid');
+        $draft = $this->postJson('/api/cashier/drafts/'.$uuid.'/resume')->assertOk()->json('data');
+        $payment = ['revision' => $draft['revision'], 'date' => now()->toDateString(), 'cash_received_cents' => 0, 'expected_total_cents' => 2000, 'physical_stock_confirmed' => true];
+        $this->postJson('/api/cashier/drafts/'.$uuid.'/confirm', array_replace($payment, ['cash_received_cents' => 2000]))->assertUnprocessable();
+        $this->postJson('/api/cashier/drafts/'.$uuid.'/confirm', $payment)->assertOk()->assertJsonPath('data.receipt.method', 'transfer')->assertJsonPath('data.receipt.transfer_received_cents', 2000)->assertJsonPath('data.receipt.change_cents', 0);
+        $this->postJson('/api/cashier/drafts/'.$uuid.'/confirm', $payment)->assertOk();
+        $this->assertDatabaseCount('sales', 1);
+        $this->assertDatabaseCount('cashier_receipts', 1);
+    }
+
+    public function test_transfer_approval_rejects_wrong_amount_method_revision_and_permissions(): void
+    {
+        $this->configure();
+        $this->postJson('/catalogo/solicitudes', array_replace($this->body(), ['payment_method' => 'transfer']))->assertCreated();
+        $id = (int) DB::table('public_catalog_requests')->value('id');
+        $url = '/api/cashier/public-requests/'.$id.'/approve-transfer';
+        $body = ['request_id' => (string) Str::uuid(), 'revision' => 0, 'amount' => '20.00', 'reference' => 'BANCO-PRUEBA', 'verified' => true];
+        $this->actingAs($this->admin, 'api');
+        foreach ([['amount' => '19.00'], ['revision' => 99], ['verified' => false]] as $change) {
+            $this->postJson($url, array_replace($body, $change))->assertUnprocessable();
+        }
+        $this->assertDatabaseCount('public_request_payments', 0);
+        $other = User::factory()->create(['role_id' => null, 'phone' => '3125550090']);
+        $this->actingAs($other, 'api')->postJson($url, $body)->assertForbidden();
+        $this->actingAs($this->admin, 'api');
+        $cash = $this->postJson('/catalogo/solicitudes', array_replace($this->body(), ['payment_method' => 'cash']))->assertCreated();
+        $cashId = (int) DB::table('public_catalog_requests')->max('id');
+        $this->postJson('/api/cashier/public-requests/'.$cashId.'/approve-transfer', $body)->assertUnprocessable();
+        $this->getJson('/api/cashier/public-requests?group=all&payment_group=transfer')->assertOk()->assertJsonPath('data.requests.total', 1);
+        $this->getJson('/api/cashier/public-requests?group=all&payment_group=cash')->assertOk()->assertJsonPath('data.requests.total', 1);
+        $this->getJson('/api/cashier/public-requests?group=all&payment_group=pending')->assertOk()->assertJsonPath('data.requests.total', 2);
+    }
+
+    public function test_cash_sale_is_paid_in_the_inbox_and_tracking_even_when_transfer_was_originally_selected(): void
+    {
+        $this->configure();
+        $order = $this->postJson('/catalogo/solicitudes', array_replace($this->body(), ['payment_method' => 'transfer']))->assertCreated()->json('data');
+        $id = DB::table('public_catalog_requests')->value('id');
+        $this->actingAs($this->admin, 'api')->withHeader('X-POS-Device', (string) Str::uuid());
+        $url = '/api/cashier/public-requests/'.$id;
+        $this->postJson($url.'/review', ['revision' => 0, 'status' => 'under_review'])->assertOk();
+        $this->postJson($url.'/review', ['revision' => 1, 'status' => 'confirmed', 'regulatory_reviewed' => true])->assertOk();
+        $uuid = $this->postJson($url.'/prepare', ['location_id' => $this->location])->assertOk()->json('data.draft_uuid');
+        $draft = $this->postJson('/api/cashier/drafts/'.$uuid.'/resume')->assertOk()->json('data');
+        $this->postJson('/api/cashier/drafts/'.$uuid.'/confirm', ['revision' => $draft['revision'], 'date' => now()->toDateString(), 'cash_received_cents' => 2000, 'expected_total_cents' => 2000, 'physical_stock_confirmed' => true])->assertOk();
+        $this->getJson('/api/cashier/public-requests?group=all&payment_group=cash')->assertOk()->assertJsonPath('data.requests.total', 1)->assertJsonPath('data.requests.data.0.payment_state', 'paid');
+        $this->get($order['tracking_url'])->assertOk()->assertSee('Pago confirmado')->assertSee('Pago en efectivo')->assertDontSee('Enviar comprobante por WhatsApp');
+        $this->getJson($url)->assertOk()->assertJsonPath('data.can_approve_transfer', false);
+    }
+
+    public function test_transfer_tracking_offers_whatsapp_proof_with_the_order_reference(): void
+    {
+        $this->configure();
+        $order = $this->postJson('/catalogo/solicitudes', array_replace($this->body(), ['payment_method' => 'transfer']))->assertCreated()->json('data');
+        $page = $this->get($order['tracking_url'])->assertOk()->assertSee('Abrir chat de WhatsApp')->assertSee('Enviar comprobante por WhatsApp');
+        $this->assertStringContainsString('https://wa.me/'.config('public-website.phone'), $page->getContent());
+        $this->assertStringContainsString(rawurlencode($order['reference']), $page->getContent());
+        $this->assertDatabaseCount('public_request_payments', 0);
+    }
+
     public function test_catalog_reads_do_not_exhaust_the_order_submission_limit(): void
     {
         $this->configure();

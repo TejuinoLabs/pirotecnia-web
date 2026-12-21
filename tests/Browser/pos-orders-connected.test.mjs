@@ -376,6 +376,30 @@ try {
         deliveryAddressRequired: true,
         mercadoPagoDisabledWithoutCredentials: mercadoPagoDisabled,
     });
+    const reference=await evaluate('window.__orderResult.data.reference');
+    const orderTracking=await evaluate('window.__orderResult.data.tracking_url');
+    const companyProof=await evaluate(`(()=>{const link=document.querySelector('[data-transfer-confirmation] [data-transfer-proof-link]');return {url:link.href,text:new URL(link.href).searchParams.get('text')}})()`);
+    assert.ok(companyProof.url.startsWith('https://wa.me/'));
+    assert.ok(companyProof.text.includes(reference));
+    await go('/cashier/solicitudes');
+    const workspace='(window.Alpine?.$data(document.querySelector(".request-workspace")))';
+    await wait(`${workspace}?.inbox&&!${workspace}.busy`);
+    await evaluate(`${workspace}.filters.q=${JSON.stringify(reference)};${workspace}.setPaymentGroup('transfer')`);
+    await wait(`${workspace}.inbox?.requests?.data?.some(r=>r.reference===${JSON.stringify(reference)})&&!${workspace}.busy`);
+    const orderId=await evaluate(`${workspace}.inbox.requests.data.find(r=>r.reference===${JSON.stringify(reference)}).id`);
+    await evaluate(`location.hash='#solicitud-'+${orderId}`);
+    await wait(`${workspace}.detail?.can_approve_transfer===true&&!${workspace}.busy`);
+    await fill('[x-model="transferApproval.reference"]','BANCO-ACEPTACION-SINTETICO');
+    await evaluate(`${workspace}.transferApproval.verified=true;window.confirm=()=>true;${workspace}.approveTransfer()`);
+    await wait(`${workspace}.detail?.payment?.status==='approved'&&!${workspace}.busy`);
+    await shot('solicitud-transferencia-aprobada');
+    await go('/cashier/solicitudes#bandeja?group=all&payment_group=paid&q='+encodeURIComponent(reference));
+    await wait(`${workspace}?.inbox?.requests?.data?.some(r=>r.reference===${JSON.stringify(reference)}&&r.payment_state==='paid')&&!${workspace}.busy`);
+    await shot('solicitudes-pagadas');
+    await go(orderTracking);
+    await wait(`document.body.textContent.includes('Pago confirmado')`);
+    assert.equal(await evaluate(`!!document.querySelector('[data-transfer-proof-link]')`),false);
+    results.push({transferApprovedInPanel:true,paidGroupVerified:true,whatsappProofIncludesReference:true,paidTracking:true});
     assert.deepEqual(errors, []);
     await writeFile(
         join(output, "resultado.json"),
