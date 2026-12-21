@@ -1,0 +1,5 @@
+{
+    "migration_exit": 0,
+    "existing_counts_preserved": true,
+    "snapshot_table": true
+}

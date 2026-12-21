@@ -214,8 +214,13 @@ try {
     assert.ok(card);
     assert.match(card.image_url, /\/cashier\/products\/\d+\/image$/);
     await evaluate(
-        `${pos}.visibleProducts=[${JSON.stringify(card)}];${pos}.add(${JSON.stringify(card)},2);${pos}.form.shipping_cost='70.00';`,
+        `${pos}.visibleProducts=[${JSON.stringify(card)}];${pos}.add(${JSON.stringify(card)},2);${pos}.accountShortcuts=true;`,
     );
+    await command('Input.dispatchKeyEvent',{type:'keyDown',modifiers:1,key:'e',code:'KeyE',windowsVirtualKeyCode:69});
+    await command('Input.dispatchKeyEvent',{type:'keyUp',modifiers:0,key:'e',code:'KeyE',windowsVirtualKeyCode:69});
+    await wait(`${pos}.$refs.accountOptionsDialog.open&&document.activeElement===${pos}.$refs.accountShipping`);
+    await fill('[x-ref="accountShipping"]','70.00');
+    await evaluate(`${pos}.closeDialog('accountOptionsDialog')`);
     await wait(`document.querySelector('.product .photo')?.naturalWidth>0`);
     await evaluate(`${pos}.flushDraft(true)`);
     assert.equal(await evaluate(`String(${pos}.total)`), "7600");
@@ -225,6 +230,18 @@ try {
     );
     assert.equal((await api("/accounts/" + uuid)).data.shipping_cost, "70.00");
     await shot("pos-foto-y-envio");
+    await evaluate(`${pos}.shareAccountReceipt()`);
+    await wait(`${pos}.$refs.receiptShareDialog.open&&!${pos}.receiptShareBusy`);
+    const pendingPublicUrl=await evaluate(`${pos}.receiptShare.url`);
+    const publicPendingResponse=await fetch(pendingPublicUrl,{redirect:'manual'});
+    assert.equal(publicPendingResponse.status,200);
+    const publicPendingHtml=await publicPendingResponse.text();
+    assert.ok(publicPendingHtml.includes('PENDIENTE DE PAGO'));
+    assert.ok(publicPendingHtml.includes('76.00'));
+    assert.ok(!publicPendingHtml.includes('Cobrado:'));
+    await shot('enlace-publico-cuenta-pendiente');
+    await evaluate(`${pos}.closeDialog('receiptShareDialog')`);
+
     await evaluate(`${pos}.showDialog('accountOptionsDialog')`);
     await wait(`${pos}.$refs.accountOptionsDialog.open`);
     await shot("opciones-cuenta");
@@ -288,6 +305,8 @@ try {
         "CANCELLED",
     );
     results.push({
+        shippingKeyboardShortcut: true,
+        pendingPublicReceiptWithoutAuth: true,
         authenticatedPhoto: true,
         expiredStoredUrlReplaced: true,
         shippingTotal: 7600,
@@ -400,6 +419,18 @@ try {
     await wait(`document.body.textContent.includes('Pago confirmado')`);
     assert.equal(await evaluate(`!!document.querySelector('[data-transfer-proof-link]')`),false);
     results.push({transferApprovedInPanel:true,paidGroupVerified:true,whatsappProofIncludesReference:true,paidTracking:true});
+    await go('/cashier/solicitudes#solicitud-'+orderId);
+    await wait(`${workspace}?.detail?.id===${orderId}&&!${workspace}.busy`);
+    await evaluate(`window.confirm=message=>{window.__cancelNotice=message;return true;};${workspace}.review(${workspace}.detail.actions.find(action=>action.status==='cancelled'))`);
+    await wait(`${workspace}.detail?.status==='cancelled'&&!${workspace}.busy`);
+    assert.equal(await evaluate(`${workspace}.detail.payment.status`),'approved');
+    assert.ok(await evaluate(`window.__cancelNotice.includes('no se emitirá un reembolso automático')`));
+    await shot('pedido-cancelado-pago-conservado');
+    await go(orderTracking);
+    await wait(`document.body.textContent.includes('Cancelada')`);
+    assert.ok(await evaluate(`document.body.textContent.includes('no realiza un reembolso')`));
+    assert.equal(await evaluate(`!!document.querySelector('form[action$="/pago"]')`),false);
+    results.push({paidOrderCancelled:true,paymentPreserved:true,noRefundIssued:true,noCheckoutOnCancelledTracking:true});
     assert.deepEqual(errors, []);
     await writeFile(
         join(output, "resultado.json"),

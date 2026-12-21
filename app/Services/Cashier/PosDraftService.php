@@ -143,7 +143,7 @@ class PosDraftService
                 ...($managed ? ['is_account' => true, 'preserve_cart' => true, 'account_created_by' => $actor->id] : []),
                 'location_id' => $data['location_id'] ?? null, 'label' => $data['label'] ?? null,
                 'client_type_id' => app(PosPriceService::class)->defaultClientTypeId(),
-                'client_name' => $data['client_name'] ?? '', 'status' => 'open', 'last_activity_at' => now(),
+                'sale_date' => now(config('pos.timezone'))->toDateString(), 'client_name' => $data['client_name'] ?? '', 'status' => 'open', 'last_activity_at' => now(),
             ]);
             app(AuditService::class)->record($actor->id, 'pos_draft_opened', 'pos_draft', $id, ['uuid' => $data['uuid']]);
 
@@ -516,12 +516,13 @@ class PosDraftService
             if ((int) $data['revision'] !== (int) $draft->revision) {
                 throw new InventoryException('La venta cambió. Recupera la versión actual antes de cobrar.', 'DRAFT_REVISION_CONFLICT', [], 409);
             }
+            $draft->sale_date = now(config('pos.timezone'))->toDateString();
             $projection = $this->presenter->present($actor, $draft);
             if (! $projection['can_confirm']) {
                 throw new InventoryException(implode(' ', $projection['blockers']), 'DRAFT_BLOCKED', [], 422);
             }
             InventoryData::assert($data['expected_total_cents'] === $projection['totals']['known_total_cents'], 'El total cambió. Revisa la venta antes de cobrar.', 'PRICE_CHANGED');
-            InventoryData::update('pos_drafts', $draft->id, ['status' => 'payment_pending', 'payment_request' => Crypt::encryptString(json_encode($data, JSON_THROW_ON_ERROR))]);
+            InventoryData::update('pos_drafts', $draft->id, ['sale_date' => $draft->sale_date, 'status' => 'payment_pending', 'payment_request' => Crypt::encryptString(json_encode($data, JSON_THROW_ON_ERROR))]);
 
             return [$draft, $data];
         });
@@ -547,7 +548,7 @@ class PosDraftService
                     InventoryData::assert($data['cash_received_cents'] === 0 && ($data['transfer_received_cents'] ?? 0) === 0, 'Este pedido ya tiene un pago confirmado; no recibas otro cobro.');
                 }
                 $payload = [
-                    'promotion_code' => $draft->promotion_code ?? null, 'request_id' => $draft->uuid, 'date' => $data['date'],
+                    'promotion_code' => $draft->promotion_code ?? null, 'request_id' => $draft->uuid, 'date' => $draft->sale_date,
                     'client_name' => trim($draft->client_name) ?: 'Venta al público',
                     'client_address' => $draft->client_address, 'client_phone' => $draft->client_phone, 'client_permit' => $draft->client_permit,
                     'customer_id' => $draft->customer_id, 'client_type_id' => $draft->client_type_id, 'warehouse_location_id' => (int) $draft->location_id, 'method' => $onlinePayment ? (($onlinePayment->provider ?? 'mercadopago') === 'transfer' ? 'transfer' : 'mercadopago') : ($data['method'] ?? 'cash'), 'transfer_received_cents' => $onlinePayment && ($onlinePayment->provider ?? '') === 'transfer' ? (int) $onlinePayment->amount_cents : ($data['transfer_received_cents'] ?? 0), 'transfer_reference' => $onlinePayment && ($onlinePayment->provider ?? '') === 'transfer' ? $onlinePayment->transfer_reference : ($data['transfer_reference'] ?? null),

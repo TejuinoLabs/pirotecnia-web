@@ -1,3 +1,4 @@
+import { posToday } from './pos-date.js';
 import {accessHeaders} from "./access-context.js";
 import { posDraft } from "./pos-draft.js";
 import { posDeviceId } from "./pos-device.js";
@@ -58,7 +59,7 @@ const fields = [
     "keepCart",
 ];
 const blankForm = (current) => ({
-    date: current.date,
+    date: posToday(),
     shipping_cost: "0.00",
     client_name: "",
     client_address: "",
@@ -726,6 +727,7 @@ export function posAccounts(
                 for (const key of fields)
                     this[key] = frame[key] ?? defaults()[key] ?? null;
                 this.form = frame.form;
+                if (!frame.pending && !frame.draftClosed) this.form.date=posToday();
                 this.accountMeta = frame.meta;
                 this.accountAlias = frame.meta?.alias || "";
                 this.recoveryRequired = false;
@@ -966,6 +968,12 @@ export function posAccounts(
                     }
                 }
             }
+        },
+        openAccountShipping() {
+            if (!this.activeAccountUuid || this.accountLoading || this.busy) return;
+            this.accountError = this.accountEditable && !this.consignmentMode ? '' : 'Vuelve a selección de una cuenta de venta para modificar el envío.';
+            this.showDialog('accountOptionsDialog');
+            if (this.accountEditable && !this.consignmentMode) this.$nextTick(()=>{this.$refs.accountShipping?.focus();this.$refs.accountShipping?.select();});
         },
         printAccountReceipt() {
             return this.downloadAccountReceipt(true);
@@ -1250,6 +1258,21 @@ export function posAccounts(
             } finally {
                 this.accountMoveBusy = false;
             }
+        },
+        async shareAccountReceipt() {
+            const uuid=this.activeAccountUuid;
+            if (!uuid || this.receiptShareBusy || this.accountLoading || this.busy) return;
+            this.receiptShareBusy=true;this.receiptShareError='';this.accountError='';this.receiptShare=null;
+            try {
+                if (this.accountEditable) await this.flushDraft(true);
+                if (uuid!==this.activeAccountUuid) return;
+                const link=(await this.api('/receipt-share','POST',{type:'account',id:uuid})).data;
+                if (uuid!==this.activeAccountUuid) return;
+                this.receiptShare=link;
+                this.closeDialog('accountOptionsDialog');
+                this.showDialog('receiptShareDialog');
+            } catch(error) {this.accountError=error.message;this.receiptShareError=error.message;}
+            finally {this.receiptShareBusy=false;}
         },
         async shareReceipt() {
             if (!this.selected?.receipt || this.receiptShareBusy) return;
@@ -1543,6 +1566,7 @@ export function posAccounts(
             }
         },
         async saveAccountPayment(fromPayment) {
+            if (!this.pending) this.form.date=posToday();
             const frame = this.captureAccount();
             if (!frame || frame.paying) return;
             const payment = {
@@ -1703,6 +1727,7 @@ export function posAccounts(
                     "l",
                     "x",
                     "p",
+                    "e",
                     "arrowleft",
                     "arrowright",
                     ..."123456789",
@@ -1717,6 +1742,7 @@ export function posAccounts(
             if (k === "l") return this.showDialog("accountsDialog");
             if (k === "x") return this.closeCurrentAccount();
             if (k === "p") return this.printAccountReceipt();
+            if (k === "e") return this.openAccountShipping();
             const index = this.accountRows.findIndex(
                     (r) => r.uuid === this.activeAccountUuid,
                 ),

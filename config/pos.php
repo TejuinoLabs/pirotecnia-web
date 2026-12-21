@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'timezone' => 'America/Mexico_City',
     'continuity' => [
         'version' => '2026.12.20-p0.1',
         'timeout_ms' => 20000,

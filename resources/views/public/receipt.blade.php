@@ -1,6 +1,8 @@
 <!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Nota {{ $receipt['folio'] }}</title><style>body{font:16px/1.5 system-ui,sans-serif;margin:0;background:#f3f4f8;color:#18213a}main{max-width:760px;margin:24px auto;padding:24px;background:white;border-radius:16px}header{border-bottom:2px solid #d90083}h1{font-size:24px}table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:12px 4px;border-bottom:1px solid #ddd}.money{text-align:right;white-space:nowrap}.total{font-size:24px;text-align:right;font-weight:700}button{min-height:44px;padding:8px 16px;border:0;border-radius:8px;background:#d90083;color:white;font-size:16px}.cancelled{color:#b00;font-weight:bold}@media(max-width:600px){main{margin:0;padding:16px;border-radius:0}th,td{font-size:14px}}@media print{button{display:none}body{background:white}main{margin:0}}</style></head><body><main>
 <header><h1>Pirotecnia San Rafael</h1><p>{{ $issuer['name'] ?? '' }}</p><p>Nota de venta <strong>{{ $receipt['folio'] }}</strong></p><p>{{ $issuer['rfc'] ?? '' }}</p></header>
-@if($status === 'cancelled')<p class="cancelled">VENTA CANCELADA</p>@endif
+@if($status === 'pending')<h2>{{ !empty($payment_received) ? 'PAGO CONFIRMADO AL EMITIR ESTA COPIA · PENDIENTE DE FINALIZAR' : 'PENDIENTE DE PAGO' }}</h2>@endif
+@if(!empty($source_notice))<p>{{ $source_notice }}</p>@endif
+@if($status === 'cancelled')<p class="cancelled">{{ !empty($source_notice) ? 'CUENTA CANCELADA' : 'VENTA CANCELADA' }}</p>@endif
 <p>{{ $customer['name'] }}</p><p>{{ $receipt['date'] ?? $receipt['received_at'] ?? '' }}</p>
 <table><thead><tr><th>Producto</th><th>Cantidad</th><th class="money">Precio</th><th class="money">Importe</th></tr></thead><tbody>
 @foreach($lines as $line)<tr><td>{{ $line['product_name'] ?? '' }}<br><small>{{ $line['presentation_label'] ?? $line['unit'] ?? '' }}</small></td><td>{{ $line['quantity'] }}</td><td class="money">{{ isset($line['unit_price']) ? '$'.number_format((float)$line['unit_price'], 2) : 'Pendiente' }}</td><td class="money">{{ isset($line['subtotal']) ? '$'.number_format((float)$line['subtotal'], 2) : 'Pendiente' }}</td></tr>@endforeach
@@ -8,6 +10,6 @@
 @if(($receipt['discount_cents'] ?? 0)>0)<p class="money">Descuento: ${{ number_format($receipt['discount_cents']/100,2) }}</p>@endif
 @if(($receipt['shipping_cents']??0)>0)<p class="money">Envío incluido: ${{ \App\Services\Commercial\Fixed::money($receipt['shipping_cents']) }}</p>@endif
 @if(($receipt['method']??null)==='mercadopago')<p>Pago confirmado mediante Mercado Pago.</p>@endif
-<p class="total">Cobrado: ${{ number_format(($receipt['amount_cents'] ?? 0)/100, 2) }} {{ $receipt['currency'] ?? 'MXN' }}</p>
+<p class="total">{{ in_array($status,['pending','cancelled']) && !empty($source_notice) ? 'Total de esta copia pendiente:' : 'Cobrado:' }} ${{ number_format(($receipt['amount_cents'] ?? 0)/100, 2) }} {{ $receipt['currency'] ?? 'MXN' }}</p>
 @if(isset($receipt['totals_by_mode']))<p>Crédito: ${{ number_format(($receipt['totals_by_mode']['credit'] ?? 0)/100,2) }} · Consignación: ${{ number_format(($receipt['totals_by_mode']['consignment'] ?? 0)/100,2) }}</p>@endif
 <p>{{ $issuer['notice'] ?? config('cashier_receipt.notice', '') }}</p><button onclick="window.print()">Imprimir / Guardar PDF</button></main></body></html>

@@ -54,7 +54,7 @@ final class PosAccountService
         $lines = array_map(fn ($line) => ['product_name' => $line['display_name'], 'presentation_label' => $line['presentation_label'], 'unit' => $line['presentation_label'] ?: 'pza', 'quantity' => $line['quantity'], 'unit_price' => $line['unit_price'], 'subtotal' => $line['unit_price'] === null ? null : Fixed::money($data['discount_summary']['net_lines'][$line['line_uuid']])], $data['items']);
         Data::assert(count($lines) > 0 && $data['pending_prices'] === 0, 'Completa los precios antes de descargar la nota.');
 
-        return ['sale' => ['status' => 'pending', 'date' => $data['sale_date'] ?: now()->toDateString()], 'customer' => ['name' => $data['client_name'] ?: 'Público general', 'address' => $data['client_address'], 'phone' => $data['client_phone']], 'receipt' => ['folio' => 'CUENTA-'.str_pad((string) $draft->account_number, 6, '0', STR_PAD_LEFT), 'date' => $data['sale_date'], 'amount_cents' => $data['totals']['known_total_cents'], 'shipping_cents' => (int) ($draft->shipping_cents ?? 0), 'payment_recorded' => false, 'pending_account' => true, 'items' => $lines]];
+        return ['sale' => ['status' => 'pending', 'date' => now(config('pos.timezone'))->toDateString()], 'customer' => ['name' => $data['client_name'] ?: 'Público general', 'address' => $data['client_address'], 'phone' => $data['client_phone']], 'receipt' => ['folio' => 'CUENTA-'.str_pad((string) $draft->account_number, 6, '0', STR_PAD_LEFT), 'date' => now(config('pos.timezone'))->toDateString(), 'amount_cents' => $data['totals']['known_total_cents'], 'shipping_cents' => (int) ($draft->shipping_cents ?? 0), 'payment_recorded' => false, 'pending_account' => true, 'items' => $lines]];
     }
 
     public function bootstrap(User $actor): array

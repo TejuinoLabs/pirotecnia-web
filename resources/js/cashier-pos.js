@@ -1,3 +1,4 @@
+import { posToday } from './pos-date.js';
 import { posAccounts } from "./pos-accounts.js";
 import { posMobileUi } from "./pos-mobile-ui.js";
 import { posConsignments } from './pos-consignments.js';
@@ -136,12 +137,7 @@ window.cashierPOS = (user, review, own, record) => ({
                 },
             );
         });
-        const d = new Date();
-        this.form.date = [
-            d.getFullYear(),
-            String(d.getMonth() + 1).padStart(2, "0"),
-            String(d.getDate()).padStart(2, "0"),
-        ].join("-");
+        this.form.date = posToday();
         await this.run(async () => {
             if (this.canRecord) {
                 await this.initDraft();
@@ -332,7 +328,9 @@ window.cashierPOS = (user, review, own, record) => ({
     changeCategory() {
         return this.search();
     },
+    refreshBusinessDate() { if (!this.pending && !this.draftClosed) this.form.date=posToday(); },
     openPayment() {
+        if (!this.pending) this.form.date=posToday();
         if(this.customerRequest){this.posNotice='Recupera el registro pendiente del cliente antes de cobrar. Puedes continuar agregando productos.';return;}
         if(this.posLegacyConflict){this.inspectPosRecovery();return;}
         if (this.pending) {

@@ -3,7 +3,7 @@
     @vite('resources/css/cashier-pos.css')
 @endpush
 @section('content')
-    <section x-cloak class="pos" x-data="cashierPOS(@js(auth()->id()), @js($canReview), @js((app(\App\Services\Cashier\PosAccess::class)->allows(auth()->user(), 'sales.view_own') || (app(\App\Services\Cashier\PosAccess::class)->scoped(auth()->user()) && app(\App\Services\Cashier\PosAccess::class)->allows(auth()->user(), 'sales.view')))), @js($canRecord))" data-workflow-csrf="{{ csrf_token() }}" :data-density="density"
+    <section x-cloak class="pos" x-data="cashierPOS(@js(auth()->id()), @js($canReview), @js((app(\App\Services\Cashier\PosAccess::class)->allows(auth()->user(), 'sales.view_own') || (app(\App\Services\Cashier\PosAccess::class)->scoped(auth()->user()) && app(\App\Services\Cashier\PosAccess::class)->allows(auth()->user(), 'sales.view')))), @js($canRecord))" data-workflow-csrf="{{ csrf_token() }}" @focus.window="refreshBusinessDate()" :data-density="density"
         :data-compact="compactUi" :data-mode="visualMode" :data-size="prefs.enabled ? prefs.size : 'normal'"
         :data-text="prefs.enabled ? prefs.text : 1" :data-theme="prefs.theme" :data-pane="mobilePane"
         :class="{
@@ -109,7 +109,7 @@
                 <div class="actions"><a class="action" x-show="selected?.sale?.id&&context?.can_edit_confirmed_sales"
                         :href="'/panel/sales/' + selected.sale?.id + '/edit'">Editar venta</a><a class="action"
                         x-show="selected.valuation_summary?.pending_lines>0" href="/commercial">Asignar precios pendientes
-                        en consignaciones</a><button @click="shareReceipt()" :disabled="receiptShareBusy">Enviar nota al cliente</button><p role="alert" x-text="receiptShareError"></p><button @click="downloadReceipt()" :disabled="pdfBusy"><span
+                        en consignaciones</a><button @click="shareReceipt()" :disabled="receiptShareBusy">Compartir nota · enlace público</button><p role="alert" x-text="receiptShareError"></p><button @click="downloadReceipt()" :disabled="pdfBusy"><span
                             x-text="pdfBusy?'Generando nota PDF…':'Descargar nota PDF'"></span></button><button
                         @click="window.print()"><span class="icon" aria-hidden="true">▤</span>Imprimir
                         comprobante</button><button @click="newSale()"><span class="icon"
@@ -455,7 +455,7 @@
                         </template>
                     </select></label><label>Nombre<input x-ref="clientInput" x-model="form.client_name"
                         :readonly="!!customerRequest || !!form.customer_id" maxlength="255"
-                        autocomplete="name"></label><label>Fecha de venta<input type="date" x-model="form.date"
+                        autocomplete="name"></label><label>Fecha de venta (día actual de México)<input type="date" x-model="form.date" readonly
                         required></label><label>Dirección<input x-model="form.client_address"
                         :readonly="!!customerRequest || !!form.customer_id" maxlength="255"
                         autocomplete="street-address"></label><label>Teléfono<input x-model="form.client_phone"

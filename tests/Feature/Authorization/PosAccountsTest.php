@@ -191,6 +191,47 @@ class PosAccountsTest extends TestCase
         $this->getJson('/api/cashier/accounts/'.$b['uuid'])->assertJsonPath('data.totals.known_total_cents', 60000);
     }
 
+    public function test_pending_account_public_link_is_a_private_authorized_immutable_snapshot(): void
+    {
+        $a = $this->account();
+        $body = $this->payload($a);
+        $body['shipping_cost'] = '70.00';
+        $a = $this->saveAccount($a, $body);
+        $url = $this->postJson('/api/cashier/receipt-share', ['type' => 'account', 'id' => $a['uuid']])->assertOk()->assertJsonPath('data.pending', true)->json('data.url');
+        $stored = DB::table('pos_receipt_shares')->first();
+        $this->assertStringNotContainsString('Artículo', $stored->snapshot);
+        $page = $this->get($url)->assertOk()->assertSee('PENDIENTE DE PAGO')->assertSee('270.00')->assertSee('Envío incluido')->assertDontSee('Cobrado:')->assertDontSee('3125550900');
+        $this->assertDatabaseCount('sales', 0);
+        $this->assertDatabaseCount('cashier_receipts', 0);
+        $next = $this->payload($a, 0, '1');
+        $next['shipping_cost'] = '0.00';
+        $this->saveAccount($a, $next);
+        $this->get($url)->assertOk()->assertSee('270.00')->assertSee('La cuenta cambió');
+        $other = $this->actingAs(User::factory()->create(['phone' => '3125550720']), 'api');
+        $this->postJson('/api/cashier/receipt-share', ['type' => 'account', 'id' => $a['uuid']])->assertNotFound();
+        $this->app['auth']->forgetGuards();
+        $this->get($url)->assertOk();
+        $this->get($url.'tampered')->assertForbidden();
+        $this->travel(31)->days();
+        $this->get($url)->assertForbidden();
+    }
+
+    public function test_sale_uses_current_mexico_day_and_retry_after_midnight_keeps_its_original_date(): void
+    {
+        $this->travelTo(\Carbon\Carbon::parse('2026-12-22 01:00:00', 'UTC'));
+        $a = $this->account();
+        $body = $this->payload($a);
+        $body['date'] = '2025-01-01';
+        $a = $this->saveAccount($a, $body);
+        $payment = ['revision' => $a['revision'], 'date' => '2025-01-01', 'cash_received_cents' => 20000, 'expected_total_cents' => 20000, 'physical_stock_confirmed' => true];
+        $result = $this->postJson('/api/cashier/drafts/'.$a['uuid'].'/confirm', $payment)->assertOk()->json('data');
+        $this->assertSame('2026-12-21', substr($result['sale']['date'], 0, 10));
+        $this->travel(1)->days();
+        $this->postJson('/api/cashier/drafts/'.$a['uuid'].'/confirm', $payment)->assertOk()->assertJsonPath('data.sale.id', $result['sale']['id']);
+        $this->assertDatabaseCount('sales', 1);
+        $this->assertSame('2026-12-21', substr(DB::table('sales')->value('date'), 0, 10));
+    }
+
     public function test_receipt_can_be_shared_publicly_but_not_with_tampered_or_expired_link(): void
     {
         $a = $this->account();
