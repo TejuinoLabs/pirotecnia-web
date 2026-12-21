@@ -15,13 +15,13 @@ test('unlinked PDF concepts are missing mappings, never duplicate products',()=>
     assert.ok(vm.documentIssues[2].includes('Concepto 3'));
     assert.equal(vm.documentIssues.some(i=>i.includes('mismo producto')),false);
 });
-test('actual repeated catalog selections are identified independently from unlinked rows',()=>{
+test('shared-stock catalog selections remain separate without blocking import',()=>{
     const vm=state([{description:'A',product_id:7},{description:'B',product_id:''},{description:'C',product_id:'7'},{description:'D',product_id:''}]);
-    assert.deepEqual(vm.documentIssueRows.map(i=>i.key),['missing-1','duplicate-2','missing-3']);
-    assert.match(vm.documentIssues[1],/Concepto 3 · C/);
-    assert.match(vm.documentIssues[1],/concepto 1/);
+    assert.deepEqual(vm.documentIssueRows.map(i=>i.key),['missing-1','missing-3']);
+    assert.deepEqual(vm.sharedDocumentProducts[0].concepts.map(c=>c.index),[0,2]);
+    assert.equal(vm.sharedDocumentProducts[0].productId,'7');
     vm.form.items[2].product_id=8;
-    assert.equal(vm.documentIssueRows.some(i=>i.key.startsWith('duplicate')),false);
+    assert.deepEqual(vm.sharedDocumentProducts,[]);
 });
 test('unresolved mappings block confirmation with a short summary instead of repeating the full list',async()=>{
     const vm=state([{description:'A',product_id:''},{description:'B',product_id:''}]);
@@ -42,4 +42,15 @@ test('reviewing an issue returns to its editable field and focuses it after the 
 test('a reviewed document with unique catalog mappings can advance to confirmation',async()=>{
     const vm=state([{description:'A',product_id:1},{description:'B',product_id:2}]);vm.taxReviewed=true;
     assert.deepEqual(vm.documentIssues,[]);await vm.nextStep();assert.equal(vm.step,3);
+});
+
+test('aliases mapped to shared stock can advance without merging their source concepts',async()=>{
+    const vm=state([{description:'CAÑON GARRA',product_id:7,quantity:'3',unit_cost:'140'},{description:'CAÑON HULK',product_id:7,quantity:'3',unit_cost:'140'}]);vm.taxReviewed=true;
+    await vm.nextStep();assert.equal(vm.step,3);assert.equal(vm.form.items.length,2);assert.equal(vm.sharedDocumentProducts.length,1);
+});
+test('editing shared-stock purchase lines preserves separate costs and original descriptions',async()=>{
+    const vm=state([{product_id:7,quantity:'2',unit_cost:'140',source_description:'CAÑON GARRA'},{product_id:7,quantity:'3',unit_cost:'150',source_description:'CAÑON HULK'}]);
+    vm.mode='edit';vm.recordId=12;vm.form.purchase_date='2026-12-21';vm.form.tax='0';let body;
+    vm.sendPending=async()=>{body=vm.pending.body;};await vm.saveDocument();
+    assert.equal(body.items.length,2);assert.equal(body.items[1].source_description,'CAÑON HULK');assert.equal(body.items[1].unit_cost,'150');assert.equal(vm.error,'');
 });

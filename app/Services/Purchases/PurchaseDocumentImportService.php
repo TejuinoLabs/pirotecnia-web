@@ -98,13 +98,13 @@ class PurchaseDocumentImportService
                 'warehouse_location_id' => ['nullable', 'integer'],
                 'notes' => ['nullable', 'string', 'max:1500'],
                 'items' => ['required', 'array', 'list', 'size:'.count($extracted['items'])],
-                'items.*.product_id' => ['required', 'integer', 'distinct', 'exists:products,id'],
+                'items.*.product_id' => ['required', 'integer', 'exists:products,id'],
             ])->validate();
             foreach ($data['items'] as $i => &$item) {
                 if (! Product::whereKey($item['product_id'])->where('active', true)->exists()) {
                     throw ValidationException::withMessages(["items.$i.product_id" => 'Selecciona un producto activo para cada concepto.']);
                 }
-                $item = ['product_id' => $item['product_id'], 'quantity' => $extracted['items'][$i]['quantity'], 'unit_cost' => $extracted['items'][$i]['unit_cost']];
+                $item = ['product_id' => $item['product_id'], 'quantity' => $extracted['items'][$i]['quantity'], 'unit_cost' => $extracted['items'][$i]['unit_cost'], 'source_description' => $extracted['items'][$i]['description']];
             }
             unset($item);
             if ($data['status'] === 'received') {

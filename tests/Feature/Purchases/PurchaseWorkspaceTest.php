@@ -82,6 +82,23 @@ class PurchaseWorkspaceTest extends TestCase
         $this->assertDatabaseCount('inventory_movements', 1);
     }
 
+    public function test_shared_stock_lines_keep_independent_costs_and_source_descriptions_when_edited(): void
+    {
+        $payload = $this->payload();
+        $product = $payload['items'][0]['product_id'];
+        $payload['items'] = [
+            ['product_id' => $product, 'quantity' => 2, 'unit_cost' => 140, 'source_description' => 'CAÑON GARRA'],
+            ['product_id' => $product, 'quantity' => 3, 'unit_cost' => 150, 'source_description' => 'CAÑON HULK'],
+        ];
+        $result = $this->postJson('/inventory/operations/purchases', $payload)->assertCreated()->assertJsonPath('purchase.total', 730)->assertJsonCount(2, 'items');
+        $id = $result->json('purchase.id');
+        $this->putJson('/inventory/operations/purchases/'.$id, ['items' => $payload['items'], 'notes' => 'Existencias compartidas'])
+            ->assertOk()->assertJsonPath('purchase.total', 730)->assertJsonPath('items.0.source_description', 'CAÑON GARRA')->assertJsonPath('items.1.source_description', 'CAÑON HULK');
+        $this->assertDatabaseCount('operational_purchase_items', 2);
+        $this->assertDatabaseCount('purchase_receipts', 0);
+        $this->assertDatabaseCount('inventory_movements', 0);
+    }
+
     public function test_historical_concepts_are_read_without_rewriting_zero_totals(): void
     {
         $payload = $this->payload();

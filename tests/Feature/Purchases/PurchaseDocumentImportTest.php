@@ -109,6 +109,41 @@ class PurchaseDocumentImportTest extends TestCase
         }
     }
 
+    public function test_two_source_concepts_can_share_stock_without_merging_or_duplicating_receipts(): void
+    {
+        $preview = $this->postJson('/api/purchases/documents/preview', ['document' => $this->saleNoteFile()])->assertOk()->json();
+        $mappings = [];
+        foreach ($preview['items'] as $index => $line) {
+            $mappings[] = $index === 6 ? $mappings[5] : ['product_id' => app(ProductCatalogService::class)->save(['name' => $line['description'], 'product_role_id' => 1, 'unit' => 'c/25', 'tracks_inventory' => true], $this->admin->id)['id']];
+        }
+        $payload = ['token' => $preview['token'], 'administrative_only' => true, 'tax_reviewed' => true, 'supplier_name' => 'Proveedor verificado', 'status' => 'ordered', 'items' => $mappings];
+        $result = $this->postJson('/api/purchases/documents/import', $payload)->assertCreated()->assertJsonPath('purchase.total', 14540.6)->assertJsonCount(7, 'items');
+        $purchase = $result->json('purchase.id');
+        $shared = array_slice($result->json('items'), 5);
+        $this->assertSame($shared[0]['product_id'], $shared[1]['product_id']);
+        $this->assertNotSame($shared[0]['id'], $shared[1]['id']);
+        $this->assertSame('Producto de prueba G', $shared[0]['source_description']);
+        $this->assertSame('Producto de prueba H', $shared[1]['source_description']);
+        foreach ($shared as $line) {
+            $this->assertEquals(3, $line['quantity']);
+            $this->assertEquals(140, $line['unit_cost']);
+        }
+        $this->postJson('/api/purchases/documents/import', $payload)->assertCreated()->assertJsonPath('purchase.id', $purchase);
+        $this->assertDatabaseCount('purchases', 1);
+        $this->assertDatabaseCount('inventory_movements', 0);
+        $location = InventoryData::insert('inventory_locations', ['name' => 'Existencia compartida', 'code' => 'SHARED', 'type' => 'warehouse']);
+        $receipt = ['warehouse_location_id' => $location, 'items' => array_map(fn ($line) => ['purchase_item_id' => $line['id'], 'quantity' => 3], $shared)];
+        $this->postJson('/api/purchases/'.$purchase.'/receive', ['warehouse_location_id' => $location, 'items' => [$receipt['items'][0], $receipt['items'][0]]])->assertUnprocessable();
+        $this->assertDatabaseCount('purchase_receipts', 0);
+        $key = (string) \Illuminate\Support\Str::uuid();
+        $first = $this->withHeader('Idempotency-Key', $key)->postJson('/api/purchases/'.$purchase.'/receive', $receipt)->assertOk()->assertJsonPath('purchase.status', 'partial');
+        $this->withHeader('Idempotency-Key', $key)->postJson('/api/purchases/'.$purchase.'/receive', $receipt)->assertOk()->assertJsonPath('receipt_id', $first->json('receipt_id'));
+        $this->assertDatabaseHas('inventory_balances', ['product_id' => $mappings[5]['product_id'], 'location_id' => $location, 'quantity' => 6]);
+        $this->assertDatabaseCount('purchase_receipts', 1);
+        $this->assertDatabaseCount('purchase_receipt_items', 2);
+        $this->assertDatabaseCount('inventory_movements', 2);
+    }
+
     public function test_reads_the_sample_and_matches_only_unambiguous_active_catalog_products(): void
     {
         $product = app(ProductCatalogService::class)->save(['name' => 'Quark', 'product_role_id' => 1, 'unit' => 'pz'], $this->admin->id);

@@ -18,8 +18,9 @@ class PurchaseReceiptService
             'expected_date' => ['nullable', 'date'], 'status' => ['sometimes', $update ? 'in:draft,ordered' : 'in:draft,ordered,received'],
             'warehouse_location_id' => ['required_if:status,received', 'nullable', 'integer', 'exists:inventory_locations,id'],
             'tax' => ['required_if:administrative_only,true', 'numeric', 'min:0', 'decimal:0,2'], 'notes' => ['nullable', 'string', 'max:2000'], 'observations' => ['nullable', 'string', 'max:2000'],
-            'items' => [$required, 'array', 'min:1'], 'items.*' => ['array:product_id,quantity,unit_cost'],
-            'items.*.product_id' => ['required', 'integer', 'distinct', 'exists:products,id'],
+            'items' => [$required, 'array', 'min:1'], 'items.*' => ['array:product_id,quantity,unit_cost,source_description'],
+            'items.*.product_id' => ['required', 'integer', 'exists:products,id'],
+            'items.*.source_description' => ['nullable', 'string', 'max:2000'],
             'items.*.quantity' => ['required', 'numeric', 'gt:0', 'decimal:0,3'], 'items.*.unit_cost' => ['required', 'numeric', 'min:0', 'decimal:0,2'],
         ])->validate();
     }

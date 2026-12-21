@@ -22,15 +22,21 @@ window.purchaseWorkspace=()=>({
   const out=[];
   if(!this.form.supplier_name.trim())out.push({key:'supplier',field:'supplier',message:'Captura el nombre del proveedor. El cliente del PDF no lo identifica.'});
   if(this.document?.purchase_id)out.push({key:'registered',field:'document',message:'Este PDF ya fue registrado. Abre la compra existente.'});
-  const seen=new Map();
   for(const [i,row]of this.form.items.entries()){
    const name=row.description||this.productName(row.product_id),label='Concepto '+(i+1)+' · '+name;
    if(!row.product_id){out.push({key:'missing-'+i,field:'product',lineIndex:i,message:label+': selecciona un producto del catálogo o créalo si no existe.'});continue;}
-   const id=String(row.product_id);
-   if(seen.has(id)){const first=seen.get(id);out.push({key:'duplicate-'+i,field:'product',lineIndex:i,message:label+': está vinculado al mismo producto que el concepto '+(first+1)+'. Revisa la selección; los conceptos no se fusionan automáticamente.'});}
-   else seen.set(id,i);
+
   }
   return out;
+ },
+ get sharedDocumentProducts(){
+  const groups=new Map();
+  for(const [i,row]of this.form.items.entries()){
+   if(!row.product_id)continue;
+   const id=String(row.product_id),group=groups.get(id)||{productId:id,name:this.productName(row.product_id),concepts:[]};
+   group.concepts.push({index:i,description:row.description||row.source_description||group.name});groups.set(id,group);
+  }
+  return [...groups.values()].filter(group=>group.concepts.length>1);
  },
  get documentIssues(){return this.documentIssueRows.map(issue=>issue.message);},
  resolveDocumentIssue(issue){
@@ -56,8 +62,8 @@ window.purchaseWorkspace=()=>({
  positionMenu(event){const menu=event.target;if(!menu.open)return;for(const other of this.$root.querySelectorAll('details.admin-action-menu[open]'))if(other!==menu)other.open=false;if(menu.hasAttribute('data-row-menu')){const p=menu.querySelector('.admin-menu-options'),r=menu.querySelector('summary').getBoundingClientRect();p.style.position='fixed';p.style.top=Math.max(8,Math.min(innerHeight-p.offsetHeight-8,r.bottom+4))+'px';const w=p.getBoundingClientRect().width;p.style.left=Math.max(8,Math.min(innerWidth-w-8,r.right-w))+'px';}},
  addLine(){this.form.items.push({key:crypto.randomUUID(),product_id:'',quantity:'',unit_cost:'',received_quantity:null});},removeLine(i){this.form.items.splice(i,1);},
  setRecord(data){this.purchase=data.purchase;this.receipts=data.receipts||[];this.recordId=this.purchase.id;const p=this.purchase;this.form={purchase_date:String(p.date||'').slice(0,10),supplier_name:p.supplier_name||'',expected_date:String(p.expected_date||'').slice(0,10),status:p.status,warehouse_location_id:p.destination_location_id||'',tax:p.tax==null?'':String(p.tax),notes:p.observations||'',items:(this.isCurrent(p)?data.items:data.legacy_items||data.items||[]).map(r=>({...r,key:String(r.id),quantity:r.quantity==null?'':String(r.quantity),unit_cost:r.unit_cost==null?'':String(r.unit_cost)}))};this.markPristine();},
- async saveDocument(){if(this.pending)return this.run(()=>this.sendPending());const issues=[];if(!this.form.purchase_date)issues.push('Captura la fecha del documento.');if(!this.form.items.length)issues.push('Agrega al menos un concepto.');if(!this.hasReceipts){const seen=new Set();for(const [i,row]of this.form.items.entries()){if(!row.product_id||seen.has(String(row.product_id)))issues.push('Revisa el producto del concepto '+(i+1)+'.');seen.add(String(row.product_id));if((decimalUnits(row.quantity,3)??0n)<=0n||decimalUnits(row.unit_cost)===null)issues.push('Revisa cantidad y costo del concepto '+(i+1)+'. Cero es válido para costo, no para cantidad.');}}if(decimalUnits(this.form.tax)===null)issues.push('Captura impuestos, incluido cero explícito.');if(issues.length){this.error=issues.join(' ');return;}
- const f=this.form,body={administrative_only:true,purchase_date:f.purchase_date,supplier_name:f.supplier_name.trim()||null,expected_date:f.expected_date||null,tax:f.tax,notes:f.notes};if(!this.hasReceipts){if(['draft','ordered'].includes(f.status))body.status=f.status;body.warehouse_location_id=f.warehouse_location_id?Number(f.warehouse_location_id):null;body.items=f.items.map(r=>({product_id:Number(r.product_id),quantity:r.quantity,unit_cost:r.unit_cost}));}
+ async saveDocument(){if(this.pending)return this.run(()=>this.sendPending());const issues=[];if(!this.form.purchase_date)issues.push('Captura la fecha del documento.');if(!this.form.items.length)issues.push('Agrega al menos un concepto.');if(!this.hasReceipts){for(const [i,row]of this.form.items.entries()){if(!row.product_id)issues.push('Revisa el producto del concepto '+(i+1)+'.');if((decimalUnits(row.quantity,3)??0n)<=0n||decimalUnits(row.unit_cost)===null)issues.push('Revisa cantidad y costo del concepto '+(i+1)+'. Cero es válido para costo, no para cantidad.');}}if(decimalUnits(this.form.tax)===null)issues.push('Captura impuestos, incluido cero explícito.');if(issues.length){this.error=issues.join(' ');return;}
+ const f=this.form,body={administrative_only:true,purchase_date:f.purchase_date,supplier_name:f.supplier_name.trim()||null,expected_date:f.expected_date||null,tax:f.tax,notes:f.notes};if(!this.hasReceipts){if(['draft','ordered'].includes(f.status))body.status=f.status;body.warehouse_location_id=f.warehouse_location_id?Number(f.warehouse_location_id):null;body.items=f.items.map(r=>({product_id:Number(r.product_id),quantity:r.quantity,unit_cost:r.unit_cost,...(r.source_description!=null?{source_description:r.source_description}:{})}));}
  if(this.financialMismatch&&!window.confirm('El subtotal almacenado difiere de los conceptos. Guardar aplicará el cálculo existente a este documento operativo. Revisa los importes antes de continuar. ¿Confirmar el guardado?'))return;
  this.pending={kind:'document',method:this.recordId?'PUT':'POST',path:this.recordId?'purchases/'+this.recordId:'purchases',body:JSON.parse(JSON.stringify(body)),key:crypto.randomUUID()};await this.run(()=>this.sendPending());},
  async sendPending(){const request=this.pending;try{const result=await this.api(request.path,request.method,request.body,request.key);this.pending=null;if(request.kind==='cancel'){if(this.mode==='list')await this.load();else this.setRecord(result);this.status='Saldo pendiente cancelado; las recepciones se conservan.';return;}this.setRecord(result);this.mode='show';if(this.$refs.receiptDialog?.open)this.$refs.receiptDialog.close();this.status=request.kind==='receipt'?'Recepción física registrada.':'Documento administrativo guardado. La recepción se registra por separado.';this.navigate('/panel/purchases/'+this.recordId);}catch(e){if([400,403,404,409,422].includes(e.status))this.pending=null;throw e;}},
