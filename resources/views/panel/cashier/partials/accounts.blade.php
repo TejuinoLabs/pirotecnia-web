@@ -6,6 +6,7 @@
                 <strong><span x-text="'Cuenta '+String(account.number||'…').padStart(2,'0')"></span><span x-show="account.alias" x-text="' · '+account.alias"></span></strong>
                 <small><span x-text="viewQuantity(account.units||0)"></span> <span x-text="Number(account.units)===1?'ud':'uds'"></span> · <span class="money" x-text="money(account.total_cents||0)"></span></small>
                 <span class="account-sync-badge" x-show="accountSyncProblem(account.uuid)" :data-state="visualSync(account.uuid).key" :title="visualSync(account.uuid).label" :aria-label="visualSync(account.uuid).label" x-text="({pending:'◷',saving:'↻',offline:'⊘',error:'⚠',conflict:'⚠',unknown:'?'}[visualSync(account.uuid).key])"></span>
+                <span class="account-qr-state" x-show="qrPayments[account.uuid]" :data-state="qrPayments[account.uuid]?.status" x-text="qrPayments[account.uuid]?.label"></span>
                 <span class="account-special" x-show="account.state!=='OPEN'" x-text="accountStateLabel(account.state)"></span>
             </button>
         </template>

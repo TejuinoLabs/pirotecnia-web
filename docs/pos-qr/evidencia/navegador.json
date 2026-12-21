@@ -1,0 +1,13 @@
+{
+  "results": [
+    {
+      "qr": true,
+      "independentAccount": true,
+      "backgroundSettlement": true,
+      "reloadRecovery": true,
+      "publicResult": true,
+      "responsive": true
+    }
+  ],
+  "errors": []
+}

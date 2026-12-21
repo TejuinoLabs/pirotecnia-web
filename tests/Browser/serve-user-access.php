@@ -56,5 +56,6 @@ if (App\Models\User::query()->getConnection()->getDatabaseName() !== $fixture['d
     exit;
 }
 app(Illuminate\Foundation\Vite::class)->useHotFile('/private/tmp/psr-access-no-hot')->useBuildDirectory('qa-access-build');
+if (!empty($fixture['qr_enabled'])) require __DIR__.'/qr-provider-fixture.php';
 // Real session authentication; no fixture user headers, autologin or bypassed CSRF.
 $app->handleRequest(Illuminate\Http\Request::capture());

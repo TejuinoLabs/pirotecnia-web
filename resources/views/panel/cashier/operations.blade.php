@@ -1,9 +1,10 @@
 <dialog x-ref="operationsDialog" aria-labelledby="operations-title" @cancel.prevent="closeDialog('operationsDialog')">
+    <button type="button" @click="closeDialog('operationsDialog');loadQrReport()">Pagos electrónicos</button>
     <div class="dialog-heading"><h2 id="operations-title">Caja, turnos y autorizaciones</h2><button type="button" @click="closeDialog('operationsDialog')" aria-label="Cerrar caja y turnos">Cerrar</button></div>
     <p x-show="operationsState?.required">Abre tu turno antes de cobrar. Cerrar cuenta el efectivo; otra persona autorizada valida el corte.</p>
     <button type="button" @click="loadOperations().catch(e=>error=e.message)" :disabled="busy">Actualizar estado</button>
     <p role="status" x-show="operationsState?.shift" x-text="'Turno #'+operationsState?.shift?.id+' · '+operationsState?.shift?.location_name+' · '+operationsState?.shift?.register_name+' · Efectivo esperado $'+((operationsState?.shift?.expected_now_cents||0)/100).toFixed(2)"></p>
-    <template x-if="operationsState?.shift"><div>
+    <p x-show="operationsState?.shift" x-text="'Ingresos: efectivo '+money(operationsState?.shift?.cash_cents||0)+' · Transferencia '+money(operationsState?.shift?.transfer_cents||0)+' · Mercado Pago QR '+money(operationsState?.shift?.mercadopago_qr_cents||0)+' (incluido en electrónicos)' "></p><template x-if="operationsState?.shift"><div>
         <label>Efectivo contado $<input type="number" min="0" step="0.01" x-model="operationCounted"></label>
         <button type="button" :disabled="busy || operationCounted===''" @click="operationCommand('/shifts/'+operationsState.shift.id+'/close',{counted_cents:Math.round(Number(operationCounted)*100)})">Cerrar mi turno</button>
     </div></template>

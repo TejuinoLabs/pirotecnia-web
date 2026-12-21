@@ -1,0 +1,280 @@
+TAP version 13
+# Subtest: an out-of-order save belongs only to its captured account
+ok 1 - an out-of-order save belongs only to its captured account
+  ---
+  duration_ms: 9.9665
+  type: 'test'
+  ...
+# Subtest: customer, discount, payment and consignment state do not leak to another account
+ok 2 - customer, discount, payment and consignment state do not leak to another account
+  ---
+  duration_ms: 1.282833
+  type: 'test'
+  ...
+# Subtest: failed synchronization retains the frozen request for the same account
+ok 3 - failed synchronization retains the frozen request for the same account
+  ---
+  duration_ms: 1.157708
+  type: 'test'
+  ...
+# Subtest: Alt shortcuts select numbered accounts and previous/next without confirming payment
+ok 4 - Alt shortcuts select numbered accounts and previous/next without confirming payment
+  ---
+  duration_ms: 1.0605
+  type: 'test'
+  ...
+# Subtest: pending checkout blocks only its own cart and survives dismissing the payment sheet
+ok 5 - pending checkout blocks only its own cart and survives dismissing the payment sheet
+  ---
+  duration_ms: 1.058917
+  type: 'test'
+  ...
+# Subtest: Mac Option symbols use the physical shortcut key and preserve cursor movement in text fields
+ok 6 - Mac Option symbols use the physical shortcut key and preserve cursor movement in text fields
+  ---
+  duration_ms: 1.185666
+  type: 'test'
+  ...
+# Subtest: a late alias update cannot replace another account metadata
+ok 7 - a late alias update cannot replace another account metadata
+  ---
+  duration_ms: 1.947375
+  type: 'test'
+  ...
+# Subtest: an uncertain transfer keeps the same protected request for retry
+ok 8 - an uncertain transfer keeps the same protected request for retry
+  ---
+  duration_ms: 0.677959
+  type: 'test'
+  ...
+# Subtest: cold redacted backups hydrate server contact without turning a clean account into a dirty empty-contact save
+ok 9 - cold redacted backups hydrate server contact without turning a clean account into a dirty empty-contact save
+  ---
+  duration_ms: 1.286459
+  type: 'test'
+  ...
+# Subtest: the POS date follows Mexico City day at UTC midnight and business midnight
+ok 10 - the POS date follows Mexico City day at UTC midnight and business midnight
+  ---
+  duration_ms: 11.792542
+  type: 'test'
+  ...
+# Subtest: Alt+E opens account options and selects the shipping input without charging
+ok 11 - Alt+E opens account options and selects the shipping input without charging
+  ---
+  duration_ms: 0.463541
+  type: 'test'
+  ...
+# Subtest: lost save response retries identical UUID/body and then persists edits made while awaiting response
+ok 12 - lost save response retries identical UUID/body and then persists edits made while awaiting response
+  ---
+  duration_ms: 2.929417
+  type: 'test'
+  ...
+# Subtest: revision conflict preserves the local cart and request for explicit recovery
+ok 13 - revision conflict preserves the local cart and request for explicit recovery
+  ---
+  duration_ms: 0.216791
+  type: 'test'
+  ...
+# Subtest: server restoration keeps pending manual prices and stable presentation identities
+ok 14 - server restoration keeps pending manual prices and stable presentation identities
+  ---
+  duration_ms: 9.791166
+  type: 'test'
+  ...
+# Subtest: a new sale restores the server public default instead of the previous negotiated type
+ok 15 - a new sale restores the server public default instead of the previous negotiated type
+  ---
+  duration_ms: 0.271125
+  type: 'test'
+  ...
+# Subtest: recovering an existing draft keeps its chosen type even when the public default differs
+ok 16 - recovering an existing draft keeps its chosen type even when the public default differs
+  ---
+  duration_ms: 0.155375
+  type: 'test'
+  ...
+# Subtest: browser installation identity is shared across accounts but carts are fetched per authenticated device
+ok 17 - browser installation identity is shared across accounts but carts are fetched per authenticated device
+  ---
+  duration_ms: 1.062167
+  type: 'test'
+  ...
+# Subtest: cart saving is off by default; payment preparation can persist its recovery record
+ok 18 - cart saving is off by default; payment preparation can persist its recovery record
+  ---
+  duration_ms: 0.300833
+  type: 'test'
+  ...
+# Subtest: ordinary unretained carts are not restored while pending payment is always recovered
+ok 19 - ordinary unretained carts are not restored while pending payment is always recovered
+  ---
+  duration_ms: 0.361667
+  type: 'test'
+  ...
+# Subtest: applying a code recalculates an unretained cart and refreshes an unchanged saved snapshot
+ok 20 - applying a code recalculates an unretained cart and refreshes an unchanged saved snapshot
+  ---
+  duration_ms: 0.524958
+  type: 'test'
+  ...
+# Subtest: promotion application prevents repeated submissions and clears stale amounts on failure
+ok 21 - promotion application prevents repeated submissions and clears stale amounts on failure
+  ---
+  duration_ms: 2.870833
+  type: 'test'
+  ...
+# Subtest: promotion labels show the configured name and percentage only for the current valid quote
+ok 22 - promotion labels show the configured name and percentage only for the current valid quote
+  ---
+  duration_ms: 2.373291
+  type: 'test'
+  ...
+# Subtest: preserves HTTP 400 even for an HTML error
+ok 23 - preserves HTTP 400 even for an HTML error
+  ---
+  duration_ms: 13.806458
+  type: 'test'
+  ...
+# Subtest: preserves HTTP 401 even for an HTML error
+ok 24 - preserves HTTP 401 even for an HTML error
+  ---
+  duration_ms: 0.32425
+  type: 'test'
+  ...
+# Subtest: preserves HTTP 403 even for an HTML error
+ok 25 - preserves HTTP 403 even for an HTML error
+  ---
+  duration_ms: 0.190792
+  type: 'test'
+  ...
+# Subtest: preserves HTTP 404 even for an HTML error
+ok 26 - preserves HTTP 404 even for an HTML error
+  ---
+  duration_ms: 0.198459
+  type: 'test'
+  ...
+# Subtest: preserves HTTP 408 even for an HTML error
+ok 27 - preserves HTTP 408 even for an HTML error
+  ---
+  duration_ms: 0.26825
+  type: 'test'
+  ...
+# Subtest: preserves HTTP 409 even for an HTML error
+ok 28 - preserves HTTP 409 even for an HTML error
+  ---
+  duration_ms: 0.186417
+  type: 'test'
+  ...
+# Subtest: preserves HTTP 419 even for an HTML error
+ok 29 - preserves HTTP 419 even for an HTML error
+  ---
+  duration_ms: 0.159166
+  type: 'test'
+  ...
+# Subtest: preserves HTTP 422 even for an HTML error
+ok 30 - preserves HTTP 422 even for an HTML error
+  ---
+  duration_ms: 0.114333
+  type: 'test'
+  ...
+# Subtest: preserves HTTP 429 even for an HTML error
+ok 31 - preserves HTTP 429 even for an HTML error
+  ---
+  duration_ms: 0.945834
+  type: 'test'
+  ...
+# Subtest: preserves HTTP 500 even for an HTML error
+ok 32 - preserves HTTP 500 even for an HTML error
+  ---
+  duration_ms: 0.444
+  type: 'test'
+  ...
+# Subtest: preserves HTTP 502 even for an HTML error
+ok 33 - preserves HTTP 502 even for an HTML error
+  ---
+  duration_ms: 0.169083
+  type: 'test'
+  ...
+# Subtest: preserves HTTP 503 even for an HTML error
+ok 34 - preserves HTTP 503 even for an HTML error
+  ---
+  duration_ms: 0.106459
+  type: 'test'
+  ...
+# Subtest: preserves HTTP 504 even for an HTML error
+ok 35 - preserves HTTP 504 even for an HTML error
+  ---
+  duration_ms: 0.086667
+  type: 'test'
+  ...
+# Subtest: distinguishes empty and invalid success responses from confirmed operations
+ok 36 - distinguishes empty and invalid success responses from confirmed operations
+  ---
+  duration_ms: 0.434083
+  type: 'test'
+  ...
+# Subtest: offline, network loss after send, cancellation and never resolving fetch are bounded
+ok 37 - offline, network loss after send, cancellation and never resolving fetch are bounded
+  ---
+  duration_ms: 10.929167
+  type: 'test'
+  ...
+# Subtest: 419 refreshes once with same payload and correlation without disabling CSRF
+ok 38 - 419 refreshes once with same payload and correlation without disabling CSRF
+  ---
+  duration_ms: 0.428917
+  type: 'test'
+  ...
+# Subtest: login redirects and HTML forms are session expiry, not JSON/network failures
+ok 39 - login redirects and HTML forms are session expiry, not JSON/network failures
+  ---
+  duration_ms: 0.123375
+  type: 'test'
+  ...
+# Subtest: opening approvals persists a non-retained cart before reading its requirements
+ok 40 - opening approvals persists a non-retained cart before reading its requirements
+  ---
+  duration_ms: 0.74225
+  type: 'test'
+  ...
+# Subtest: an API rejection keeps the original cart and never confirms a sale as a fallback
+ok 41 - an API rejection keeps the original cart and never confirms a sale as a fallback
+  ---
+  duration_ms: 0.153917
+  type: 'test'
+  ...
+# Subtest: an asynchronous QR response stays with its original account after the cashier changes tabs
+ok 42 - an asynchronous QR response stays with its original account after the cashier changes tabs
+  ---
+  duration_ms: 2.867208
+  type: 'test'
+  ...
+# Subtest: payment notification updates its account without changing the active account or selected QR
+ok 43 - payment notification updates its account without changing the active account or selected QR
+  ---
+  duration_ms: 0.180666
+  type: 'test'
+  ...
+# Subtest: unknown payments stay protected and expired checkout links cannot be shared
+ok 44 - unknown payments stay protected and expired checkout links cannot be shared
+  ---
+  duration_ms: 0.394625
+  type: 'test'
+  ...
+# Subtest: the private QR image carries the POS device identity and is not loaded as an anonymous image
+ok 45 - the private QR image carries the POS device identity and is not loaded as an anonymous image
+  ---
+  duration_ms: 0.583458
+  type: 'test'
+  ...
+1..45
+# tests 45
+# suites 0
+# pass 45
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 85.41575

@@ -49,6 +49,7 @@
                 @click="showDialog('operationDialog')" aria-haspopup="dialog" aria-label="Más opciones">•••</button>
         </header>
         @include('panel.cashier.partials.accounts')
+        <div class="qr-attention"><button type="button" @click="openQrPayment()">Pagos QR <span x-text="Object.values(qrPayments).filter(p=>!p.applied_at&&!['cancelled','expired','refunded'].includes(p.status)).length"></span></button><span role="status" x-text="qrNotice"></span></div>
         <p class="consignment-indicator" x-show="consignmentMode" role="status"><strong x-text="'CONSIGNACIÓN · '+(consignment?.account.name||form.client_name)"></strong><button @click="openConsignment()" :disabled="busy">Revisar entrega</button></p>
         @include('panel.cashier.consignments')
         <div class="pos-feedback" data-ui-group="operations" data-ui-placement="dialog"><button type="button" @click="closeDialog('operationDialog');openOperations()" :disabled="busy">Caja y autorizaciones</button></div>
@@ -79,7 +80,7 @@
                 <p :hidden="selected.receipt.cash_received_cents == null"
                     x-text="'Efectivo recibido: '+money(selected.receipt.cash_received_cents||0)+' · Cambio: '+money(selected.receipt.change_cents||0)">
                 </p>
-                <p class="total" x-text="'Cobrado: '+money(selected.receipt.amount_cents)+' MXN'"></p>
+                <p x-show="selected.receipt.payment_reference" x-text="'Mercado Pago · Acreditado · '+(selected.receipt.payment_reference||'')+' · '+money(selected.receipt.other_cents||0)"></p><p class="total" x-text="'Cobrado: '+money(selected.receipt.amount_cents)+' MXN'"></p>
                 <p x-show="selected.receipt.totals_by_mode"
                     x-text="'Crédito: '+money(selected.receipt.totals_by_mode?.credit||0)+' · Consignación: '+money(selected.receipt.totals_by_mode?.consignment||0)">
                 </p>
@@ -672,35 +673,37 @@
                 x-text="seasonPaymentRequest?'Recuperar mismo abono':'Registrar abono'"></button><button
                 @click="closeDialog('seasonPaymentDialog')" :disabled="busy || !!seasonPaymentRequest">Cerrar</button>
         </dialog>
+        @include('panel.cashier.partials.qr-payments')
         <dialog x-ref="paymentDialog" class="payment-dialog" @cancel.prevent="closePayment()"
             aria-labelledby="payment-title">
             <p role="status" x-show="draftOnlinePayment?.status==='approved'">Este pedido ya tiene un pago confirmado. Confirma la entrega sin recibir otro pago.</p><h2 id="payment-title">Cobrar venta</h2>
             <p>Total a pagar</p><strong class="payment-total" x-text="money(dueNow)+' MXN'"></strong><label>Método de
                 pago<select x-model="paymentMethod" :disabled="!!pending || busy"
                     @change="if(paymentMethod==='cash')transferReceived='0.00';if(paymentMethod==='transfer')cashReceived='0.00'">
+                    <option value="qr" :disabled="!qrEnabled || form.sale_mode!=='cash'">Tarjeta / QR Mercado Pago</option>
                     <option value="cash">Efectivo</option>
                     <option value="transfer">Transferencia</option>
                     <option value="mixed">Efectivo y transferencia</option>
-                </select></label><label x-show="paymentMethod!=='cash'">Transferencia recibida (MXN)<input
+                </select></label><label x-show="paymentMethod!=='cash' && paymentMethod!=='qr'">Transferencia recibida (MXN)<input
                     inputmode="decimal" x-model="transferReceived" :readonly="!!pending || busy"></label><label
-                x-show="paymentMethod!=='cash'">Referencia opcional<input x-model="transferReference"
-                    :readonly="!!pending || busy" maxlength="255"></label><label>Efectivo recibido (MXN)<input
+                x-show="paymentMethod!=='cash' && paymentMethod!=='qr'">Referencia opcional<input x-model="transferReference"
+                    :readonly="!!pending || busy" maxlength="255"></label><label x-show="paymentMethod!=='qr'">Efectivo recibido (MXN)<input
                     x-ref="cashInput" type="text" inputmode="decimal" x-model="cashReceived"
                     :readonly="!!pending || busy || paymentMethod === 'transfer'" autocomplete="off"
                     @keydown.enter.prevent="confirmPayment()"></label>
-            <div class="cash-suggestions" :hidden="!!pending || paymentMethod === 'transfer'"><template
+            <div class="cash-suggestions" :hidden="!!pending || paymentMethod === 'transfer' || paymentMethod === 'qr'"><template
                     x-for="value in cashSuggestions" :key="value"><button
                         @click="cashReceived=money(value).slice(1)" :disabled="busy"
                         x-text="BigInt(value)===total?'Pago exacto':money(value)"></button></template></div>
-            <p class="payment-change" role="status"
+            <p x-show="paymentMethod!=='qr'" class="payment-change" role="status"
                 x-text="cashShortage>0n?'Faltan '+money(cashShortage):'Cambio a entregar: '+money(change)"></p>
             <label><input type="checkbox" x-model="physicalConfirmed" :disabled="!!pending || busy">Verifiqué la
                 existencia física de toda la mercancía que se entrega. Los faltantes administrativos quedarán por
                 conciliar.</label>
-            <p role="alert" class="error" x-text="paymentError||error"></p>
+            <div x-show="paymentMethod==='qr'" class="qr-plan"><p>El cliente pagará con Mercado Pago. Para combinar métodos, indica cuánto se cobrará por separado; se confirmará después de acreditar el QR.</p><label>Efectivo por cobrar (MXN)<input x-model="qrCashPlan" inputmode="decimal" :disabled="qrBusy"></label><label>Transferencia por verificar (MXN)<input x-model="qrTransferPlan" inputmode="decimal" :disabled="qrBusy"></label><label>Referencia de transferencia<input x-model="qrReference" maxlength="150" :disabled="qrBusy"></label></div><p role="alert" class="error" x-text="paymentError||error"></p>
             <p :hidden="!pending">La solicitud está protegida: reintenta para recuperar el mismo comprobante.</p>
             <div class="actions"><button @click="closePayment()" :disabled="busy || !!pending">Volver al
-                    carrito</button><button class="primary" @click="confirmPayment()"
+                    carrito</button><button x-show="paymentMethod==='qr'" class="primary" @click="generateQrPayment()" :disabled="qrBusy" x-text="qrBusy?'Preparando…':'Generar QR'"></button><button x-show="paymentMethod!=='qr'" class="primary" @click="confirmPayment()"
                     :disabled="busy || (!pending && cashShortage > 0n)"
                     x-text="consignmentMode?'Entregar a consignación':(pending?'Recuperar comprobante':'Confirmar cobro')"></button></div>
         </dialog>

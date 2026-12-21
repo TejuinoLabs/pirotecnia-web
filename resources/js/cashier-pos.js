@@ -1,3 +1,4 @@
+import { posQrPayments } from './pos-qr-payments.js';
 import { posToday } from './pos-date.js';
 import { posAccounts } from "./pos-accounts.js";
 import { posMobileUi } from "./pos-mobile-ui.js";
@@ -25,6 +26,7 @@ window.cashierPOS = (user, review, own, record) => ({
     scannerCartEnabled: true,
     ...posDraft(),
     ...posAccounts(user),
+    ...posQrPayments(user),
     ...posPriceReview(),
     ...posContinuity(user),
     get activeAccountLabel() { return this.computeActiveAccountLabel(); },
@@ -152,7 +154,7 @@ window.cashierPOS = (user, review, own, record) => ({
                 );
             }
         });
-        if(this.canRecord)await this.openContinuityVault();
+        if(this.canRecord){await this.openContinuityVault();this.initQrPayments();}
         if(this.accountsEnabled && !this.activeAccountUuid && this.accountsCanCreate) await this.newAccount();
         if (this.canRecord && this.draftReady) { await this.openRequestSale(); await this.refreshConsignments(); await this.loadConsignmentLink(); }
     },
@@ -330,6 +332,7 @@ window.cashierPOS = (user, review, own, record) => ({
     },
     refreshBusinessDate() { if (!this.pending && !this.draftClosed) this.form.date=posToday(); },
     openPayment() {
+        if(this.currentQrHeld()){this.openQrPayment(this.qrPayments[this.draftUuid]);return;}
         if (!this.pending) this.form.date=posToday();
         if(this.customerRequest){this.posNotice='Recupera el registro pendiente del cliente antes de cobrar. Puedes continuar agregando productos.';return;}
         if(this.posLegacyConflict){this.inspectPosRecovery();return;}
@@ -419,6 +422,7 @@ window.cashierPOS = (user, review, own, record) => ({
     },
     get locked() {
         return (
+            this.currentQrHeld() ||
             (this.accountsEnabled && !this.accountEditable) ||
             this.consignmentPending !== null || this.consignmentIntent !== null ||
             this.recoveryRequired ||
@@ -692,6 +696,7 @@ window.cashierPOS = (user, review, own, record) => ({
         this.searchController().schedule(this.catalogQuery());
     },
     destroy() {
+        this.destroyQrPayments();
         clearTimeout(this.consignmentPreviewTimer);
         this.destroyScanner();
         clearInterval(this.requestTimer);

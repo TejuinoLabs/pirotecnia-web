@@ -324,6 +324,7 @@ export function posAccounts(
             });
         },
         receiveAccountRows(result) {
+            this.receiveQrPayments?.(result.qr_payments, result.qr_enabled ?? this.qrEnabled);
             this.accountRows = result.data || [];
             this.accountTotal = result.total || 0;
             this.accountReadyCount = result.ready_count || 0;
