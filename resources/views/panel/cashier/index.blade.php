@@ -563,8 +563,7 @@
             </p>
             <p x-text="status"></p>
             <div class="actions"><button x-show="context?.can_manage_public_catalog"
-                    @click="closeDialog('operationDialog');openPublicConfig()">Configurar catálogo público y
-                    entrega</button><button @click="closeDialog('operationDialog');suspendSale()"
+                    @click="closeDialog('operationDialog');openPublicConfig()">Configurar catálogo, entregas y pagos</button><button @click="closeDialog('operationDialog');suspendSale()"
                     :disabled="locked || !form.items.length">Suspender venta</button><button
                     @click="closeDialog('operationDialog');accountsEnabled?showDialog('accountsDialog'):listSuspended()" :disabled="locked">Ventas
                     suspendidas</button><button @click="closeDialog('operationDialog');fullscreen()">Pantalla
