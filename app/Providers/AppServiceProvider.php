@@ -50,6 +50,22 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        \Illuminate\Support\Facades\RateLimiter::for('pos', function (\Illuminate\Http\Request $r) {
+            $path = $r->path();
+            $method = $r->method();
+            $bucket = match (true) {
+                str_ends_with($path, '/incidents') => 'diagnostics',
+                str_ends_with($path, '/session') || str_ends_with($path, '/recovery/bootstrap') => 'session',
+                in_array($method, ['GET', 'HEAD']) => 'read',
+                str_ends_with($path, '/activate') => 'read',
+                $method === 'PUT' && preg_match('#/(?:drafts|accounts)/[a-f0-9-]{36}$#D', $path) => 'sync',
+                (bool) preg_match('#/(?:prices|catalog-capture|stock-requests)$#D', $path) => 'catalog',
+                default => 'financial',
+            };
+
+            return \Illuminate\Cache\RateLimiting\Limit::perMinute(config('pos.continuity.limits.'.$bucket, 90))->by('pos:'.$bucket.':'.($r->user()?->id ?? $r->ip()));
+        });
+
         \Illuminate\Support\Facades\Event::listen(\Illuminate\Auth\Events\Login::class, function ($event) {
             if ($event->guard === 'web' && request()->hasSession()) {
                 request()->session()->put('authorization_session_version', (int) (\Illuminate\Support\Facades\DB::table('users')->where('id', $event->user->id)->first()->session_version ?? 0));

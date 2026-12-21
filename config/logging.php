@@ -51,6 +51,7 @@ return [
     */
 
     'channels' => [
+        'pos_incidents' => ['driver'=>'daily','path'=>storage_path('logs/pos-incidents.log'),'level'=>'info','days'=>14,'replace_placeholders'=>true],
         'performance' => [
             'driver' => 'daily',
             'path' => storage_path('logs/performance.log'),
