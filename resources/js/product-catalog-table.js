@@ -1,3 +1,4 @@
+import { catalogStockBatchDialog } from './catalog-stock-batch.js';
 import { createLiveSearch } from "./live-search.js";
 import { formatInventoryQuantity } from "./inventory-quantity.js";
 
@@ -50,7 +51,7 @@ export function stockLabel(row) {
         formatInventoryQuantity(row.physical) +
         " " +
         (row.unit || "") +
-        (row.pending ? " · Por conciliar" : "")
+        (row.initial_balance_pending ? " · Saldo inicial por conciliar" : row.pending ? " · Por conciliar" : "")
     );
 }
 const node = (tag, text, cls = "") => {
@@ -375,6 +376,7 @@ export async function productCatalogTable({
         if (working || pending) e.preventDefault();
     });
     function open(title) {
+        modal.classList.remove('pc-stock-dialog');
         modalTitle.textContent = title;
         modalBody.replaceChildren();
         modal.showModal();
@@ -488,6 +490,7 @@ export async function productCatalogTable({
                         if (["labels", "export"].includes(kind))
                             return download(kind);
                         bulkReturnFocus = key;
+                        if(kind.startsWith('stock_')) return stockBatchDialog(kind.slice(6),text);
                         bulkDialog(kind, text);
                     },
                     panel,
@@ -506,6 +509,12 @@ export async function productCatalogTable({
             actions.append(details);
         };
         if (canManage) {
+            if(canStock){
+                const actions=[['stock_enable','Activar control de inventario','Sin cambiar cantidades ni otros atributos']];
+                if(permissions.has('inventory.adjust')||permissions.has('inventory.entries.record'))actions.push(['stock_receipt','Recibir mercancía','Sumar las cantidades recibidas por presentación']);
+                if(permissions.has('inventory.adjust')||permissions.has('inventory.quantities.change'))actions.push(['stock_count','Conteo físico','Calcular diferencias contra lo que contaste']);
+                menu('stock','Inventario',actions);
+            }
             menu("classification", "Clasificar", [
                 [
                     "family",
@@ -582,6 +591,14 @@ export async function productCatalogTable({
         document.body.append(f);
         f.submit();
         f.remove();
+    }
+    function stockBatchDialog(mode,title){
+        open(title);
+        modal.classList.add('pc-stock-dialog');
+        catalogStockBatchDialog({body:modalBody,mode,roots:[...selected.keys()],locations:options.inventory_locations||[],api,
+            onPending:request=>{pending=request;close.disabled=!!request;refreshSelection();},
+            onSuccess:async result=>{selected.clear();modal.close();refreshSelection();status.textContent=result.updated+' referencias actualizadas. Puedes continuar vendiendo desde el POS.';try{await controller.run(query());}catch{status.textContent+=' Recarga el listado para ver las existencias actualizadas; la operación ya quedó registrada.';}}
+        });
     }
     function bulkDialog(kind, title) {
         if (!selected.size || pending) return;

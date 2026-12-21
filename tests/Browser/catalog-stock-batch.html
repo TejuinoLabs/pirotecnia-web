@@ -1,0 +1,19 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Recepción por lote · prueba aislada</title></head><body class="bg-primary-900"><pre id="result">RUNNING</pre><dialog class="pc-dialog pc-stock-dialog"><h2>Recibir mercancía</h2><div id="batch"></div></dialog><script type="module">
+import {catalogStockBatchDialog} from '../../resources/js/catalog-stock-batch.js';
+const manifest=await(await fetch('../../public/build/manifest.json')).json(),css=document.createElement('link');css.rel='stylesheet';css.href='../../public/build/'+manifest['resources/css/app.css'].file;document.head.append(css);await new Promise(r=>css.onload=r);
+const body=document.querySelector('#batch'),dialog=document.querySelector('dialog'),sent=[];let success=false,pending=null;
+const rows=[{product_id:1,root_id:1,name:'Escupidor 25 disparos',presentation:'c/12',unit:'c/12',sku:'SYNTH-1',quantity:'10.000',tracks_inventory:true,initial_balance_pending:false,version:'a'.repeat(64),eligible:true},{product_id:2,root_id:2,name:'Cañón de prueba',presentation:'c/25',unit:'c/25',sku:'SYNTH-2',quantity:null,tracks_inventory:false,initial_balance_pending:true,version:'b'.repeat(64),eligible:true}];
+const api=async(path,method,data)=>{if(path.endsWith('/preview'))return {data:{rows}};sent.push(structuredClone(data));if(sent.length===1)throw Error('Respuesta perdida de prueba');return {data:{updated:2}};};
+const mount=()=>catalogStockBatchDialog({body,mode:'receipt',roots:[1,2],locations:[{id:1,name:'Almacén sintético'}],api,onPending:value=>pending=value,onSuccess:async()=>success=true});
+const wait=async fn=>{for(let i=0;i<100;i++){if(fn())return;await new Promise(r=>setTimeout(r,40));}throw Error('Timeout');};
+const click=text=>{const button=[...body.querySelectorAll('button')].find(b=>b.textContent===text);if(!button)throw Error('No existe botón '+text);button.click();};
+const change=(input,value)=>{input.value=value;input.dispatchEvent(new Event('input',{bubbles:true}));};
+try{
+ dialog.showModal();mount();const location=body.querySelector('select');location.value='1';location.dispatchEvent(new Event('change'));click('Cargar productos');await wait(()=>body.querySelectorAll('input[type=text]').length===2);
+ const quantities=[...body.querySelectorAll('input[type=text]')];change(quantities[0],'2');change(quantities[1],'3');click('Revisar cantidades');if(!body.textContent.includes('Saldo conocido 12.000')||!body.textContent.includes('Saldo inicial por conciliar'))throw Error('Revisión de cantidades incorrecta');
+ change(quantities[1],'4');if(![...body.querySelectorAll('button')].find(b=>b.textContent==='Confirmar operación').hidden)throw Error('Permite confirmar una revisión obsoleta');click('Revisar cantidades');click('Confirmar operación');await wait(()=>!!pending&&body.textContent.includes('Sin confirmación'));
+ if(!quantities.every(q=>q.disabled))throw Error('El cuerpo incierto sigue editable');click('Reintentar misma operación');await wait(()=>success);if(JSON.stringify(sent[0])!==JSON.stringify(sent[1]))throw Error('El reintento cambió cantidades o clave');if(pending)throw Error('No liberó la operación confirmada');
+ body.replaceChildren();mount();body.querySelector('select').value='1';click('Cargar productos');await wait(()=>body.querySelectorAll('input[type=text]').length===2);const final=[...body.querySelectorAll('input[type=text]')];change(final[0],'2');change(final[1],'3');click('Revisar cantidades');
+ document.querySelector('#result').textContent='PASS recepción por lote: revisión por presentación, saldo inicial pendiente, bloqueo y reintento exacto';
+}catch(e){document.querySelector('#result').textContent='FAIL '+e.message;}
+</script></body></html>

@@ -41,3 +41,5 @@ test('a definite SKU conflict clears the operation and does not block other rows
  await assert.rejects(generator.assign(7),/Revisar/);assert.equal(generator.state(7),undefined);
  assert.equal((await generator.assign(8)).sku,'0000000010');
 });
+
+test('known receipts explicitly retain the pending opening balance in catalog stock labels',()=>{assert.match(stockLabel({registration:'partial',physical:10,unit:'c/12',pending:true,initial_balance_pending:true}),/10 c\/12 · Saldo inicial por conciliar/);});
