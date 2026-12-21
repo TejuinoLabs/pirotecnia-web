@@ -13,6 +13,7 @@ window.publicRequestWorkspace = (user) => ({
     employees: [],
     employeeLoading: false,
     employeeGeneration: 0,
+    transferApproval: {request_id:crypto.randomUUID(),amount:"",reference:"",verified:false},
     assignmentReason: "",
     notes: "",
     locations: [],
@@ -30,7 +31,7 @@ window.publicRequestWorkspace = (user) => ({
         fee_override: "",
         reason: "",
     },
-    filters: { group: "new", q: "", status: "", mine: false, unread: false },
+    filters: { payment_group:"all", group: "all", q: "", status: "", mine: false, unread: false },
     tabs: [
         { key: "new", label: "Nuevas" },
         { key: "review", label: "En atención" },
@@ -144,6 +145,7 @@ window.publicRequestWorkspace = (user) => ({
     },
     listHash() {
         const params = new URLSearchParams({
+            payment_group: this.filters.payment_group,
             group: this.filters.group,
             q: this.filters.q,
             status: this.filters.status,
@@ -157,7 +159,7 @@ window.publicRequestWorkspace = (user) => ({
         const match = location.hash.match(/^#solicitud-(\d+)$/);
         if (match) return this.open(Number(match[1]));
         const params = new URLSearchParams(location.hash.split("?")[1] || "");
-        for (const key of ["group", "q", "status"])
+        for (const key of ["group", "payment_group", "q", "status"])
             if (params.has(key)) this.filters[key] = params.get(key);
         for (const key of ["mine", "unread"])
             this.filters[key] = params.get(key) === "1";
@@ -179,6 +181,18 @@ window.publicRequestWorkspace = (user) => ({
             this.lastHash = location.hash;
         });
     },
+    async setPaymentGroup(group) {
+        this.filters.payment_group=group;
+        await this.load(1);
+    },
+    async approveTransfer() {
+        if (!this.detail?.can_approve_transfer || !confirm('¿Verificaste la recepción del importe en la cuenta del negocio? Esta aprobación registrará el pedido como pagado.')) return;
+        await this.run(async()=>{
+            this.detail=await this.api('/public-requests/'+this.detail.id+'/approve-transfer','POST',{...this.transferApproval,revision:this.detail.revision});
+            this.transferApproval={request_id:crypto.randomUUID(),amount:'',reference:'',verified:false};
+            this.message='Transferencia aprobada. El POS reconocerá el pago sin volver a cobrar.';
+        });
+    },
     async setGroup(group) {
         this.filters.group = group;
         this.filters.status = "";
@@ -186,6 +200,7 @@ window.publicRequestWorkspace = (user) => ({
     },
     async clearFilters() {
         this.filters = {
+            payment_group:"all",
             group: "all",
             q: "",
             status: "",
@@ -195,6 +210,7 @@ window.publicRequestWorkspace = (user) => ({
         await this.load(1);
     },
     resetCapture() {
+        this.transferApproval={request_id:crypto.randomUUID(),amount:this.detail?.transfer_total_cents == null?"":(this.detail.transfer_total_cents/100).toFixed(2),reference:"",verified:false};
         this.familyAccess = null;
         this.familySelection = [];
         this.familyQuery = "";
