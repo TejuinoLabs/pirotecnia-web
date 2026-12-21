@@ -19,10 +19,10 @@ test('save adds the exact created presentation with the requested quantity and p
  m.api=async(path,method,body)=>{calls.push({path,method,body});return {data:method==='POST'?saved:{products:{data:[card]}}};};
  await m.saveCapture();assert.equal(calls[0].body.identity_confirmed,true);assert.equal(m.added[0].p.selected_tier,'7:unit');assert.equal(m.added[0].n,3);assert.equal(m.form.items.length,1);assert.equal(m.captureDraft,null);
 });
-test('lost create response retries the identical request and prevents leaving an unresolved capture',async()=>{
+test('lost create response can be closed and reopened with the identical recovery request',async()=>{
  const m=model();await fill(m);const requests=[];let fail=true;
  m.api=async(path,method,body)=>{if(method==='POST'){requests.push(structuredClone(body));if(fail){fail=false;throw Error('network');}return {data:saved};}return {data:{products:{data:[card]}}};};
- await m.saveCapture();m.closeCapture();assert.notEqual(m.captureDraft,null);await m.saveCapture();assert.deepEqual(requests[0],requests[1]);assert.equal(m.added.length,1);
+ await m.saveCapture();const recovery=m.captureDraft;m.closeCapture();assert.equal(m.captureDraft,null);assert.ok(m.captureOperations.includes(recovery));m.reopenCaptureOperation(recovery);await m.saveCapture();assert.deepEqual(requests[0],requests[1]);assert.equal(m.added.length,1);
 });
 test('catalog lookup failure after creation recovers without creating a second product',async()=>{
  const m=model();await fill(m);let posts=0,gets=0;

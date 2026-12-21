@@ -12,6 +12,16 @@ if ($fixture['root'] !== $root || ! str_starts_with($fixture['database'], '/priv
     exit;
 }
 $requestPath = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
+// Serve repository-owned public image assets for faithful browser captures.
+if (str_starts_with($requestPath, '/images/')) {
+    $asset = realpath($root.'/public'.$requestPath);
+    $types = ['png' => 'image/png', 'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'webp' => 'image/webp', 'svg' => 'image/svg+xml', 'ico' => 'image/x-icon'];
+    if ($asset && str_starts_with($asset, $root.'/public/images/') && isset($types[pathinfo($asset, PATHINFO_EXTENSION)])) {
+        header('Content-Type: '.$types[pathinfo($asset, PATHINFO_EXTENSION)]);
+        readfile($asset);
+        exit;
+    }
+}
 if (str_starts_with($requestPath, '/qa-access-build/')) {
     $file = realpath($fixture['build'].'/'.substr($requestPath, strlen('/qa-access-build/')));
     if (! $file || ! str_starts_with($file, realpath($fixture['build']).'/')) {
@@ -39,7 +49,7 @@ if (! file_exists($public.'/qa-access-build')) {
 }
 $app->usePublicPath($public);
 $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
-config(['database.default' => 'sqlite', 'database.connections.sqlite.url' => null, 'database.connections.sqlite.database' => $fixture['database'], 'passport.connection' => 'sqlite']);
+config(['database.default' => 'sqlite', 'database.connections.sqlite.url' => null, 'database.connections.sqlite.database' => $fixture['database'], 'passport.connection' => 'sqlite', 'mercadopago.enabled' => false]);
 Illuminate\Support\Facades\DB::purge('sqlite');
 if (App\Models\User::query()->getConnection()->getDatabaseName() !== $fixture['database']) {
     http_response_code(503);
