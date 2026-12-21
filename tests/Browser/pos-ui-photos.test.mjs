@@ -183,7 +183,7 @@ try {
     const picture =
         "data:image/svg+xml," +
         encodeURIComponent(
-            '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="200"><rect width="320" height="200" rx="16" fill="#233459"/><path d="M160 24L182 76L240 100L182 124L160 176L138 124L80 100L138 76Z" fill="#ffbad9"/></svg>',
+            '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="480" viewBox="0 0 320 480"><defs><linearGradient id="bg" x2="1" y2="1"><stop stop-color="#dfba83"/><stop offset="1" stop-color="#6c879d"/></linearGradient></defs><rect width="320" height="480" fill="url(#bg)"/><rect x="20" y="150" width="280" height="180" rx="12" fill="#233459"/><path d="M160 164L182 216L240 240L182 264L160 316L138 264L80 240L138 216Z" fill="#ffbad9"/></svg>',
         );
     for (const [width, height] of [
         [1366, 768],
@@ -204,11 +204,15 @@ try {
             `!!document.querySelector('.product .photo')?.complete&&document.querySelector('.product .photo').naturalWidth>0`,
         );
         const result = await evaluate(
-            `(()=>{const image=document.querySelector('.product .photo'),r=image.getBoundingClientRect(),button=image.closest('.product-pick').getBoundingClientRect(),empty=document.querySelectorAll('.product')[1];return {width:innerWidth,height:innerHeight,imageWidth:r.width,imageHeight:r.height,buttonHeight:button.height,fit:getComputedStyle(image).objectFit,noEmptyPhoto:!empty.querySelector('img,.fallback'),horizontalOverflow:document.documentElement.scrollWidth>innerWidth+1};})()`,
+            `(()=>{const image=document.querySelector('.product .photo'),r=image.getBoundingClientRect(),button=image.closest('.product-pick').getBoundingClientRect(),empty=document.querySelectorAll('.product')[1];return {width:innerWidth,height:innerHeight,imageWidth:r.width,imageHeight:r.height,buttonHeight:button.height,fit:getComputedStyle(image).objectFit,blur:getComputedStyle(document.querySelector('.photo-backdrop')).filter,backdropFit:getComputedStyle(document.querySelector('.photo-backdrop')).objectFit,frameWidth:document.querySelector('.photo-frame').getBoundingClientRect().width,accessibleBackdrop:document.querySelector('.photo-backdrop').getAttribute('aria-hidden'),noEmptyPhoto:!empty.querySelector('img,.fallback'),horizontalOverflow:document.documentElement.scrollWidth>innerWidth+1};})()`,
         );
         assert.ok(result.imageHeight >= 100, JSON.stringify(result));
         assert.ok(result.imageWidth > 100);
         assert.equal(result.fit, "contain");
+        assert.equal(result.blur, "blur(16px)");
+        assert.equal(result.backdropFit, "cover");
+        assert.equal(result.accessibleBackdrop, "true");
+        assert.ok(Math.abs(result.imageWidth-result.frameWidth)<1);
         assert.equal(result.noEmptyPhoto, true);
         assert.equal(result.horizontalOverflow, false);
         await writeFile(
