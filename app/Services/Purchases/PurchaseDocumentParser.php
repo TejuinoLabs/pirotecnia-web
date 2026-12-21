@@ -21,9 +21,11 @@ class PurchaseDocumentParser
     public function parse(string $text): array
     {
         $text = preg_replace('/\s+/u', ' ', $text);
-        if (! preg_match('/Presupuesto de Venta/iu', $text)
+        $budget = preg_match('/Presupuesto de Venta/iu', $text);
+        $saleNote = preg_match('/Nota de Venta\s+(\d{1,30})\b/iu', $text, $reference);
+        if ((! $budget && ! $saleNote)
             || ! preg_match('/Cant\s*Producto\s*Precio Unitario\s*Importe\s+(.+?)\s+Total\s*\$\s*([\d,]+\.\d{2})/iu', $text, $table)) {
-            $this->invalid('Formato no reconocido. Usa un presupuesto con cantidad, producto, precio unitario, importe y total. Los escaneos requieren OCR.');
+            $this->invalid('Formato no reconocido. Usa un presupuesto o nota de venta con cantidad, producto, precio unitario, importe y total. Los escaneos requieren OCR.');
         }
         $money = static fn ($value) => (int) round((float) str_replace(',', '', $value) * 100);
         $items = [];
@@ -61,9 +63,13 @@ class PurchaseDocumentParser
             $this->invalid('No se pudo identificar una fecha válida en el documento.');
         }
 
-        return ['document_type' => 'Presupuesto de venta', 'purchase_date' => $date, 'supplier_name' => null,
+        $warning = $budget
+            ? 'Es un presupuesto; verifica la compra antes de registrarla. El cliente y el colaborador del documento no identifican al proveedor.'
+            : 'Es una nota de venta del proveedor; verifica la compra antes de registrarla. El cliente y el colaborador del documento no identifican al proveedor. Los pagos o créditos indicados en el PDF no se registran automáticamente.';
+
+        return ['document_type' => $budget ? 'Presupuesto de venta' : 'Nota de venta', 'document_number' => ! $budget && $saleNote ? $reference[1] : null, 'purchase_date' => $date, 'supplier_name' => null,
             'tax' => 0, 'total' => $total / 100, 'items' => $items,
-            'warnings' => ['Es un presupuesto; verifica la compra antes de registrarla. El cliente y el colaborador del documento no identifican al proveedor.']];
+            'warnings' => [$warning]];
     }
 
     private function invalid(string $message): never

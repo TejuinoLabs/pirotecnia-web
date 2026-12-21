@@ -40,6 +40,75 @@ class PurchaseDocumentImportTest extends TestCase
         return array_map(fn ($item) => ['product_id' => app(ProductCatalogService::class)->save(['name' => $item['description'], 'product_role_id' => 1, 'unit' => 'pz'], $this->admin->id)['id']], app(PurchaseDocumentParser::class)->read($this->file()->getRealPath())['items']);
     }
 
+    private function saleNoteFile(): UploadedFile
+    {
+        // Same layout/text order as supplier notes; no customer's PDF is stored in the repository.
+        $pdf = new \FPDF;
+        $pdf->AddPage();
+        $pdf->SetFont('Arial', '', 10);
+        foreach (explode("\n", $this->saleNoteText()) as $line) {
+            $pdf->Cell(0, 5, $line, 0, 1);
+        }
+
+        return UploadedFile::fake()->createWithContent('nota-2456.pdf', $pdf->Output('S'));
+    }
+
+    private function saleNoteText(): string
+    {
+        return "CantProducto\tPrecio UnitarioImporte\n"
+            ."80 Producto de prueba 1 (paquete) $130.68 $10,454.40\n"
+            ."10 Producto de prueba 25 $73.64 $736.40\n"
+            ."6 Producto de prueba 60 $78.30 $469.80\n"
+            ."3 Producto de prueba 50 CM $230.00 $690.00\n"
+            ."3 Producto de prueba 1 M $450.00 $1,350.00\n"
+            ."3 Producto de prueba G $140.00 $420.00\n"
+            ."3 Producto de prueba H $140.00 $420.00\n"
+            ."Total $14,540.60\n-- Pagos --\nCredito -$14,540.60\n"
+            ."Nota de Venta 2456\nColaborador: Operador de prueba\nCliente: Cliente de prueba\n"
+            ."25 de noviembre de 2026\n11:15:37 AM\n"
+            .'Total de Productos: 7 - Total de Articulos 108';
+    }
+
+    public function test_sale_notes_with_credit_summary_can_be_previewed_without_importing_payments_or_stock(): void
+    {
+        $preview = $this->postJson('/api/purchases/documents/preview', ['document' => $this->saleNoteFile()])
+            ->assertOk()->assertJsonPath('document_type', 'Nota de venta')->assertJsonPath('document_number', '2456')
+            ->assertJsonPath('purchase_date', '2026-11-25')->assertJsonPath('supplier_name', null)
+            ->assertJsonPath('total', 14540.6)->assertJsonPath('tax', 0)->assertJsonCount(7, 'items');
+        $this->assertEquals(108, array_sum(array_column($preview->json('items'), 'quantity')));
+        $this->assertStringContainsString('no se registran automáticamente', $preview->json('warnings.0'));
+        $this->assertDatabaseCount('purchases', 0);
+        $this->assertDatabaseCount('inventory_movements', 0);
+        $this->assertDatabaseCount('purchase_receipts', 0);
+    }
+
+    public function test_sale_note_registration_preserves_its_origin_and_amounts_and_retries_reuse_the_purchase(): void
+    {
+        $preview = $this->postJson('/api/purchases/documents/preview', ['document' => $this->saleNoteFile()])->assertOk()->json();
+        $items = array_map(fn ($item) => ['product_id' => app(ProductCatalogService::class)->save(['name' => $item['description'], 'product_role_id' => 1, 'unit' => 'pz'], $this->admin->id)['id']], $preview['items']);
+        $payload = ['token' => $preview['token'], 'administrative_only' => true, 'tax_reviewed' => true, 'supplier_name' => 'Proveedor revisado', 'status' => 'ordered', 'items' => $items];
+        $result = $this->postJson('/api/purchases/documents/import', $payload)->assertCreated()
+            ->assertJsonPath('purchase.total', 14540.6)->assertJsonPath('purchase.status', 'ordered');
+        $this->assertStringContainsString('Importado de nota de venta 2456 PDF.', $result->json('purchase.observations'));
+        $this->postJson('/api/purchases/documents/import', $payload)->assertCreated()->assertJsonPath('purchase.id', $result->json('purchase.id'));
+        $this->assertDatabaseCount('purchases', 1);
+        $this->assertDatabaseCount('operational_purchase_items', 7);
+        $this->assertDatabaseCount('inventory_movements', 0);
+        $this->assertDatabaseCount('purchase_receipts', 0);
+    }
+
+    public function test_sale_notes_still_reject_inconsistent_amounts_and_document_summaries(): void
+    {
+        foreach (['Total $14,540.60' => 'Total $14,540.61', '$736.40' => '$736.41', 'Productos: 7' => 'Productos: 8', 'Articulos 108' => 'Articulos 109'] as $before => $after) {
+            try {
+                app(PurchaseDocumentParser::class)->parse(str_replace($before, $after, $this->saleNoteText()));
+                $this->fail('Expected a validation error.');
+            } catch (ValidationException $e) {
+                $this->assertArrayHasKey('document', $e->errors());
+            }
+        }
+    }
+
     public function test_reads_the_sample_and_matches_only_unambiguous_active_catalog_products(): void
     {
         $product = app(ProductCatalogService::class)->save(['name' => 'Quark', 'product_role_id' => 1, 'unit' => 'pz'], $this->admin->id);

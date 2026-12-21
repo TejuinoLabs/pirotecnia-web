@@ -112,7 +112,10 @@ class PurchaseDocumentImportService
             }
             $data['purchase_date'] = $extracted['purchase_date'];
             $data['tax'] = $extracted['tax'];
-            $data['notes'] = trim(($data['notes'] ?? '').(! empty($payload['administrative_only']) ? "\nRevisión administrativa: impuestos no desglosados; sin impuesto adicional confirmado por el operador. Recepción física independiente." : '')."\nImportado de presupuesto PDF. SHA-256: ".$document->sha256);
+            $source = ($extracted['document_type'] ?? '') === 'Nota de venta'
+                ? 'nota de venta'.(! empty($extracted['document_number']) ? ' '.$extracted['document_number'] : '')
+                : 'presupuesto';
+            $data['notes'] = trim(($data['notes'] ?? '').(! empty($payload['administrative_only']) ? "\nRevisión administrativa: impuestos no desglosados; sin impuesto adicional confirmado por el operador. Recepción física independiente." : '')."\nImportado de ".$source.' PDF. SHA-256: '.$document->sha256);
             $result = app(PurchaseReceiptService::class)->create($data, $user->id);
             DB::table('purchase_document_imports')->where('id', $document->id)->update(['purchase_id' => $result['purchase']['id'], 'updated_at' => now()]);
 
