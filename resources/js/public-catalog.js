@@ -176,7 +176,7 @@ form?.addEventListener('submit', async event => {
   const copyTracking=document.querySelector('[data-copy-tracking]');copyTracking.hidden=!trackingUrl;copyTracking.textContent='Copiar enlace de seguimiento';
   document.querySelector('[data-copy-tracking-status]').textContent='';document.querySelector('[data-copy-tracking-fallback]').hidden=true;document.querySelector('[data-copy-tracking-value]').value=trackingUrl;
   const transferConfirmation=document.querySelector('[data-transfer-confirmation]');
-  if(transferConfirmation){transferConfirmation.hidden=data.payment_method!=='transfer';transferConfirmation.querySelectorAll('[data-transfer-reference]').forEach(node=>node.textContent=json.data.reference);}
+  if(transferConfirmation){transferConfirmation.hidden=data.payment_method!=='transfer';transferConfirmation.querySelectorAll('[data-transfer-reference]').forEach(node=>node.textContent=json.data.reference);transferConfirmation.querySelectorAll('[data-transfer-proof-link]').forEach(link=>{const url=new URL(link.href);url.searchParams.set('text','Hola, envío el comprobante de transferencia de mi pedido '+json.data.reference+'.');link.href=url.toString();});}
   confirmed = true; cartStore.consume(data.items); form.reset();updateAddressRequired();updateTransferInstructions(); form.elements.request_id.value = crypto.randomUUID();
   try { localStorage.setItem('psr.public.request', form.elements.request_id.value); } catch {}
   sending = false; if(json.data.checkout_url){location.assign(json.data.checkout_url);return;}location.hash = 'confirmacion';

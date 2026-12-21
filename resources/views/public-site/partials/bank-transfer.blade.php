@@ -9,4 +9,5 @@
     </dl>
     @if(!empty($transfer['instructions']))<p class="bank-transfer-instructions">{{ $transfer['instructions'] }}</p>@endif
     <p>El equipo verificará la recepción de la transferencia. Elegir este método no confirma el pago. Si ya transferiste, no repitas el pago; espera la validación.</p>
+    @include('public-site.partials.transfer-whatsapp', ['reference'=>$reference??null])
 </section>
