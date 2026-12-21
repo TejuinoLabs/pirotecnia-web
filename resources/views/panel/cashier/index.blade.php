@@ -161,9 +161,11 @@
                                     <button type="button" class="product-pick" @click="increaseCatalogQuantity(p)" :disabled="locked"
                                         :aria-label="'Agregar ' + p.name + ', ' + presentationName(p) + ', ' + offer(p).unit_price +
                                             ' MXN'"
-                                        :title="p.name"><template x-if="p.image_url&&!p.photoFailed"><img
-                                                class="photo" :src="p.image_url" :alt="'Fotografía de ' + p.name"
-                                                loading="lazy" decoding="async" x-on:error="p.photoFailed=true"></template>
+                                        :title="p.name"><template x-if="p.image_url&&!p.photoFailed"><span class="photo-frame">
+                                                <img class="photo-backdrop" :src="p.image_url" alt="" aria-hidden="true" loading="lazy" decoding="async">
+                                                <img class="photo" :src="p.image_url" :alt="'Fotografía de ' + p.name"
+                                                    loading="lazy" decoding="async" x-on:error="p.photoFailed=true">
+                                            </span></template>
                                         <h3><span class="product-added" x-show="catalogHasProduct(p)" aria-label="Producto en la cuenta activa">✓ </span><span x-text="p.name"></span></h3>
                                     </button>
                                     <button class="photo-retry" type="button" x-show="p.image_url&&p.photoFailed" @click="p.photoFailed=false" :aria-label="'Reintentar fotografía de '+p.name">Reintentar foto</button>
@@ -561,8 +563,7 @@
             </p>
             <p x-text="status"></p>
             <div class="actions"><button x-show="context?.can_manage_public_catalog"
-                    @click="closeDialog('operationDialog');openPublicConfig()">Configurar catálogo público y
-                    entrega</button><button @click="closeDialog('operationDialog');suspendSale()"
+                    @click="closeDialog('operationDialog');openPublicConfig()">Configurar catálogo, entregas y pagos</button><button @click="closeDialog('operationDialog');suspendSale()"
                     :disabled="locked || !form.items.length">Suspender venta</button><button
                     @click="closeDialog('operationDialog');accountsEnabled?showDialog('accountsDialog'):listSuspended()" :disabled="locked">Ventas
                     suspendidas</button><button @click="closeDialog('operationDialog');fullscreen()">Pantalla

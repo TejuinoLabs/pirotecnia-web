@@ -1,0 +1,47 @@
+{
+  "results": [
+    {
+      "width": 1366,
+      "height": 768,
+      "imageWidth": 192.96875,
+      "imageHeight": 120,
+      "buttonHeight": 173,
+      "fit": "contain",
+      "blur": "blur(16px)",
+      "backdropFit": "cover",
+      "frameWidth": 192.96875,
+      "accessibleBackdrop": "true",
+      "noEmptyPhoto": true,
+      "horizontalOverflow": false
+    },
+    {
+      "width": 1024,
+      "height": 768,
+      "imageWidth": 185.46875,
+      "imageHeight": 120,
+      "buttonHeight": 173,
+      "fit": "contain",
+      "blur": "blur(16px)",
+      "backdropFit": "cover",
+      "frameWidth": 185.46875,
+      "accessibleBackdrop": "true",
+      "noEmptyPhoto": true,
+      "horizontalOverflow": false
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "imageWidth": 356,
+      "imageHeight": 120,
+      "buttonHeight": 148,
+      "fit": "contain",
+      "blur": "blur(16px)",
+      "backdropFit": "cover",
+      "frameWidth": 356,
+      "accessibleBackdrop": "true",
+      "noEmptyPhoto": true,
+      "horizontalOverflow": false
+    }
+  ],
+  "errors": []
+}

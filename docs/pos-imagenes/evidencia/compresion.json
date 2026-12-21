@@ -1,0 +1,13 @@
+{
+    "synthetic": true,
+    "original_bytes": 246923,
+    "optimized_bytes": 59214,
+    "reduction_percent": 76,
+    "dimensions": [
+        640,
+        320
+    ],
+    "mime": "image\/webp",
+    "cached": true,
+    "original_preserved": true
+}

@@ -29,7 +29,9 @@ class AdminMediaController extends Controller
         $row = DB::table('admin_media')->where('id', $match[1])->where('kind', 'image')->first();
         abort_unless($row && in_array($row->mime_type, ['image/jpeg', 'image/png', 'image/webp'], true) && Storage::disk('local')->exists($row->path), 404);
 
-        return response()->file(Storage::disk('local')->path($row->path), ['Content-Type' => $row->mime_type, 'Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff']);
+        $image = app(AdminMediaService::class)->productThumbnail($row);
+
+        return response()->file($image['path'], ['Content-Type' => $image['mime_type'], 'Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff'])->setPrivate();
     }
 
     public function download(string $media)
