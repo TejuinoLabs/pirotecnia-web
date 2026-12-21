@@ -200,7 +200,7 @@ final class PosAccountService
         $slice = $visible->slice(($page - 1) * 100, 100)->values();
         $units = DB::table('pos_draft_items')->whereIn('draft_id', $slice->pluck('id'))->groupBy('draft_id')->selectRaw('draft_id, SUM(quantity) as quantity')->pluck('quantity', 'draft_id');
 
-        return ['data' => $slice->map(fn ($d) => ['uuid' => $d->uuid, 'number' => (int) $d->account_number, 'alias' => $d->label ?? '', 'color' => (int) $d->account_color, 'owner_id' => $d->owner_id, 'owner_name' => $d->owner_name, 'customer_name' => $d->customer_name ?: $d->client_name, 'client_type_id' => $d->client_type_id, 'location_id' => $d->location_id, 'state' => PosAccountState::of($d)->value, 'revision' => $d->revision, 'items' => $d->item_count, 'units' => (string) ($units[$d->id] ?? 0), 'total_cents' => (int) $d->account_total_cents, 'provisional' => $d->pending_prices > 0, 'opened_at' => $d->created_at, 'updated_at' => $d->last_activity_at, 'ready_at' => $d->ready_at])->all(), 'total' => $visible->count(), 'ready_count' => $visible->whereNotNull('ready_at')->where('status', 'open')->count(), 'page' => $page, 'last_page' => max(1, (int) ceil($visible->count() / 100))];
+        return ['qr_payments'=>app(\App\Services\Payments\PosPaymentService::class)->forAccounts($actor,$slice->all()),'qr_enabled'=>app(\App\Services\Payments\PosPaymentService::class)->enabled(),'data' => $slice->map(fn ($d) => ['uuid' => $d->uuid, 'number' => (int) $d->account_number, 'alias' => $d->label ?? '', 'color' => (int) $d->account_color, 'owner_id' => $d->owner_id, 'owner_name' => $d->owner_name, 'customer_name' => $d->customer_name ?: $d->client_name, 'client_type_id' => $d->client_type_id, 'location_id' => $d->location_id, 'state' => PosAccountState::of($d)->value, 'revision' => $d->revision, 'items' => $d->item_count, 'units' => (string) ($units[$d->id] ?? 0), 'total_cents' => (int) $d->account_total_cents, 'provisional' => $d->pending_prices > 0, 'opened_at' => $d->created_at, 'updated_at' => $d->last_activity_at, 'ready_at' => $d->ready_at])->all(), 'total' => $visible->count(), 'ready_count' => $visible->whereNotNull('ready_at')->where('status', 'open')->count(), 'page' => $page, 'last_page' => max(1, (int) ceil($visible->count() / 100))];
     }
 
     public function activate(User $actor, string $uuid): array
@@ -217,6 +217,7 @@ final class PosAccountService
 
         return app(IdempotencyService::class)->run($actor->id, $v['request_id'], 'pos-account:'.$uuid.':'.$action, $v, function () use ($actor, $uuid, $action, $v) {
             $d = $this->get($actor, $uuid, in_array($action, ['cancel', 'transfer'], true) ? $action : 'edit', true);
+            if (in_array($action,['cancel','transfer'],true)) app(\App\Services\Payments\PosPaymentService::class)->assertUnencumbered($d->id);
             $this->assertRevision($d, $v['revision']);
             if (! in_array(PosAccountState::of($d), [PosAccountState::Open, PosAccountState::Ready], true)) {
                 throw new \App\Services\Inventory\InventoryException('La cuenta no admite esta modificación.', 'ACCOUNT_LOCKED', [], 409);
@@ -289,6 +290,7 @@ final class PosAccountService
     public function inventory(User $actor, string $uuid): array
     {
         $draft = $this->get($actor, $uuid);
+
         $this->access->authorize($actor, $draft);
         Data::assert($draft->location_id !== null, 'Selecciona el punto de venta para consultar inventario.');
         $rows = DB::table('pos_draft_items as i')->join('pos_drafts as d', 'd.id', '=', 'i.draft_id')->leftJoin('public_catalog_requests as r', 'r.draft_id', '=', 'd.id')

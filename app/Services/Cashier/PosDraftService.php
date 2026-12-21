@@ -441,6 +441,7 @@ class PosDraftService
             DB::table('users')->where('id', $actor->id)->lockForUpdate()->first();
             $draft = $this->owned($actor, $uuid, true);
             InventoryData::assert(empty($draft->is_account), 'Usa las acciones de la cuenta abierta.');
+            app(\App\Services\Payments\PosPaymentService::class)->assertUnencumbered($draft->id);
             $this->assertEditable($draft);
             if ($status === 'open') {
                 InventoryData::assert(! DB::table('pos_drafts')->where('owner_id', $actor->id)->where('device_id', $this->device())->where('id', '!=', $draft->id)->whereIn('status', ['open', 'payment_pending'])->exists(), 'Suspende la venta actual antes de recuperar otra.', 'DRAFT_ALREADY_OPEN');
@@ -544,7 +545,14 @@ class PosDraftService
                 if ($onlinePayment && $onlinePayment->status !== 'approved') {
                     $onlinePayment = null;
                 }
-                if ($onlinePayment) {
+                if ($onlinePayment && ($onlinePayment->source_type ?? null)==='pos') {
+                    $intent=DB::table('pos_payment_intents')->where('id',$onlinePayment->id)->lockForUpdate()->firstOrFail();
+                    app(\App\Services\Payments\PosPaymentFinalizer::class)->assertContext($intent,$actor);
+                    InventoryData::assert($intent->status==='approved' && $intent->verified_at && $intent->active_draft_id!==null,'El pago QR cambió o necesita conciliación.');
+                    $snapshot=app(\App\Services\Payments\PosPaymentSnapshot::class)->capture($actor,$draft);
+                    InventoryData::assert(hash_equals($intent->snapshot_hash,app(\App\Services\Payments\PosPaymentSnapshot::class)->hash($snapshot)),'La cuenta cambió después de generar el QR. Requiere conciliación.','QR_SNAPSHOT_CHANGED');
+                }
+                if ($onlinePayment && ($onlinePayment->source_type ?? null)!=='pos') {
                     InventoryData::assert($data['cash_received_cents'] === 0 && ($data['transfer_received_cents'] ?? 0) === 0, 'Este pedido ya tiene un pago confirmado; no recibas otro cobro.');
                 }
                 $payload = [
@@ -559,6 +567,10 @@ class PosDraftService
                 ];
                 $mixed = $draft->sale_mode !== 'cash';
                 $sale = $mixed ? app(PosCheckoutService::class)->create($actor, $draft, $projection, $data, $payload) : app(CashierService::class)->create($actor, $payload, array_values($projection['manual_discount_summary']['lines']), $onlinePayment);
+                if (isset($intent)) {
+                    DB::table('pos_payment_intents')->where('id',$intent->id)->whereNull('applied_at')->update(['sale_id'=>$sale['sale']['id'],'applied_at'=>now(),'reconciliation_reason'=>null,'updated_at'=>now()]);
+                    app(\App\Services\Payments\PosPaymentService::class)->event($intent->id,'applied','approved','sale:'.$sale['sale']['id'],['sale_id'=>$sale['sale']['id']]);
+                }
                 InventoryData::update('pos_drafts', $draft->id, ['status' => 'confirmed', 'active_device_key' => null, 'sale_id' => $sale['sale']['id'] ?? null, 'revision' => (int) $draft->revision + 1, 'last_activity_at' => now()]);
                 if (! empty($draft->is_account)) {
                     app(PosAccountService::class)->finished($draft->id, $actor);

@@ -9,6 +9,7 @@
 </tbody></table>
 @if(($receipt['discount_cents'] ?? 0)>0)<p class="money">Descuento: ${{ number_format($receipt['discount_cents']/100,2) }}</p>@endif
 @if(($receipt['shipping_cents']??0)>0)<p class="money">Envío incluido: ${{ \App\Services\Commercial\Fixed::money($receipt['shipping_cents']) }}</p>@endif
+@if(!empty($receipt['payment_reference']))<p>Mercado Pago · Acreditado · {{ $receipt['payment_reference'] }} · ${{ \App\Services\Commercial\Fixed::money($receipt['other_cents']??0) }} MXN</p>@if(!empty($receipt['payment_breakdown']))<p>Efectivo aplicado: ${{ \App\Services\Commercial\Fixed::money($receipt['payment_breakdown']['cash_cents']) }} · Transferencia: ${{ \App\Services\Commercial\Fixed::money($receipt['payment_breakdown']['transfer_cents']) }}</p>@endif@endif
 @if(($receipt['method']??null)==='mercadopago')<p>Pago confirmado mediante Mercado Pago.</p>@endif
 <p class="total">{{ in_array($status,['pending','cancelled']) && !empty($source_notice) ? 'Total de esta copia pendiente:' : 'Cobrado:' }} ${{ number_format(($receipt['amount_cents'] ?? 0)/100, 2) }} {{ $receipt['currency'] ?? 'MXN' }}</p>
 @if(isset($receipt['totals_by_mode']))<p>Crédito: ${{ number_format(($receipt['totals_by_mode']['credit'] ?? 0)/100,2) }} · Consignación: ${{ number_format(($receipt['totals_by_mode']['consignment'] ?? 0)/100,2) }}</p>@endif

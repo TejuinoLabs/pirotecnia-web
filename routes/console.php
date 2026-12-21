@@ -288,3 +288,5 @@ Artisan::command('event-operations:audit-history {--actor=} {--warehouse=}', fun
     $location = $this->option('warehouse') ? (int) $this->option('warehouse') : null;
     $this->line(json_encode(app(\App\Services\Inventory\EventOperationHistoryAudit::class)->report(\App\Models\User::findOrFail($id), $location), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
 })->purpose('Simulación y conciliación antes/después de migrar; solo lectura, sin convertir históricos ambiguos');
+
+Artisan::command('payments:reconcile-pos', function () { $this->info('Operaciones QR revisadas: '.app(\App\Services\Payments\PosPaymentReconciler::class)->dispatch()); })->purpose('Recuperar órdenes y ventas QR pendientes sin crear un segundo cobro')->everyMinute()->withoutOverlapping();

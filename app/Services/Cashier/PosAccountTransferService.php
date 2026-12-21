@@ -49,6 +49,7 @@ final class PosAccountTransferService
         if (PosAccountState::of($d) !== PosAccountState::Open || $d->payment_request) {
             throw new InventoryException('Vuelve las cuentas a selección y resuelve los cobros pendientes.', 'ACCOUNT_LOCKED', [], 409);
         }
+        app(\App\Services\Payments\PosPaymentService::class)->assertUnencumbered($d->id);
         Data::assert(! $d->consignment_season_id, 'La cuenta vinculada a una entrega debe concluir su operación de consignación.');
         Data::assert(! DB::table('public_catalog_requests')->where('draft_id', $d->id)->exists(), 'Completa el pedido público antes de mover sus productos reservados.');
 

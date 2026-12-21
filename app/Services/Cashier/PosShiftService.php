@@ -81,7 +81,7 @@ class PosShiftService
         $cash = (int) DB::table('pos_shift_documents')->where('shift_id', $id)->sum('cash_cents');
         $bank = (int) DB::table('pos_shift_documents')->where('shift_id', $id)->sum('transfer_cents');
 
-        return (array) $row + ['can_validate' => $row->owner_id !== $user->id && $row->status === 'closed' && app(PosAccess::class)->at($user, 'sales.shift.validate', $row->location_id), 'can_reopen' => $row->owner_id !== $user->id && in_array($row->status, ['closed', 'validated'], true) && app(PosAccess::class)->at($user, 'sales.shift.reopen', $row->location_id), 'register_name' => DB::table('pos_registers')->where('id', $row->register_id)->value('name'), 'location_name' => DB::table('inventory_locations')->where('id', $row->location_id)->value('name'), 'cash_cents' => $cash, 'transfer_cents' => $bank, 'card_cents' => (int) DB::table('pos_shift_documents')->where('shift_id', $id)->sum('card_cents'), 'other_cents' => (int) DB::table('pos_shift_documents')->where('shift_id', $id)->sum('other_cents'), 'expected_now_cents' => (int) $row->opening_cents + $cash, 'difference_cents' => $row->counted_cents === null ? null : (int) $row->counted_cents - (int) $row->expected_cents];
+        return (array) $row + ['can_validate' => $row->owner_id !== $user->id && $row->status === 'closed' && app(PosAccess::class)->at($user, 'sales.shift.validate', $row->location_id), 'can_reopen' => $row->owner_id !== $user->id && in_array($row->status, ['closed', 'validated'], true) && app(PosAccess::class)->at($user, 'sales.shift.reopen', $row->location_id), 'register_name' => DB::table('pos_registers')->where('id', $row->register_id)->value('name'), 'location_name' => DB::table('inventory_locations')->where('id', $row->location_id)->value('name'), 'cash_cents' => $cash, 'transfer_cents' => $bank, 'mercadopago_qr_cents' => Schema::hasTable('pos_payment_intents') ? (int) DB::table('pos_payment_intents')->where('shift_id',$id)->whereNotNull('applied_at')->sum('amount_cents') : 0, 'card_cents' => (int) DB::table('pos_shift_documents')->where('shift_id', $id)->sum('card_cents'), 'other_cents' => (int) DB::table('pos_shift_documents')->where('shift_id', $id)->sum('other_cents'), 'expected_now_cents' => (int) $row->opening_cents + $cash, 'difference_cents' => $row->counted_cents === null ? null : (int) $row->counted_cents - (int) $row->expected_cents];
     }
 
     public function listing(User $user): array
@@ -143,11 +143,11 @@ class PosShiftService
 
     public function attach(User $user, int $location, string $kind, int $document, array $receipt): void
     {
-        if ($kind !== 'consignment' && ! app(PosAccess::class)->scoped($user)) {
+        if ($kind !== 'consignment' && ! app(PosAccess::class)->scoped($user) && empty($receipt['payment_shift_id'])) {
             return;
         }
         $this->ready();
-        $hint = DB::table('pos_shifts')->where('active_owner', $user->id)->where('location_id', $location)->first();
+        $hint = DB::table('pos_shifts')->where('active_owner', $user->id)->where('location_id', $location)->when(!empty($receipt['payment_shift_id']),fn($q)=>$q->where('id',$receipt['payment_shift_id']))->first();
         abort_unless($hint, 422, 'Abre tu turno en una caja de esta sucursal antes de cobrar.');
         DB::table('pos_registers')->where('id', $hint->register_id)->lockForUpdate()->first();
         $shift = DB::table('pos_shifts')->where('id', $hint->id)->lockForUpdate()->first();

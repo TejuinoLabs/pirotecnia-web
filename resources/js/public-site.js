@@ -43,3 +43,5 @@ requestForm?.addEventListener('submit',async event=>{
   document.dispatchEvent(new Event('psr:professional-request-received'));location.assign(destination.href);
  }catch(failure){error.textContent=failure instanceof TypeError||failure instanceof SyntaxError?'No se pudo confirmar el envío. Revisa tu conexión y reintenta sin cambiar los datos.':failure.message;error.hidden=false;error.focus();button.disabled=false;button.textContent='Enviar solicitud ↗';delete requestForm.dataset.sending;requestForm.removeAttribute('aria-busy');}
 });
+
+import "./pos-payment-result.js";

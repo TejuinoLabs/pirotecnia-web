@@ -6,7 +6,8 @@ use App\Services\Commercial\Fixed;
 use App\Services\Inventory\InventoryData as Data;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Http;
+use App\Services\Payments\MercadoPagoClient;
+use App\Services\Payments\MercadoPagoOrderState;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
@@ -15,7 +16,7 @@ final class MercadoPagoCheckout
 {
     public function enabled(): bool
     {
-        return config('mercadopago.enabled') && config('mercadopago.access_token') && config('mercadopago.webhook_secret') && config('mercadopago.seller_id') && Schema::hasTable('public_request_payments');
+        return config('mercadopago.enabled') && app(MercadoPagoClient::class)->configured() && Schema::hasTable('public_request_payments');
     }
 
     public function payment(int $request): ?object
@@ -25,6 +26,7 @@ final class MercadoPagoCheckout
 
     public function forDraft(int $draft): ?object
     {
+        if ($intent = app(\App\Services\Payments\PosPaymentService::class)->forDraft($draft)) return $intent;
         $id = DB::table('public_catalog_requests')->where('draft_id', $draft)->value('id');
 
         return $id ? $this->payment($id) : null;
@@ -69,6 +71,12 @@ final class MercadoPagoCheckout
         $payment = $this->forDraft($draft->id);
         if (! $payment || in_array($payment->status, ['cancelled', 'refunded'], true)) {
             return;
+        }
+        if (($payment->source_type ?? null) === 'pos') {
+            foreach (['client_name','client_phone','client_address','client_permit'] as $field) {
+                Data::assert((string)($input[$field]??'') === (string)($draft->{$field}??''), 'Esta cuenta tiene un pago QR activo. Conserva los datos originales del cliente.');
+            }
+            Data::assert((int) ($input['customer_id'] ?? 0) === (int) $draft->customer_id && (int) ($input['location_id'] ?? 0) === (int) $draft->location_id && ($input['promotion_code'] ?? null) === ($draft->promotion_code ?? null), 'Esta cuenta tiene un pago QR activo. Conserva cliente, sucursal y promoción.');
         }
         $normalize = fn ($lines) => collect($lines)->map(fn ($l) => [(int) $l['product_id'], (int) ($l['presentation_id'] ?? 0), $l['price_tier'] ?? 'unit', Fixed::parse((string) $l['quantity'], 3), $l['unit_price'] === null ? null : Fixed::parse((string) $l['unit_price'])])->sortBy(fn ($l) => json_encode($l))->values()->all();
         $before = DB::table('pos_draft_items')->where('draft_id', $draft->id)->get()->map(fn ($l) => (array) $l)->all();
@@ -129,7 +137,7 @@ final class MercadoPagoCheckout
         }
         // The exact encrypted body and idempotency key survive a timeout and are reused unchanged.
         try {
-            $response = Http::withToken(config('mercadopago.access_token'))->acceptJson()->timeout(12)->withHeaders(['X-Idempotency-Key' => $payment->uuid])->post('https://api.mercadopago.com/v1/orders', json_decode(Crypt::decryptString($payment->provider_request), true, flags: JSON_THROW_ON_ERROR));
+            $response = app(MercadoPagoClient::class)->create(json_decode(Crypt::decryptString($payment->provider_request), true, flags: JSON_THROW_ON_ERROR), $payment->uuid);
         } catch (\Illuminate\Http\Client\ConnectionException) {
             throw new \App\Services\Inventory\InventoryException('No pudimos confirmar la comunicación con Mercado Pago. Reintenta el mismo pedido.', 'PAYMENT_PROVIDER_UNAVAILABLE', [], 503);
         }
@@ -144,21 +152,20 @@ final class MercadoPagoCheckout
 
     public function synchronize(string $order): void
     {
-        Data::assert($this->enabled(), 'Mercado Pago no está configurado.');
-        $response = Http::withToken(config('mercadopago.access_token'))->acceptJson()->timeout(10)->get('https://api.mercadopago.com/v1/orders/'.rawurlencode($order))->throw();
-        $data = $response->json();
+        $data = app(MercadoPagoClient::class)->order($order);
+        if (str_starts_with((string) ($data['external_reference'] ?? ''), 'POS-')) {
+            app(\App\Services\Payments\PosPaymentSynchronizer::class)->accept($order, $data);
+            return;
+        }
         DB::transaction(function () use ($order, $data) {
             $payment = DB::table('public_request_payments')->where('uuid', $data['external_reference'] ?? '')->lockForUpdate()->first();
             if (! $payment) {
                 return;
             }
             Data::assert(($payment->provider ?? 'mercadopago') === 'mercadopago', 'El pago no pertenece a Mercado Pago.');
-            Data::assert(($data['id'] ?? null) === $order && (! $payment->provider_id || $payment->provider_id === $order) && (string) ($data['user_id'] ?? '') === (string) config('mercadopago.seller_id') && ($data['currency'] ?? '') === 'MXN', 'El pago no corresponde a esta cuenta de Mercado Pago.');
-            Data::assert(Fixed::parse((string) ($data['total_amount'] ?? '-1')) === (int) $payment->amount_cents, 'El importe del proveedor no coincide con el pedido.');
-            $approved = ($data['status'] ?? '') === 'processed' && ($data['status_detail'] ?? '') === 'accredited' && Fixed::parse((string) ($data['total_paid_amount'] ?? '0')) === (int) $payment->amount_cents;
-            $state = $approved ? 'approved' : (($data['status'] ?? '') === 'canceled' ? 'cancelled' : ($data['status'] ?? 'unknown'));
-            $modified = isset($data['last_updated_date']) ? \Carbon\Carbon::parse($data['last_updated_date'])->utc() : null;
-            Data::assert($modified !== null, 'La respuesta de Mercado Pago no indica cuándo se actualizó.');
+            $verified = app(MercadoPagoOrderState::class)->verify($data, $order, $payment->uuid, (int) $payment->amount_cents, $payment->provider_id);
+            $state = $verified['status'];
+            $modified = $verified['provider_updated_at'];
             if ($payment->provider_updated_at && $modified->lessThan(\Carbon\Carbon::parse($payment->provider_updated_at, 'UTC'))) {
                 return;
             }
@@ -169,7 +176,7 @@ final class MercadoPagoCheckout
 
     public function verifyWebhook(\Illuminate\Http\Request $request): string
     {
-        abort_unless($this->enabled(), 503);
+        abort_unless(app(MercadoPagoClient::class)->configured(), 503);
         $parts = [];
         foreach (explode(',', $request->header('x-signature', '')) as $part) {
             $pair = explode('=', $part, 2);

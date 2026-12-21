@@ -20,6 +20,7 @@ class AuthorizationBoundary
         if ($class === \App\Http\Controllers\PublicReceiptController::class && $r->isMethod('GET')) {
             return $next($r);
         }
+        if ($class === \App\Http\Controllers\Website\PosPaymentResultController::class && $r->isMethod('GET')) return $next($r);
         // Public payment capabilities are validated by tracking access or provider signature.
         if ($class === \App\Http\Controllers\Website\PublicPaymentController::class && $r->isMethod('POST') && in_array($action, ['start', 'webhook'], true)) {
             return $next($r);
@@ -68,7 +69,7 @@ class AuthorizationBoundary
             return $next($r);
         }
         // These surfaces enforce action+resource scopes in their services.
-        if (in_array($short, ['PosContinuityController', 'PublicReceiptController', 'PosAccountController', 'PosAccountTokenController', 'ConsignmentController', 'EventChangeController', 'EventTechnicianSheetController', 'EventOperationEvidenceController', 'EventOperationDocumentController', 'EventOperationControlController', 'EventEquipmentController', 'EventCustodyController', 'EventDepartureController', 'CollaborationController', 'ProductIdentificationController', 'EarningsController', 'ProductPresentationController', 'ProductCsvController', 'InventoryOperationsController', 'CommercialController', 'IntelligentInventoryController', 'OperationalInventoryController', 'InventoryCatalogController', 'DeparturePassController', 'TechnicianMobileController', 'MobileEventController', 'MobileController', 'CashierController', 'PublicRequestController', 'AdjustmentRequestController', 'AuthorizationController'])) {
+        if (in_array($short, ['PosPaymentController', 'PosContinuityController', 'PublicReceiptController', 'PosAccountController', 'PosAccountTokenController', 'ConsignmentController', 'EventChangeController', 'EventTechnicianSheetController', 'EventOperationEvidenceController', 'EventOperationDocumentController', 'EventOperationControlController', 'EventEquipmentController', 'EventCustodyController', 'EventDepartureController', 'CollaborationController', 'ProductIdentificationController', 'EarningsController', 'ProductPresentationController', 'ProductCsvController', 'InventoryOperationsController', 'CommercialController', 'IntelligentInventoryController', 'OperationalInventoryController', 'InventoryCatalogController', 'DeparturePassController', 'TechnicianMobileController', 'MobileEventController', 'MobileController', 'CashierController', 'PublicRequestController', 'AdjustmentRequestController', 'AuthorizationController'])) {
             return $next($r);
         }
         if (str_contains($class, '\\Auth\\') || $short === 'AuthController') {

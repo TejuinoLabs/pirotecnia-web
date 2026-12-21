@@ -205,6 +205,11 @@ class CashierService
             'shipping_cost' => ['sometimes', 'string', 'regex:/^\d{1,9}(?:\.\d{1,2})?$/D'], 'physical_stock_confirmed' => ['sometimes', 'boolean'], 'method' => ['required', 'in:cash,transfer,mixed,mercadopago'], 'transfer_received_cents' => ['sometimes', 'integer', 'min:0', 'max:999999999999'], 'transfer_reference' => ['nullable', 'string', 'max:255'], 'cash_received_cents' => ['sometimes', 'integer', 'min:0', 'max:999999999999'], 'expected_total_cents' => ['nullable', 'integer', 'min:0'], 'items' => ['required', 'array', 'min:1', 'max:50'],
             'items.*' => ['required', 'array:product_id,quantity,price_tier,entered_price,presentation_id,unit_weight_kg,price_override,expected_unit_price'], 'items.*.product_id' => ['required', 'integer'], 'items.*.price_tier' => ['sometimes', 'in:unit,package,wholesale_package,distributor'], 'items.*.presentation_id' => ['sometimes', 'integer', 'exists:product_presentations,id'], 'items.*.entered_price' => ['sometimes', 'string', 'regex:/^\d{1,9}(?:\.\d{1,2})?$/D'], 'items.*.price_override' => ['sometimes', 'boolean'], 'items.*.expected_unit_price' => ['sometimes', 'string', 'regex:/^\d{1,9}(?:\.\d{1,2})?$/D'], 'items.*.unit_weight_kg' => ['nullable', 'string', 'regex:/^\d{1,5}(?:\.\d{1,3})?$/D'], 'items.*.quantity' => ['required', 'string', 'regex:/^\d{1,6}(?:\.\d{1,3})?$/D'],
             'discount' => ['prohibited'], 'tax' => ['prohibited'], 'total' => ['prohibited'], 'created_by' => ['prohibited']])->validate();
+        $posQr = $onlinePayment && ($onlinePayment->source_type ?? null) === 'pos';
+        if ($posQr) {
+            Data::assert($onlinePayment->status==='approved' && $onlinePayment->verified_at,'El pago QR no está verificado.');
+            $data['method']=($onlinePayment->cash_due_cents||$onlinePayment->transfer_due_cents)?'mixed':'mercadopago';
+        }
         Data::assert($data['method'] !== 'mercadopago' || ($onlinePayment && $onlinePayment->status === 'approved' && $onlinePayment->verified_at), 'El pago de Mercado Pago requiere confirmación del proveedor.');
         $this->location($actor, $data['warehouse_location_id']);
         if (app(PosAccess::class)->scoped($actor)) {
@@ -223,7 +228,7 @@ class CashierService
             app(PosDiscountService::class)->authorize($actor);
         }
 
-        return app(IdempotencyService::class)->run($actor->id, $data['request_id'], 'cashier:sale', array_sum($discounts) > 0 ? $data + ['authorized_discounts' => $discounts] : $data, function () use ($actor, $data, $discounts, $manualDiscountCents, $onlinePayment) {
+        return app(IdempotencyService::class)->run($actor->id, $data['request_id'], 'cashier:sale', array_sum($discounts) > 0 ? $data + ['authorized_discounts' => $discounts] : $data, function () use ($actor, $data, $discounts, $manualDiscountCents, $onlinePayment, $posQr) {
             $this->location($actor, $data['warehouse_location_id'], true);
             $products = Product::whereIn('id', array_column($data['items'], 'product_id'))->orderBy('id')->lockForUpdate()->get()->keyBy('id');
             $items = [];
@@ -299,11 +304,13 @@ class CashierService
             $transfer = (int) ($data['transfer_received_cents'] ?? 0);
             Data::assert($data['method'] !== 'cash' || $transfer === 0, 'El cobro en efectivo no admite transferencia oculta.');
             Data::assert($data['method'] !== 'transfer' || $cash === 0, 'La transferencia no admite efectivo oculto.');
-            Data::assert($data['method'] !== 'mixed' || ($cash > 0 && $transfer > 0), 'Identifica ambos importes del pago mixto.');
-            if ($data['method'] === 'mercadopago') {
+            Data::assert($data['method'] !== 'mixed' || $posQr || ($cash > 0 && $transfer > 0), 'Identifica ambos importes del pago mixto.');
+            if ($posQr) {
+                Data::assert((int)$onlinePayment->total_cents===$total && (int)$onlinePayment->amount_cents+(int)$onlinePayment->cash_due_cents+(int)$onlinePayment->transfer_due_cents===$total && $cash>=(int)$onlinePayment->cash_due_cents && ((int)$onlinePayment->cash_due_cents>0||$cash===0) && $transfer===(int)$onlinePayment->transfer_due_cents && (!$transfer||($data['transfer_reference']??null)===$onlinePayment->transfer_reference),'Los componentes del pago QR no coinciden con la venta.');
+            } elseif ($data['method'] === 'mercadopago') {
                 Data::assert((int) $onlinePayment->amount_cents === $total && $cash === 0 && $transfer === 0, 'El pedido pagado no coincide o intenta registrar otro cobro.');
             }
-            Data::assert($data['method'] === 'mercadopago' || ($transfer <= $total && $cash + $transfer >= $total), 'El dinero recibido no cubre el total o la transferencia lo excede.', 'CASH_INSUFFICIENT');
+            Data::assert($posQr || $data['method'] === 'mercadopago' || ($transfer <= $total && $cash + $transfer >= $total), 'El dinero recibido no cubre el total o la transferencia lo excede.', 'CASH_INSUFFICIENT');
             if (app(PosAccess::class)->scoped($actor)) {
                 foreach ($items as $line) {
                     $product = $products[$line['product_id']];
@@ -348,11 +355,12 @@ class CashierService
 
                 return $line;
             }, $saved['items']);
-            $receipt = ['other_cents' => $data['method'] === 'mercadopago' ? $total : 0, 'online_payment_reference' => $onlinePayment?->uuid, 'shipping_cents' => $shipping, 'folio' => 'CAJ-'.str_pad((string) $saved['sale']['id'], 8, '0', STR_PAD_LEFT), 'sale_id' => $saved['sale']['id'], 'discount_cents' => array_sum($discounts), 'manual_discount_cents' => $manualDiscountCents, 'discount_authorized_by' => $manualDiscountCents > 0 ? app(PosAuthorizationService::class)->discountAuthorizer($actor) : null, 'client_type' => $type ? ['id' => $type->id, 'name' => $type->name] : null, 'physical_stock_confirmed' => (bool) ($data['physical_stock_confirmed'] ?? false), 'currency' => 'MXN', 'amount_cents' => $total, 'method' => $data['method'], 'transfer_received_cents' => $transfer, 'transfer_reference' => $data['transfer_reference'] ?? null, 'received_by' => $actor->id, 'received_at' => now()->toIso8601String(), 'items' => $receiptItems, 'customer' => ['id' => $data['customer_id'] ?? null, 'name' => $data['client_name'], 'address' => $data['client_address'] ?? '', 'phone' => $data['client_phone'] ?? '', 'permit' => $data['client_permit'] ?? ''], 'issuer' => config('cashier_receipt.issuer')];
+            $receipt = ['other_cents' => $posQr ? (int)$onlinePayment->amount_cents : ($data['method'] === 'mercadopago' ? $total : 0), 'online_payment_reference' => $onlinePayment?->uuid, 'shipping_cents' => $shipping, 'folio' => 'CAJ-'.str_pad((string) $saved['sale']['id'], 8, '0', STR_PAD_LEFT), 'sale_id' => $saved['sale']['id'], 'discount_cents' => array_sum($discounts), 'manual_discount_cents' => $manualDiscountCents, 'discount_authorized_by' => $manualDiscountCents > 0 ? app(PosAuthorizationService::class)->discountAuthorizer($actor) : null, 'client_type' => $type ? ['id' => $type->id, 'name' => $type->name] : null, 'physical_stock_confirmed' => (bool) ($data['physical_stock_confirmed'] ?? false), 'currency' => 'MXN', 'amount_cents' => $total, 'method' => $data['method'], 'transfer_received_cents' => $transfer, 'transfer_reference' => $data['transfer_reference'] ?? null, 'received_by' => $actor->id, 'received_at' => now()->toIso8601String(), 'items' => $receiptItems, 'customer' => ['id' => $data['customer_id'] ?? null, 'name' => $data['client_name'], 'address' => $data['client_address'] ?? '', 'phone' => $data['client_phone'] ?? '', 'permit' => $data['client_permit'] ?? ''], 'issuer' => config('cashier_receipt.issuer')];
             if (isset($data['cash_received_cents'])) {
                 $receipt['cash_received_cents'] = (int) $data['cash_received_cents'];
-                $receipt['change_cents'] = $data['method'] === 'mercadopago' ? 0 : $cash + $transfer - $total;
+                $receipt['change_cents'] = $posQr ? $cash-(int)$onlinePayment->cash_due_cents : ($data['method'] === 'mercadopago' ? 0 : $cash + $transfer - $total);
             }
+            if ($posQr) { $receipt['payment_intent_uuid']=$onlinePayment->uuid; $receipt['payment_shift_id']=$onlinePayment->shift_id; $receipt['payment_reference']='MP-'.strtoupper(substr($onlinePayment->uuid,0,8)); $receipt['payment_status']='accredited'; $receipt['payment_breakdown']=['cash_cents'=>(int)$onlinePayment->cash_due_cents,'transfer_cents'=>$transfer,'mercadopago_cents'=>(int)$onlinePayment->amount_cents]; }
             Data::insert('cashier_receipts', ['sale_id' => $saved['sale']['id'], 'received_by' => $actor->id, 'amount_cents' => $total, 'method' => $data['method'], 'receipt' => $receipt]);
             app(PosShiftService::class)->attach($actor, (int) $data['warehouse_location_id'], 'sale', (int) $saved['sale']['id'], $receipt);
             app(AuditService::class)->record($actor->id, 'cashier_cash_received', 'sale', $saved['sale']['id'], ['amount_cents' => $total, 'method' => $data['method'], 'transfer_received_cents' => $transfer, 'cash_received_cents' => $data['cash_received_cents'] ?? null, 'change_cents' => $receipt['change_cents'] ?? null, 'request_id' => $data['request_id']]);
@@ -459,7 +467,9 @@ class CashierService
             Data::update('sale_cancellation_requests', $id, ['status' => $action === 'approve' ? 'approved' : 'rejected', 'reviewed_by' => $actor->id, 'reviewed_at' => now(), 'decision_reason' => $reason]);
             if ($action === 'approve') {
                 $snapshot = Data::json(DB::table('cashier_receipts')->where('sale_id', $sale->id)->value('receipt'));
-                if (($snapshot['method'] ?? null) === 'mercadopago') {
+                if (!empty($snapshot['payment_intent_uuid'])) {
+                    Data::assert(DB::table('pos_payment_intents')->where('uuid',$snapshot['payment_intent_uuid'])->where('status','refunded')->whereNotNull('verified_at')->exists(),'Confirma el reembolso electrónico antes de cancelar la venta.');
+                } elseif (($snapshot['method'] ?? null) === 'mercadopago') {
                     Data::assert(DB::table('public_request_payments')->where('uuid', $snapshot['online_payment_reference'] ?? '')->where('status', 'refunded')->whereNotNull('verified_at')->exists(), 'Confirma el reembolso en Mercado Pago antes de cancelar esta venta.');
                 }
             }

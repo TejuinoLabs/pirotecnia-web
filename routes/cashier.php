@@ -7,6 +7,14 @@ return function (string $auth, string $prefix = '') {
     (require __DIR__.'/pos_accounts.php')($auth, $prefix);
     (require __DIR__.'/consignments.php')($auth, $prefix);
     Route::middleware([$auth, \App\Http\Middleware\PosProjection::class, 'throttle:pos'])->prefix($prefix.'/cashier')->group(function () {
+        Route::get('qr-payments/report', [\App\Http\Controllers\API\PosPaymentController::class,'report']);
+        Route::get('qr-payments/{uuid}/events', [\App\Http\Controllers\API\PosPaymentController::class,'events'])->whereUuid('uuid');
+        Route::post('qr-payments/state', [\App\Http\Controllers\API\PosPaymentController::class,'state']);
+        Route::post('drafts/{uuid}/qr-payment', [\App\Http\Controllers\API\PosPaymentController::class,'create'])->whereUuid('uuid');
+        Route::get('qr-payments/{uuid}', [\App\Http\Controllers\API\PosPaymentController::class,'show'])->whereUuid('uuid');
+        Route::post('qr-payments/{uuid}/refresh', [\App\Http\Controllers\API\PosPaymentController::class,'refresh'])->whereUuid('uuid');
+        Route::post('qr-payments/{uuid}/cancel', [\App\Http\Controllers\API\PosPaymentController::class,'cancel'])->whereUuid('uuid');
+        Route::post('qr-payments/{uuid}/finalize', [\App\Http\Controllers\API\PosPaymentController::class,'finalize'])->whereUuid('uuid');
         Route::get('session', [\App\Http\Controllers\API\PosContinuityController::class, 'session']);
         Route::get('recovery/bootstrap', [\App\Http\Controllers\API\PosContinuityController::class, 'bootstrap']);
         Route::get('recovery/requests/{uuid}', [\App\Http\Controllers\API\PosContinuityController::class, 'result'])->whereUuid('uuid');

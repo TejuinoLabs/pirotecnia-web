@@ -11,7 +11,7 @@ final class SynchronizeMercadoPagoOrder implements ShouldQueue
 
     public int $tries = 5;
 
-    public function __construct(public string $order) {}
+    public function __construct(public string $order, public ?int $eventId=null) {}
 
     public function backoff(): array
     {
@@ -21,5 +21,6 @@ final class SynchronizeMercadoPagoOrder implements ShouldQueue
     public function handle(\App\Services\PublicCatalog\MercadoPagoCheckout $checkout): void
     {
         $checkout->synchronize($this->order);
+        if ($this->eventId) \Illuminate\Support\Facades\DB::table('mercadopago_webhook_events')->where('id',$this->eventId)->update(['processed_at'=>now()]);
     }
 }

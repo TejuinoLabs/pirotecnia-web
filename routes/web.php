@@ -401,3 +401,7 @@ Route::get('/cashier/products/{product}/image', [\App\Http\Controllers\API\Admin
 
 Route::post('/payments/mercadopago/webhook', [\App\Http\Controllers\Website\PublicPaymentController::class, 'webhook'])->middleware('throttle:120,1');
 Route::post('/pedido/{token}/pago', [\App\Http\Controllers\Website\PublicPaymentController::class, 'start'])->middleware('throttle:20,1');
+
+Route::get('/cashier/qr-payments/{uuid}/qr.svg', [\App\Http\Controllers\API\PosPaymentController::class,'qr'])->whereUuid('uuid')->middleware(['auth','throttle:120,1']);
+Route::get('/pago/{token}', [\App\Http\Controllers\Website\PosPaymentResultController::class,'show'])->where('token','[A-Za-z0-9_-]+')->middleware('throttle:60,1');
+Route::get('/pago/{token}/estado', [\App\Http\Controllers\Website\PosPaymentResultController::class,'state'])->where('token','[A-Za-z0-9_-]+')->middleware('throttle:30,1');
