@@ -674,7 +674,7 @@
         </dialog>
         <dialog x-ref="paymentDialog" class="payment-dialog" @cancel.prevent="closePayment()"
             aria-labelledby="payment-title">
-            <p role="status" x-show="draftOnlinePayment?.status==='approved'">Este pedido ya está pagado con Mercado Pago. Confirma la entrega sin recibir otro pago.</p><h2 id="payment-title">Cobrar venta</h2>
+            <p role="status" x-show="draftOnlinePayment?.status==='approved'">Este pedido ya tiene un pago confirmado. Confirma la entrega sin recibir otro pago.</p><h2 id="payment-title">Cobrar venta</h2>
             <p>Total a pagar</p><strong class="payment-total" x-text="money(dueNow)+' MXN'"></strong><label>Método de
                 pago<select x-model="paymentMethod" :disabled="!!pending || busy"
                     @change="if(paymentMethod==='cash')transferReceived='0.00';if(paymentMethod==='transfer')cashReceived='0.00'">
