@@ -4,10 +4,10 @@ namespace App\Services\Cashier;
 
 use App\Models\Product;
 use App\Models\User;
+use App\Services\Cashier\PosAccess as InventoryAccess;
 use App\Services\Commercial\CommercialAccess;
 use App\Services\Commercial\Fixed;
 use App\Services\Commercial\OperationService;
-use App\Services\Cashier\PosAccess as InventoryAccess;
 use App\Services\Inventory\InventoryData as Data;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
@@ -18,11 +18,15 @@ class PosCheckoutService
     public function show(User $actor, string $uuid, bool $salesView = false): array
     {
         app(InventoryAccess::class)->authorize($actor, $salesView ? 'sales.view' : 'sales.view_own');
-        $row = DB::table('pos_checkouts')->where('uuid', $uuid)->when(! $salesView, fn ($q) => $q->where('owner_id', $actor->id))->first();
+        $account = \Illuminate\Support\Facades\Schema::hasColumn('pos_drafts', 'is_account') ? DB::table('pos_drafts')->where('uuid', $uuid)->where('is_account', true)->first() : null;
+        $accountView = $account && app(PosAccountAccess::class)->allows($actor, $account);
+        $row = DB::table('pos_checkouts')->where('uuid', $uuid)->when(! $salesView && ! $accountView, fn ($q) => $q->where('owner_id', $actor->id))->first();
         abort_unless($row && ($salesView || app(CashierService::class)->locations($actor)->where('id', $row->location_id)->exists()), 404);
         $receipt = json_decode(Crypt::decryptString($row->receipt), true, flags: JSON_THROW_ON_ERROR);
         $season = Data::get('commercial_seasons', $receipt['season']['id']);
-        app(CommercialAccess::class)->account($actor, $season->account_id);
+        if (! $accountView) {
+            app(CommercialAccess::class)->account($actor, $season->account_id);
+        }
         $cashPending = $row->cash_sale_id ? ($salesView ? app(CashierService::class)->showForSales($actor, $row->cash_sale_id) : app(CashierService::class)->show($actor, $row->cash_sale_id))['stock_reconciliation'] : [];
 
         $delivery = DB::table('commercial_operations')->where('pos_checkout_id', $row->id)->where('type', 'delivery')->first();
@@ -68,6 +72,10 @@ class PosCheckoutService
         }
         $ops = app(OperationService::class);
         $delivery = $ops->posDelivery($account->id, $actor, $checkout, $season->id, $draft->sale_mode === 'credit' ? 'credit' : 'consignment', ['type' => 'delivery', 'date' => $payment['date'], 'currency' => 'MXN', 'items' => $lines, 'location_id' => $draft->location_id, 'physical_stock_confirmed' => $payment['physical_stock_confirmed'], 'document_reviewed' => false, 'notes' => 'Entrega única POS '.$draft->uuid]);
+        $shipping = (int) ($draft->shipping_cents ?? 0);
+        if ($shipping > 0 && $draft->sale_mode !== 'mixed') {
+            $ops->entry(Data::get('commercial_operations', $delivery['id']), 'pos-shipping-'.$checkout, $shipping, $actor);
+        }
         $documents = [['id' => $delivery['id'], 'account_id' => $account->id, 'folio' => $delivery['folio'], 'type' => 'delivery']];
         if ($draft->sale_mode === 'mixed' && $allocations['cash'] + $allocations['credit'] > 0) {
             $ops->entry(Data::get('commercial_operations', $delivery['id']), 'pos-allocation-'.$checkout, $allocations['cash'] + $allocations['credit'], $actor);
@@ -77,10 +85,11 @@ class PosCheckoutService
             Data::update('commercial_operations', $paid['id'], ['pos_checkout_id' => $checkout]);
             $documents[] = ['id' => $paid['id'], 'account_id' => $account->id, 'folio' => $paid['folio'], 'type' => 'payment'];
         }
-        $receipt = ['pricing_status' => $projection['pricing_status'], 'pending_prices' => $projection['pending_prices'], 'folio' => 'POS-'.str_pad((string) $checkout, 8, '0', STR_PAD_LEFT), 'currency' => 'MXN', 'date' => $payment['date'], 'sale_mode' => $draft->sale_mode, 'allocation_version' => 1, 'totals_by_mode' => $allocations, 'amount_cents' => $cashDue, 'delivery_value_cents' => $projection['discount_summary']['total_cents'], 'gross_cents' => $projection['discount_summary']['gross_cents'], 'discount_cents' => $projection['discount_summary']['discount_cents'], 'discount_authorized_by' => $projection['discount_summary']['discount_cents'] > 0 ? app(PosAuthorizationService::class)->discountAuthorizer($actor) : null, 'method' => $method, 'cash_received_cents' => $cash, 'transfer_received_cents' => $bank, 'change_cents' => $cash + $bank - $cashDue, 'received_by' => $actor->id, 'received_at' => now()->toIso8601String(), 'customer' => ['id' => $draft->customer_id, 'name' => $draft->client_name, 'address' => $draft->client_address, 'phone' => $draft->client_phone], 'season' => ['id' => $season->id, 'name' => $season->name, 'principal_id' => $season->principal_id, 'principal_name' => $season->principal_name], 'items' => $receiptItems, 'commercial_operations' => $documents];
+        $receipt = ['shipping_cents' => $shipping, 'total_cents' => $projection['totals']['known_total_cents'], 'pricing_status' => $projection['pricing_status'], 'pending_prices' => $projection['pending_prices'], 'folio' => 'POS-'.str_pad((string) $checkout, 8, '0', STR_PAD_LEFT), 'currency' => 'MXN', 'date' => $payment['date'], 'sale_mode' => $draft->sale_mode, 'allocation_version' => 1, 'totals_by_mode' => $allocations, 'amount_cents' => $cashDue, 'delivery_value_cents' => $projection['discount_summary']['total_cents'], 'gross_cents' => $projection['discount_summary']['gross_cents'], 'discount_cents' => $projection['discount_summary']['discount_cents'], 'discount_authorized_by' => $projection['discount_summary']['discount_cents'] > 0 ? app(PosAuthorizationService::class)->discountAuthorizer($actor) : null, 'method' => $method, 'cash_received_cents' => $cash, 'transfer_received_cents' => $bank, 'change_cents' => $cash + $bank - $cashDue, 'received_by' => $actor->id, 'received_at' => now()->toIso8601String(), 'customer' => ['id' => $draft->customer_id, 'name' => $draft->client_name, 'address' => $draft->client_address, 'phone' => $draft->client_phone], 'season' => ['id' => $season->id, 'name' => $season->name, 'principal_id' => $season->principal_id, 'principal_name' => $season->principal_name], 'items' => $receiptItems, 'commercial_operations' => $documents];
         Data::update('pos_checkouts', $checkout, ['receipt' => Crypt::encryptString(json_encode($receipt, JSON_THROW_ON_ERROR))]);
 
         app(PosShiftService::class)->attach($actor, (int) $draft->location_id, 'checkout', $checkout, $receipt);
+
         return $this->show($actor, $draft->uuid);
     }
 }

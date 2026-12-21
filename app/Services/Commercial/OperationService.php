@@ -435,7 +435,7 @@ class OperationService
                 $receipt = json_decode(\Illuminate\Support\Facades\Crypt::decryptString($header->receipt), true, flags: JSON_THROW_ON_ERROR);
                 if (($receipt['sale_mode'] ?? null) === 'mixed' && ($receipt['delivery_value_cents'] ?? 0) > 0) {
                     $returned = (int) DB::table('commercial_lines as l')->join('commercial_operations as o', 'o.id', '=', 'l.operation_id')->where('o.type', 'return')->where(fn ($q) => $q->where('o.status', 'confirmed')->orWhere('o.id', $op->id))->whereIn('l.delivery_line_id', DB::table('commercial_lines')->where('operation_id', DB::table('commercial_operations')->where('pos_checkout_id', $header->id)->where('type', 'delivery')->value('id'))->select('id'))->sum('l.amount_cents');
-                    $basis = $receipt['totals_by_mode']['cash'] + $receipt['totals_by_mode']['credit'];
+                    $basis = max(0, $receipt['totals_by_mode']['cash'] + $receipt['totals_by_mode']['credit'] - (int) ($receipt['shipping_cents'] ?? 0));
                     $total = $receipt['delivery_value_cents'];
                     $after = \App\Services\Cashier\PosDiscountService::proportion($basis, $returned, $total);
                     $before = \App\Services\Cashier\PosDiscountService::proportion($basis, $returned - $line['amount_cents'], $total);

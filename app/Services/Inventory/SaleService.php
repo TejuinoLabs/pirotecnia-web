@@ -20,6 +20,7 @@ class SaleService
             'client_email' => ['nullable', 'email', 'max:255'], 'client_address' => ['nullable', 'string', 'max:255'],
             'warehouse_location_id' => ['required_if:status,completed', 'nullable', 'integer', 'exists:inventory_locations,id'],
             'status' => ['required', 'in:draft,completed'], 'notes' => ['nullable', 'string', 'max:2000'],
+            'shipping_cost' => ['sometimes', 'string', 'regex:/^\d{1,9}(?:\.\d{1,2})?$/D'],
             'discount' => ['nullable', 'numeric', 'min:0', 'decimal:0,2'], 'tax' => ['nullable', 'numeric', 'min:0', 'decimal:0,2'],
             'items' => ['required', 'array', 'min:1'], 'items.*' => ['array:product_id,quantity,unit_price,price_tier,presentation_id'],
             'items.*.product_id' => $cashier ? ['required', 'integer', 'exists:products,id'] : ['required', 'integer', 'distinct', 'exists:products,id'],
@@ -78,7 +79,9 @@ class SaleService
             $values['discount'] = Fixed::money($discount);
             $values['tax'] = Fixed::money($tax);
             $values['subtotal'] = Fixed::money($subtotal);
-            $values['total'] = Fixed::money($subtotal - $discount + $tax);
+            $shipping = Fixed::parse((string) ($data['shipping_cost'] ?? $old?->shipping_cost ?? '0.00'));
+            $values['shipping_cost'] = Fixed::money($shipping);
+            $values['total'] = Fixed::money($subtotal - $discount + $tax + $shipping);
             $values['uses_operational_inventory'] = true;
             if ($id) {
                 InventoryData::update('sales', $id, $values);
