@@ -437,10 +437,22 @@ class PublicCatalogService
         abort_unless($r, 404);
 
         $customer = json_decode(Crypt::decryptString($r->customer), true, flags: JSON_THROW_ON_ERROR);
-        $transferSelected = ($customer['payment_method'] ?? null) === 'transfer' && ! in_array($r->status, ['completed', 'cancelled', 'rejected']);
+        $payment = app(MercadoPagoCheckout::class)->summary($r, true);
+        $saleAlreadyPaid = false;
+        if (! $payment && $r->draft_id) {
+            $recorded = DB::table('pos_drafts as d')->join('sales as s', 's.id', '=', 'd.sale_id')->join('cashier_receipts as c', 'c.sale_id', '=', 's.id')->where('d.id', $r->draft_id)->where('d.status', 'confirmed')->where('s.status', 'completed')->value('c.receipt');
+            if ($recorded) {
+                $saleAlreadyPaid = true;
+                $grant = $r->catalog_client_id ? app(CustomerCatalogAccess::class)->forUser(request()->user()) : null;
+                $canSeeAmount = ! $r->catalog_client_id || ($grant && (int) $grant->client_id === (int) $r->catalog_client_id && (int) $grant->client_type_id === (int) $r->catalog_client_type_id);
+                $receipt = Data::json($recorded);
+                $payment = $canSeeAmount ? ['label' => 'Pago confirmado', 'status' => 'approved', 'provider' => $receipt['method'] ?? 'cash', 'amount_cents' => (int) $receipt['amount_cents']] : null;
+            }
+        }
+        $transferSelected = ! $saleAlreadyPaid && ($payment['status'] ?? null) !== 'approved' && ($customer['payment_method'] ?? null) === 'transfer' && ! in_array($r->status, ['completed', 'cancelled', 'rejected']);
         $transfer = $transferSelected ? $this->bankTransferInstructions() : null;
 
-        return ['transfer_selected' => $transferSelected, 'bank_transfer' => $transfer, 'payment' => app(MercadoPagoCheckout::class)->summary($r, true), 'reference' => $r->reference, 'status_label' => PublicRequestWorkspace::LABELS[$r->status], 'updated' => app(PublicRequestWorkspace::class)->date($r->updated_at)];
+        return ['transfer_selected' => $transferSelected, 'bank_transfer' => $transfer, 'payment' => $payment, 'reference' => $r->reference, 'status_label' => PublicRequestWorkspace::LABELS[$r->status], 'updated' => app(PublicRequestWorkspace::class)->date($r->updated_at)];
     }
 
     public function saleConfirmed(User $actor, int $draftId): void

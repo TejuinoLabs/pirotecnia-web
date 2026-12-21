@@ -512,3 +512,5 @@
 
 .bank-transfer{margin:1rem 0;padding:1.25rem;border:1px solid #cdd7e8;border-radius:1rem;background:#f5f7fc;color:#152347;text-align:left;min-width:0}
 .bank-transfer h3{margin:0 0 .75rem;font-size:1.1rem}.bank-transfer dl{margin:0;display:grid;gap:.65rem}.bank-transfer dl>div{min-width:0}.bank-transfer dt{font-size:.85rem;color:#465477}.bank-transfer dd{margin:.15rem 0 0;font-weight:700;overflow-wrap:anywhere;user-select:all}.bank-transfer p{font-size:.9rem;line-height:1.6;overflow-wrap:anywhere}.bank-transfer-instructions{white-space:pre-line}
+
+.bank-transfer-whatsapp{display:flex;flex-wrap:wrap;gap:.65rem;margin-top:1rem}.bank-transfer-whatsapp a{white-space:normal;overflow-wrap:anywhere}.bank-transfer-whatsapp p{flex-basis:100%}

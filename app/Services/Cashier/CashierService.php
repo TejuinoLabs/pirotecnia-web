@@ -470,6 +470,9 @@ class CashierService
                     app(PosShiftService::class)->attach($actor, $sale->warehouse_location_id, 'refund', $sale->id, ['amount_cents' => -(int) $receipt['amount_cents'], 'transfer_received_cents' => -(int) ($receipt['transfer_received_cents'] ?? 0), 'other_cents' => -(int) ($receipt['other_cents'] ?? 0)]);
                 }
                 app(SaleService::class)->cancel($sale->id, $actor->id, $id);
+                if (($snapshot['method'] ?? null) === 'transfer' && ! empty($snapshot['online_payment_reference'])) {
+                    DB::table('public_request_payments')->where('uuid', $snapshot['online_payment_reference'])->where('provider', 'transfer')->update(['status' => 'cancelled', 'updated_at' => now()]);
+                }
             }
             app(AuditService::class)->record($actor->id, 'sale_cancellation_'.$action, 'sale', $sale->id, ['request_id' => $id, 'reason' => $reason], ['status' => $request->status]);
 

@@ -95,7 +95,7 @@ class SaleCorrectionService
             $stockChanged = array_map(fn ($l) => array_slice($l, 0, 4), $normalized) !== array_map(fn ($l) => array_slice($l, 0, 4), $previousNormalized);
             Data::assert(Fixed::parse($this->decimal($data['discount'])) <= $gross, 'El descuento no puede superar el subtotal.');
             $amountsChanged = Fixed::parse($this->decimal($sale->discount)) !== Fixed::parse($this->decimal($data['discount'])) || Fixed::parse($this->decimal($sale->tax)) !== Fixed::parse($this->decimal($data['tax']));
-            Data::assert(($receipt['method'] ?? null) !== 'mercadopago' || (! $goodsChanged && ! $amountsChanged), 'La venta se pagó con Mercado Pago. Concilia el pago antes de cambiar sus importes.');
+            Data::assert(empty($receipt['online_payment_reference']) || (! $goodsChanged && ! $amountsChanged), 'La venta tiene un pago de pedido registrado. Concilia el pago antes de cambiar sus importes.');
             if (! $stockChanged) {
                 if ($record) {
                     app(CashierCustomerService::class)->update($actor, $id, array_intersect_key($data, array_flip(['client_name', 'client_phone', 'client_email', 'client_address', 'client_permit'])));

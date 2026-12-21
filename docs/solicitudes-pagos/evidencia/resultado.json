@@ -1,0 +1,31 @@
+{
+  "results": [
+    {
+      "authenticatedPhoto": true,
+      "expiredStoredUrlReplaced": true,
+      "shippingTotal": 7600,
+      "pdfBytes": 308459,
+      "pdfPending": true,
+      "altXClosed": true,
+      "altPPrintRequested": true
+    },
+    {
+      "bankTransferConfigured": true,
+      "bankTransferVisibleOnSelectionAndTracking": true,
+      "referenceShownAfterSubmission": true,
+      "publicOrder": true,
+      "delivery": "scheduled",
+      "payment": "transfer",
+      "pickupAddressOptional": true,
+      "deliveryAddressRequired": true,
+      "mercadoPagoDisabledWithoutCredentials": true
+    },
+    {
+      "transferApprovedInPanel": true,
+      "paidGroupVerified": true,
+      "whatsappProofIncludesReference": true,
+      "paidTracking": true
+    }
+  ],
+  "errors": []
+}

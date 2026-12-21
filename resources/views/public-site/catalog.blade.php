@@ -113,7 +113,7 @@
                     </fieldset>
                     <fieldset><legend>¿Cómo prefieres pagar?</legend><label>Método de pago<select name="payment_method" required><option value="cash">Efectivo</option><option value="transfer">Transferencia</option><option value="mercadopago" @disabled(!app(\App\Services\PublicCatalog\MercadoPagoCheckout::class)->enabled())>Mercado Pago</option></select></label><p class="shop-field-help">Efectivo y transferencia se confirman con nuestro equipo. Con Mercado Pago continuarás a su sitio para completar el pago, si todos los precios están definidos.</p></fieldset><div data-transfer-selection hidden>
                         @if($transfer) @include('public-site.partials.bank-transfer', ['transfer'=>$transfer,'reference'=>null])
-                        @else <p>El equipo te compartirá los datos bancarios para realizar tu transferencia.</p> @endif
+                        @else <p>El equipo te compartirá los datos bancarios para realizar tu transferencia.</p>@include('public-site.partials.transfer-whatsapp',['reference'=>null]) @endif
                     </div>
                     <label>¿Quieres comentarnos algo? <span class="shop-optional">Opcional</span><textarea name="notes" maxlength="1000" rows="3" placeholder="Por ejemplo, la fecha en que necesitas los productos"></textarea></label>
                     <label class="shop-checkbox"><input type="checkbox" name="privacy_consent" required><span>Acepto el tratamiento de mis datos para atender esta solicitud. <a href="/legal/privacy_policy" target="_blank" rel="noopener">Aviso de privacidad</a>.</span></label>
@@ -124,7 +124,7 @@
         </section>
         <section data-shop-panel="confirmacion" class="shop-success" aria-labelledby="success-title" hidden><span class="shop-success__icon" aria-hidden="true">✓</span><p class="shop-eyebrow">Recibimos tu selección</p><h1 id="success-title" tabindex="-1">¡Solicitud enviada!</h1><p>Nuestro equipo revisará tu solicitud y te contactará.</p><p class="shop-reference" data-request-reference></p><div data-transfer-confirmation hidden>
             @if($transfer) @include('public-site.partials.bank-transfer', ['transfer'=>$transfer,'reference'=>null])
-            @else <p>El equipo te compartirá los datos bancarios. Conserva el folio de tu pedido como referencia.</p> @endif
+            @else <p>El equipo te compartirá los datos bancarios. Conserva el folio de tu pedido como referencia.</p>@include('public-site.partials.transfer-whatsapp',['reference'=>null]) @endif
         </div><div class="shop-tracking-save"><h2>Guarda tu enlace de seguimiento</h2><p>Es importante conservarlo para dar seguimiento o actualizar tu pedido. El enlace es privado: quien lo tenga podrá acceder a tu solicitud.</p><div class="shop-confirmation-actions"><button type="button" class="shop-button" data-copy-tracking hidden>Copiar enlace de seguimiento</button><a class="shop-button shop-button--secondary" data-tracking-link hidden>Dar seguimiento a mi pedido</a></div><p class="shop-field-help" data-copy-tracking-status role="status" aria-live="polite"></p><label class="shop-field-help" data-copy-tracking-fallback hidden>Enlace de seguimiento<input type="url" readonly data-copy-tracking-value aria-label="Enlace de seguimiento para copiar"></label></div><p class="shop-field-help" data-request-result role="status"></p><a href="#catalogo" class="shop-text-link">Volver al catálogo</a></section>
         @endif
     @include('public-site.partials.promotions',['placement'=>'product'])</main>

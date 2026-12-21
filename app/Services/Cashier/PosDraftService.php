@@ -544,13 +544,13 @@ class PosDraftService
                     $onlinePayment = null;
                 }
                 if ($onlinePayment) {
-                    InventoryData::assert($data['cash_received_cents'] === 0 && ($data['transfer_received_cents'] ?? 0) === 0, 'Este pedido ya está pagado con Mercado Pago; no recibas otro cobro.');
+                    InventoryData::assert($data['cash_received_cents'] === 0 && ($data['transfer_received_cents'] ?? 0) === 0, 'Este pedido ya tiene un pago confirmado; no recibas otro cobro.');
                 }
                 $payload = [
                     'promotion_code' => $draft->promotion_code ?? null, 'request_id' => $draft->uuid, 'date' => $data['date'],
                     'client_name' => trim($draft->client_name) ?: 'Venta al público',
                     'client_address' => $draft->client_address, 'client_phone' => $draft->client_phone, 'client_permit' => $draft->client_permit,
-                    'customer_id' => $draft->customer_id, 'client_type_id' => $draft->client_type_id, 'warehouse_location_id' => (int) $draft->location_id, 'method' => $onlinePayment ? 'mercadopago' : ($data['method'] ?? 'cash'), 'transfer_received_cents' => $data['transfer_received_cents'] ?? 0, 'transfer_reference' => $data['transfer_reference'] ?? null,
+                    'customer_id' => $draft->customer_id, 'client_type_id' => $draft->client_type_id, 'warehouse_location_id' => (int) $draft->location_id, 'method' => $onlinePayment ? (($onlinePayment->provider ?? 'mercadopago') === 'transfer' ? 'transfer' : 'mercadopago') : ($data['method'] ?? 'cash'), 'transfer_received_cents' => $onlinePayment && ($onlinePayment->provider ?? '') === 'transfer' ? (int) $onlinePayment->amount_cents : ($data['transfer_received_cents'] ?? 0), 'transfer_reference' => $onlinePayment && ($onlinePayment->provider ?? '') === 'transfer' ? $onlinePayment->transfer_reference : ($data['transfer_reference'] ?? null),
                     'expected_total_cents' => $data['expected_total_cents'], 'cash_received_cents' => $data['cash_received_cents'],
                     'physical_stock_confirmed' => $data['physical_stock_confirmed'],
                     'shipping_cost' => Fixed::money($draft->shipping_cents ?? 0),

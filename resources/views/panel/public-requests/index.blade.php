@@ -18,6 +18,7 @@
                         :aria-current="filters.group === tab.key ? 'page' : null" @click="setGroup(tab.key)"
                         :disabled="busy"><span x-text="tab.label"></span><strong
                             x-text="inbox?.counts?.[tab.key]??'—'"></strong></button></template></nav>
+            <nav class="rq-tabs" aria-label="Agrupar por pago"><template x-for="tab in [{key:'all',label:'Todos los pagos'},{key:'paid',label:'Pagados'},{key:'pending',label:'Pendientes de pago'},{key:'transfer',label:'Por transferencia'},{key:'cash',label:'En efectivo'}]" :key="tab.key"><button class="pc-button" type="button" :aria-current="filters.payment_group===tab.key?'page':null" @click="setPaymentGroup(tab.key)" :disabled="busy"><span x-text="tab.label"></span> <strong x-text="inbox?.payment_counts?.[tab.key]??'—'"></strong></button></template></nav>
             <form @submit.prevent="load(1)"><x-panel.table-toolbar><label class="pc-filter pc-search"><span>Buscar cliente,
                             teléfono o referencia</span><input type="search" x-model="filters.q" maxlength="100"
                             placeholder="Nombre o referencia de solicitud"></label><label
@@ -37,7 +38,7 @@
                         <tr>
                             <th scope="col">Solicitud / cliente</th>
                             <th scope="col">Recibida</th>
-                            <th scope="col">Estado</th>
+                            <th scope="col">Estado / pago</th>
                             <th scope="col">Responsable</th>
                             <th scope="col">Acción</th>
                         </tr>
@@ -49,7 +50,7 @@
                                         x-text="row.reference"></a><small x-text="row.customer_name"></small></th>
                                 <td data-label="Recibida"><span x-text="row.submitted.label"></span><small
                                         x-text="row.submitted.relative"></small></td>
-                                <td data-label="Estado"><x-panel.status-indicator x-text="row.status_label" /></td>
+                                <td data-label="Estado"><x-panel.status-indicator x-text="row.status_label" /><strong x-text="row.payment_label"></strong><small x-text="({cash:'Efectivo',transfer:'Transferencia',mercadopago:'Mercado Pago'}[row.payment_method]||'Sin método')"></small></td>
                                 <td data-label="Responsable" x-text="row.employee_name"></td>
                                 <td data-label="Acción"><a class="pc-button" :href="'#solicitud-' + row.id">Abrir
                                         solicitud</a></td>
@@ -103,7 +104,15 @@
                             </dl>
                             <p x-text="'Entrega: '+({rapid:'A domicilio rápido',scheduled:'A domicilio programado por ruta',pickup:'Recoger en sucursal',legacy:'Envío previamente solicitado'}[detail.customer.delivery_method]||(detail.delivery_quote?'Envío a domicilio':'Recoger en sucursal'))"></p>
                             <p x-text="'Pago elegido: '+({cash:'Efectivo',transfer:'Transferencia',mercadopago:'Mercado Pago'}[detail.customer.payment_method]||'Por confirmar')"></p>
-                            <p x-show="detail.payment" x-text="'Estado de pago en línea: '+(detail.payment?.label||'Pendiente')"></p>
+                            <p x-show="detail.payment" x-text="'Estado de pago: '+(detail.payment?.label||'Pendiente')"></p>
+                            <form x-show="detail.can_approve_transfer" @submit.prevent="approveTransfer()">
+                                <h3>Aprobar transferencia</h3>
+                                <p>Verifica el depósito en la cuenta del negocio. Un comprobante enviado por WhatsApp no confirma por sí solo la recepción.</p>
+                                <label>Importe recibido MXN<input inputmode="decimal" x-model="transferApproval.amount" required></label>
+                                <label>Referencia bancaria<input x-model="transferApproval.reference" minlength="3" maxlength="150" required></label>
+                                <label><input type="checkbox" x-model="transferApproval.verified" required>Confirmo que verifiqué el ingreso en la cuenta bancaria</label>
+                                <button class="pc-button" type="submit" :disabled="busy">Aprobar pago por transferencia</button>
+                            </form>
                             <p x-show="detail.customer.notes" x-text="detail.customer.notes"></p>
                         </section>
                         <section class="admin-section" x-show="detail.can_manage_catalog_families"

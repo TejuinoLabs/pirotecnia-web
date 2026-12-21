@@ -3,8 +3,8 @@
 namespace App\Services\PublicCatalog;
 
 use App\Models\User;
-use App\Services\Commercial\Fixed;
 use App\Services\Cashier\PosAccess as InventoryAccess;
+use App\Services\Commercial\Fixed;
 use App\Services\Inventory\InventoryData as Data;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Crypt;
@@ -46,7 +46,7 @@ class PublicRequestWorkspace
     public function inbox(User $actor, array $input): array
     {
         app(InventoryAccess::class)->authorize($actor, 'sales.record_own');
-        $f = Validator::make($input, ['q' => ['nullable', 'string', 'max:100'], 'group' => ['nullable', 'in:all,new,review,history'], 'status' => ['nullable', 'in:'.implode(',', PublicCatalogService::STATES)], 'unread' => ['nullable', 'boolean'], 'mine' => ['nullable', 'boolean'], 'page' => ['nullable', 'integer', 'min:1']])->setCustomMessages(\App\Support\SpanishValidation::messages())->setAttributeNames(['q' => 'búsqueda', 'group' => 'bandeja', 'status' => 'estado', 'unread' => 'sin leer', 'mine' => 'mis solicitudes', 'page' => 'página'])->validate();
+        $f = Validator::make($input, ['q' => ['nullable', 'string', 'max:100'], 'group' => ['nullable', 'in:all,new,review,history'], 'status' => ['nullable', 'in:'.implode(',', PublicCatalogService::STATES)], 'unread' => ['nullable', 'boolean'], 'mine' => ['nullable', 'boolean'], 'payment_group' => ['nullable', 'in:all,paid,pending,transfer,cash'], 'page' => ['nullable', 'integer', 'min:1']])->setCustomMessages(\App\Support\SpanishValidation::messages())->setAttributeNames(['q' => 'búsqueda', 'group' => 'bandeja', 'status' => 'estado', 'unread' => 'sin leer', 'mine' => 'mis solicitudes', 'page' => 'página'])->validate();
         $unread = $this->notifications($actor)->whereNull('read_at')->pluck('data')->map(fn ($data) => (int) (Data::json($data)['request_id'] ?? 0))->unique();
         $base = DB::table('public_catalog_requests');
         $counts = $base->clone()->selectRaw('status, COUNT(*) as total')->groupBy('status')->pluck('total', 'status');
@@ -64,20 +64,38 @@ class PublicRequestWorkspace
         if (! empty($f['unread'])) {
             $q->whereIn('public_catalog_requests.id', $unread);
         }
-        // Customer data stays encrypted. Search decrypts candidates in memory, never into a parallel index.
-        if (trim($f['q'] ?? '') !== '') {
-            $needle = Str::lower(Str::ascii(trim($f['q'])));
-            $ids = [];
-            foreach ($q->clone()->select('public_catalog_requests.id', 'customer', 'reference')->cursor() as $row) {
-                $customer = json_decode(Crypt::decryptString($row->customer), true, flags: JSON_THROW_ON_ERROR);
-                if (str_contains(Str::lower(Str::ascii($row->reference.' '.($customer['name'] ?? '').' '.($customer['phone'] ?? ''))), $needle)) {
-                    $ids[] = $row->id;
+        // Methods remain encrypted; classify in a streaming projection, without a second customer index.
+        $q->leftJoin('public_request_payments as request_payment', 'request_payment.request_id', '=', 'public_catalog_requests.id')
+            ->leftJoin('pos_drafts as request_draft', 'request_draft.id', '=', 'public_catalog_requests.draft_id')
+            ->leftJoin('sales as request_sale', 'request_sale.id', '=', 'request_draft.sale_id')
+            ->leftJoin('cashier_receipts as request_receipt', 'request_receipt.sale_id', '=', 'request_sale.id');
+        $paymentCounts = ['all' => 0, 'paid' => 0, 'pending' => 0, 'transfer' => 0, 'cash' => 0];
+        $paymentRows = [];
+        $ids = [];
+        $needle = Str::lower(Str::ascii(trim($f['q'] ?? '')));
+        foreach ($q->clone()->select('public_catalog_requests.id', 'customer', 'reference', 'public_catalog_requests.status', 'request_payment.status as payment_status', 'request_payment.verified_at', 'request_sale.status as sale_status', 'request_receipt.id as receipt_id', 'request_receipt.receipt as recorded_receipt')->cursor() as $row) {
+            $customer = json_decode(Crypt::decryptString($row->customer), true, flags: JSON_THROW_ON_ERROR);
+            if ($needle !== '' && ! str_contains(Str::lower(Str::ascii($row->reference.' '.($customer['name'] ?? '').' '.($customer['phone'] ?? ''))), $needle)) {
+                continue;
+            }
+            $paid = $row->payment_status !== null ? ($row->payment_status === 'approved' && $row->verified_at && $row->sale_status !== 'cancelled') : ($row->sale_status === 'completed' && $row->receipt_id);
+            $pending = ! $paid && ! in_array($row->status, ['cancelled', 'rejected', 'completed']) && ! in_array($row->payment_status, ['cancelled', 'refunded']) && $row->sale_status !== 'cancelled';
+            $recorded = Data::json($row->recorded_receipt);
+            $method = $paid && $row->sale_status === 'completed' ? ($recorded['method'] ?? $customer['payment_method'] ?? 'cash') : ($customer['payment_method'] ?? 'cash');
+            $matches = ['all' => true, 'paid' => (bool) $paid, 'pending' => $pending, 'transfer' => $method === 'transfer', 'cash' => $method === 'cash'];
+            foreach ($matches as $key => $match) {
+                if ($match) {
+                    $paymentCounts[$key]++;
                 }
             }
-            $q->whereIntegerInRaw('public_catalog_requests.id', $ids);
+            $paymentRows[$row->id] = ['payment_state' => $paid ? 'paid' : ($pending ? 'pending' : 'closed'), 'payment_label' => $paid ? 'Pagado' : ($pending ? 'Pendiente de pago' : 'Cerrado'), 'payment_method' => $method];
+            if ($matches[$f['payment_group'] ?? 'all']) {
+                $ids[] = $row->id;
+            }
         }
-        $page = $q->orderByDesc('public_catalog_requests.id')->paginate(20, ['public_catalog_requests.id', 'reference', 'public_catalog_requests.status', 'revision', 'assigned_to', 'customer', 'public_catalog_requests.created_at', 'public_catalog_requests.updated_at', 'draft_id', 'employee.name as employee_name']);
-        $page->through(function ($row) use ($unread) {
+        $q->whereIntegerInRaw('public_catalog_requests.id', $ids);
+        $page = $q->orderByDesc('public_catalog_requests.id')->paginate(20, ['public_catalog_requests.id', 'reference', 'public_catalog_requests.status', 'public_catalog_requests.revision', 'assigned_to', 'customer', 'public_catalog_requests.created_at', 'public_catalog_requests.updated_at', 'draft_id', 'employee.name as employee_name']);
+        $page->through(function ($row) use ($unread, $paymentRows) {
             $customer = json_decode(Crypt::decryptString($row->customer), true, flags: JSON_THROW_ON_ERROR);
             unset($row->customer);
             $row->customer_name = $customer['name'] ?? 'Nombre pendiente';
@@ -85,11 +103,14 @@ class PublicRequestWorkspace
             $row->employee_name ??= 'Sin asignar';
             $row->submitted = $this->date($row->created_at);
             $row->unread = $unread->contains($row->id);
+            foreach ($paymentRows[$row->id] as $key => $value) {
+                $row->$key = $value;
+            }
 
             return $row;
         });
 
-        return ['pending' => ($counts['received'] ?? 0) + ($counts['under_review'] ?? 0) + ($counts['pending_information'] ?? 0), 'unread' => $unread->count(), 'counts' => collect($groups)->map(fn ($states) => collect($states)->sum(fn ($s) => $counts[$s] ?? 0))->put('all', $counts->sum()), 'requests' => $page, 'states' => self::LABELS];
+        return ['payment_counts' => $paymentCounts, 'pending' => ($counts['received'] ?? 0) + ($counts['under_review'] ?? 0) + ($counts['pending_information'] ?? 0), 'unread' => $unread->count(), 'counts' => collect($groups)->map(fn ($states) => collect($states)->sum(fn ($s) => $counts[$s] ?? 0))->put('all', $counts->sum()), 'requests' => $page, 'states' => self::LABELS];
     }
 
     public function employees(User $actor, array $input): array
@@ -111,6 +132,15 @@ class PublicRequestWorkspace
         $r['status_label'] = self::LABELS[$r['status']] ?? 'Estado pendiente de revisión';
         $r['submitted'] = $this->date($r['created_at']);
         $r['can_manage'] = $manage;
+        $r['can_approve_transfer'] = ($r['customer']['payment_method'] ?? '') === 'transfer' && ! $r['payment'] && ! in_array($r['status'], ['completed', 'cancelled', 'rejected']) && in_array('sales.payment.approve', $permissions, true) && \Illuminate\Support\Facades\Schema::hasColumn('public_request_payments', 'provider');
+        $r['transfer_total_cents'] = null;
+        if ($r['can_approve_transfer']) {
+            try {
+                $r['transfer_total_cents'] = app(MercadoPagoCheckout::class)->snapshot((object) $r)['amount_cents'];
+            } catch (\App\Services\Inventory\InventoryException) {
+                $r['can_approve_transfer'] = false;
+            }
+        }
         $r['can_manage_catalog_families'] = $manage && app(RequestCatalogAccess::class)->available() && app(RequestCatalogAccess::class)->editable((object) $r);
         $r['owns_request'] = $owner;
         $r['closed'] = in_array($r['status'], ['completed', 'cancelled', 'rejected'], true);
@@ -173,6 +203,7 @@ class PublicRequestWorkspace
         $draft = $r['draft_id'] ? DB::table('pos_drafts')->where('id', $r['draft_id'])->first() : null;
         $r['sale_confirmed'] = $draft?->status === 'confirmed';
         if ($r['sale_confirmed']) {
+            $r['can_approve_transfer'] = false;
             foreach ($r['actions'] as &$action) {
                 if ($action['status'] === 'cancelled') {
                     $action['reason'] = 'La solicitud tiene una venta confirmada. La cancelación de la venta se gestiona desde el POS.';

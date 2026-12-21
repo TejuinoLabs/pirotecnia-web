@@ -1,0 +1,6 @@
+{
+    "migration_exit": 0,
+    "existing_counts_preserved": true,
+    "provider_column": true,
+    "approved_by_column": true
+}

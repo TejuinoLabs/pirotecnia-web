@@ -78,6 +78,11 @@ class PublicRequestController extends Controller
         return ['data' => $s->convert($r->user(), $id, $r->all())];
     }
 
+    public function approveTransfer(Request $r, int $id): array
+    {
+        return ['data' => app(\App\Services\PublicCatalog\RequestTransferPayment::class)->approve($r->user(), $id, $r->all())];
+    }
+
     public function configuration(Request $r, PublicCatalogService $s)
     {
         app(InventoryAccess::class)->authorize($r->user(), 'settings.manage');
