@@ -19,7 +19,7 @@ class ProductPresentationService
         foreach (self::LABELS as $key => $label) {
             $price = $key === 'unit' ? $p->sale_price : $p->{'price_'.$key};
             $units = $key === 'unit' ? 1 : (int) ($p->{'units_'.$key} ?: $size);
-            $offers[] = ['key' => $key, 'label' => $label, 'unit_price' => number_format((float) $price, 2, '.', ''), 'requires_price' => (float) $price <= 0, 'units' => $units, 'presentation' => $size > 1 ? $label.' · '.$units.' '.$p->open_unit_name : $label.' · '.$p->unit, 'unit_name' => $size > 1 && $units % $size !== 0 ? $p->open_unit_name : $p->unit];
+            $offers[] = ['key' => $key, 'price_tier' => $key, 'label' => $label, 'unit_price' => number_format((float) $price, 2, '.', ''), 'requires_price' => (float) $price <= 0, 'units' => $units, 'presentation' => $size > 1 ? $label.' · '.$units.' '.$p->open_unit_name : $label.' · '.$p->unit, 'unit_name' => $size > 1 && $units % $size !== 0 ? $p->open_unit_name : $p->unit];
         }
 
         return $offers;

@@ -144,6 +144,65 @@ class PosTypePricesTest extends TestCase
         $this->getJson('/api/cashier/context?q=TYPED-CAPTURE-B&client_type_id=43&location_id='.$this->location)->assertOk()->assertJsonPath('data.products.data.0.price_options.0.unit_price', '6.25');
     }
 
+    public function test_new_presentation_with_ui_tier_and_sale_only_price_generates_one_receipt(): void
+    {
+        $this->setupTypes();
+        $captured = $this->postJson('/api/cashier/catalog-capture', [
+            'request_id' => (string) Str::uuid(), 'location_id' => $this->location,
+            'product_id' => $this->priced->id, 'name' => 'Caja nueva', 'sku' => 'NEW-TIER-BOX',
+            'unit' => 'caja', 'unit_price' => '8.25', 'identity_confirmed' => true,
+            'client_type_id' => 17, 'save_price' => false,
+        ])->assertCreated()->json('data');
+        $sale = $this->sale(Product::findOrFail($captured['product_id']), [
+            'presentation_id' => $captured['presentation_id'],
+            'price_tier' => 'presentation:'.$captured['presentation_id'].':unit',
+            'quantity' => '2', 'entered_price' => '8.25',
+        ]);
+        $sale['client_type_id'] = 17;
+        $receipt = $this->postJson('/api/cashier/sales', $sale)->assertCreated()
+            ->assertJsonPath('data.receipt.amount_cents', 1650)
+            ->assertJsonPath('data.items.0.price_tier', 'unit')
+            ->assertJsonPath('data.items.0.presentation_id', $captured['presentation_id'])->json('data');
+        $this->postJson('/api/cashier/sales', $sale)->assertCreated()->assertJsonPath('data.sale.id', $receipt['sale']['id']);
+        $this->getJson('/api/cashier/sales/'.$receipt['sale']['id'])->assertOk()->assertJsonPath('data.receipt.amount_cents', 1650);
+        $this->assertDatabaseCount('sales', 1);
+        $this->assertDatabaseCount('price_list_items', 0);
+    }
+
+    public function test_recovered_draft_normalizes_ui_tier_and_keeps_manual_quote_through_checkout(): void
+    {
+        $this->setupTypes();
+        $savedPrice = $this->postJson('/api/cashier/prices', $this->saveTyped(17, '10.00'))->assertOk()->json('data');
+        $presentation = $savedPrice['presentation_id'];
+        $draft = $this->postJson('/api/cashier/drafts', ['uuid' => (string) Str::uuid(), 'location_id' => $this->location])->assertCreated()->json('data');
+        $body = ['request_id' => (string) Str::uuid(), 'revision' => 0, 'date' => now()->toDateString(),
+            'location_id' => $this->location, 'client_type_id' => 17, 'items' => [[
+                'line_uuid' => (string) Str::uuid(), 'product_id' => $this->priced->id, 'presentation_id' => $presentation,
+                'price_tier' => 'presentation:'.$presentation.':unit', 'captured_name' => 'Precio para esta venta',
+                'quantity' => '2', 'unit_price' => '8.25', 'reference_price' => '10.00', 'price_state' => 'manual',
+            ]]];
+        $saved = $this->putJson('/api/cashier/drafts/'.$draft['uuid'], $body)->assertOk()
+            ->assertJsonPath('data.items.0.price_tier', 'unit')->assertJsonPath('data.items.0.unit_price', '8.25')->json('data');
+        $this->getJson('/api/cashier/drafts/'.$draft['uuid'])->assertOk()->assertJsonPath('data.items.0.line_uuid', $body['items'][0]['line_uuid']);
+        $this->postJson('/api/cashier/drafts/'.$draft['uuid'].'/confirm', [
+            'revision' => $saved['revision'], 'date' => now()->toDateString(),
+            'cash_received_cents' => 2000, 'expected_total_cents' => 1650, 'physical_stock_confirmed' => true,
+        ])->assertOk()->assertJsonPath('data.receipt.amount_cents', 1650)->assertJsonPath('data.receipt.change_cents', 350);
+        $this->assertDatabaseHas('price_list_items', ['client_type_id' => 17, 'product_presentetion_id' => $presentation, 'price' => 1000]);
+    }
+
+    public function test_ui_tier_never_accepts_an_unknown_rate_or_a_different_presentation(): void
+    {
+        $this->setupTypes();
+        $price = $this->postJson('/api/cashier/prices', $this->saveTyped(17))->assertOk()->json('data');
+        foreach (['presentation:'.($price['presentation_id'] + 1).':unit', 'presentation:'.$price['presentation_id'].':invalid'] as $tier) {
+            $this->postJson('/api/cashier/sales', $this->sale($this->priced, [
+                'presentation_id' => $price['presentation_id'], 'price_tier' => $tier,
+            ]))->assertUnprocessable()->assertJsonValidationErrors('items.0.price_tier');
+        }
+        $this->assertDatabaseCount('sales', 0);
+    }
+
     public function test_draft_requires_explicit_real_type_and_uses_that_matrix_at_checkout(): void
     {
         $this->setupTypes();

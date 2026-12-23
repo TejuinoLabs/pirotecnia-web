@@ -300,6 +300,8 @@ class PosDraftService
 
     private function validateSave(array $input, bool $managed = false): array
     {
+        $input = PosPriceTier::normalizeItems($input);
+
         return Validator::make($input, [
             'request_id' => ['required', 'uuid'],
             'preserve_cart' => ['sometimes', 'boolean'],

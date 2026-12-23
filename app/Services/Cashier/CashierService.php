@@ -198,6 +198,7 @@ class CashierService
 
     public function create(User $actor, array $input, array $discounts = [], ?object $onlinePayment = null): array
     {
+        $input = PosPriceTier::normalizeItems($input);
         $this->permit($actor, 'sales.record_own');
         $this->permit($actor, 'prices.view');
         $data = Validator::make($input, ['promotion_code' => ['nullable', 'string', 'max:40'], 'request_id' => ['required', 'uuid'], 'date' => ['required', 'date_format:Y-m-d', 'before_or_equal:'.now(config('mobile.event_timezone'))->toDateString()],
@@ -380,6 +381,7 @@ class CashierService
 
     public function savePrice(User $actor, array $input): array
     {
+        $input = PosPriceTier::normalize($input);
         $this->permit($actor, 'sales.record_own');
         $this->permit($actor, 'products.manage');
         $data = Validator::make($input, ['client_type_id' => ['nullable', 'integer', 'exists:client_types,id'], 'request_id' => ['required', 'uuid'], 'location_id' => ['required', 'integer'], 'product_id' => ['required', 'integer'], 'presentation_id' => ['nullable', 'integer'], 'price_tier' => ['required', 'in:unit,package,wholesale_package,distributor'], 'expected_price' => ['required', 'string', 'regex:/^\d{1,9}(?:\.\d{1,2})?$/D'], 'unit_price' => ['required', 'string', 'regex:/^\d{1,9}(?:\.\d{1,2})?$/D']])->validate();
