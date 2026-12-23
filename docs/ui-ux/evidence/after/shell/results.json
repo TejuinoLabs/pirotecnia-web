@@ -1,0 +1,173 @@
+{
+  "results": [
+    {
+      "width": 390,
+      "path": "/workspace",
+      "title": "Inicio · Pirotecnia San Rafael",
+      "main": true,
+      "overflow": false,
+      "selected": 1,
+      "search": "Buscar"
+    },
+    {
+      "width": 390,
+      "path": "/settings",
+      "title": "Configuración · Pirotecnia San Rafael",
+      "main": true,
+      "overflow": false,
+      "selected": 1,
+      "search": "Buscar"
+    },
+    {
+      "width": 390,
+      "path": "/panel/events",
+      "title": "Listado de eventos · Pirotecnia San Rafael",
+      "main": true,
+      "overflow": false,
+      "selected": 1,
+      "search": "Buscar"
+    },
+    {
+      "width": 390,
+      "path": "/panel/inventories",
+      "title": "Existencias · Pirotecnia San Rafael",
+      "main": true,
+      "overflow": false,
+      "selected": 1,
+      "search": "Buscar"
+    },
+    {
+      "width": 390,
+      "path": "/cashier",
+      "title": "Punto de venta · Pirotecnia San Rafael",
+      "main": true,
+      "overflow": false,
+      "selected": 1,
+      "search": "Buscar"
+    },
+    {
+      "width": 390,
+      "path": "/commercial",
+      "title": "Distribuidores y puestos · Pirotecnia San Rafael",
+      "main": true,
+      "overflow": false,
+      "selected": 1,
+      "search": "Buscar"
+    },
+    {
+      "width": 820,
+      "path": "/workspace",
+      "title": "Inicio · Pirotecnia San Rafael",
+      "main": true,
+      "overflow": false,
+      "selected": 1,
+      "search": "Buscar"
+    },
+    {
+      "width": 820,
+      "path": "/settings",
+      "title": "Configuración · Pirotecnia San Rafael",
+      "main": true,
+      "overflow": false,
+      "selected": 1,
+      "search": "Buscar"
+    },
+    {
+      "width": 820,
+      "path": "/panel/events",
+      "title": "Listado de eventos · Pirotecnia San Rafael",
+      "main": true,
+      "overflow": false,
+      "selected": 1,
+      "search": "Buscar"
+    },
+    {
+      "width": 820,
+      "path": "/panel/inventories",
+      "title": "Existencias · Pirotecnia San Rafael",
+      "main": true,
+      "overflow": false,
+      "selected": 1,
+      "search": "Buscar"
+    },
+    {
+      "width": 820,
+      "path": "/cashier",
+      "title": "Punto de venta · Pirotecnia San Rafael",
+      "main": true,
+      "overflow": false,
+      "selected": 1,
+      "search": "Buscar"
+    },
+    {
+      "width": 820,
+      "path": "/commercial",
+      "title": "Distribuidores y puestos · Pirotecnia San Rafael",
+      "main": true,
+      "overflow": false,
+      "selected": 1,
+      "search": "Buscar"
+    },
+    {
+      "width": 1440,
+      "path": "/workspace",
+      "title": "Inicio · Pirotecnia San Rafael",
+      "main": true,
+      "overflow": false,
+      "selected": 1,
+      "search": "Buscar"
+    },
+    {
+      "width": 1440,
+      "path": "/settings",
+      "title": "Configuración · Pirotecnia San Rafael",
+      "main": true,
+      "overflow": false,
+      "selected": 1,
+      "search": "Buscar"
+    },
+    {
+      "width": 1440,
+      "path": "/panel/events",
+      "title": "Listado de eventos · Pirotecnia San Rafael",
+      "main": true,
+      "overflow": false,
+      "selected": 1,
+      "search": "Buscar"
+    },
+    {
+      "width": 1440,
+      "path": "/panel/inventories",
+      "title": "Existencias · Pirotecnia San Rafael",
+      "main": true,
+      "overflow": false,
+      "selected": 1,
+      "search": "Buscar"
+    },
+    {
+      "width": 1440,
+      "path": "/cashier",
+      "title": "Punto de venta · Pirotecnia San Rafael",
+      "main": true,
+      "overflow": false,
+      "selected": 1,
+      "search": "Buscar"
+    },
+    {
+      "width": 1440,
+      "path": "/commercial",
+      "title": "Distribuidores y puestos · Pirotecnia San Rafael",
+      "main": true,
+      "overflow": false,
+      "selected": 1,
+      "search": "Buscar"
+    },
+    {
+      "focusedShortcut": "Saltar al contenido principal"
+    },
+    {
+      "skipDestination": "main-content"
+    }
+  ],
+  "errors": []
+}
