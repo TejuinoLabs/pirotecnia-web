@@ -37,7 +37,7 @@ class EarningsController extends Controller
             'view' => 'nullable|in:technicians,events,unreviewed,upcoming,history,payment,advance,configure,reconcile',
             'period' => 'nullable|in:week,month,last_month,year,all,custom', 'from' => 'nullable|date_format:Y-m-d', 'to' => 'nullable|date_format:Y-m-d'.($r->filled('from') ? '|after_or_equal:from' : ''),
             'payment_from' => 'nullable|date_format:Y-m-d', 'payment_to' => 'nullable|date_format:Y-m-d'.($r->filled('payment_from') ? '|after_or_equal:payment_from' : ''),
-            'method' => 'nullable|in:cash,transfer,other', 'sort' => 'nullable|in:event_date,event_id,event_name,employee_name,agreed_cents,paid_cents,outstanding_cents', 'direction' => 'nullable|in:asc,desc', 'page' => 'nullable|integer|min:1', 'per_page' => 'nullable|integer|in:15,30,60,100',
+            'method' => 'nullable|in:cash,transfer,other', 'sort' => 'nullable|in:event_date,event_id,event_name,employee_name,agreed_cents,paid_cents,outstanding_cents', 'direction' => 'nullable|in:asc,desc', 'page' => 'nullable|integer|min:1', 'per_page' => 'nullable|integer|in:15,25,30,60,100', 'section' => 'nullable|in:pending,paid,all',
         ]);
         $view = $filters['view'] ?? ($web ? 'technicians' : 'all');
         $period = $filters['period'] ?? 'all';
@@ -49,7 +49,7 @@ class EarningsController extends Controller
             $filters['from'] = $range[0]->toDateString();
             $filters['to'] = $range[1]->toDateString();
         }
-        if ($range || $period === 'custom') {
+        if (! $this->own($r) && ($range || $period === 'custom')) {
             $filters['payment_from'] ??= $filters['from'] ?? null;
             $filters['payment_to'] ??= $filters['to'] ?? null;
         }
@@ -59,6 +59,14 @@ class EarningsController extends Controller
         $filters['view'] = $view;
         $report = $this->ledger->report($r->user(), $filters, $this->own($r));
         if (! $web) {
+            if ($r->filled('per_page')) {
+                $total = count($report['assignments']);
+                $perPage = (int) $filters['per_page'];
+                $currentPage = (int) ($filters['page'] ?? 1);
+                $report['assignments'] = array_slice($report['assignments'], ($currentPage - 1) * $perPage, $perPage);
+                $report['pagination'] = ['current_page' => $currentPage, 'per_page' => $perPage, 'total' => $total, 'last_page' => max(1, (int) ceil($total / $perPage))];
+            }
+
             return response()->json(['data' => $report])->header('Cache-Control', 'private, no-store');
         }
         if ($r->query('export') === 'pdf') {
@@ -85,6 +93,16 @@ class EarningsController extends Controller
         $rate = $selected ? DB::table('technician_default_rates')->where('employee_id', $selected->id)->first() : null;
 
         return view('technicians.index', ['report' => $report, 'employees' => $employees, 'statuses' => self::statuses(), 'key' => (string) Str::uuid(), 'filters' => $filters, 'view' => $view, 'page' => $page, 'selected' => $selected, 'rate' => $rate]);
+    }
+
+    public function eventEarnings(Request $request, int $event)
+    {
+        return response()->json(['data' => $this->ledger->eventEarnings($request->user(), $event)])->header('Cache-Control', 'private, no-store');
+    }
+
+    public function eventPaymentHistory(Request $request, int $event)
+    {
+        return response()->json(['data' => $this->ledger->eventPaymentHistory($request->user(), $event)])->header('Cache-Control', 'private, no-store');
     }
 
     public function bulk(Request $r)

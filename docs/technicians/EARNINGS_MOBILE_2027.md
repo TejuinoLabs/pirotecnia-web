@@ -1,0 +1,17 @@
+# Consultas personales de ganancias 2027
+
+Las rutas personales derivan los empleados del usuario autenticado activo y aplican acceso al evento. Un permiso administrativo adicional no elimina ese alcance. Parámetros employee_id externos no seleccionan un tercero.
+
+- `GET /api/technician/events/{event}/earnings`: proyección reducida del par empleado/evento: event_id, event_name, event_date, currency, base_cents, allowance_cents, base_and_allowance_cents, is_estimated, has_other_concepts. Centavos enteros; importes inexistentes se mantienen null. El subtotal se calcula en servidor. Un acuerdo específico tiene prioridad sobre la propuesta persistida en employee_event; nunca se utiliza la tarifa actual como fallback histórico. Se omiten bonos, ajustes, pagos, notas y costos comerciales.
+- `GET /api/technician/events/{event}/payment-history`: assignment (proyección personal existente), payments e historical_payments del evento. Cada payment.amount_cents es exclusivamente su asignación al evento, aunque el comprobante original cubra varios. Las reversiones permanecen visibles y no cuentan como recibido vigente.
+- `GET /api/technician/earnings`: compatible con consumidores anteriores. Admite section=pending|paid|all y per_page=15|25|30|60|100, page. Solo con per_page se pagina assignments y se agrega pagination={current_page,per_page,total,last_page}. Resumen y contadores representan todo el periodo antes de sección/paginación. summary.assigned_events_count, pending_events_count y paid_events_count evitan inferencias desde una página.
+
+Los filtros from/to son de fecha del evento y se aplican a la consulta antes de materializar las asignaciones. Los pagos aplicados a esos eventos se conservan aunque sean de otra fecha. payment_from/payment_to filtran únicamente el listado independiente de movimientos de caja; la API personal no los deduce automáticamente del periodo de eventos. El panel administrativo conserva su semántica de filtros anterior.
+
+Las fórmulas generales de compensación, cancelación, anticipos, conciliación y pagos/reversiones no cambian. `summary.paid` incluye recibido conocido aplicado y puede incluir anticipos; advance_paid, review_credit, unknown_received y unknown_balances explican por qué no siempre equivale a confirmed-outstanding. No forzar esa igualdad en Flutter.
+
+Privacidad: no-store/private. Un evento inexistente/no perteneciente a los empleados autorizados devuelve404, o403 si falla la autorización explícita. Si hay más de un registro de empleado del mismo actor para un evento, el endpoint individual no elige silenciosamente uno: devuelve404 para exigir revisión de identidad.
+
+La paginación limita la respuesta, no todavía toda la memoria de agregación del periodo: la proyección financiera mantiene el conjunto completo para exactitud de totales. No se declara paginación SQL de las fórmulas agregadas ni mediciones MySQL de rendimiento.
+
+Verificado en SQLite in-memory con PHP8.5.10: PersonalEventEarningsTest, EarningsTest y EarningsWorkspaceTest:31 pruebas/306 aserciones. Comando: `APP_ENV=testing DB_CONNECTION=sqlite DB_DATABASE=:memory: php -d memory_limit=512M vendor/bin/phpunit tests/Feature/Technicians/PersonalEventEarningsTest.php tests/Feature/Technicians/EarningsTest.php tests/Feature/Technicians/EarningsWorkspaceTest.php`. Pint dirigido y diff-check correctos. El límite PHP predeterminado128MB agotó Finfo en un caso de evidencia;512MB permitió completar. SQLite no verifica bloqueos concurrentes MySQL. No se ejecutaron migraciones ni escrituras sobre producción.

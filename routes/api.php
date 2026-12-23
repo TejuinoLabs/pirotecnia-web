@@ -133,6 +133,8 @@ foreach (['authorization','adjustment_requests','cashier'] as $file) { $register
 
 Route::middleware(['auth:api','throttle:120,1'])->group(function () {
     Route::get('technician/earnings/payments/{payment}/link', [\App\Http\Controllers\Technicians\EarningsController::class,'receiptLink'])->whereNumber('payment');
+    Route::get('technician/events/{event}/earnings', [\App\Http\Controllers\Technicians\EarningsController::class, 'eventEarnings'])->whereNumber('event');
+    Route::get('technician/events/{event}/payment-history', [\App\Http\Controllers\Technicians\EarningsController::class, 'eventPaymentHistory'])->whereNumber('event');
     Route::get('technician/earnings', [\App\Http\Controllers\Technicians\EarningsController::class,'index']);
     Route::get('technician/earnings/payments/{payment}/receipt', [\App\Http\Controllers\Technicians\EarningsController::class,'receipt'])->whereNumber('payment');
     Route::get('technician/earnings/payments/{payment}/attachment', [\App\Http\Controllers\Technicians\EarningsController::class,'attachment'])->whereNumber('payment');

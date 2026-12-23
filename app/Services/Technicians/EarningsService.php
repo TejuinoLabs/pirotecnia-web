@@ -18,8 +18,12 @@ class EarningsService
     {
         app(InventoryAccess::class)->authorize($actor, 'technicians.'.$action);
         if (app(\App\Services\Authorization\AuthorizationService::class)->scoped($actor)) {
-            $financial = match ($action) { 'configure' => 'finance.amounts.edit', 'reconcile' => 'finance.reconcile', 'pay' => 'finance.payment.record', default => null };
-            if ($financial) app(\App\Services\Authorization\AuthorizationService::class)->authorize($actor, $financial);
+            $financial = match ($action) {
+                'configure' => 'finance.amounts.edit', 'reconcile' => 'finance.reconcile', 'pay' => 'finance.payment.record', default => null
+            };
+            if ($financial) {
+                app(\App\Services\Authorization\AuthorizationService::class)->authorize($actor, $financial);
+            }
         }
     }
 
@@ -43,7 +47,7 @@ class EarningsService
             ->leftJoin('technician_compensations as c', fn ($j) => $j->on('c.employee_id', '=', 'pairs.employee_id')->on('c.event_id', '=', 'pairs.event_id'))
             ->leftJoin('technician_reconciliations as h', fn ($j) => $j->on('h.employee_id', '=', 'pairs.employee_id')->on('h.event_id', '=', 'pairs.event_id'))
             ->leftJoin('technician_default_rates as rate', 'rate.employee_id', '=', 'pairs.employee_id')
-            ->select('pairs.*', 'employees.name as employee_name', 'employees.photo', 'employees.image_url as profile_image', 'events.client_name as event_name', 'events.event_date', 'events.status as event_status', 'assignment.salary', 'c.id as compensation_id', 'c.base_cents', 'c.bonus_cents', 'c.allowance_cents', 'c.adjustment_cents', 'c.cancellation_cents', 'c.version', 'c.notes', 'h.id as reconciliation_id', 'h.status as reconciliation_status', 'h.historical_paid_cents', 'h.historical_paid_on', 'h.reviewed_at', 'h.version as review_version', 'h.evidence_path', 'rate.base_cents as default_rate_cents', 'rate.version as rate_version')
+            ->select('pairs.*', 'employees.name as employee_name', 'employees.photo', 'employees.image_url as profile_image', 'events.client_name as event_name', 'events.event_date', 'events.status as event_status', 'assignment.salary', 'assignment.allowance_cents as proposed_allowance_cents', 'c.id as compensation_id', 'c.base_cents', 'c.bonus_cents', 'c.allowance_cents', 'c.adjustment_cents', 'c.cancellation_cents', 'c.version', 'c.notes', 'h.id as reconciliation_id', 'h.status as reconciliation_status', 'h.historical_paid_cents', 'h.historical_paid_on', 'h.reviewed_at', 'h.version as review_version', 'h.evidence_path', 'rate.base_cents as default_rate_cents', 'rate.version as rate_version')
             ->selectRaw('(SELECT COUNT(*) FROM technician_payment_allocations a WHERE a.compensation_id=c.id) as transaction_count')
             ->selectRaw('(SELECT COUNT(*) FROM mobile_event_protocols p WHERE p.event_id=events.id AND p.status=?) as completed_protocols', ['closed']);
         if ($ids !== null) {
@@ -52,8 +56,20 @@ class EarningsService
         if ($own) {
             app(\App\Services\Authorization\EventAccess::class)->filter($actor, $query, 'events.view_assigned');
         }
+        // Restrict at the source; personal event reads never hydrate the whole ledger.
+        foreach (['employee_id', 'event_id'] as $field) {
+            if (! empty($filters[$field]) && ($own || $field === 'event_id')) {
+                $query->where('pairs.'.$field, (int) $filters[$field]);
+            }
+        }
+        if (! empty($filters['from'])) {
+            $query->whereDate('events.event_date', '>=', $filters['from']);
+        }
+        if (! empty($filters['to'])) {
+            $query->whereDate('events.event_date', '<=', $filters['to']);
+        }
         $all = $query->orderBy('events.event_date')->get();
-        $photos = auth()->id() === $actor->id ? app(\App\Services\Admin\AdminMediaService::class)->presentMany($all->pluck('profile_image')) : [];
+        $photos = ! $own && auth()->id() === $actor->id ? app(\App\Services\Admin\AdminMediaService::class)->presentMany($all->pluck('profile_image')) : [];
         $all->each(function ($record) use ($photos) {
             $record->photo = $photos[$record->profile_image] ?? $record->profile_image ?? $record->photo;
         });
@@ -115,6 +131,9 @@ class EarningsService
                 : ($group->every(fn ($a) => $a['status'] === 'not_applicable') ? 'not_applicable'
                 : ($group->every(fn ($a) => in_array($a['status'], ['paid', 'paid_history', 'not_applicable'], true)) ? 'paid' : 'unpaid')))));
         }
+        $summary['assigned_events_count'] = count($eventStates);
+        $summary['pending_events_count'] = $dated->filter(fn ($row) => ($row['outstanding_cents'] ?? 0) > 0)->pluck('event_id')->unique()->count();
+        $summary['paid_events_count'] = $dated->whereIn('status', ['paid', 'paid_history'])->pluck('event_id')->unique()->count();
         $view = $filters['view'] ?? 'all';
         $rows = $dated->filter(function ($a) use ($filters, $view) {
             if (! empty($filters['status'])) {
@@ -131,6 +150,13 @@ class EarningsService
                 'reconcile' => $a['historical'], default => true,
             };
         })->values();
+        if (isset($filters['section'])) {
+            $rows = $rows->filter(fn ($row) => match ($filters['section']) {
+                'pending' => ($row['outstanding_cents'] ?? 0) > 0,
+                'paid' => in_array($row['status'], ['paid', 'paid_history'], true),
+                default => true,
+            })->values();
+        }
         $sort = $filters['sort'] ?? 'event_date';
         $direction = ($filters['direction'] ?? 'asc') === 'desc' ? -1 : 1;
         if (! empty($filters['status'])) {
@@ -178,6 +204,57 @@ class EarningsService
         return ['currency' => 'MXN', 'summary' => $summary, 'events' => array_count_values($eventStates), 'technicians' => $own ? [] : array_values($technicians), 'assignments' => $rows, 'payments' => $payments, 'historical_payments' => $historical, 'filter_scope' => ['event_from' => $filters['from'] ?? null, 'event_to' => $filters['to'] ?? null, 'payment_from' => $filters['payment_from'] ?? null, 'payment_to' => $filters['payment_to'] ?? null]];
     }
 
+    public function eventEarnings(User $actor, int $event): array
+    {
+        $row = $this->personalEventReport($actor, $event)['assignments'][0];
+        $base = $row['base_cents'];
+        // No agreement means allowance is unknown, never an implied zero.
+        $allowance = $row['compensation_id'] === null ? $row['proposed_allowance_cents'] : $row['allowance_cents'];
+
+        return ['event_id' => $event, 'event_name' => $row['event_name'], 'event_date' => $row['event_date'], 'currency' => 'MXN',
+            'base_cents' => $base, 'allowance_cents' => $allowance,
+            'base_and_allowance_cents' => $base === null || $allowance === null ? null : $base + $allowance,
+            'is_estimated' => $row['compensation_id'] === null || $row['lifecycle'] === 'upcoming',
+            'has_other_concepts' => $row['bonus_cents'] !== 0 || $row['adjustment_cents'] !== 0 || $row['lifecycle'] === 'cancelled'];
+    }
+
+    private function personalEventReport(User $actor, int $event): array
+    {
+        $ids = $this->ownEmployeeIds($actor);
+        abort_unless(app(InventoryAccess::class)->allowsEvent($actor, 'events.view_assigned', $event), 403);
+        $report = $this->report($actor, ['event_id' => $event], true);
+        $rows = $report['assignments'];
+        // Multiple employee records must never silently choose another agreement.
+        abort_unless(count($rows) === 1 && in_array($rows[0]['employee_id'], $ids), 404);
+
+        return $report;
+    }
+
+    public function eventPaymentHistory(User $actor, int $event): array
+    {
+        $report = $this->personalEventReport($actor, $event);
+        $row = $report['assignments'][0];
+        $payments = DB::table('technician_payment_allocations as a')
+            ->join('technician_compensations as c', 'c.id', '=', 'a.compensation_id')
+            ->join('technician_payments as p', 'p.id', '=', 'a.payment_id')
+            ->leftJoin('technician_payment_reversals as r', 'r.payment_id', '=', 'p.id')
+            ->where('c.event_id', $event)->where('c.employee_id', $row['employee_id'])
+            ->where('p.employee_id', $row['employee_id'])
+            ->orderByDesc('p.paid_on')->orderByDesc('p.id')
+            ->get(['p.id', 'a.amount_cents', 'p.paid_on', 'p.method', 'p.reference', 'r.id as reversal_id', 'p.attachment_path'])
+            ->map(function ($payment) {
+                $payment->amount_cents = (int) $payment->amount_cents;
+                $payment->receipt_url = url('/api/technician/earnings/payments/'.$payment->id.'/receipt');
+                $payment->attachment_url = $payment->attachment_path ? url('/api/technician/earnings/payments/'.$payment->id.'/attachment') : null;
+                unset($payment->attachment_path);
+
+                return $payment;
+            })->all();
+        $historical = $report['historical_payments'];
+
+        return ['assignment' => $row, 'payments' => $payments, 'historical_payments' => $historical];
+    }
+
     private function project(object $r, int $ledgerPaid, bool $own = false): array
     {
         $proposal = $r->salary === null ? null : $this->money((string) $r->salary, 'salary');
@@ -202,7 +279,7 @@ class EarningsService
         $lifecycle = $cancelled ? 'cancelled' : ($needsReview || $review === 'no_agreement' ? 'review' : ($complete ? 'completed' : ($past ? 'review' : 'upcoming')));
         $photo = $r->photo;
         $photoUrl = $photo && ! preg_match('~^(?:javascript:|data:)~i', $photo) ? (filter_var($photo, FILTER_VALIDATE_URL) ? $photo : asset('storage/'.ltrim($photo, '/'))) : null;
-        $row = ['employee_id' => $r->employee_id, 'employee_name' => $r->employee_name, 'photo_url' => $photoUrl, 'event_id' => $r->event_id, 'event_name' => $r->event_name, 'event_date' => $r->event_date, 'has_transactions' => $r->transaction_count > 0, 'compensation_id' => $r->compensation_id, 'version' => (int) ($r->version ?? 0), 'base_cents' => $base, 'bonus_cents' => (int) $r->bonus_cents, 'allowance_cents' => (int) $r->allowance_cents, 'adjustment_cents' => (int) $r->adjustment_cents, 'cancellation_cents' => $r->cancellation_cents === null ? null : (int) $r->cancellation_cents, 'proposed_cents' => $proposal, 'agreed_cents' => $review === 'not_applicable' ? 0 : ($review === 'no_agreement' ? null : ($r->compensation_id ? $agreed : null)), 'payable_cents' => $unknown ? null : $total, 'confirmed_cents' => $confirmed, 'paid_cents' => $paid, 'ledger_paid_cents' => $ledgerPaid, 'outstanding_cents' => $outstanding, 'available_cents' => $unknown || $review === 'paid_history' ? 0 : max(0, ($total ?? 0) - $paid), 'estimated_cents' => $lifecycle === 'upcoming' ? ($total ?? $proposal ?? 0) : 0, 'completed' => $complete, 'historical' => $past, 'lifecycle' => $lifecycle, 'status' => $status, 'review_required' => $total !== null && $paid > $total, 'needs_review' => $needsReview, 'reconciliation_id' => $r->reconciliation_id, 'reconciliation_status' => $review ?? ($needsReview ? 'unreviewed' : null), 'historical_paid_cents' => $historicalPaid, 'historical_paid_on' => $r->historical_paid_on, 'historical_amount_unknown' => $unknownHistoricalAmount, 'reviewed_at' => $r->reviewed_at, 'review_version' => (int) ($r->review_version ?? 0), 'has_evidence' => $r->evidence_path !== null, 'default_rate_cents' => $r->default_rate_cents === null ? null : (int) $r->default_rate_cents, 'rate_version' => (int) ($r->rate_version ?? 0)];
+        $row = ['employee_id' => $r->employee_id, 'employee_name' => $r->employee_name, 'photo_url' => $photoUrl, 'event_id' => $r->event_id, 'event_name' => $r->event_name, 'event_date' => $r->event_date, 'has_transactions' => $r->transaction_count > 0, 'compensation_id' => $r->compensation_id, 'version' => (int) ($r->version ?? 0), 'base_cents' => $base, 'bonus_cents' => (int) $r->bonus_cents, 'allowance_cents' => (int) $r->allowance_cents, 'adjustment_cents' => (int) $r->adjustment_cents, 'cancellation_cents' => $r->cancellation_cents === null ? null : (int) $r->cancellation_cents, 'proposed_cents' => $proposal, 'proposed_allowance_cents' => $r->proposed_allowance_cents === null ? null : (int) $r->proposed_allowance_cents, 'agreed_cents' => $review === 'not_applicable' ? 0 : ($review === 'no_agreement' ? null : ($r->compensation_id ? $agreed : null)), 'payable_cents' => $unknown ? null : $total, 'confirmed_cents' => $confirmed, 'paid_cents' => $paid, 'ledger_paid_cents' => $ledgerPaid, 'outstanding_cents' => $outstanding, 'available_cents' => $unknown || $review === 'paid_history' ? 0 : max(0, ($total ?? 0) - $paid), 'estimated_cents' => $lifecycle === 'upcoming' ? ($total ?? $proposal ?? 0) : 0, 'completed' => $complete, 'historical' => $past, 'lifecycle' => $lifecycle, 'status' => $status, 'review_required' => $total !== null && $paid > $total, 'needs_review' => $needsReview, 'reconciliation_id' => $r->reconciliation_id, 'reconciliation_status' => $review ?? ($needsReview ? 'unreviewed' : null), 'historical_paid_cents' => $historicalPaid, 'historical_paid_on' => $r->historical_paid_on, 'historical_amount_unknown' => $unknownHistoricalAmount, 'reviewed_at' => $r->reviewed_at, 'review_version' => (int) ($r->review_version ?? 0), 'has_evidence' => $r->evidence_path !== null, 'default_rate_cents' => $r->default_rate_cents === null ? null : (int) $r->default_rate_cents, 'rate_version' => (int) ($r->rate_version ?? 0)];
         if (! $own) {
             $row['notes'] = $r->notes;
         }
@@ -226,7 +303,9 @@ class EarningsService
             foreach (['base', 'bonus', 'allowance', 'adjustment'] as $field) {
                 $values[$field.'_cents'] = $this->money($data[$field] ?? ($field === 'base' ? null : '0'), $field, $field === 'adjustment');
             }
-            if ($values['allowance_cents'] !== (int) ($old->allowance_cents ?? 0) && app(\App\Services\Authorization\AuthorizationService::class)->scoped($actor)) app(\App\Services\Authorization\AuthorizationService::class)->authorize($actor, 'finance.allowance.record');
+            if ($values['allowance_cents'] !== (int) ($old->allowance_cents ?? 0) && app(\App\Services\Authorization\AuthorizationService::class)->scoped($actor)) {
+                app(\App\Services\Authorization\AuthorizationService::class)->authorize($actor, 'finance.allowance.record');
+            }
             $values['cancellation_cents'] = isset($data['cancellation']) && $data['cancellation'] !== '' ? $this->money($data['cancellation'], 'cancellation') : null;
             $total = array_sum(array_intersect_key($values, array_flip(['base_cents', 'bonus_cents', 'allowance_cents', 'adjustment_cents'])));
             $this->valid($total >= 0, 'adjustment', 'El total acordado no puede ser negativo.');
