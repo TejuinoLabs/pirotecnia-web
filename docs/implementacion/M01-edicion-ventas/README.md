@@ -136,3 +136,24 @@ Chrome aprobó el editor en **1280×800, 768×1024, 1024×768 y 390×844**, sin 
 Pruebas nuevas: `tests/Feature/Authorization/SaleCorrectionTest.php`, `tests/Browser/sale-editor.test.mjs`, `tests/Browser/sale-editor-e2e.mjs`, `tests/Browser/seed-sale-editor.php`. Los fixtures usan exclusivamente SQLite desechable y datos ficticios, sin editar ventas operativas.
 
 Pendientes: aceptación humana, Safari/iPad físico, lector de pantalla y contención simultánea en MySQL. Las pruebas de concurrencia verifican revisión obsoleta e idempotencia; SQLite no certifica los bloqueos simultáneos del motor productivo.
+
+## Corrección de contacto con campos opcionales vacíos — 2026-12-23
+
+Editar únicamente el nombre y teléfono con correo vacío podía devolver 500:
+el middleware transforma el campo vacío en `null`, pero las columnas heredadas
+`sales.client_email` y `sales.client_phone` no admiten nulos. La actualización de
+cliente normalizaba estos valores y la corrección administrativa los sobrescribía
+después con los nulos originales. Por eso reintentar la misma captura repetía
+el error.
+
+La corrección normaliza a cadena vacía los campos de contacto presentes antes de
+persistirlos. Se conserva la validación de correo cuando se proporciona y la
+normalización no agrega campos ausentes de la solicitud. Se realiza en el servicio,
+después del cálculo de idempotencia del controlador, para conservar la identidad
+de los reintentos existentes.
+
+Las regresiones HTTP del editor cubren nombre/teléfono sin correo, solo nombre y
+contactos nulos explícitos, además del mismo reintento, historial único, inventario
+y cobro intactos y nombre/teléfono en el PDF actualizado. No requiere migración ni
+cambios de activos web. La corrección necesita desplegar el código PHP; no modifica
+ventas en producción automáticamente.
