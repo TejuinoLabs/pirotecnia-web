@@ -17,6 +17,7 @@ import {posContinuity} from "./pos-continuity.js";
 import {posRequest} from "./pos-http.js";
 import {posPriceReview} from "./pos-price-review.js";
 import { posScanner } from "./pos-scanner.js";
+import { posPriceTier } from "./pos-price-tier.js";
 
 // Preferences contain only accessibility options, keyed to the signed-in user.
 window.cashierPOS = (user, review, own, record) => ({
@@ -455,7 +456,7 @@ window.cashierPOS = (user, review, own, record) => ({
     },
     priceOptions(p) {
         return p.price_options?.length
-            ? p.price_options
+            ? p.price_options.map(o => ({...o, price_tier: posPriceTier(o)}))
             : [
                   {
                       key: "unit",
@@ -535,7 +536,7 @@ window.cashierPOS = (user, review, own, record) => ({
     count(id, tier = "unit") {
         return (
             this.form.items.find(
-                (l) => l.product_id === id && (l.price_tier || "unit") === tier,
+                (l) => l.product_id === id && posPriceTier(l) === tier,
             )?.count || 0
         );
     },
@@ -568,7 +569,7 @@ window.cashierPOS = (user, review, own, record) => ({
             id = o.product_id || p.product_id || p.id,
             tier = o.price_tier || o.key,
             line = this.form.items.find(
-                (l) => p.line_uuid ? l.line_uuid === p.line_uuid : l.product_id === id && (l.price_tier || "unit") === tier,
+                (l) => p.line_uuid ? l.line_uuid === p.line_uuid : l.product_id === id && posPriceTier(l) === tier,
             );
         if (!line) return;
         if (quantity === 0)
@@ -813,7 +814,7 @@ window.cashierPOS = (user, review, own, record) => ({
                 .filter(
                     (l) =>
                         l.product_id === stockId &&
-                        !(editing && (l.price_tier || "unit") === tier),
+                        !(editing && posPriceTier(l) === tier),
                 )
                 .reduce(
                     (n, l) => n + Number(l.count) * Number(l.offer_units || 1),
@@ -884,7 +885,7 @@ window.cashierPOS = (user, review, own, record) => ({
         const line = this.form.items.find(
             (l) => p.line_uuid ? l.line_uuid === p.line_uuid :
                 l.product_id === id &&
-                (l.price_tier || "unit") === (o.price_tier || o.key),
+                posPriceTier(l) === (o.price_tier || o.key),
         );
         if ((line?.count || 0) + amount > 999999) {
             this.error = "Máximo 999999 por presentación.";
@@ -905,7 +906,7 @@ window.cashierPOS = (user, review, own, record) => ({
             line = this.form.items.find(
                 (l) =>
                     l.product_id === id &&
-                    (l.price_tier || "unit") === (o.price_tier || o.key),
+                    posPriceTier(l) === (o.price_tier || o.key),
             );
         if (line && !edit) {
             amount += line.count;
@@ -942,10 +943,11 @@ window.cashierPOS = (user, review, own, record) => ({
         if (!this.locked) this.openResolution(l, this.offer(l), l.count, true);
     },
     appendLine(p, o, amount, options = {}) {
+        o = {...o, price_tier: posPriceTier(o)};
         const id = o.product_id || p.product_id || p.id,
             tier = o.price_tier || o.key,
             l = this.form.items.find(
-                (l) => l.product_id === id && (l.price_tier || "unit") === tier,
+                (l) => l.product_id === id && posPriceTier(l) === tier,
             );
         if (!l && this.form.items.length >= 50) {
             this.error = "Máximo 50 presentaciones distintas por venta.";

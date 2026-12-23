@@ -1,3 +1,4 @@
+import { posPriceTier } from './pos-price-tier.js';
 const inFlight = new WeakMap();
 const accountOf = (m) => m.activeAccountUuid || m.draftUuid;
 const sameOrigin = (m, d) =>
@@ -71,7 +72,7 @@ export function posPriceReview() {
                 ...(d.offer.presentation_id
                     ? { presentation_id: d.offer.presentation_id }
                     : {}),
-                price_tier: d.offer.price_tier || d.offer.key,
+                price_tier: posPriceTier(d.offer),
                 expected_price: d.offer.unit_price || "0.00",
                 unit_price: price,
             };

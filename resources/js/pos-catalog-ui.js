@@ -1,3 +1,4 @@
+import { posPriceTier } from "./pos-price-tier.js";
 import { posProtectionSnapshot } from "./pos-continuity.js";
 // Derived presentation data only. Cart lines and account frames remain the source of truth.
 import { posAccountFrame } from "./pos-accounts.js";
@@ -8,7 +9,7 @@ export function buildPresentationIndex(lines) {
     for (const line of lines) {
         const stock = Number(line.product_id || line.id),
             presentation = Number(line.presentation_id) || 0,
-            tier = line.price_tier || "unit";
+            tier = posPriceTier(line);
         if (!index.has(stock)) index.set(stock, new Map());
         const presentations = index.get(stock);
         if (!presentations.has(presentation))
@@ -33,7 +34,7 @@ export function presentationEntry(index, p, o) {
         Number(o.product_id || p.product_id || p.id),
     );
     if (!presentations) return EMPTY_ENTRY;
-    const tier = o.price_tier || o.key || "unit",
+    const tier = posPriceTier(o),
         id = Number(o.presentation_id) || 0;
     const ambiguousLegacy =
         !!presentations.get(0)?.get(tier) &&
@@ -41,7 +42,7 @@ export function presentationEntry(index, p, o) {
             (candidate) =>
                 Number(candidate.product_id || p.product_id || p.id) ===
                     Number(o.product_id || p.product_id || p.id) &&
-                (candidate.price_tier || candidate.key || "unit") === tier &&
+                posPriceTier(candidate) === tier &&
                 Number(candidate.presentation_id || 0) !== id,
         );
     const exact = presentations.get(id)?.get(id ? ALL_RATES : tier),
