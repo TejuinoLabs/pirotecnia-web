@@ -116,6 +116,60 @@ class SaleCorrectionTest extends TestCase
         $this->assertSame(2000, (int) DB::table('cashier_receipts')->where('sale_id', $id)->value('amount_cents'));
     }
 
+    public static function emptyCustomerContacts(): array
+    {
+        return [
+            'name and phone without email' => ['3125550123', ''],
+            'name without phone or email' => ['', ''],
+            'explicit null contacts' => [null, null],
+        ];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('emptyCustomerContacts')]
+    public function test_web_editor_saves_customer_contacts_with_empty_optional_fields_and_retries_safely(?string $phone, ?string $email): void
+    {
+        $id = $this->sale();
+        $movements = DB::table('inventory_movements')->count();
+        $items = DB::table('operational_sale_items')->where('sale_id', $id)->count();
+        $this->actingAs($this->admin, 'web');
+        $url = '/inventory/operations/sales/'.$id;
+        $editor = $this->getJson($url.'/editor')->assertOk()->json('data');
+        $line = $editor['items'][0];
+        $body = [
+            'expected_revision' => $editor['sale']['edit_revision'],
+            'client_name' => 'María de prueba', 'client_phone' => $phone, 'client_email' => $email,
+            'client_address' => '', 'client_permit' => '', 'notes' => '', 'reason' => '',
+            'discount' => (string) $editor['sale']['discount'], 'tax' => (string) $editor['sale']['tax'],
+            'physical_stock_confirmed' => false,
+            'items' => [[
+                'product_id' => $line['product_id'], 'presentation_id' => $line['presentation_id'],
+                'price_tier' => $line['price_tier'], 'quantity' => (string) $line['quantity'],
+                'unit_price' => (string) $line['unit_price'],
+            ]],
+        ];
+        $key = (string) Str::uuid();
+        foreach (range(1, 2) as $attempt) {
+            $this->withHeader('Idempotency-Key', $key)->putJson($url.'/correction', $body)
+                ->assertOk()->assertJsonPath('data.sale.client_name', 'María de prueba')
+                ->assertJsonPath('data.sale.client_phone', $phone ?? '')
+                ->assertJsonPath('data.sale.client_email', '')->assertJsonPath('data.sale.edit_revision', 1);
+        }
+        $this->assertSame($movements, DB::table('inventory_movements')->count());
+        $this->assertSame($items, DB::table('operational_sale_items')->where('sale_id', $id)->count());
+        $this->assertDatabaseCount('cashier_customer_revisions', 1);
+        $this->assertDatabaseCount('sale_revisions', 1);
+        $this->assertSame(2000, (int) DB::table('cashier_receipts')->where('sale_id', $id)->value('amount_cents'));
+        $receipt = Data::json(DB::table('cashier_receipts')->where('sale_id', $id)->value('receipt'));
+        $this->assertSame('María de prueba', $receipt['customer']['name']);
+        $this->assertSame($phone ?? '', $receipt['customer']['phone']);
+        $pdf = $this->get($url.'/receipt.pdf')->assertOk();
+        $text = (new \Smalot\PdfParser\Parser)->parseContent($pdf->getContent())->getText();
+        $this->assertStringContainsString('María de prueba', $text);
+        if ($phone) {
+            $this->assertStringContainsString($phone, $text);
+        }
+    }
+
     public function test_admin_recalculates_new_total_up_and_down_and_pdf_uses_latest_amount(): void
     {
         $id = $this->sale();

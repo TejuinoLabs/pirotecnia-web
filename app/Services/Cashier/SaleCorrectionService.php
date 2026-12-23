@@ -65,6 +65,14 @@ class SaleCorrectionService
     {
         $this->authorize($actor);
 
+        // Empty contact inputs arrive as null; legacy sales require non-null phone/email.
+        // Normalize after idempotency hashing so existing retry payloads remain compatible.
+        foreach (['client_phone', 'client_email', 'client_address', 'client_permit'] as $field) {
+            if (array_key_exists($field, $data)) {
+                $data[$field] = (string) ($data[$field] ?? '');
+            }
+        }
+
         return app(InventoryTransaction::class)->run(function () use ($actor, $id, $data) {
             $sale = Data::get('sales', $id, true);
             Data::assert((int) $sale->edit_revision === (int) $data['expected_revision'], 'La venta cambió. Recarga antes de guardar.', 'SALE_REVISION_CONFLICT');
