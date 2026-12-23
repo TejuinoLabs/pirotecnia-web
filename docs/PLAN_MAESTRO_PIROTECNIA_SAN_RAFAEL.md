@@ -12,6 +12,12 @@
 - Estado inicial: **POR AUDITAR**. No se había inspeccionado el código al crear el plan. Estado actual: AUD-01 a AUD-05 COMPLETADOS; implementación de módulos PARCIAL; ver `docs/implementacion/00-auditoria.md` y el historial.
 - Modo de trabajo: mejoras incrementales, verticales, comprobables y documentadas.
 
+## Ampliación autorizada 2026-12-20 — consignación híbrida
+
+Rige el [documento completo del propietario](consignaciones/REQUERIMIENTOS_MODELO_HIBRIDO.md), con [implementación](consignaciones/README.md), [API](consignaciones/API.md) y [bitácora por subfases](consignaciones/avance.md). No modalidades por línea: POS existente para entrega/resurtido/abono/devolución y sección comercial para supervisión/cortes. Mantener reparto por importes compatible e historia previa. Esta ampliación incorpora ahora caja/conciliación y reportes de mercancía del convenio nuevo, sin construir un POS del distribuidor ni reinterpretar contratos históricos.
+
+Subfases H0 diagnóstico; H1 dominio; H2 POS; H3 administración; H4 cortes/liquidación; H5 integración inventario/caja; H6 API/Flutter; H7 aceptación y auditoría. Estado global: EN_VALIDACION local, no publicación. Los detalles probados y límites físicos/MySQL se registran en la bitácora.
+
 ## Reglas de negocio confirmadas (fuente: respuestas del propietario)
 
 Estas reglas prevalecen sobre propuestas de diseño de la versión inicial. No confundir aprobación del requisito con implementación verificada.
@@ -30,13 +36,14 @@ Estas reglas prevalecen sobre propuestas de diseño de la versión inicial. No c
 | RN-010 | Los clientes especiales suelen negociar el precio al momento de la venta. |
 | RN-011 | Descuentos y bonificaciones generales de la venta, autorizados solo por administrador, acumulables hasta 100%, con reparto proporcional exacto. Sustituye el alcance anterior por producto. |
 | RN-012 | La modalidad es general de la venta. En una operación mixta se indican importes netos de contado, crédito y consignación; no se divide la cantidad de cada producto. |
-| RN-013 | Medios de pago aceptados: efectivo y transferencia. Crédito y consignación son modalidades comerciales, no fondos recibidos. No incorporar tarjetas por suposición. |
+| RN-013 | POS ordinario: efectivo y transferencia; no cambiar sus medios por suposición. La ampliación híbrida del 20-12-2026 contempla registro separado de efectivo, transferencia, tarjeta y otros medios; no implementa cobro externo ni pasarela. Crédito/consignación no son fondos recibidos. |
 | RN-014 | Se aceptan pagos parciales. |
 | RN-015 | Aclaración del propietario 2026-12-06: los abonos se registran a la cuenta de temporada del responsable, no a una venta individual. Conservar cuenta, temporada, responsable, importe, fecha, método y operador; no aplicar automáticamente a cuentas/temporadas ajenas. Reemplaza la regla anterior de aplicación obligatoria por venta. |
 | RN-016 | La reventa de los distribuidores queda fuera del alcance. No construir su POS, gestionar su precio de reventa ni calcular su utilidad. El control de entregas, abonos, devoluciones y saldos propios de la empresa permanece en alcance. |
 | RN-017 | Apertura y corte de caja fuera del primer MVP. |
 | RN-018 | En una fase futura de caja existirá una caja por cada puesto de venta. |
 | RN-019 | Crédito sin límite comercial de importe por el momento (propietario, 2026-12-06); conservar controles de identidad, autorización e integridad técnica. |
+| RN-021 | Modelo híbrido autorizado 20-12-2026: cuenta por cliente o puesto y temporada; saldo = entregado − devuelto − abonado validado + reembolsado. Puesto admite crédito a favor confirmado; persona rechaza sobrepago ordinario. Devoluciones con precio histórico y recepción física; reembolso explícito; cierre con mercancía conciliada, cero saldo y sin pendientes. No convertir historia por importe ni modalidades por línea. |
 | RN-020 | No exigir comprobantes/evidencia adjunta para registrar abonos por el momento. La conciliación de temporada considera mercancía entregada, devuelta y dinero abonado para mostrar saldo o dinero a favor (propietario, 2026-12-06). |
 
 ### Delimitación del MVP
@@ -621,6 +628,19 @@ Mermaid no tiene un tipo nativo de diagrama UML de casos de uso en su sintaxis u
 
 **Aceptación:** una entrega y una devolución autorizada conservan trazabilidad, los pagos no alteran cantidades y no se duplica la transferencia. El saldo exigible y cualquier reporte de mercancía vendida se verifican una vez aprobada DP-31. Un distribuidor no puede consultar ni modificar datos de otro. No se exige una venta de reventa ni una utilidad del distribuidor para completar M05.
 
+### Incremento híbrido M05 (2026-12-20)
+
+- [ ] CON-08 | EN_VALIDACION: cuenta/temporada híbrida optativa, persona/puesto independiente de tarifa, movimientos y libro existentes, sin convertir historia.
+- [ ] CON-09 | EN_VALIDACION: POS web/Flutter con selección contextual, intención persistida en borrador, entrega/resurtido y cliente conservado.
+- [ ] CON-10 | EN_VALIDACION: abonos, sobrepagos de puestos, recepción/reembolso independientes y caja por medio, sin duplicidad.
+- [ ] CON-11 | EN_VALIDACION: devolución cerrada por entrega/precio histórico, reservas concurrentes y lector QR/barras compartido.
+- [ ] CON-12 | EN_VALIDACION: precio pendiente separado de cero, asignación posterior, valor provisional y bloqueo de liquidación.
+- [ ] CON-13 | EN_VALIDACION: administración, filtros, mercancía, historial, comprobantes, auditoría y reportes con ámbitos reales.
+- [ ] CON-14 | EN_VALIDACION: cortes parciales/finales, conciliación explícita, cierre/reapertura y movimientos compensatorios.
+- [ ] CON-15 | EN_VALIDACION: pruebas de aceptación y concurrencia local, regresión, compilación y documentación. Dispositivos físicos y cadena completa MySQL pendientes de certificación; resultados en bitácora.
+
+DP-31 queda respondida para el convenio híbrido: cantidades vendidas reportadas son conciliación, no reventa ni inferencia de dinero. Los convenios históricos y demás decisiones no relacionadas conservan su estado anterior.
+
 ## 7. M06 - Roles y permisos (transversal P0)
 
 **Objetivo:** los permisos existentes deben controlar de manera coherente las capacidades en Laravel, API y Flutter. No confundir tipo de cliente (precio comercial) con rol de usuario (autorización).
@@ -1117,3 +1137,7 @@ La pantalla web muestra producto y cantidad con **Listo** inmediato. **No hay** 
 ### POS web · Escáner de cámara (12-12-2026)
 
 Implementado botón Escanear, cámara trasera preferida, selección/linterna, modo continuo, entrada manual y resolución exacta por presentación. ZXing bajo demanda, detector nativo condicionado a Code 39, retención por presencia, consultas seriales y limpieza de cámara. Reutiliza carrito, precios, revisiones y borradores del POS. Suite PHP: 698 pruebas / 7,773 aserciones; Node: 46 pruebas. Verificado con cámara simulada y decodificación Code 39 real; pendientes dispositivos y etiquetas impresas físicos. [Informe, diagramas y evidencia](implementacion/pos-camera/README.md). Sin migraciones ni despliegue en producción.
+
+### 2026-12-20 — Consignaciones híbridas
+
+Decisión del propietario incorporada en RN-021 y M05/CON-08–15, sin alterar los registros previos. Subfases y resultados locales en `docs/consignaciones/avance.md`. Se reutilizan cuentas, temporadas, operaciones, líneas, libro, inventario, cajas, borradores y transporte Flutter. Sin producción, migraciones destructivas, commits ni nuevas dependencias.
