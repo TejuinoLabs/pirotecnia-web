@@ -33,8 +33,8 @@ if (typeof window !== 'undefined') window.panelNavigation = (userId, activeGroup
                 if (score > best) { best = score; selected = link; }
             }
         }
-        if (!selected) return;
         for (const link of links) link.removeAttribute('aria-current');
+        if (!selected) return;
         selected.setAttribute('aria-current', 'page');
         const group = selected.closest('[data-nav-group]')?.dataset.navGroup;
         if (group) this.groups[group] = true;
@@ -51,7 +51,7 @@ if (typeof window !== 'undefined') window.panelNavigation = (userId, activeGroup
     hint(event, text) { if (this.desktop && this.mode === 'compact') { this.tooltip = text; this.tooltipTop = Math.max(8, Math.min(innerHeight - 48, event.currentTarget.getBoundingClientRect().top)); } },
     keyboard(event) {
         if (event.altKey || event.ctrlKey || event.metaKey) return;
-        const controls = [...document.querySelectorAll('#app-sidebar a, #app-sidebar button')].filter(el => el.getClientRects().length && !el.disabled);
+        const controls = [...document.querySelectorAll('#app-sidebar a, #app-sidebar button, #app-sidebar summary')].filter(el => el.getClientRects().length && !el.disabled);
         const index = controls.indexOf(document.activeElement);
         let next;
         if (event.key === 'Tab' && this.mobile) { if (event.shiftKey && index <= 0) next = controls.at(-1); else if (!event.shiftKey && index === controls.length - 1) next = controls[0]; }

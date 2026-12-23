@@ -2,7 +2,9 @@
 
 <html class="dark" lang="es">
 
+@php($panelNav = $panelNav ?? app(\App\Services\Panel\PanelNavigation::class)->build(auth()->user(), request()))
 <head>
+    <title>{{ collect($panelNav['groups'])->flatMap(fn ($group) => $group['items'])->firstWhere('active', true)['label'] ?? $panelNav['menu_context']['label'] }} · Pirotecnia San Rafael</title>
     @php($sessionAccess = app(\App\Services\Authorization\AuthorizationService::class)->contract(auth()->user()))
     @php($personalWorkspace = $sessionAccess['active_context'] === 'personal' || str_starts_with($sessionAccess['active_context'], 'commercial_account:'))
     <meta name="access-user" content="{{ auth()->id() }}">
@@ -39,11 +41,11 @@
     @livewireStyles
 </head>
 
-@php($panelNav = $panelNav ?? app(\App\Services\Panel\PanelNavigation::class)->build(auth()->user(), request()))
 <body class="shell min-h-screen overflow-x-hidden bg-primary-900 text-on-primary selection:bg-primary/30"
     x-data="panelNavigation({{ auth()->id() }}, '{{ $panelNav['active_group'] }}')"
     :data-nav-mode="mode" :data-nav-mobile="mobile" :data-nav-accessible="accessible"
     @keydown.escape.window="escape($event)">
+    <a href="#main-content" :inert="mobile" class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-primary-800 focus:p-3 focus:text-on-primary">Saltar al contenido principal</a>
     <div id="sidebar-overlay" class="shell-overlay" :hidden="!mobile" hidden @click="close()" aria-hidden="true"></div>
     @include('templates.adminlte.grouped-sidebar')
     <div class="shell-tooltip" role="tooltip" :hidden="!tooltip" hidden x-text="tooltip" :style="{ top: tooltipTop + 'px' }"></div>
@@ -54,17 +56,16 @@
             <button
                 class="shell-icon inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-on-primary transition-colors hover:bg-primary-700/60"
                 id="sidebar-open" type="button" @click="toggleMenu()" aria-label="Mostrar u ocultar navegación" aria-controls="app-sidebar" :aria-expanded="desktop ? mode !== 'hidden' : mobile">
-                <span class="material-symbols-outlined">menu</span>
+                <span class="material-symbols-outlined" aria-hidden="true">menu</span>
             </button>
 
             @unless($personalWorkspace)
             <form action="{{ route('search.global') }}"
                 class="flex min-w-0 flex-1 items-center rounded-full bg-primary-800 px-3 py-2 transition-all focus-within:ring-1 focus-within:ring-accent/30 lg:max-w-xl lg:px-4"
                 method="GET">
-                <span class="material-symbols-outlined mr-2 text-sm text-primary-200">search</span>
                 <input
-                    class="w-full border-none bg-transparent text-sm text-on-primary placeholder:text-primary-200 focus:ring-0"
-                    name="q" aria-label="Buscar eventos, empleados, productos o ventas" placeholder="Buscar eventos, empleados, productos o ventas..." type="text"
+                    class="min-w-0 w-full border-none bg-transparent text-sm text-on-primary placeholder:text-primary-200 focus:ring-0"
+                    name="q" aria-label="Buscar eventos, empleados, productos o ventas" placeholder="Buscar…" type="text"
                     value="{{ request('q') }}" />
                 <button
                     class="hidden rounded-full bg-primary-700 px-3 py-1 text-xs font-semibold text-on-primary transition hover:bg-primary-600 sm:inline-flex"
@@ -72,9 +73,9 @@
                     Buscar
                 </button>
                 <button
-                    class="inline-flex h-8 w-8 items-center justify-center rounded-full bg-primary-700 text-on-primary transition hover:bg-primary-600 sm:hidden"
-                    type="submit">
-                    <span class="material-symbols-outlined text-sm">arrow_forward</span>
+                    class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary-700 text-on-primary transition hover:bg-primary-600 sm:hidden"
+                    type="submit" aria-label="Buscar">
+                    <span class="material-symbols-outlined text-sm" aria-hidden="true">arrow_forward</span>
                 </button>
             </form>
             @endunless
@@ -85,7 +86,7 @@
                     @include('components.request-attention')
                 @endunless
                 <div class="mx-1 hidden h-8 w-px bg-primary-600/40 sm:block"></div>
-                <div class="flex items-center gap-3">
+                <div class="hidden items-center gap-3 sm:flex">
                     <span class="hidden text-sm text-on-primary lg:inline">Pirotecnia San Rafael</span>
                     <div
                         class="flex h-8 w-8 items-center justify-center rounded-full border border-primary-600/40 bg-primary-700 text-on-primary">
@@ -96,7 +97,7 @@
         </div>
     </header>
 
-    <main class="shell-main min-h-screen" :inert="mobile">
+    <main id="main-content" tabindex="-1" class="shell-main min-h-screen" :inert="mobile">
         @include('templates.adminlte.module-scope')
         @hasSection('main-content')
             @yield('main-content')

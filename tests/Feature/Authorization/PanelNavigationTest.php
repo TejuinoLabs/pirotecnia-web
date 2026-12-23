@@ -53,6 +53,15 @@ class PanelNavigationTest extends TestCase
         }
     }
 
+    public function test_shell_identifies_the_module_and_exposes_an_accessible_content_shortcut(): void
+    {
+        $this->actingAs($this->admin)->get('/settings')->assertOk()
+            ->assertSee('<title>Configuración · Pirotecnia San Rafael</title>', false)
+            ->assertSee('href="#main-content"', false)
+            ->assertSee('id="main-content" tabindex="-1"', false)
+            ->assertSee('type="submit" aria-label="Buscar"', false);
+    }
+
     public function test_active_route_uses_specific_catalog_query_and_legacy_alias(): void
     {
         foreach (['/settings/products?catalog_section=families' => 'families', '/settings/products?catalog_section=terms' => 'terms', '/settings/products?catalog_section[]=terms' => 'products', '/settings/products/import' => 'transfer', '/settings/products/42/edit' => 'products', '/settings/packages/42/edit' => 'packages', '/settings/product-price-matrix' => 'prices', '/panel/events/preparations' => 'preparations'] as $url => $id) {
