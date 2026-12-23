@@ -451,6 +451,53 @@ class AuthorizationTest extends TestCase
         $this->assertDatabaseMissing('inventory_balances', ['product_id' => $p->id]);
     }
 
+    public function test_inventory_control_can_be_disabled_with_pending_sales_without_changing_their_history(): void
+    {
+        [$product, $location, $cashier, $body] = $this->unrecordedSale(5, 2);
+        $sale = $this->postJson('/api/cashier/sales', $body)->assertCreated()->json('data.sale.id');
+        $pending = (array) DB::table('sale_stock_reconciliations')->where('product_id', $product->id)->first();
+        $receipt = (array) DB::table('cashier_receipts')->where('sale_id', $sale)->first();
+        $movements = DB::table('inventory_movements')->where('product_id', $product->id)->count();
+        $this->assertNotEmpty($receipt);
+        $this->assertSame('pending', $pending['status']);
+
+        $this->putJson('/api/products/'.$product->id, ['tracks_inventory' => false])->assertForbidden();
+        $this->actingAs($this->admin, 'api')->putJson('/api/products/'.$product->id, ['tracks_inventory' => false])->assertOk();
+        $this->assertDatabaseHas('products', ['id' => $product->id, 'tracks_inventory' => false]);
+        $audit = DB::table('inventory_audits')->where('entity_type', 'product')->where('entity_id', $product->id)->where('action', 'product_updated')->orderByDesc('id')->first();
+        $this->assertTrue((bool) json_decode($audit->old_values, true)['tracks_inventory']);
+        $this->assertFalse(json_decode($audit->new_values, true)['tracks_inventory']);
+        $this->assertSame($pending, (array) DB::table('sale_stock_reconciliations')->where('id', $pending['id'])->first());
+        $this->assertSame($receipt, (array) DB::table('cashier_receipts')->where('sale_id', $sale)->first());
+        $this->assertSame($movements, DB::table('inventory_movements')->where('product_id', $product->id)->count());
+        $this->assertDatabaseHas('inventory_balances', ['product_id' => $product->id, 'location_id' => $location, 'quantity' => 0]);
+
+        $body['request_id'] = (string) Str::uuid();
+        $this->actingAs($cashier, 'api')->postJson('/api/cashier/sales', $body)->assertCreated()
+            ->assertJsonPath('data.receipt.amount_cents', 6250)->assertJsonCount(0, 'data.stock_reconciliation');
+        $this->assertSame($movements, DB::table('inventory_movements')->where('product_id', $product->id)->count());
+        $this->assertDatabaseCount('sale_stock_reconciliations', 1);
+
+        $this->actingAs($this->admin, 'api')->putJson('/api/products/'.$product->id, ['tracks_inventory' => true])->assertOk();
+        $this->assertDatabaseHas('sale_stock_reconciliations', ['id' => $pending['id'], 'status' => 'pending']);
+        $count = app(InventoryMovementService::class)->count(['product_id' => $product->id, 'location_id' => $location, 'quantity' => 0, 'expected_quantity' => 0, 'purpose' => 'correction', 'notes' => 'Conciliación voluntaria después de reactivar el control'], $this->admin->id);
+        $this->assertSame(1, $count['reconciled_sale_lines']);
+    }
+
+    public function test_presentation_inventory_control_can_be_disabled_without_reconciling_pending_sales(): void
+    {
+        [$product, , $cashier, $body] = $this->unrecordedSale();
+        $fields = ['name' => 'Unidad base', 'sku' => 'PENDING-TRACKING', 'unit' => 'pz', 'is_active' => true, 'price' => '12.50', 'use_base_reference' => true];
+        $this->actingAs($this->admin, 'api')->postJson('/api/products/'.$product->id.'/presentations', $fields)->assertOk();
+        $presentation = DB::table('product_presentations')->where('inventory_product_id', $product->id)->first();
+        $this->actingAs($cashier, 'api')->postJson('/api/cashier/sales', $body)->assertCreated();
+
+        $this->actingAs($this->admin, 'api')->putJson('/api/products/'.$product->id.'/presentations/'.$presentation->id, $fields + ['tracks_inventory' => false])->assertOk();
+        $this->assertDatabaseHas('products', ['id' => $product->id, 'tracks_inventory' => false]);
+        $this->assertDatabaseHas('sale_stock_reconciliations', ['product_id' => $product->id, 'status' => 'pending', 'quantity' => 5]);
+        $this->assertDatabaseCount('cashier_receipts', 1);
+    }
+
     private function splitProduct(int $recorded = 2): array
     {
         [$p,$location,$cashier,$body] = $this->unrecordedSale(1, $recorded);
