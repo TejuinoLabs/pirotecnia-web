@@ -68,6 +68,20 @@ class CanonicalRolePermissionsTest extends TestCase
         foreach ($denied as $permission) {
             $this->assertFalse($auth->allows($user, $permission), $key.': '.$permission);
         }
+        $expectedModules = match ($key) {
+            'root', 'general_admin' => array_keys(config('authorization.navigation')),
+            'event_coordinator' => ['event-operations', 'events', 'employees', 'packages', 'products', 'equipment'],
+            'warehouse_manager' => ['event-operations', 'events', 'inventory', 'capture', 'adjustments', 'purchases', 'products', 'equipment'],
+            'technician' => ['event-operations', 'earnings', 'assigned', 'capture'],
+            'operations_supervisor' => ['event-operations', 'earnings', 'assigned'],
+            'cashier' => ['cashier'],
+            'branch_manager' => ['employees', 'inventory', 'capture', 'cashier', 'sales', 'products'],
+            'finance_manager' => ['technician-payments', 'commercial', 'cashier', 'purchases', 'sales', 'products', 'audit'],
+            default => [],
+        };
+        $contract = $auth->contract($user);
+        $this->assertCount(1, $contract['roles']);
+        $this->assertEqualsCanonicalizing($expectedModules, array_column($contract['modules'], 'id'), $key.': módulos del contrato');
         foreach (CanonicalRoles::definitions() as $definition) {
             $this->assertEmpty(array_diff($definition['permissions'], array_keys(PermissionCatalog::all())));
         }

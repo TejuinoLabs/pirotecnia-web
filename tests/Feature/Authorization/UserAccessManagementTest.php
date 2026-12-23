@@ -102,6 +102,38 @@ class UserAccessManagementTest extends TestCase
         $this->assertTrue(app(AuthorizationService::class)->allows($this->person, 'mobile.receive'));
     }
 
+    public function test_three_roles_combine_in_mobile_contract_and_revoking_one_preserves_the_others(): void
+    {
+        $this->save($this->body(extra: [
+            'grants' => [$this->grant('warehouse_manager'), $this->grant('technician'), $this->grant('cashier')],
+            'activate_scoped' => true,
+            'denials' => ['inventory.view'],
+        ]));
+        $auth = app(AuthorizationService::class);
+        $contract = $auth->contract($this->person->fresh());
+        $this->assertCount(3, $contract['roles']);
+        $this->assertContains('mobile.receive', $contract['permissions']);
+        $this->assertContains('sales.record_own', $contract['permissions']);
+        $this->assertContains('inventory.capture', $contract['permissions']);
+        $this->assertNotContains('inventory.view', $contract['permissions']);
+        $this->assertNotContains('inventory', array_column($contract['modules'], 'id'));
+        $this->assertContains('cashier', array_column($contract['modules'], 'id'));
+        $assignment = DB::table('authorization_role_assignments')
+            ->where('user_id', $this->person->id)
+            ->where('role_id', Role::where('canonical_key', 'technician')->value('id'))->first();
+        $this->save($this->body(extra: [
+            'denials' => ['inventory.view'],
+            'revoke' => [['kind' => 'role', 'id' => $assignment->id]],
+        ]));
+        $after = $auth->contract($this->person->fresh());
+        $this->assertCount(2, $after['roles']);
+        $this->assertNotSame($contract['revision'], $after['revision']);
+        $this->assertNotContains('mobile.receive', $after['permissions']);
+        $this->assertNotContains('events.view_assigned', $after['permissions']);
+        $this->assertContains('inventory.capture', $after['permissions']);
+        $this->assertContains('sales.record_own', $after['permissions']);
+    }
+
     public function test_reviews_reject_tampering_stale_roles_actor_or_expiry_without_writes(): void
     {
         $path = '/api/authorization/users/'.$this->person->id.'/access';

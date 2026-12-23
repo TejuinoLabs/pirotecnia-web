@@ -6,6 +6,7 @@ export function authorizationPanel() {
     return {
         base: '/inventory/operations/authorization', busy: false, loading: false, error: '', statusMessage: '', data: null,
         q: '', filterStatus: '', page: 1, loadSequence: 0, user: null, role: null, review: null, pending: null, roleReview: null,
+        selectedRoleIds: [], inspectedRoleId: '',
         consolidation: {source_id: '', target_id: '', classification: 'uncertain', identity_evidence: ''}, consolidationResult: null,
         async api(path = '', method = 'GET', body) {
             const response = await fetch(this.base + path, {method, headers: {...accessHeaders(), Accept: 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': document.querySelector('[data-authorization-csrf]').dataset.authorizationCsrf}, body: body ? JSON.stringify(body) : undefined});
@@ -37,6 +38,7 @@ export function authorizationPanel() {
             await this.run(async () => {
                 const value = summary ? await this.api(`/users/${summary.id}`) : {name: '', email: '', phone: '', status: 'inactive', employee_id: null, client_id: null, assignments: [], denials: [], invitations: [], authorization_version: 1};
                 this.role = null; this.review = null; this.pending = null;
+                this.selectedRoleIds = [];
                 this.user = {...copy(value), password: '', reason: '', grants: [], revoke: [], activate_scoped: !summary, activate_on_accept: false};
                 this.$nextTick?.(() => document.querySelector('#access-name')?.focus());
             });
@@ -58,6 +60,23 @@ export function authorizationPanel() {
             if (customer && !this.user.id) for (const field of ['name', 'email', 'phone']) if (!this.user[field]) this.user[field] = customer[field] || '';
         },
         assignableRoles() { return this.data.roles.filter(role => role.active && (this.data.is_root || !role.grant_permissions.some(permission => reserved.includes(permission)))); },
+        addSelectedRoles() {
+            if (!this.data.can_assign || this.busy || this.pending) return;
+            const allowed = new Set(this.assignableRoles().map(role => Number(role.id)));
+            const selected = new Set(this.selectedRoleIds.map(Number));
+            for (const id of selected) {
+                if (!allowed.has(id) || this.user.grants.some(grant => grant.kind === 'role' && Number(grant.role_id) === id)) continue;
+                if (this.user.assignments.some(grant => grant.kind === 'role' && Number(grant.role_id) === id && grant.valid_now && grant.scope_type === 'global' && !this.willRevoke(grant))) continue;
+                this.addGrant('role');
+                this.user.grants[this.user.grants.length - 1].role_id = id;
+            }
+            this.selectedRoleIds = [];
+        },
+        inspectedRole() { return this.data.roles.find(role => Number(role.id) === Number(this.inspectedRoleId)); },
+        inspectedPermissions() {
+            const permissions = new Set(this.inspectedRole()?.grant_permissions || []);
+            return this.data.permissions.filter(permission => permissions.has(permission.name));
+        },
         addGrant(kind) {
             this.invalidateReview();
             this.user.grants.push({request_id: crypto.randomUUID(), kind, role_id: '', permission: '', scope_type: 'global', scope_id: null, starts_at: '', expires_at: '', has_discount: false, discount_percent: 0, has_amount: false, amount: 0});

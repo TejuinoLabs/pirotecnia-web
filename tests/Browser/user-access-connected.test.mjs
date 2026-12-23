@@ -35,10 +35,11 @@ try {
         const user = fixture.users[key];
         await evaluate(`document.querySelector('[data-access-user="${user.id}"]').click()`); await wait(`${app}.user?.id === ${user.id} && !${app}.busy`);
         for (const role of roles) {
-            await evaluate('document.querySelector("[data-add-role]").click()');
-            await delay(30);
-            await evaluate(`(() => {const model=${app}; const id=model.data.roles.find(role=>role.canonical_key===${JSON.stringify(role)}).id; const field=[...document.querySelectorAll('.access-new')].at(-1).querySelector('select');field.value=id;field.dispatchEvent(new Event('change',{bubbles:true}));})()`);
+            await evaluate(`(() => {const model=${app}; const id=model.data.roles.find(role=>role.canonical_key===${JSON.stringify(role)}).id; const input=[...document.querySelectorAll('[data-multiple-roles] input')].find(input=>Number(input.value)===id); input.click();})()`);
         }
+        await evaluate(`(() => {const button=[...document.querySelectorAll('[data-multiple-roles] button')].find(button=>button.textContent.includes('Preparar roles'));button.click();})()`);
+        await wait(`${app}.user.grants.length === 2`);
+        assert.equal(await evaluate(`${app}.selectedRoleIds.length`), 0);
         await fill('input[placeholder="Explica por qué se modifican estos accesos"]', 'Piloto familiar de navegador con datos ficticios');
         await evaluate(`(() => {const label=[...document.querySelectorAll('label')].find(label=>label.textContent.includes('retirar la autorización heredada')); label.querySelector('input').click();})()`);
         await evaluate('document.querySelector("[data-preview-access]").click()');
@@ -65,11 +66,11 @@ try {
     results.push('desktop/mobile rendering and keyboard focus passed');
     await go('/logout'); await go(fixture.users.brotherA.invitation_url);
     await fill('input[name=password]', fixture.users.brotherA.password); await fill('input[name=password_confirmation]', fixture.users.brotherA.password);
-    await evaluate('document.querySelector("input[name=password]").form.requestSubmit()'); await wait('location.pathname === "/workspace" && document.body.textContent.includes("Mis módulos")');
+    await evaluate('document.querySelector("input[name=password]").form.requestSubmit()'); await wait('location.pathname === "/workspace" && document.body.textContent.includes("Panel interno")');
     assert.equal(await evaluate('fetch("/authorization",{headers:{Accept:"application/json"}}).then(response=>response.status)'), 403);
     results.push('brotherA: invitation accepted once, session active, direct admin access denied');
-    await go('/logout'); await login(fixture.users.brotherB); await wait('location.pathname === "/workspace" && document.body.textContent.includes("Mis módulos")');
-    assert.equal(await evaluate('document.body.textContent.includes("Punto de venta") && document.body.textContent.includes("Listado de eventos")'), true);
+    await go('/logout'); await login(fixture.users.brotherB); await wait('location.pathname === "/workspace" && document.body.textContent.includes("Panel interno")');
+    assert.equal(await evaluate('document.body.textContent.includes("Punto de venta") && document.body.textContent.includes("Eventos")'), true);
     assert.equal(await evaluate('fetch("/authorization",{headers:{Accept:"application/json"}}).then(response=>response.status)'), 403);
     results.push('brotherB: one login, cashier and coordination modules, direct admin access denied');
     assert.deepEqual(errors, [], 'Alpine/runtime errors');
