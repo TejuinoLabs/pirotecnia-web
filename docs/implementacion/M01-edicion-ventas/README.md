@@ -44,6 +44,10 @@ La migración se aplicó únicamente en la base local, verificando entorno/host 
 
 La ruta antigua de edición de cliente permanece compatible. El bloqueo de modificación de productos por esa ruta no se retiró: la corrección completa usa una operación administrativa autorizada, con revisión e idempotencia propias.
 
+### Compatibilidad del origen del precio — 16 de diciembre de 2026
+
+Las partidas corregidas guardan `price_origin=admin_correction`, compatible con los 20 caracteres de la columna existente. El valor anterior `administrative_correction` excedía ese tamaño y MySQL rechazaba el guardado con error 1406; SQLite no aplicaba ese límite. No se requiere migración. La regresión verifica el valor persistido al cambiar solo una cantidad y reintentar la operación. Se verificó además el servicio completo con idempotencia en MySQL local, conservando el cobro original y revirtiendo la transacción de prueba para restaurar venta y existencias. Las 10 pruebas de edición pasan con 100 aserciones; Pint verifica los dos archivos PHP modificados.
+
 ## Imprimir y descargar
 
 **Imprimir nota PDF** aparece en el listado, detalle y ficha de edición. Abre la nota en el visor PDF del navegador (`inline=1`) para imprimirla. **Descargar PDF** conserva la descarga habitual.
