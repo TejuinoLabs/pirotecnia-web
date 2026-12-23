@@ -1,3 +1,4 @@
+import './modal-accessibility.js';
 import './consignment-admin.js';
 import {installAccessRefresh} from './access-context.js';
 installAccessRefresh();
