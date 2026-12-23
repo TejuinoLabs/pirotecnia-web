@@ -1,0 +1,5 @@
+Chrome aislado con APIs simuladas.
+1024x768: PASS revisión, saldo inicial pendiente, bloqueo y reintento exacto.
+390x844: PASS revisión, saldo inicial pendiente, bloqueo y reintento exacto. Tabla con desplazamiento horizontal en móvil.
+Catálogo existente: PASS 40 comprobaciones.
+Pint --test: PASS 7 archivos PHP.

@@ -1,0 +1,88 @@
+TAP version 13
+# Subtest: a receipt sums quantities instead of replacing the known stock
+ok 1 - a receipt sums quantities instead of replacing the known stock
+  ---
+  duration_ms: 0.9855
+  type: 'test'
+  ...
+# Subtest: a physical count computes the difference and accepts an explicit zero
+ok 2 - a physical count computes the difference and accepts an explicit zero
+  ---
+  duration_ms: 0.233875
+  type: 'test'
+  ...
+# Subtest: a known receipt with unknown opening stock stays pending until a physical count
+ok 3 - a known receipt with unknown opening stock stays pending until a physical count
+  ---
+  duration_ms: 0.178458
+  type: 'test'
+  ...
+# Subtest: receipts reject zero, negative, blank or excess precision
+ok 4 - receipts reject zero, negative, blank or excess precision
+  ---
+  duration_ms: 0.667542
+  type: 'test'
+  ...
+# Subtest: missing physical records are distinct from a verified zero
+ok 5 - missing physical records are distinct from a verified zero
+  ---
+  duration_ms: 0.718292
+  type: 'test'
+  ...
+# Subtest: aggregate partial stock labels the known subtotal without changing reservations
+ok 6 - aggregate partial stock labels the known subtotal without changing reservations
+  ---
+  duration_ms: 0.068083
+  type: 'test'
+  ...
+# Subtest: catalog preferences survive malformed storage and preserve mandatory identity/actions
+ok 7 - catalog preferences survive malformed storage and preserve mandatory identity/actions
+  ---
+  duration_ms: 1.086625
+  type: 'test'
+  ...
+# Subtest: stock labels distinguish unknown, partial, recorded zero and non-applicable
+ok 8 - stock labels distinguish unknown, partial, recorded zero and non-applicable
+  ---
+  duration_ms: 0.38175
+  type: 'test'
+  ...
+# Subtest: legacy category column preference becomes sales group without restoring category controls
+ok 9 - legacy category column preference becomes sales group without restoring category controls
+  ---
+  duration_ms: 0.142
+  type: 'test'
+  ...
+# Subtest: SKU generation suppresses double clicks for one row
+ok 10 - SKU generation suppresses double clicks for one row
+  ---
+  duration_ms: 0.126
+  type: 'test'
+  ...
+# Subtest: an uncertain SKU response keeps the same request UUID for retry
+ok 11 - an uncertain SKU response keeps the same request UUID for retry
+  ---
+  duration_ms: 0.648958
+  type: 'test'
+  ...
+# Subtest: a definite SKU conflict clears the operation and does not block other rows
+ok 12 - a definite SKU conflict clears the operation and does not block other rows
+  ---
+  duration_ms: 0.14325
+  type: 'test'
+  ...
+# Subtest: known receipts explicitly retain the pending opening balance in catalog stock labels
+ok 13 - known receipts explicitly retain the pending opening balance in catalog stock labels
+  ---
+  duration_ms: 0.238
+  type: 'test'
+  ...
+1..13
+# tests 13
+# suites 0
+# pass 13
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 53.946083

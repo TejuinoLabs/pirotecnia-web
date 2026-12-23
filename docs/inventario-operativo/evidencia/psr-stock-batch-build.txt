@@ -1,0 +1,42 @@
+
+> build
+> vite build
+
+vite v7.3.8 building client environment for production...
+transforming...
+✓ 153 modules transformed.
+rendering chunks...
+computing gzip size...
+public/build/manifest.json                                    6.16 kB │ gzip:   1.10 kB
+public/build/assets/DejaVuSans-CHjR2eXl.ttf                 757.08 kB
+public/build/assets/zxing_reader-xXr49bmf.wasm              958.79 kB │ gzip: 416.17 kB
+public/build/assets/request-collaboration-BB1nxzZv.css        3.72 kB │ gzip:   1.17 kB
+public/build/assets/product-labels-Cogpp5TE.css               7.10 kB │ gzip:   1.98 kB
+public/build/assets/website-admin-u16wXYmz.css                9.84 kB │ gzip:   2.30 kB
+public/build/assets/promotions-_5mEx6ni.css                  16.58 kB │ gzip:   3.59 kB
+public/build/assets/app-C4JZhI-m.css                         17.63 kB │ gzip:   3.61 kB
+public/build/assets/cashier-pos-CSuM3nP3.css                 40.24 kB │ gzip:   8.71 kB
+public/build/assets/public-site-Bqv-KqWD.css                 69.73 kB │ gzip:  12.59 kB
+public/build/assets/app-BBDsZ4Tb.css                        186.76 kB │ gzip:  29.45 kB
+public/build/assets/preload-helper-I4rgV-VL.js                1.12 kB │ gzip:   0.66 kB
+public/build/assets/event-evidence-actions-C5B6VnYA.js        1.55 kB │ gzip:   0.92 kB
+public/build/assets/public-analytics-B3NdHPH_.js              2.93 kB │ gzip:   1.30 kB
+public/build/assets/public-site-BUZbezn3.js                   3.15 kB │ gzip:   1.46 kB
+public/build/assets/QRCodeDecoder-VRkEMm6g.js                 3.23 kB │ gzip:   1.47 kB
+public/build/assets/event-technician-sheet-DcaVMQDq.js        5.03 kB │ gzip:   2.19 kB
+public/build/assets/request-collaboration-DhMK88tv.js         7.07 kB │ gzip:   2.61 kB
+public/build/assets/promotion-builder-lSyTHb2F.js             9.53 kB │ gzip:   3.85 kB
+public/build/assets/promotion-workspace-D2MXJ4Po.js          10.45 kB │ gzip:   3.93 kB
+public/build/assets/ScannerUI-HPn2gnb7.js                    12.65 kB │ gzip:   4.42 kB
+public/build/assets/product-labels-DXuByNHG.js               21.00 kB │ gzip:   7.41 kB
+public/build/assets/public-catalog-ChXkmIq2.js               34.05 kB │ gzip:  11.05 kB
+public/build/assets/pos-barcode-decoder-DziVV33P.js          43.90 kB │ gzip:  14.50 kB
+public/build/assets/request-customer-Dwk4D8R6.js             46.09 kB │ gzip:  16.59 kB
+public/build/assets/event-operations-workspace-DSCAQHpi.js   51.56 kB │ gzip:  17.01 kB
+public/build/assets/app-Vn8Agzdn.js                         746.67 kB │ gzip: 236.53 kB
+
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 2.73s
