@@ -9,6 +9,7 @@ export function posMobileUi() {
     return {
         compactUi: false,
         activeLine: null,
+        selectedCartLineUuid: null,
         lastAddedLine: null,
         quantityInput: "",
         quantityError: "",
@@ -39,6 +40,7 @@ export function posMobileUi() {
             });
             // One UI observer updates both quantities and confirmation when any cart field changes.
             this.$watch("form", () => {
+                this.reconcileCartSelection();
                 this.highlightCartChange();
                 this.rebuildPresentationIndex();
                 this.refreshVisualSync();
@@ -52,6 +54,7 @@ export function posMobileUi() {
                     );
                 }
                 this.lastAddedLine = null;
+                this.selectedCartLineUuid = null;
                 this.rebuildPresentationIndex();
                 this.$nextTick(() => this.revealActiveAccount());
             });
@@ -255,6 +258,33 @@ export function posMobileUi() {
         openLineActions(line) {
             this.activeLine = line;
             this.showDialog("lineActionsDialog");
+        },
+        reconcileCartSelection() {
+            if (!this.form.items.some(line => line.line_uuid === this.selectedCartLineUuid))
+                this.selectedCartLineUuid = null;
+        },
+        selectCartLine(line, event) {
+            if (this.locked || !this.form.items.includes(line)) return;
+            // Row background selects; existing controls retain their own action.
+            if (event?.currentTarget?.matches('.line') &&
+                event.target.closest('button,input,select,textarea,a,label,[contenteditable]')) return;
+            this.selectedCartLineUuid = line.line_uuid;
+            // Keep focus within the tap gesture so mobile browsers can open their keyboard.
+            const input = [...this.$root.querySelectorAll('[data-cart-quantity]')]
+                .find(input => input.dataset.cartQuantity === line.line_uuid);
+            input?.focus({preventScroll: true});
+            input?.select();
+        },
+        editCartQuantity(line, event) {
+            if (this.locked || !this.form.items.includes(line)) return;
+            const value = event.target.value;
+            // Allow clearing the field while replacing its contents.
+            if (!value.trim()) return;
+            this.error = '';
+            this.setCardQuantity(line, value);
+        },
+        finishCartQuantity(line, event) {
+            event.target.value = String(line.count);
         },
         openQuantity(line) {
             this.activeLine = line;

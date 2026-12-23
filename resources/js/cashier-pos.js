@@ -541,6 +541,7 @@ window.cashierPOS = (user, review, own, record) => ({
         );
     },
     cardCount(p) {
+        if (p.line_uuid) return this.form.items.find(line => line.line_uuid === p.line_uuid)?.count || 0;
         const o = this.offer(p);
         return this.count(
             o.product_id || p.product_id || p.id,
@@ -814,7 +815,7 @@ window.cashierPOS = (user, review, own, record) => ({
                 .filter(
                     (l) =>
                         l.product_id === stockId &&
-                        !(editing && posPriceTier(l) === tier),
+                        !(editing && (p.line_uuid ? l.line_uuid === p.line_uuid : posPriceTier(l) === tier)),
                 )
                 .reduce(
                     (n, l) => n + Number(l.count) * Number(l.offer_units || 1),
@@ -904,7 +905,7 @@ window.cashierPOS = (user, review, own, record) => ({
     openResolution(p, o, amount, edit = false) {
         const id = o.product_id || p.product_id || p.id,
             line = this.form.items.find(
-                (l) =>
+                (l) => p.line_uuid ? l.line_uuid === p.line_uuid :
                     l.product_id === id &&
                     posPriceTier(l) === (o.price_tier || o.key),
             );
@@ -947,7 +948,7 @@ window.cashierPOS = (user, review, own, record) => ({
         const id = o.product_id || p.product_id || p.id,
             tier = o.price_tier || o.key,
             l = this.form.items.find(
-                (l) => l.product_id === id && posPriceTier(l) === tier,
+                (l) => p.line_uuid ? l.line_uuid === p.line_uuid : l.product_id === id && posPriceTier(l) === tier,
             );
         if (!l && this.form.items.length >= 50) {
             this.error = "Máximo 50 presentaciones distintas por venta.";
