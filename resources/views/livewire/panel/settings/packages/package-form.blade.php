@@ -11,57 +11,57 @@
             <div class="space-y-2">
                 <label class="{{ $labelClass }}" for="package_name">Nombre</label>
                 <input class="{{ $inputClass }}" id="package_name" placeholder="Ej. Show premium 10 minutos"
-                    type="text" wire:model="name">
+                    type="text" wire:model="name" aria-invalid="{{ $errors->has('name') ? 'true' : 'false' }}" @error('name') aria-describedby="package-name-error" @enderror>
                 @error('name')
-                    <p class="{{ $errorClass }}">{{ $message }}</p>
+                    <p id="package-name-error" role="alert" class="{{ $errorClass }}">{{ $message }}</p>
                 @enderror
             </div>
 
             <div class="space-y-2">
                 <label class="{{ $labelClass }}" for="experience">Experiencia</label>
-                <select class="{{ $inputClass }} appearance-none" id="experience" wire:model="experience_id">
+                <select class="{{ $inputClass }} appearance-none" id="experience" wire:model="experience_id" aria-invalid="{{ $errors->has('experience_id') ? 'true' : 'false' }}" @error('experience_id') aria-describedby="package-experience_id-error" @enderror>
                     <option value="">Selecciona una experiencia</option>
                     @foreach ($experienceLevels as $experience)
                         <option value="{{ $experience->id }}">{{ $experience->name }}</option>
                     @endforeach
                 </select>
                 @error('experience_id')
-                    <p class="{{ $errorClass }}">{{ $message }}</p>
+                    <p id="package-experience_id-error" role="alert" class="{{ $errorClass }}">{{ $message }}</p>
                 @enderror
             </div>
 
             <div class="space-y-2">
                 <label class="{{ $labelClass }}" for="price">Precio</label>
-                <input class="{{ $inputClass }}" id="price" placeholder="$0.00" type="text" wire:model="price">
+                <input class="{{ $inputClass }}" id="price" inputmode="decimal" placeholder="$0.00" type="text" wire:model="price" aria-invalid="{{ $errors->has('price') ? 'true' : 'false' }}" @error('price') aria-describedby="package-price-error" @enderror>
                 @error('price')
-                    <p class="{{ $errorClass }}">{{ $message }}</p>
+                    <p id="package-price-error" role="alert" class="{{ $errorClass }}">{{ $message }}</p>
                 @enderror
             </div>
 
             <div class="space-y-2">
                 <label class="{{ $labelClass }}" for="duration">Duración</label>
                 <input class="{{ $inputClass }}" id="duration" placeholder="Ej. 10 min" type="text"
-                    wire:model="duration">
+                    wire:model="duration" aria-invalid="{{ $errors->has('duration') ? 'true' : 'false' }}" @error('duration') aria-describedby="package-duration-error" @enderror>
                 @error('duration')
-                    <p class="{{ $errorClass }}">{{ $message }}</p>
+                    <p id="package-duration-error" role="alert" class="{{ $errorClass }}">{{ $message }}</p>
                 @enderror
             </div>
 
             <div class="space-y-2 md:col-span-2">
                 <label class="{{ $labelClass }}" for="description">Descripción</label>
                 <textarea class="{{ $inputClass }} min-h-28" id="description"
-                    placeholder="Describe qué incluye el paquete y su propuesta comercial" wire:model="description"></textarea>
+                    placeholder="Describe qué incluye el paquete y su propuesta comercial" wire:model="description" aria-invalid="{{ $errors->has('description') ? 'true' : 'false' }}" @error('description') aria-describedby="package-description-error" @enderror></textarea>
                 @error('description')
-                    <p class="{{ $errorClass }}">{{ $message }}</p>
+                    <p id="package-description-error" role="alert" class="{{ $errorClass }}">{{ $message }}</p>
                 @enderror
             </div>
 
             <div class="space-y-2 md:col-span-2">
                 <label class="{{ $labelClass }}" for="video_url">Link del video</label>
                 <input class="{{ $inputClass }}" id="video_url" placeholder="https://..." type="text"
-                    wire:model="video_url">
+                    wire:model="video_url" aria-invalid="{{ $errors->has('video_url') ? 'true' : 'false' }}" @error('video_url') aria-describedby="package-video_url-error" @enderror>
                 @error('video_url')
-                    <p class="{{ $errorClass }}">{{ $message }}</p>
+                    <p id="package-video_url-error" role="alert" class="{{ $errorClass }}">{{ $message }}</p>
                 @enderror
             </div>
         </div>
@@ -74,9 +74,10 @@
             <div class="flex flex-wrap gap-3">
                 <button
                     class="inline-flex items-center gap-2 rounded-xl bg-secondary px-4 py-3 text-sm font-bold text-on-secondary transition-colors hover:bg-secondary-600"
-                    type="submit">
-                    <span class="material-symbols-outlined text-base">save</span>
-                    Guardar paquete
+                    type="submit" wire:loading.attr="disabled" wire:target="save" aria-label="Guardar paquete">
+                    <span aria-hidden="true" class="material-symbols-outlined text-base" wire:loading.remove wire:target="save">save</span>
+                    <span wire:loading.remove wire:target="save">Guardar paquete</span>
+                    <span role="status" wire:loading wire:target="save">Guardando paquete…</span>
                 </button>
                 @if ($isTabs)
                     <button

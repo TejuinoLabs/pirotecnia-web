@@ -1,3 +1,4 @@
+import { showFormErrors } from './public-form-feedback.js';
 import './public-navigation.js';
 import './public-analytics.js';
 // Progressive enhancement only: core navigation, content and video controls work without JS.
@@ -35,13 +36,16 @@ const requestForm=document.querySelector('[data-professional-request]');
 requestForm?.addEventListener('submit',async event=>{
  event.preventDefault();if(requestForm.dataset.sending)return;
  const error=requestForm.querySelector('[data-professional-error]'),button=requestForm.querySelector('[type=submit]');
+ showFormErrors(requestForm);
+ const controller = new AbortController();
+ const timeout = setTimeout(() => controller.abort(), 30000);
  error.hidden=true;requestForm.dataset.sending='1';button.disabled=true;button.textContent='Enviando solicitud…';requestForm.setAttribute('aria-busy','true');
  try{
-  const response=await fetch(requestForm.action,{method:'POST',body:new FormData(requestForm),headers:{Accept:'application/json'}});
-  const json=await response.json();if(!response.ok)throw Error(response.status===422?Object.values(json.errors||{}).flat().join(' '):'No se pudo confirmar la solicitud. Conserva tus datos y reintenta la misma operación.');
+  const response=await fetch(requestForm.action,{method:'POST',body:new FormData(requestForm),headers:{Accept:'application/json'},signal:controller.signal});
+  const json=await response.json();if(response.status===422)showFormErrors(requestForm,json.errors);if(!response.ok)throw Error(response.status===422?Object.values(json.errors||{}).flat().join(' '):'No se pudo confirmar la solicitud. Conserva tus datos y reintenta la misma operación.');
   const destination=new URL(json.url,location.origin);if(destination.origin!==location.origin)throw Error('No se pudo abrir el seguimiento.');
   document.dispatchEvent(new Event('psr:professional-request-received'));location.assign(destination.href);
- }catch(failure){error.textContent=failure instanceof TypeError||failure instanceof SyntaxError?'No se pudo confirmar el envío. Revisa tu conexión y reintenta sin cambiar los datos.':failure.message;error.hidden=false;error.focus();button.disabled=false;button.textContent='Enviar solicitud ↗';delete requestForm.dataset.sending;requestForm.removeAttribute('aria-busy');}
+ }catch(failure){error.textContent=failure.name==='AbortError'?'La confirmación está tardando más de lo esperado. Conservamos tus datos; reintenta la misma solicitud.':failure instanceof TypeError||failure instanceof SyntaxError?'No se pudo confirmar el envío. Revisa tu conexión y reintenta sin cambiar los datos.':failure.message;error.hidden=false;if(!requestForm.querySelector('[aria-invalid=true]'))error.focus();button.disabled=false;button.textContent='Enviar solicitud ↗';delete requestForm.dataset.sending;requestForm.removeAttribute('aria-busy');}finally{clearTimeout(timeout);}
 });
 
 import "./pos-payment-result.js";
