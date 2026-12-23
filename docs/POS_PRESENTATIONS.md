@@ -66,6 +66,22 @@ La marca histórica `requires_document_review` permanece sin cambios para los co
 
 El enlace del POS a la configuración abre otra pestaña y conserva el carrito. Al volver al POS o restaurar la página desde la caché de navegación, se vuelve a consultar el catálogo; se omite la recarga si hay una operación pendiente, un modal o una operación en curso. Así se recuperan precios, estados y presentaciones vigentes sin descartar el carrito. La API sigue comprobando el estado vigente al cobrar.
 
+## Compatibilidad de tarifas del carrito (2026-12-22)
+
+`price_tier` conserva únicamente `unit`, `package`, `wholesale_package` o
+`distributor`. La clave visual `presentation:{id}:{tarifa}` identifica una opción
+del selector y no sustituye a la tarifa. Todas las ofertas publican ambos datos
+por separado. Agregar, editar el precio para esta venta y recuperar un carrito
+conserva su presentación, UUID, cantidad, precio capturado y precio de referencia.
+
+Para recuperar solicitudes de clientes anteriores, guardar el borrador, cobrar y
+guardar un precio de catálogo reconocen esa clave compuesta cuando su ID coincide
+con `presentation_id` y su tarifa es conocida. No se inventan tarifas, no se
+reemplaza el precio temporal por el del catálogo y se mantienen los permisos y
+validaciones del producto y la presentación. No requiere migración. La regresión
+cubre alta de presentación, precio temporal, recuperación, cierre con nota y
+reintento idempotente en una base de pruebas aislada.
+
 ## Recursos de producción
 
 Los cambios de Blade y JavaScript se despliegan juntos. Una vista nueva con un `public/build` anterior puede dejar vacíos los selectores y sus etiquetas, aunque los datos existan: faltan las funciones de presentación/tarifa en el JavaScript servido. La prueba del POS utiliza ahora el Livewire/Alpine instalado en el panel, no una instancia diferente de Alpine.
