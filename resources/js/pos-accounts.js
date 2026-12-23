@@ -1353,6 +1353,7 @@ export function posAccounts(
                 await this.persistAccount(frame);
                 this.closeDialog("accountConflictDialog");
                 this.showAccountSync(frame);
+                await this.finishServerCartRecovery?.(frame.draftUuid);
             } catch (e) {
                 this.accountError = e.message;
             }

@@ -923,6 +923,25 @@ export function posContinuity(user, { vaultFactory = accountVault } = {}) {
                 await this.protectPosState();
             }
         },
+        async finishServerCartRecovery(uuid) {
+            if (accountOf(this) !== uuid) return;
+            const runtime = runtimes.get(this.$root);
+            if (runtime) {
+                runtime.initialRecords.delete(uuid);
+                runtime.recovery = crypto.randomUUID();
+            }
+            this.posLegacyConflict = false;
+            this.posSyncState = "CONFIRMED";
+            this.completeSafeRetry("draft:" + uuid);
+            if (this.posRecovery?.account === uuid) {
+                if (this.$refs?.posRecoveryDialog?.open)
+                    this.closeDialog("posRecoveryDialog");
+                this.posRecovery = null;
+                this.posRecoveryServer = null;
+                this.posRecoveryChecked = false;
+            }
+            await this.protectPosState();
+        },
         async useServerPosRecovery() {
             const record = this.posRecovery,
                 d = this.posRecoveryServer;
@@ -939,9 +958,7 @@ export function posContinuity(user, { vaultFactory = accountVault } = {}) {
                 return;
             }
             await this.applyDraft(d);
-            this.posLegacyConflict = false;
-            this.closeDialog("posRecoveryDialog");
-            await this.protectPosState();
+            await this.finishServerCartRecovery(d.uuid);
         },
         async authenticatePos() {
             const protectedNow = await this.protectPosState();

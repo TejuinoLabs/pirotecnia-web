@@ -334,3 +334,45 @@ test('account labels follow the assigned customer immediately and remain isolate
     assert.match(m.computeActiveAccountLabel(),/^Cuenta 01/);
     assert.equal(m.accountDisplayName({uuid:b,number:2,alias:'Entrega',customer_name:''}),'Cuenta 02 · Entrega');
 });
+
+test('two devices can edit and save again after accepting the server discount version', async (t) => {
+    const A = (await model(t)).m;
+    const B = (await model(t)).m;
+    let remote = canonical(a, 1);
+    const product = {id:1,name:'Producto sintético',unit:'pza',price_options:[{key:'unit',product_id:1,price_tier:'unit',unit_price:'100.00',units:1,can_sell:true}]};
+    const api = async (path, method='GET', body) => {
+        if (path.endsWith('/activate')) return {data:{}};
+        if (path.startsWith('/accounts?')) return {data:{data:[{...remote.account,revision:remote.revision}],total:1}};
+        if (method === 'PUT') {
+            if (body.revision !== remote.revision) throw Object.assign(new Error('Cambió en otro dispositivo'),{status:409});
+            remote={...remote,...structuredClone(body),revision:remote.revision+1,items:body.items.map(l=>({...structuredClone(l),product}))};
+        }
+        return {data:structuredClone(remote)};
+    };
+    A.api=api;B.api=api;
+    B.showDialog=()=>{};B.closeDialog=()=>{};
+    A.form.items.push({...line(1,1),price_options:product.price_options});
+    await A.flushDraft(true);
+    await B.refreshAccounts();
+    assert.equal(B.form.items.length,1);
+    A.form.discounts={total:{type:'percent',value:'10'}};
+    await A.flushDraft(true);
+    B.form.items[0].unit_price='120.00';
+    B.form.items[0].entered_price='120.00';
+    await assert.rejects(B.flushDraft(true));
+    assert.equal(B.accountConflict,true);
+    B.posLegacyConflict=true;
+    B.posSyncState="CONFLICT";
+    await B.resolveAccountConflict();
+    await B.useServerAccountVersion();
+    assert.equal(B.accountConflict,false);
+    assert.equal(B.posLegacyConflict,false);
+    assert.notEqual(B.posSyncState,"CONFLICT");
+    assert.equal(B.locked,false);
+    assert.equal(B.form.discounts.total.value,'10');
+    B.form.items[0].unit_price='130.00';
+    B.form.items[0].entered_price='130.00';
+    await B.flushDraft(true);
+    assert.equal(remote.items[0].unit_price,'130.00');
+    assert.equal(B.draftError,'');
+});
