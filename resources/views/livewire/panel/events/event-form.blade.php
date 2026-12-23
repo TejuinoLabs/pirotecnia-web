@@ -660,7 +660,10 @@
                                                 type="number" min="0" max="9999999999.99" step="0.01"
                                                 placeholder="Remuneración por determinar"
                                                 wire:model="employeeSalaries.{{ $selectedEmployee->id }}">
-                                            <p class="text-xs text-primary-200">@if(!empty($employeeRateSuggestions[$selectedEmployee->id]))Tarifa sugerida aplicada. Puedes cambiar el importe solo para este evento.@else Déjalo vacío si todavía no hay remuneración acordada. El sueldo general no confirma una deuda.@endif</p>
+                                            <p class="text-xs text-primary-200">@if(!empty($employeeRateSuggestions[$selectedEmployee->id]))Propuesta predeterminada. No confirma una deuda; el acuerdo se registra en Pagos a técnicos.@else Déjalo vacío si todavía no hay remuneración acordada. El sueldo general no confirma una deuda.@endif</p>
+                                            <label class="{{ $labelClass }}" for="employee_allowance_{{ $i }}">Viáticos propuestos para este evento</label>
+                                            <input class="{{ $inputClass }}" id="employee_allowance_{{ $i }}" type="number" min="0" max="9999999999.99" step="0.01" placeholder="Por definir" wire:model="employeeAllowances.{{ $selectedEmployee->id }}" @disabled(app(\App\Services\Authorization\AuthorizationService::class)->scoped(auth()->user()) && !app(\App\Services\Inventory\InventoryAccess::class)->allows(auth()->user(), 'finance.allowance.record'))>
+                                            @error('employeeAllowances.' . $selectedEmployee->id)<p class="{{ $errorClass }}">{{ $message }}</p>@enderror
                                             @error('employeeSalaries.' . $selectedEmployee->id)
                                                 <p class="{{ $errorClass }}">{{ $message }}</p>
                                             @enderror

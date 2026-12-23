@@ -133,6 +133,7 @@ class AdminEventService
             }
             $old = $event->employees()->pluck('employees.id')->all();
             $event->employees()->sync($data['employee_ids']);
+            app(\App\Services\Technicians\AssignmentProposals::class)->snapshotNew($id, array_values(array_diff($data['employee_ids'], $old)));
             $event->touch();
             app(DeparturePassService::class)->invalidate($id, $actor, 'Cambió el personal asignado.');
             app(AuditService::class)->record($actor, 'admin_event_employees_changed', 'event', $id, $data, ['employee_ids' => $old]);

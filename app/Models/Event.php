@@ -62,7 +62,7 @@ class Event extends Model
 
     public function employees(): BelongsToMany
     {
-        return $this->belongsToMany(Employee::class)->withPivot('salary')->withTimestamps();
+        return $this->belongsToMany(Employee::class)->withPivot('salary', 'allowance_cents')->withTimestamps();
     }
 
     public function products(): MorphToMany

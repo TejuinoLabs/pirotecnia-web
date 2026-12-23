@@ -120,7 +120,7 @@ class EarningsController extends Controller
     public function defaultRate(Request $r, int $employee)
     {
         $this->ledger->authorize($r->user(), 'configure');
-        $data = $this->validateInput($r, ['base' => 'nullable|string|max:15', 'version' => 'required|integer|min:0']);
+        $data = $this->validateInput($r, ['base' => 'nullable|string|max:15', 'allowance' => 'sometimes|nullable|string|max:15', 'version' => 'required|integer|min:0']);
         app(\App\Services\Technicians\ReconciliationService::class)->rate($r->user(), $employee, $data);
 
         return $r->is('api/*') ? response()->json(['message' => 'Tarifa guardada.']) : back()->with('status', 'Tarifa guardada. Los acuerdos existentes no cambiaron.');

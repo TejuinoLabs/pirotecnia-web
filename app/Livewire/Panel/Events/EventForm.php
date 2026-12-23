@@ -63,6 +63,8 @@ class EventForm extends Component
 
     public $employeeSalaries = [];
 
+    public $employeeAllowances = [];
+
     public $employeeRateSuggestions = [];
 
     public $customProductSearch = '';
@@ -134,9 +136,11 @@ class EventForm extends Component
             'employee_id' => 'array',
             'employee_id.*' => 'nullable|exists:employees,id',
             'employeeSalaries' => 'array',
+            'employeeAllowances' => 'array',
         ];
 
         foreach ($this->selectedEmployeeIds() as $employeeId) {
+            $rules['employeeAllowances.'.$employeeId] = 'nullable|numeric|min:0|max:9999999999.99|decimal:0,2';
             $rules['employeeSalaries.'.$employeeId] = 'nullable|numeric|min:0|max:9999999999.99|decimal:0,2';
         }
 
@@ -238,13 +242,16 @@ class EventForm extends Component
 
             return;
         }
-        if ((int) $employeeId > 0 && ! filled($this->employeeSalaries[$employeeId] ?? null)
+        if ((int) $employeeId > 0
             && app(\App\Services\Inventory\InventoryAccess::class)->allows(auth()->user(), 'technicians.configure')
             && (! $this->isEditMode || ! $this->event->employees->contains('id', (int) $employeeId))) {
-            $rate = \Illuminate\Support\Facades\DB::table('technician_default_rates')->where('employee_id', (int) $employeeId)->value('base_cents');
-            if ($rate !== null) {
-                $this->employeeSalaries[$employeeId] = \App\Services\Commercial\Fixed::money((int) $rate);
+            $defaults = app(\App\Services\Technicians\AssignmentProposals::class)->defaultsForDate((int) $employeeId, filled($this->event_date) ? $this->event_date.' '.($this->event_time ?: '00:00:00') : null);
+            if ($defaults['salary'] !== null && ! filled($this->employeeSalaries[$employeeId] ?? null)) {
+                $this->employeeSalaries[$employeeId] = $defaults['salary'];
                 $this->employeeRateSuggestions[$employeeId] = true;
+            }
+            if ($defaults['allowance_cents'] !== null && ! filled($this->employeeAllowances[$employeeId] ?? null)) {
+                $this->employeeAllowances[$employeeId] = \App\Services\Commercial\Fixed::money($defaults['allowance_cents']);
             }
         }
     }
@@ -439,6 +446,7 @@ class EventForm extends Component
             ->values()
             ->toArray();
         $this->employee_id = $this->event->employees->pluck('id')->toArray();
+        $this->employeeAllowances = $this->event->employees->mapWithKeys(fn ($employee) => [$employee->id => $employee->pivot->allowance_cents === null ? null : \App\Services\Commercial\Fixed::money((int) $employee->pivot->allowance_cents)])->toArray();
         $this->employeeSalaries = $this->event->employees
             ->mapWithKeys(fn ($employee) => [$employee->id => $employee->pivot->salary])
             ->all();
@@ -673,27 +681,39 @@ class EventForm extends Component
         $payload = collect($selectedEmployeeIds)->mapWithKeys(fn ($employeeId) => [
             $employeeId => ['salary' => filled($this->employeeSalaries[$employeeId] ?? null)
                 ? $this->employeeSalaries[$employeeId]
-                : null],
+                : null, 'allowance_cents' => filled($this->employeeAllowances[$employeeId] ?? null) ? app(\App\Services\Technicians\EarningsService::class)->money((string) $this->employeeAllowances[$employeeId], 'allowance') : null],
         ])->all();
 
+        if (! app(\App\Services\Inventory\InventoryAccess::class)->allows(auth()->user(), 'technicians.configure')) {
+            foreach ($payload as $employeeId => &$values) {
+                $original = $event->employees()->where('employees.id', $employeeId)->first()?->pivot;
+                $values = ['salary' => $original?->salary, 'allowance_cents' => $original?->allowance_cents];
+            }
+            unset($values);
+        }
+        if (app(\App\Services\Authorization\AuthorizationService::class)->scoped(auth()->user())) {
+            foreach ($payload as $employeeId => $values) {
+                $original = $event->employees()->where('employees.id', $employeeId)->first()?->pivot;
+                $before = $original?->allowance_cents === null ? null : (int) $original->allowance_cents;
+                $after = $values['allowance_cents'];
+                $automaticDefault = $original === null && $after === app(\App\Services\Technicians\AssignmentProposals::class)->defaultsForDate((int) $employeeId, $event->event_date)['allowance_cents'];
+                if ($after !== $before && ! $automaticDefault) {
+                    app(\App\Services\Authorization\AuthorizationService::class)->authorize(auth()->user(), 'finance.allowance.record');
+                }
+            }
+        }
         foreach (\Illuminate\Support\Facades\DB::table('technician_compensations')->where('event_id', $event->id)->get() as $agreement) {
             if (! isset($payload[$agreement->employee_id])) {
                 continue;
             }
             $original = $event->employees()->where('employees.id', $agreement->employee_id)->first()?->pivot->salary;
-            if ((string) ($payload[$agreement->employee_id]['salary'] ?? '') !== (string) ($original ?? '')) {
+            $originalAllowance = $event->employees()->where('employees.id', $agreement->employee_id)->first()?->pivot->allowance_cents;
+            if ((string) ($payload[$agreement->employee_id]['salary'] ?? '') !== (string) ($original ?? '') || ($payload[$agreement->employee_id]['allowance_cents'] ?? null) !== ($originalAllowance === null ? null : (int) $originalAllowance)) {
                 throw \Illuminate\Validation\ValidationException::withMessages(['employeeSalaries.'.$agreement->employee_id => 'Este técnico ya tiene un acuerdo financiero. Modifica la compensación desde Pagos a técnicos para conservar sus abonos e historial.']);
             }
         }
         $event->employees()->sync($payload);
-        if (app(\App\Services\Inventory\InventoryAccess::class)->allows(auth()->user(), 'technicians.configure')) {
-            foreach ($payload as $employeeId => $values) {
-                if (! empty($this->employeeRateSuggestions[$employeeId]) && filled($values['salary'])
-                    && ! \Illuminate\Support\Facades\DB::table('technician_compensations')->where('employee_id', $employeeId)->where('event_id', $event->id)->exists()) {
-                    app(\App\Services\Technicians\EarningsService::class)->configure(auth()->user(), (int) $employeeId, $event->id, ['base' => (string) $values['salary'], 'version' => 0]);
-                }
-            }
-        }
+
     }
 
     private function syncPackages(Event $event, array $selectedPackageIds): void

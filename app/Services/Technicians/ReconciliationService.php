@@ -27,7 +27,11 @@ class ReconciliationService
             $old = DB::table('technician_default_rates')->where('employee_id', $employee)->first();
             $this->require((int) ($data['version'] ?? 0) === (int) ($old->version ?? 0), 'La tarifa cambió. Actualiza antes de guardar.');
             $base = isset($data['base']) && $data['base'] !== '' ? $this->ledger->money($data['base'], 'base') : null;
-            $values = ['base_cents' => $base, 'version' => (int) ($old->version ?? 0) + 1, 'updated_by' => $actor->id, 'updated_at' => now()];
+            $allowance = array_key_exists('allowance', $data) ? (isset($data['allowance']) && $data['allowance'] !== '' ? $this->ledger->money($data['allowance'], 'allowance') : null) : ($old->allowance_cents ?? null);
+            if ($allowance !== ($old->allowance_cents ?? null) && app(\App\Services\Authorization\AuthorizationService::class)->scoped($actor)) {
+                app(\App\Services\Authorization\AuthorizationService::class)->authorize($actor, 'finance.allowance.record');
+            }
+            $values = ['allowance_cents' => $allowance, 'base_cents' => $base, 'version' => (int) ($old->version ?? 0) + 1, 'updated_by' => $actor->id, 'updated_at' => now()];
             if ($old) {
                 DB::table('technician_default_rates')->where('id', $old->id)->update($values);
                 $id = $old->id;

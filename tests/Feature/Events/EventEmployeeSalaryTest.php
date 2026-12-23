@@ -104,11 +104,38 @@ class EventEmployeeSalaryTest extends TestCase
 
     public function test_configured_default_is_suggested_and_event_override_is_snapshotted(): void
     {
-        app(\App\Services\Technicians\ReconciliationService::class)->rate(auth()->user(), $this->employee->id, ['base' => '650.25', 'version' => 0]);
-        $this->newEventForm()->assertSet('employeeSalaries.'.$this->employee->id, '650.25')->set('employeeSalaries.'.$this->employee->id, '700.50')->call('save')->assertHasNoErrors();
-        $this->assertDatabaseHas('technician_compensations', ['employee_id' => $this->employee->id, 'base_cents' => 70050]);
+        app(\App\Services\Technicians\ReconciliationService::class)->rate(auth()->user(), $this->employee->id, ['base' => '650.25', 'allowance' => '125.50', 'version' => 0]);
+        $this->newEventForm()->assertSet('employeeAllowances.'.$this->employee->id, '125.50')->assertSet('employeeSalaries.'.$this->employee->id, '650.25')->set('employeeSalaries.'.$this->employee->id, '700.50')->call('save')->assertHasNoErrors();
+        $this->assertDatabaseCount('technician_compensations', 0);
+        $this->assertDatabaseHas('employee_event', ['employee_id' => $this->employee->id, 'salary' => '700.50', 'allowance_cents' => 12550]);
         app(\App\Services\Technicians\ReconciliationService::class)->rate(auth()->user(), $this->employee->id, ['base' => '800', 'version' => 1]);
-        $this->assertDatabaseHas('technician_compensations', ['employee_id' => $this->employee->id, 'base_cents' => 70050]);
+        $this->assertDatabaseCount('technician_compensations', 0);
+        $this->assertDatabaseHas('employee_event', ['employee_id' => $this->employee->id, 'salary' => '700.50', 'allowance_cents' => 12550]);
+    }
+
+    public function test_scoped_operator_cannot_forge_allowance_but_can_snapshot_unchanged_default(): void
+    {
+        $this->seed(\Database\Seeders\AuthorizationSeeder::class);
+        $actor = auth()->user();
+        app(\App\Services\Technicians\ReconciliationService::class)->rate($actor, $this->employee->id, ['base' => '100', 'allowance' => '25', 'version' => 0]);
+        $permissions = app(\App\Services\Authorization\AuthorizationService::class)->effective($actor);
+        $role = \App\Models\Role::create(['name' => 'scoped_no_allowance', 'active' => true, 'permissions_configured' => true]);
+        foreach (array_diff($permissions, ['finance.allowance.record']) as $permission) {
+            DB::table('role_permissions')->insert(['role_id' => $role->id, 'permission' => $permission]);
+        }
+        $actor->forceFill(['authorization_version' => 2])->save();
+        DB::table('authorization_role_assignments')->insert(['user_id' => $actor->id, 'role_id' => $role->id, 'scope_type' => 'global', 'granted_by' => $actor->id, 'reason' => 'Prueba aislada', 'request_id' => (string) \Illuminate\Support\Str::uuid(), 'payload_hash' => str_repeat('a', 64)]);
+        $this->newEventForm()->set('employeeAllowances.'.$this->employee->id, '200')->call('save')->assertForbidden();
+        $this->assertDatabaseCount('employee_event', 0);
+        $this->newEventForm()->assertSet('employeeAllowances.'.$this->employee->id, '25.00')->call('save')->assertHasNoErrors();
+        $this->assertDatabaseHas('employee_event', ['employee_id' => $this->employee->id, 'allowance_cents' => 2500]);
+    }
+
+    public function test_current_defaults_are_not_prefilled_for_historical_event_assignment(): void
+    {
+        app(\App\Services\Technicians\ReconciliationService::class)->rate(auth()->user(), $this->employee->id, ['base' => '1200', 'allowance' => '300', 'version' => 0]);
+        $event = Event::create(['date' => '2020-01-01', 'event_date' => '2020-01-01 20:00:00', 'client_name' => 'Histórico', 'phone' => '3120000000', 'event_address' => 'Colima']);
+        Livewire::test(EventForm::class, ['event' => $event])->set('employee_id', [$this->employee->id])->assertSet('employeeSalaries', [])->assertSet('employeeAllowances', []);
     }
 
     private function newEventForm()
