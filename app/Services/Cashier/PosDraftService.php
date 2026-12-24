@@ -514,7 +514,7 @@ class PosDraftService
                 'date' => ['required', 'date_format:Y-m-d'],
                 'cash_received_cents' => ['required', 'integer', 'min:0', 'max:999999999999'],
                 'expected_total_cents' => ['required', 'integer', 'min:0'], 'method' => ['sometimes', 'in:cash,transfer,mixed'], 'transfer_received_cents' => ['sometimes', 'integer', 'min:0', 'max:999999999999'], 'transfer_reference' => ['nullable', 'string', 'max:255'],
-                'physical_stock_confirmed' => ['required', 'boolean'],
+                'physical_stock_confirmed' => ['sometimes', 'boolean'],
             ])->setCustomMessages(\App\Support\SpanishValidation::messages())->setAttributeNames(\App\Support\SpanishValidation::attributes())->validate();
             if ((int) $data['revision'] !== (int) $draft->revision) {
                 throw new InventoryException('La venta cambió. Recupera la versión actual antes de cobrar.', 'DRAFT_REVISION_CONFLICT', [], 409);
@@ -563,7 +563,7 @@ class PosDraftService
                     'client_address' => $draft->client_address, 'client_phone' => $draft->client_phone, 'client_permit' => $draft->client_permit,
                     'customer_id' => $draft->customer_id, 'client_type_id' => $draft->client_type_id, 'warehouse_location_id' => (int) $draft->location_id, 'method' => $onlinePayment ? (($onlinePayment->provider ?? 'mercadopago') === 'transfer' ? 'transfer' : 'mercadopago') : ($data['method'] ?? 'cash'), 'transfer_received_cents' => $onlinePayment && ($onlinePayment->provider ?? '') === 'transfer' ? (int) $onlinePayment->amount_cents : ($data['transfer_received_cents'] ?? 0), 'transfer_reference' => $onlinePayment && ($onlinePayment->provider ?? '') === 'transfer' ? $onlinePayment->transfer_reference : ($data['transfer_reference'] ?? null),
                     'expected_total_cents' => $data['expected_total_cents'], 'cash_received_cents' => $data['cash_received_cents'],
-                    'physical_stock_confirmed' => $data['physical_stock_confirmed'],
+                    'physical_stock_confirmed' => $data['physical_stock_confirmed'] ?? false,
                     'shipping_cost' => Fixed::money($draft->shipping_cents ?? 0),
                     'items' => array_map(fn (array $item) => $this->saleLine($item), $projection['items']),
                 ];

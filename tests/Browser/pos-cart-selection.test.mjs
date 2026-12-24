@@ -73,16 +73,15 @@ test('empty input is an intermediate edit, invalid quantities are rejected and b
     assert.equal(pos.error, '');
 });
 
-test('stock exceptions still require the existing resolution flow and retain the original quantity', () => {
+test('stock shortages allow direct quantity editing without opening price resolution', () => {
     const pos = fixture(), line = pos.form.items[0], calls = [];
     line.tracks_inventory = true;
     Object.assign(line.price_options[0], {tracks_inventory: true, available_units: 3});
     pos.openResolution = (...args) => calls.push(args);
     pos.editCartQuantity(line, inputEvent('5'));
-    assert.equal(line.count, 2);
-    assert.equal(calls.length, 1);
-    assert.equal(calls[0][0], line);
-    assert.equal(calls[0][2], 3);
+    assert.equal(line.count, 5);
+    assert.equal(calls.length, 0);
+    assert.equal(line.unit_price, '10.00');
 });
 
 test('controls retain their action; locked or removed rows cannot be selected or edited', () => {

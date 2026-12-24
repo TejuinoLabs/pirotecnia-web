@@ -171,7 +171,7 @@ class PosMixedCheckoutTest extends TestCase
         app(\App\Services\Cashier\PosDiscountService::class)->authorize($cashier);
     }
 
-    public function test_commercial_stock_shortage_requires_physical_confirmation_and_reconciles_by_two_real_counts(): void
+    public function test_pos_commercial_stock_shortage_is_nonblocking_and_reconciles_by_two_real_counts(): void
     {
         $p = new Product;
         $p->forceFill(['name' => 'Artículo sin saldo', 'description' => '', 'sku' => 'NO-BOOK', 'unit' => 'pz', 'sale_price' => '10.00', 'product_role_id' => 1, 'requires_document_review' => false, 'tracks_inventory' => true, 'is_sellable' => true])->save();
@@ -183,10 +183,9 @@ class PosMixedCheckoutTest extends TestCase
         $body['method'] = 'cash';
         $body['physical_stock_confirmed'] = false;
         $url = '/api/cashier/drafts/'.$d['uuid'].'/confirm';
-        $this->postJson($url, $body)->assertStatus(422);
-        $this->assertDatabaseCount('commercial_stock_reconciliations', 0);
-        $body['physical_stock_confirmed'] = true;
         $this->postJson($url, $body)->assertOk()->assertJsonCount(1, 'data.stock_reconciliation');
+        $this->postJson($url, $body)->assertOk();
+        $this->assertDatabaseCount('commercial_stock_reconciliations', 1);
         $this->assertDatabaseCount('inventory_movements', 1);
         $pending = DB::table('commercial_stock_reconciliations')->first();
         $this->getJson('/api/inventory?location_id='.$this->location.'&stock_state=reconciliation')->assertOk()->assertJsonPath('data.0.pending_commercial_stock', 4);

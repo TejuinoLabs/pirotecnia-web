@@ -697,9 +697,6 @@
                         x-text="BigInt(value)===total?'Pago exacto':money(value)"></button></template></div>
             <p x-show="paymentMethod!=='qr'" class="payment-change" role="status"
                 x-text="cashShortage>0n?'Faltan '+money(cashShortage):'Cambio a entregar: '+money(change)"></p>
-            <label><input type="checkbox" x-model="physicalConfirmed" :disabled="!!pending || busy">Verifiqué la
-                existencia física de toda la mercancía que se entrega. Los faltantes administrativos quedarán por
-                conciliar.</label>
             <div x-show="paymentMethod==='qr'" class="qr-plan"><p>El cliente pagará con Mercado Pago. Para combinar métodos, indica cuánto se cobrará por separado; se confirmará después de acreditar el QR.</p><label>Efectivo por cobrar (MXN)<input x-model="qrCashPlan" inputmode="decimal" :disabled="qrBusy"></label><label>Transferencia por verificar (MXN)<input x-model="qrTransferPlan" inputmode="decimal" :disabled="qrBusy"></label><label>Referencia de transferencia<input x-model="qrReference" maxlength="150" :disabled="qrBusy"></label></div><p role="alert" class="error" x-text="paymentError||error"></p>
             <p :hidden="!pending">La solicitud está protegida: reintenta para recuperar el mismo comprobante.</p>
             <div class="actions"><button @click="closePayment()" :disabled="busy || !!pending">Volver al

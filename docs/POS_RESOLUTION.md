@@ -1,5 +1,32 @@
 # Venta con precio o inventario pendientes
 
+## Hotfix de venta rápida — 2026-12-23
+
+Con precio registrado o capturado para esta venta, agregar y aumentar cantidades
+en web y Flutter no abre el modal por disponibilidad, falta de registro o saldo
+insuficiente. La captura de precio sigue disponible cuando falta el importe o el
+usuario solicita editarlo. Las observaciones de inventario permanecen informativas.
+
+El cobro POS no exige verificación física ni una autorización de excepción de stock.
+Esto aplica al contado y a la entrega comercial originada por un checkout POS;
+crédito, consignación, descuentos y precios conservan sus controles financieros.
+Se descuentan únicamente existencias disponibles y se registra el faltante para
+conciliación, sin saldos negativos, entradas ficticias ni confirmaciones físicas
+inventadas. Los clientes anteriores pueden seguir enviando la bandera de confirmación;
+si falta, se interpreta como falsa. Las entregas comerciales ajenas al POS conservan
+su validación de disponibilidad.
+
+Publicar juntos el backend Laravel y los assets web compilados. Flutter requiere
+una nueva distribución de la aplicación para incorporar el cambio de interfaz.
+
+Verificación dirigida: 147 pruebas PHP / 1,628 aserciones; 106 pruebas del POS
+Flutter; 56 pruebas Node; 10 aserciones de navegador en escritorio y otras 10 en
+móvil con `cashier-accessibility.html?stockhotfix=1`. Pasan Vite, análisis Flutter
+de los archivos cambiados, formato Dart y `git diff --check`. Pint mantiene
+incidencias previas, reproducidas también sobre las versiones HEAD de los dos
+archivos señalados. La fixture general heredada tiene aserciones de fotografías
+desactualizadas; la comprobación de este hotfix usa su modo específico.
+
 ## Diagnóstico y resultado
 
 Antes de este cambio, la captura de precio aparecía solo cuando el precio era nulo/cero. Se podía vender con existencias por conciliar, pero no se informaba la diferencia al agregar. Flutter conservaba además un bloqueo de cantidad cuando no recibía la bandera de venta sin stock. No había estado de precio pendiente ni guardado de precios desde el POS. Las presentaciones importadas ocultaban tarifas adicionales sin precio.
@@ -12,7 +39,7 @@ Web y Flutter ahora permiten preparar todas las presentaciones activas autorizad
 |---|---|---|
 | Configurado | Suficientes | Agrega directamente |
 | Ausente o cero | Cualquier saldo | Abre el modal para capturar o dejar pendiente |
-| Configurado | Cero o insuficientes | Abre el modal con precio precargado y diferencia de inventario |
+| Configurado | Cero, insuficientes o sin verificar | Agrega directamente; el faltante se concilia en segundo plano |
 | Cualquiera | Sin registro de inventario | Muestra que falta registro y permite continuar |
 | Configurado | Control de stock desactivado | Agrega directamente sin modal; no verifica existencias |
 

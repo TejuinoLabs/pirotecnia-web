@@ -403,7 +403,7 @@ class OperationService
             if ($op->type === 'delivery' && empty($line['inventory_movement_id'])) {
                 $stock = app(InventoryAvailabilityService::class)->stock($product, $from, demandProjection: []);
                 if ($milli > (int) round($stock['available_stock'] * 1000)) {
-                    Data::assert($op->pos_checkout_id && ($p['physical_stock_confirmed'] ?? false), 'Confirma existencia física para registrar el faltante administrativo; se respetan reservas y protección.', 'PHYSICAL_STOCK_CONFIRMATION_REQUIRED');
+                    Data::assert($op->pos_checkout_id !== null, 'La entrega comercial requiere existencias disponibles; los faltantes del POS se concilian por separado.', 'PHYSICAL_STOCK_CONFIRMATION_REQUIRED');
                     $moveMilli = max(0, (int) round($stock['available_stock'] * 1000));
                     $pendingStock = $milli - $moveMilli;
                 }
@@ -422,7 +422,7 @@ class OperationService
             if ($pendingStock > 0) {
                 $pendingId = Data::insert('commercial_stock_reconciliations', ['line_id' => $lineId, 'product_id' => $product->id, 'source_location_id' => $from, 'destination_location_id' => $to, 'quantity_milli' => $pendingStock]);
                 app(\App\Services\Inventory\InventoryAlertService::class)->stock($product->id, $from, $actor->id);
-                app(AuditService::class)->record($actor->id, 'pos_commercial_stock_pending', 'commercial_stock_reconciliation', $pendingId, ['operation_id' => $op->id, 'quantity_milli' => $pendingStock, 'physical_stock_confirmed' => true]);
+                app(AuditService::class)->record($actor->id, 'pos_commercial_stock_pending', 'commercial_stock_reconciliation', $pendingId, ['operation_id' => $op->id, 'quantity_milli' => $pendingStock, 'physical_stock_confirmed' => (bool) ($p['physical_stock_confirmed'] ?? false)]);
             }
             if ($op->type === 'delivery' && $op->mode === 'credit') {
                 $this->entry($op, 'delivery-line-'.$lineId, $line['amount_cents'], $actor);

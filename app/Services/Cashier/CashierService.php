@@ -313,16 +313,6 @@ class CashierService
             }
             Data::assert($posQr || $data['method'] === 'mercadopago' || ($transfer <= $total && $cash + $transfer >= $total), 'El dinero recibido no cubre el total o la transferencia lo excede.', 'CASH_INSUFFICIENT');
             if (app(PosAccess::class)->scoped($actor)) {
-                foreach ($items as $line) {
-                    $product = $products[$line['product_id']];
-                    $stock = app(\App\Services\Inventory\InventoryAvailabilityService::class)->stock($product, $data['warehouse_location_id']);
-                    $offer = app(PosPriceService::class)->offer($product, $line['presentation_id'] ?? null, $line['price_tier'] ?? 'unit', $data['client_type_id'] ?? null);
-                    $loose = (float) (DB::table('pos_open_stock')->where('location_id', $data['warehouse_location_id'])->where('product_id', $product->id)->value('quantity') ?? 0);
-                    $available = max(0, (float) ($stock['available_stock'] ?? 0)) * max(1, (int) $product->inventory_pack_size) + $loose;
-                    if ($product->tracks_inventory && $available < (float) $line['quantity'] * (float) ($offer['units'] ?? 1)) {
-                        app(PosAccess::class)->authorize($actor, 'sales.stock.exception');
-                    }
-                }
                 if (! empty($data['client_type_id']) && empty($data['customer_id']) && (int) $data['client_type_id'] !== (int) app(PosPriceService::class)->defaultClientTypeId()) {
                     app(PosAccess::class)->authorize($actor, 'sales.customer_type.change');
                 }
@@ -336,8 +326,7 @@ class CashierService
             }
             $saved = app(SaleService::class)->show($saved['sale']['id']);
             $hasShortage = collect($saved['stock_reconciliation'])->contains(fn ($row) => $row->status === 'pending');
-            Data::assert(! $hasShortage || ($data['physical_stock_confirmed'] ?? false), 'Confirma que la mercancía entregada existe físicamente antes de registrar el faltante administrativo.', 'PHYSICAL_STOCK_CONFIRMATION_REQUIRED');
-            if ($hasShortage) {
+            if ($hasShortage && ($data['physical_stock_confirmed'] ?? false)) {
                 app(AuditService::class)->record($actor->id, 'pos_physical_stock_confirmed', 'sale', $saved['sale']['id'], ['location_id' => $data['warehouse_location_id'], 'request_id' => $data['request_id'], 'confirmed' => true]);
             }
             foreach ($priceChanges as $change) {

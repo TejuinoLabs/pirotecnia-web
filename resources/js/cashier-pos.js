@@ -894,9 +894,8 @@ window.cashierPOS = (user, review, own, record) => ({
         }
         if (line?.price_pending)
             return this.appendLine(p, o, amount, { pending: true });
-        const missing = this.cents(o.unit_price || "0") <= 0n,
-            stock = this.stockState(p, o, amount);
-        if ((missing && !line?.entered_price) || stock.warning) {
+        const missing = this.cents(o.unit_price || "0") <= 0n;
+        if (missing && !line?.entered_price) {
             this.openResolution(p, o, amount, false);
             return;
         }

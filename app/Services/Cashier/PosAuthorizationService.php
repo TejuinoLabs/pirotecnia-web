@@ -133,10 +133,6 @@ class PosAuthorizationService
                 $need('sales.price.override', 'Autorizar precio explícito en cero');
                 $need('sales.bonus', 'Autorizar bonificación');
             }
-            $option = $line['product']['price_options'][0] ?? [];
-            if (($option['tracks_inventory'] ?? false) && ($option['available_units'] ?? 0) < (float) $line['quantity'] * (float) ($option['units'] ?? 1)) {
-                $need('sales.stock.exception', 'Autorizar excepción por existencia digital');
-            }
         }
         $amounts = \App\Services\Inventory\InventoryData::json($draft->mode_amounts);
         if ($draft->sale_mode === 'credit' || ($draft->sale_mode === 'mixed' && Fixed::parse((string) ($amounts['credit'] ?? '0')) > 0)) {

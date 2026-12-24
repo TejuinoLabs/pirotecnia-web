@@ -141,12 +141,28 @@ class PosDraftTest extends TestCase
         $this->assertDatabaseCount('sales', 0);
     }
 
-    public function test_insufficient_cash_and_unconfirmed_physical_stock_leave_no_partial_sale(): void
+    public function test_stock_shortage_does_not_require_physical_confirmation_and_retries_once(): void
     {
         $draft = $this->openDraft();
         $url = '/api/cashier/drafts/'.$draft['uuid'];
         $saved = $this->putJson($url, $this->body($draft))->assertOk()->json('data');
-        $this->postJson($url.'/confirm', array_replace($this->payment($saved), ['physical_stock_confirmed' => false]))->assertUnprocessable()->assertJsonPath('code', 'PHYSICAL_STOCK_CONFIRMATION_REQUIRED');
+        $payment = $this->payment($saved);
+        unset($payment['physical_stock_confirmed']);
+        $this->postJson($url.'/confirm', $payment)->assertOk()
+            ->assertJsonPath('data.receipt.physical_stock_confirmed', false)
+            ->assertJsonPath('data.receipt.amount_cents', 5000);
+        $this->postJson($url.'/confirm', $payment)->assertOk();
+        $this->assertDatabaseCount('cashier_receipts', 1);
+        $this->assertDatabaseHas('sale_stock_reconciliations', ['product_id' => $this->priced->id, 'quantity' => 2, 'status' => 'pending']);
+        $this->assertDatabaseMissing('inventory_audits', ['action' => 'pos_physical_stock_confirmed']);
+        $this->assertDatabaseHas('inventory_balances', ['product_id' => $this->priced->id, 'location_id' => $this->location, 'quantity' => 0]);
+    }
+
+    public function test_insufficient_cash_leaves_no_partial_sale(): void
+    {
+        $draft = $this->openDraft();
+        $url = '/api/cashier/drafts/'.$draft['uuid'];
+        $saved = $this->putJson($url, $this->body($draft))->assertOk()->json('data');
         $this->postJson($url.'/confirm', array_replace($this->payment($saved), ['cash_received_cents' => 1]))->assertUnprocessable();
         $this->assertDatabaseHas('pos_drafts', ['uuid' => $draft['uuid'], 'status' => 'open', 'payment_request' => null]);
         $this->assertDatabaseCount('sales', 0);

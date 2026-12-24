@@ -80,6 +80,22 @@ class PosScopedAccessTest extends TestCase
         return $this->actingAs($this->carlos, 'api')->postJson('/api/cashier/shifts', ['uuid' => (string) Str::uuid(), 'register_id' => $register['id'], 'opening_cents' => 5000])->assertOk()->json('data');
     }
 
+    public function test_cashier_can_sell_without_stock_exception_grant_or_physical_confirmation(): void
+    {
+        $this->openShift();
+        $this->product->forceFill(['tracks_inventory' => true])->save();
+        $this->assertFalse(app(PosAccess::class)->allows($this->carlos, 'sales.stock.exception'));
+        $draft = $this->draft();
+        $this->assertTrue($draft['can_confirm']);
+        $this->postJson('/api/cashier/drafts/'.$draft['uuid'].'/confirm', [
+            'revision' => $draft['revision'], 'date' => now()->toDateString(),
+            'cash_received_cents' => 10000, 'expected_total_cents' => 10000,
+        ])->assertOk()->assertJsonPath('data.receipt.amount_cents', 10000)
+            ->assertJsonPath('data.receipt.physical_stock_confirmed', false);
+        $this->assertDatabaseHas('sale_stock_reconciliations', ['product_id' => $this->product->id, 'quantity' => 1, 'status' => 'pending']);
+        $this->assertDatabaseMissing('inventory_balances', ['product_id' => $this->product->id]);
+    }
+
     public function test_carlos_uses_two_branches_but_only_his_complete_grant_authorizes_a_discount(): void
     {
         $this->getJson('/api/cashier/context?location_id='.$this->matriz)->assertOk()->assertDontSee('77.33');
