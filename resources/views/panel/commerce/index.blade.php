@@ -14,7 +14,7 @@
         </div>
         <div id="inventory-actions" class="flex shrink-0 flex-wrap gap-3"></div>
     </header>
-    <x-panel.settings.stats :stats="$commerceStats" />
+    <div id="sales-metrics" role="status" aria-live="polite" class="grid gap-4 sm:grid-cols-3"></div>
     <div id="inventory-feedback" role="status" aria-live="polite" class="hidden rounded-xl border border-accent/30 bg-accent/10 px-5 py-4 text-sm text-on-primary"></div>
     <div id="inventory-toolbar" class="flex flex-wrap items-end gap-4 rounded-xl bg-primary-800 p-6 empty:hidden"></div>
     <section class="overflow-hidden rounded-xl bg-primary-800 shadow-2xl shadow-primary-900/20" aria-label="Paginación del listado">

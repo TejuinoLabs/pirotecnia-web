@@ -440,19 +440,50 @@ if (root) {
         title.textContent = 'Listado de ventas';
         createButton('sales.manage', 'Nueva venta', () => saleForm());
         button('Comprobantes de temporada y reparto por importes',()=>checkoutHistoryPage(1),toolbar);
-        const filters = [inputField(field('q', 'Cliente', 'text', { optional: true })), inputField(field('status', 'Estado', 'select', { optional: true, string: true, options: [['draft', 'Borrador'], ['completed', 'Finalizada'], ['cancelled', 'Cancelada'], ['legacy', 'Registro anterior']] }))];
+        const filters = [inputField(field('date_from', 'Desde', 'date', { optional: true })), inputField(field('date_to', 'Hasta', 'date', { optional: true })), inputField(field('q', 'Cliente', 'text', { optional: true })), inputField(field('status', 'Estado', 'select', { optional: true, string: true, options: [['draft', 'Borrador'], ['completed', 'Finalizada'], ['cancelled', 'Cancelada'], ['legacy', 'Registro anterior']] }))];
         filters.forEach(filter => toolbar.append(filter.wrapper));
-        const show = async () => { content.replaceChildren(); const path = `sales?${new URLSearchParams(readFields(filters))}`;
-            paged(await api(path), [['id', 'Folio'], ['client_name', 'Cliente'], ['date', 'Fecha'], ['status', 'Estado'], [row => currency(row.total), 'Total']], content, (row, actions) => {
-                button('Detalle', () => saleDetail(row.id), actions);
-                const pdfLink=el('a','Imprimir nota PDF','pc-button');pdfLink.href=`/inventory/operations/sales/${row.id}/receipt.pdf?inline=1`;pdfLink.target='_blank';pdfLink.rel='noopener';actions.append(pdfLink);
-                if (row.uses_operational_inventory && ['draft', 'completed'].includes(row.status)) {
-                    canButton('sales.manage', 'Editar', () => saleForm(row.id), actions);
-                    canButton('sales.manage', 'Cancelar', () => { form(`Cancelar venta #${row.id}`, [], (_, __, key) => api(`sales/${row.id}`, 'DELETE', {}, key)); dialogContent.prepend(el('p', 'Al cancelar una venta finalizada se reincorporan sus cantidades al almacén.', 'mb-5 text-sm text-primary-200')); }, actions);
+        let generation = 0;
+        const metrics = document.getElementById('sales-metrics');
+        const show = async () => {
+            const current = ++generation;
+            const path = `sales?${new URLSearchParams(readFields(filters))}`;
+            content.setAttribute('aria-busy', 'true');
+            metrics?.replaceChildren(el('p', 'Cargando totales…'));
+            try {
+                const result = await api(path);
+                if (current !== generation) return;
+                feedback.classList.add('hidden');
+                content.replaceChildren();
+                metrics?.replaceChildren();
+                for (const [label, value, hint] of [
+                    ['Total de ventas', currency(result.metrics.total_cents / 100) + ' MXN', 'Solo finalizadas · todas las páginas del filtro'],
+                    ['Ventas finalizadas', result.metrics.completed, 'Del filtro aplicado'],
+                    ['Registros encontrados', result.metrics.records, `${result.metrics.drafts} borradores · del filtro aplicado`],
+                ]) {
+                    const card = el('div', null, 'rounded-xl bg-primary-800 p-6 space-y-2');
+                    card.append(el('p', label, 'text-sm text-primary-200'), el('p', value, 'text-2xl font-bold text-on-primary'), el('p', hint, 'text-xs text-primary-200'));
+                    metrics?.append(card);
                 }
-            }, path);
+                paged(result, [['id', 'Folio'], ['client_name', 'Cliente'], ['date', 'Fecha'], ['status', 'Estado'], [row => currency(row.total), 'Total']], content, (row, actions) => {
+                    button('Detalle', () => saleDetail(row.id), actions);
+                    const pdfLink=el('a','Imprimir nota PDF','pc-button');pdfLink.href=`/inventory/operations/sales/${row.id}/receipt.pdf?inline=1`;pdfLink.target='_blank';pdfLink.rel='noopener';actions.append(pdfLink);
+                    if (row.uses_operational_inventory && ['draft', 'completed'].includes(row.status)) {
+                        canButton('sales.manage', 'Editar', () => saleForm(row.id), actions);
+                        canButton('sales.manage', 'Cancelar', () => { form(`Cancelar venta #${row.id}`, [], (_, __, key) => api(`sales/${row.id}`, 'DELETE', {}, key)); dialogContent.prepend(el('p', 'Al cancelar una venta finalizada se reincorporan sus cantidades al almacén.', 'mb-5 text-sm text-primary-200')); }, actions);
+                    }
+                }, path, () => current === generation);
+            } catch (error) {
+                if (current !== generation) return;
+                content.replaceChildren();
+                metrics?.replaceChildren(el('p', 'No se pudieron cargar los totales. Revisa los filtros y reintenta.'));
+                throw error;
+            } finally {
+                if (current === generation) content.setAttribute('aria-busy', 'false');
+            }
         };
-        button('Filtrar', show); await show();
+        button('Filtrar', show);
+        button('Limpiar filtros', async () => { filters.forEach(filter => { filter.input.value = ''; }); await show(); });
+        await show();
     }
     async function purchases() { window.location.assign('/panel/purchases'); }
     const definitions = {
