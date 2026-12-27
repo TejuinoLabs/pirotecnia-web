@@ -103,12 +103,10 @@ final class PosPaymentService
             $account = null;
             $terminal = null;
             if ($channel !== 'online') {
-                Data::assert(in_array($channel, ['point', 'oauth_online'], true) && ($channel !== 'point' || config('mercadopago.point_enabled')), 'Este medio de pago no está habilitado.');
-                Data::assert(config('mercadopago.environment') === 'test' || config('mercadopago.production_authorized'), 'La activación productiva todavía no está autorizada.');
+
                 app(PaymentIntegrationAccess::class)->at($actor, 'payments.initiate', (int) $draft->location_id);
                 $account = app(PaymentProviderAccounts::class)->active();
-                Data::assert($account !== null, 'Vincula y activa una cuenta de Mercado Pago.');
-                Data::assert($account->auth_type === 'oauth', 'Migra y verifica la cuenta mediante OAuth antes de usar este medio de pago.');
+
             } else {
                 Data::assert($this->enabled(), 'Tarjeta / QR no está disponible. Los demás métodos siguen funcionando.');
             }

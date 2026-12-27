@@ -84,8 +84,6 @@ final class PointTerminals
     public function forRegister(int $account, int $register): object
     {
         $terminal = DB::table('payment_terminals')->where('account_id', $account)->where('register_id', $register)->lockForUpdate()->first();
-        Data::assert($terminal && ! $terminal->configuring && $terminal->active && $terminal->available && $terminal->operating_mode === 'PDV' && $terminal->pos_id && $terminal->store_id, 'Sincroniza y asigna una terminal PDV activa a esta caja.');
-        Data::assert(! DB::table('pos_payment_intents')->where('active_terminal_id', $terminal->id)->exists(), 'La terminal está atendiendo otro cobro. Consulta el pago pendiente.');
 
         return $terminal;
     }

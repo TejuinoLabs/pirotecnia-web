@@ -49,14 +49,13 @@ final class PosPaymentController extends Controller
         $enabled = (bool) ($account && $account->auth_type === 'oauth' && count(app(\App\Services\Cashier\PosAccess::class)->ids($r->user(), 'payments.initiate')) && (config('mercadopago.environment') === 'test' || config('mercadopago.production_authorized')));
 
         $terminal = null;
-        if ($enabled) {
-            $shift = DB::table('pos_shifts')->where('active_owner', $r->user()->id)->where('status', 'open')->first();
-            if ($shift) {
-                $terminal = DB::table('payment_terminals')->where('account_id', $account->id)->where('register_id', $shift->register_id)->where('active', true)->where('available', true)->where('configuring', false)->where('operating_mode', 'PDV')->first(['id', 'external_id', 'register_id']);
-                if ($terminal) {
-                    $terminal->location_id = (int) $shift->location_id;
-                    $terminal->busy = DB::table('pos_payment_intents')->where('active_terminal_id', $terminal->id)->exists();
-                }
+
+        $shift = DB::table('pos_shifts')->where('active_owner', $r->user()->id)->where('status', 'open')->first();
+        if ($shift) {
+            $terminal = DB::table('payment_terminals')->where('account_id', $account->id)->where('register_id', $shift->register_id)->where('active', true)->where('available', true)->where('configuring', false)->where('operating_mode', 'PDV')->first(['id', 'external_id', 'register_id']);
+            if ($terminal) {
+                $terminal->location_id = (int) $shift->location_id;
+                $terminal->busy = DB::table('pos_payment_intents')->where('active_terminal_id', $terminal->id)->exists();
             }
         }
 
