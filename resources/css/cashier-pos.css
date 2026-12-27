@@ -350,3 +350,26 @@ body.pos-workspace{overflow:hidden}body.pos-workspace>header,body.pos-workspace 
 .pos .point-payment-notice p{margin:.25rem 0 0;line-height:1.45}
 .pos .point-payment-ready{padding:.75rem 0;font-weight:700}
 .pos .point-payment-status{margin:1rem 0;padding:1rem;border:1px solid var(--pos-border);border-radius:.85rem;background:var(--pos-panel);color:var(--pos-ink)}
+
+/* Payment choices share the POS accessibility scale and native radio keyboard behavior. */
+.pos .payment-dialog{width:min(94vw,46rem)}
+.pos .payment-methods{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.6rem;border:0;padding:0;margin:1rem 0}
+.pos .payment-methods legend{font-weight:750;margin-bottom:.5rem}
+.pos .payment-method{display:flex;gap:.65rem;align-items:center;margin:0;padding:.75rem;border:1px solid var(--pos-border);border-radius:.85rem;min-height:max(64px,var(--touch));cursor:pointer}
+.pos .payment-method.is-selected{border-color:#ff59b5;background:#e40d811c;box-shadow:inset 0 0 0 1px #ff59b5}
+.pos .payment-method:has(input:disabled){opacity:.55;cursor:default}
+.pos .payment-method:focus-within{outline:3px solid var(--pos-ink);outline-offset:2px}
+.pos .payment-method input[type=radio]{width:1rem;height:1rem;min-height:1rem;flex:none;margin:0;padding:0;accent-color:#ff59b5}
+.pos .payment-method>span[aria-hidden]{font-size:1.3em;color:#ff8bc9}
+.pos .payment-method strong,.pos .payment-method small{display:block;overflow-wrap:anywhere}
+.pos .payment-method small{color:var(--pos-subtle);font-size:.8em;font-weight:400}
+.pos .qr-combined-choice{margin:1rem 0}.pos .qr-combined-choice>label{display:flex;align-items:center;gap:.4rem}
+.pos .point-electronic-total{font-size:1.2em;font-weight:750}
+.pos .point-payment-status[data-tone=warning]{border-inline-start:4px solid #f4a203}
+.pos .point-payment-status[data-tone=success]{border-inline-start:4px solid #65e8b5}
+.pos .point-payment-status[data-tone=info]{border-inline-start:4px solid #93c5fd}
+.pos .point-terminal-label{color:var(--pos-subtle);font-size:.85em}
+.pos .payment-dialog>.actions{position:sticky;bottom:-1.5rem;padding:.75rem 0;margin-bottom:0;background:var(--pos-panel);z-index:2;border-top:1px solid var(--pos-border)}
+.pos .qr-payment-details{margin:.75rem 0;max-width:100%;overflow-wrap:anywhere;font-size:.85em;color:var(--pos-subtle)}
+@media(max-width:600px){.pos .payment-dialog{width:100%;max-width:100%;height:var(--pos-visible-height,100dvh);max-height:var(--pos-visible-height,100dvh);border-radius:0;padding:1rem;margin:0}.pos .payment-dialog>.actions{bottom:-1rem}.pos .payment-dialog .payment-total{font-size:2em}.pos .payment-method{padding:.6rem;gap:.4rem}.pos .payment-method>span[aria-hidden]{display:none}.pos .payment-dialog>.actions button{min-width:0}.pos .payment-dialog .point-payment-status{padding:.8rem}}
+@media(max-width:350px){.pos .payment-methods{grid-template-columns:1fr}}

@@ -1,7 +1,7 @@
 <dialog x-ref="qrDialog" class="qr-dialog" :class="{ 'qr-has-selection': !!qrSelected }" aria-labelledby="qr-payment-title"
     @cancel.prevent="closeDialog('qrDialog')">
     <header>
-        <h2 id="qr-payment-title">Cobro con Mercado Pago</h2><button @click="closeDialog('qrDialog')">Continuar
+        <h2 id="qr-payment-title" x-text="qrSelected?.payment_channel==='point' ? 'Cobro con tarjeta' : 'Cobros con Mercado Pago'">Cobros con Mercado Pago</h2><button @click="closeDialog('qrDialog')">Continuar
             atendiendo</button><button x-show="qrSelected" @click="qrSelected=null">Otros pagos</button>
     </header>
     <button @click="enableQrSound()" :aria-pressed="qrSound"
@@ -9,18 +9,20 @@
     <nav class="qr-account-list" aria-label="Pagos por cuenta"><template x-for="p in Object.values(qrPayments)"
             :key="p.uuid"><button @click="openQrPayment(p)" :aria-pressed="qrSelected?.uuid === p.uuid"><strong
                     x-text="qrAccountName(p)"></strong><span x-text="p.label"></span></button></template></nav>
-    <p x-show="!Object.keys(qrPayments).length">Aún no hay cobros QR. Elige Tarjeta / QR al cobrar una cuenta.</p>
+    <p x-show="!Object.keys(qrPayments).length">Aún no hay cobros electrónicos. Elige tarjeta o Mercado Pago al cobrar una cuenta.</p>
     <template x-if="qrSelected">
         <div>
             <section x-ref="qrCustomer" class="qr-customer" :data-state="qrSelected.status">
                 <p class="qr-brand">Pirotecnia San Rafael</p>
                 <h3 x-text="qrAccountName(qrSelected)"></h3>
-                <p x-text="qrSelected.reference"></p><strong class="qr-amount"
+                <p x-show="qrSelected.payment_channel!=='point'" x-text="qrSelected.reference"></p><strong class="qr-amount"
                     x-text="money(BigInt(qrSelected.amount_cents))+' MXN'"></strong>
                 <p x-show="qrSelected.payment_channel!=='point'">Escanea con la cámara de tu teléfono para pagar</p>
                 <p x-show="qrSelected.payment_channel==='point'">Sigue las indicaciones en la terminal. La venta se
                     finalizará cuando se verifique el pago.</p>
-                <p class="break-all" x-show="qrSelected.terminal_name" x-text="qrSelected.terminal_name"></p>
+                <details class="qr-payment-details" x-show="qrSelected.payment_channel==='point'">
+                    <summary>Detalles del cobro</summary><p x-text="qrSelected.terminal_name || 'Terminal asignada a la caja'"></p><p x-text="qrSelected.reference"></p>
+                </details>
                 <p x-show="qrImageLoading" role="status">Cargando QR…</p><img x-show="qrImageUrl"
                     :src="qrImageUrl || ''" width="360" height="360" alt="Código QR de pago Mercado Pago">
                 <p class="qr-state-label" role="status" x-text="qrSelected.label"></p>

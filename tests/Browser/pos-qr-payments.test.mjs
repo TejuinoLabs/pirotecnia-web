@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { posQrPayments } from '../../resources/js/pos-qr-payments.js';
 const a='10000000-0000-4000-8000-000000000001',b='10000000-0000-4000-8000-000000000002';
 globalThis.localStorage={getItem:()=>null,setItem(){}};
-const model=()=>({...posQrPayments(1),money:value=>'$'+value.toString(),cents:value=>BigInt(Math.round(Number(value)*100)),draftUuid:a});
+const model=()=>({...posQrPayments(1),qrBusy:false,money:value=>'$'+value.toString(),cents:value=>BigInt(Math.round(Number(value)*100)),draftUuid:a});
 test('an asynchronous QR response stays with its original account after the cashier changes tabs',async()=>{
     const state=model();let resolve;const response=new Promise(r=>resolve=r);const frame={draftRevision:7};let request,opened=0;
     Object.assign(state,{qrEnabled:true,accountsEnabled:true,captureAccount:()=>frame,saveAccountFrame:async()=>{},api:async(path,method,body)=>{request={path,method,body};return response;},closePayment:()=>opened++,openQrPayment:()=>opened++});

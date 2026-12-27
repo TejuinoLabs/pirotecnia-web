@@ -313,7 +313,7 @@
                                                 class="sr-only" x-text="'Cantidad de '+p.name"></span><input
                                                 type="number" min="0" max="999999" step="1"
                                                 inputmode="numeric" :value="catalogSelectedQuantity(p)"
-                                                @change="editCatalogQuantity(p,$event.target.value);$event.target.value=catalogSelectedQuantity(p)"
+                                               @change="editCatalogQuantity(p,$event.target.value);$event.target.value=catalogSelectedQuantity(p)"
                                                 :disabled="locked"></label><button class="quantity-increase"
                                             @click="increaseCatalogQuantity(p)"
                                             :disabled="locked || accountLoading || !catalogCountsReady()"
@@ -364,14 +364,14 @@
                                 :disabled="locked" :value="form.client_type_id || ''"
                                 x-effect="context?.client_types;$nextTick(()=>$el.value=form.client_type_id||'')"
                                 :aria-invalid="!!context?.client_types?.length && !form.client_type_id"
-                                @change="changeClientType($event.target.value)">
+                               @change="changeClientType($event.target.value)">
                                 <option value="">Selecciona tipo de cliente</option><template
                                     x-for="type in (context?.client_types||[])" :key="type.id">
                                     <option :value="type.id" x-text="viewClientTypeName(type)"></option>
                                 </template>
                             </select></label><label class="mode-picker"><span class="sr-only">Modalidad general de la
                                 venta</span><select x-model="form.sale_mode"
-                                @change="if(form.sale_mode==='mixed')showDialog('saleOptionsDialog')"
+                               @change="if(form.sale_mode==='mixed')showDialog('saleOptionsDialog')"
                                 :disabled="locked">
                                 <option value="cash" :disabled="hasPendingPrices">Contado</option>
                                 <option value="credit" :disabled="hasPendingPrices">Crédito</option>
@@ -622,7 +622,7 @@
                     </div>
                     <label :hidden="!!captureDraft?.product_id">Clasificación<select
                             :value="captureDraft?.product_role_id || ''"
-                            @change="captureDraft.product_role_id=$event.target.value"
+                           @change="captureDraft.product_role_id=$event.target.value"
                             :required="!captureDraft?.product_id">
                             <option value="">Selecciona clasificación</option><template
                                 x-for="role in (context?.capture_product_roles||[])" :key="role.id">
@@ -639,17 +639,17 @@
                             @input="captureDraft.unit_price=$event.target.value" required inputmode="decimal"></label>
                     <label :hidden="!context?.can_save_prices"><input type="checkbox"
                             :checked="captureDraft?.save_price"
-                            @change="captureDraft.save_price=$event.target.checked">Guardar también el precio faltante en
+                           @change="captureDraft.save_price=$event.target.checked">Guardar también el precio faltante en
                         catálogo para este tipo de cliente.</label>
                     <label>Cantidad para esta venta<input :value="captureDraft?.quantity || 1"
                             @input="captureDraft.quantity=Number($event.target.value)" type="number" min="1"
                             max="999999" step="1" required></label>
                     <label><input type="checkbox" :checked="captureDraft?.identity_confirmed"
-                            @change="captureDraft.identity_confirmed=$event.target.checked" required>Identifiqué el
+                           @change="captureDraft.identity_confirmed=$event.target.checked" required>Identifiqué el
                         artículo y verifiqué que está autorizado para venta.</label>
                     <label :hidden="!!captureDraft?.product_id"><input type="checkbox"
                             :checked="captureDraft?.duplicate_reviewed"
-                            @change="captureDraft.duplicate_reviewed=$event.target.checked">Revisé las coincidencias; es un
+                           @change="captureDraft.duplicate_reviewed=$event.target.checked">Revisé las coincidencias; es un
                         producto diferente.</label>
                 </fieldset>
                 <p role="alert" class="error" x-text="captureError"></p>
@@ -775,7 +775,7 @@
                 x-text="'Responsable: '+(context?.commercial_seasons?.[0]?.principal_name||'')"></p>
             <label :hidden="!canRecord || (context?.commercial_seasons || []).length <= 1">Responsable de crédito,
                 consignación y abonos<select x-model.number="form.season_id"
-                    @change="commercialAccountId=(context?.commercial_seasons||[]).find(s=>Number(s.id)===Number(form.season_id))?.account_id||null"
+                   @change="commercialAccountId=(context?.commercial_seasons||[]).find(s=>Number(s.id)===Number(form.season_id))?.account_id||null"
                     :disabled="locked">
                     <option :value="null">Selecciona al responsable</option><template
                         x-for="s in (context?.commercial_seasons||[])" :key="s.id">
@@ -854,8 +854,8 @@
                         x-text="d.name"></button></template><button @click="setPreset('xl')"
                     :aria-pressed="visualMode === 'xl'">Accesible XL</button></div>
             <div class="settings-grid"><label><input type="checkbox" x-model="prefs.enabled"
-                        @change="preference()">Accesibilidad visual</label><label>Tema<select x-model="prefs.theme"
-                        @change="preference()">
+                       @change="preference()">Accesibilidad visual</label><label>Tema<select x-model="prefs.theme"
+                       @change="preference()">
                         <option value="dark">Oscuro</option>
                         <option value="light">Claro</option>
                     </select></label><label><input type="checkbox" x-model="prefs.contrast" @change="preference()">Alto
@@ -876,10 +876,10 @@
                         <option :value="1.15">Grandes</option>
                         <option :value="1.3">Extra grandes</option>
                     </select></label><label>Columnas (adaptadas a pantalla)<select x-model.number="prefs.columns"
-                        @change="preference()"><template x-for="n in [0,1,2,3,4,5,6]">
+                       @change="preference()"><template x-for="n in [0,1,2,3,4,5,6]">
                             <option :value="n" x-text="n||'Automáticas'"></option>
                         </template></select></label><label><input type="checkbox" x-model="prefs.sound"
-                        @change="preference()">Sonido de confirmación</label><label><input type="checkbox"
+                       @change="preference()">Sonido de confirmación</label><label><input type="checkbox"
                         x-model="prefs.haptic" @change="preference()">Vibración, si está disponible</label></div>
             <p>Los cambios se aplican al catálogo, carrito, cobro y comprobantes, conservando esta venta.</p>
             <p role="alert" x-text="prefError"></p><button @click="closeSettings()" class="primary">Volver a la
@@ -910,19 +910,16 @@
             <p role="status" x-show="draftOnlinePayment?.status==='approved'">Este pedido ya tiene un pago confirmado.
                 Confirma la entrega sin recibir otro pago.</p>
             <h2 id="payment-title">Cobrar venta</h2>
-            <p>Total a pagar</p><strong class="payment-total" x-text="money(dueNow)+' MXN'"></strong><label>Método de
-                pago<select x-model="paymentMethod" :disabled="!!pending || busy || qrBusy"
-                    @change="if(paymentMethod==='cash')transferReceived='0.00';if(paymentMethod==='transfer')cashReceived='0.00';if(paymentMethod==='point')loadDecorationState()">
-                    <option value="qr" :disabled="!qrEnabled || form.sale_mode!=='cash'">Tarjeta / QR Mercado Pago
-                    </option>
-                    <option value="decoration_qr" :disabled="!decorationPaymentsEnabled || form.sale_mode!=='cash'">
-                        Mercado Pago OAuth</option>
-                    <option value="point" :disabled="form.sale_mode !== 'cash'">Terminal Point
-                    </option>
-                    <option value="cash">Efectivo</option>
-                    <option value="transfer">Transferencia</option>
-                    <option value="mixed">Efectivo y transferencia</option>
-                </select></label><label x-show="['transfer','mixed'].includes(paymentMethod)">Transferencia recibida
+            <p>Total por cobrar</p><strong class="payment-total" x-text="money(dueNow)+' MXN'"></strong>
+            <fieldset class="payment-methods" :disabled="!!pending || busy || qrBusy">
+                <legend>Método de pago</legend>
+                <label class="payment-method" :class="{ 'is-selected': paymentMethod==='cash' }"><input type="radio" name="pos-payment-method" value="cash" x-model="paymentMethod" @change="transferReceived='0.00'"><span aria-hidden="true">$</span><span><strong>Efectivo</strong><small>Cobro en caja</small></span></label>
+                <label class="payment-method" :class="{ 'is-selected': paymentMethod==='point' }"><input type="radio" name="pos-payment-method" value="point" x-model="paymentMethod" :disabled="form.sale_mode !== 'cash'" @change="loadDecorationState()"><span aria-hidden="true">▣</span><span><strong>Tarjeta</strong><small>Terminal Point</small></span></label>
+                <label class="payment-method" :class="{ 'is-selected': paymentMethod==='transfer' }"><input type="radio" name="pos-payment-method" value="transfer" x-model="paymentMethod" @change="cashReceived='0.00'"><span aria-hidden="true">⇄</span><span><strong>Transferencia</strong><small>Depósito bancario</small></span></label>
+                <label class="payment-method" :class="{ 'is-selected': paymentMethod==='mixed' }"><input type="radio" name="pos-payment-method" value="mixed" x-model="paymentMethod"><span aria-hidden="true">＋</span><span><strong>Efectivo + transferencia</strong><small>Pago combinado</small></span></label>
+                <label class="payment-method" :class="{ 'is-selected': paymentMethod==='qr' }"><input type="radio" name="pos-payment-method" value="qr" x-model="paymentMethod" :disabled="!qrEnabled || form.sale_mode!=='cash'"><span aria-hidden="true">▦</span><span><strong>Mercado Pago QR</strong><small>Integración anterior</small></span></label>
+                <label class="payment-method" :class="{ 'is-selected': paymentMethod==='decoration_qr' }"><input type="radio" name="pos-payment-method" value="decoration_qr" x-model="paymentMethod" :disabled="!decorationPaymentsEnabled || form.sale_mode!=='cash'"><span aria-hidden="true">↗</span><span><strong>Mercado Pago en línea</strong><small>Cuenta OAuth</small></span></label>
+            </fieldset><label x-show="['transfer','mixed'].includes(paymentMethod)">Transferencia recibida
                 (MXN)<input inputmode="decimal" x-model="transferReceived" :readonly="!!pending || busy"></label><label
                 x-show="['transfer','mixed'].includes(paymentMethod)">Referencia opcional<input
                     x-model="transferReference" :readonly="!!pending || busy" maxlength="255"></label><label
@@ -938,44 +935,25 @@
             </div>
             <p x-show="!['qr','decoration_qr','point'].includes(paymentMethod)" class="payment-change" role="status"
                 x-text="cashShortage>0n?'Faltan '+money(cashShortage):'Cambio a entregar: '+money(change)"></p>
-            <div x-show="['qr','decoration_qr','point'].includes(paymentMethod)" class="qr-plan">
-                <p>El cliente pagará con Mercado Pago. Para combinar métodos, indica cuánto se cobrará por separado; se
-                    confirmará después de verificar el pago electrónico.</p><label>Efectivo por cobrar (MXN)<input
-                        x-model="qrCashPlan" inputmode="decimal" :disabled="qrBusy"></label><label>Transferencia por
-                    verificar (MXN)<input x-model="qrTransferPlan" inputmode="decimal"
-                        :disabled="qrBusy"></label><label>Referencia de transferencia<input x-model="qrReference"
-                        maxlength="150" :disabled="qrBusy"></label>
+            <div :hidden="!['qr','decoration_qr','point'].includes(paymentMethod)" class="qr-combined-choice">
+                <label><input type="checkbox" :checked="qrCombined" @change="setQrCombined($event.target.checked)" :disabled="qrBusy"> Combinar métodos de pago</label>
+                <div class="qr-plan" :hidden="!qrCombined">
+                    <p>Indica los importes que se cobrarán por separado.</p>
+                    <label>Efectivo por cobrar (MXN)<input x-model="qrCashPlan" inputmode="decimal" :disabled="qrBusy"></label>
+                    <label>Transferencia por verificar (MXN)<input x-model="qrTransferPlan" inputmode="decimal" :disabled="qrBusy"></label>
+                    <label :hidden="!Number(qrTransferPlan.replace(',', '.'))">Referencia de transferencia<input x-model="qrReference" maxlength="150" :disabled="qrBusy"></label>
+                </div>
+                <p class="point-electronic-total" x-text="(paymentMethod==='point'?'A la terminal: ':'Pago electrónico: ')+pointElectronicAmountLabel()"></p>
             </div>
             <p role="alert" class="error" x-text="paymentError||error"></p>
             <p :hidden="!pending">La solicitud está protegida: reintenta para recuperar el mismo comprobante.</p>
             <section :hidden="!(paymentMethod==='point')" id="point-payment-status" class="point-payment-status"
-                aria-label="Estado de la terminal" aria-live="polite" aria-atomic="true">
-                <strong>Estado de la terminal</strong>
-                <p :hidden="!(!pointStateLoading && typeof pointStateError !== 'undefined' && pointStateError)"
-                    x-text="typeof pointStateError !== 'undefined' ? pointStateError : ''"></p>
-                <ul class="point-payment-notices">
-                    <li class="point-payment-notice point-payment-notice--info" :hidden="!(qrBusy)">
-                        <div><strong>Preparando el cobro</strong><p>Espera a que termine la operación en curso.</p></div>
-                    </li>
-                    <li class="point-payment-notice point-payment-notice--info" :hidden="!(pointStateLoading)">
-                        <div><strong>Consultando terminal</strong><p>Estamos verificando la terminal de tu caja.</p></div>
-                    </li>
-                    <li class="point-payment-notice" :hidden="!(!pointStateLoading && !pointTerminal)">
-                        <div><strong>No hay una terminal disponible</strong><p>No se encontró una terminal PDV activa y disponible para la caja de tu turno abierto, o no se pudo consultar su estado.</p></div>
-                    </li>
-                    <li class="point-payment-notice" :hidden="!(!pointStateLoading && pointTerminal?.busy)">
-                        <div><strong>Terminal ocupada</strong><p>Tiene otro cobro pendiente. Consulta su estado antes de enviar uno nuevo.</p></div>
-                    </li>
-                    <li class="point-payment-notice" :hidden="!(!pointStateLoading && pointTerminal && Number(pointTerminal.location_id) !== Number(form.warehouse_location_id))">
-                        <div><strong>La ubicación no coincide</strong><p>La terminal del turno pertenece a una ubicación distinta de la seleccionada en esta venta.</p></div>
-                    </li>
-                    <li class="point-payment-notice" :hidden="!(!pointStateLoading && (!decorationPaymentsEnabled || !pointPaymentsEnabled))">
-                        <div><strong>Cobro por terminal no disponible</strong><p>La consulta de disponibilidad no habilitó este medio de pago para tu sesión.</p></div>
-                    </li>
-                </ul>
-                <p class="point-payment-ready"
-                    :hidden="!(!qrBusy && !pointStateLoading && pointTerminal && !pointTerminal.busy && Number(pointTerminal.location_id) === Number(form.warehouse_location_id) && decorationPaymentsEnabled && pointPaymentsEnabled)">✓ Terminal lista para enviar el cobro.</p>
-                <button type="button" :disabled="qrBusy || pointStateLoading" @click="loadDecorationState()">Volver a consultar terminal</button>
+                aria-label="Estado de la terminal" aria-live="polite" aria-atomic="true"
+                :data-tone="pointPaymentPresentation().tone" :data-state="pointPaymentPresentation().code">
+                <p class="point-terminal-label">Terminal de esta caja</p>
+                <strong data-point-state-title x-text="pointPaymentPresentation().title"></strong>
+                <p data-point-state-description x-text="pointPaymentPresentation().description"></p>
+                <button type="button" :disabled="qrBusy || pointStateLoading" @click="loadDecorationState()">Volver a consultar</button>
             </section>
             <div class="actions">
                 <button @click="closePayment()" :disabled="busy || !!pending">Volver al carrito</button>
@@ -984,7 +962,7 @@
                     :aria-describedby="paymentMethod==='point' ? 'point-payment-status' : null"
                     :disabled="qrBusy || (paymentMethod==='point' && (pointStateLoading || !pointTerminal || pointTerminal.busy ||
                     Number(pointTerminal.location_id) !== Number(form.warehouse_location_id)))"
-                    x-text="qrBusy?'Preparando…':paymentMethod==='point'?'Enviar a terminal':'Generar QR'"></button>
+                    x-text="qrBusy?'Preparando…':paymentMethod==='point'?'Cobrar '+pointElectronicAmountLabel():'Generar QR'"></button>
                 <button x-show="!['qr','decoration_qr','point'].includes(paymentMethod)" class="primary"
                     @click="confirmPayment()" :disabled="busy || (!pending && cashShortage > 0n)"
                     x-text="consignmentMode?'Entregar a consignación':(pending?'Recuperar comprobante':'Confirmar cobro')"></button>

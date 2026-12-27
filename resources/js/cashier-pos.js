@@ -374,6 +374,7 @@ window.cashierPOS = (user, review, own, record) => ({
             this.form.client_name =
                 this.form.client_name.trim() || "Venta al público";
         this.physicalConfirmed = false;
+        this.setQrCombined(false);
         this.paymentMethod = "cash";
         this.transferReceived = "0.00";
         this.cashReceived = this.money(this.dueNow).slice(1);
