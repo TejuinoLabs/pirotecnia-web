@@ -290,3 +290,11 @@ Artisan::command('event-operations:audit-history {--actor=} {--warehouse=}', fun
 })->purpose('Simulación y conciliación antes/después de migrar; solo lectura, sin convertir históricos ambiguos');
 
 Artisan::command('payments:reconcile-pos', function () { $this->info('Operaciones QR revisadas: '.app(\App\Services\Payments\PosPaymentReconciler::class)->dispatch()); })->purpose('Recuperar órdenes y ventas QR pendientes sin crear un segundo cobro')->everyMinute()->withoutOverlapping();
+
+Artisan::command('payments:prune-oauth-states', function () {
+    if (! \Illuminate\Support\Facades\Schema::hasTable('payment_oauth_states')) {
+        return;
+    }
+    $deleted = DB::table('payment_oauth_states')->where('expires_at', '<', now()->subDay())->delete();
+    $this->info('Solicitudes OAuth vencidas eliminadas: '.$deleted);
+})->purpose('Elimina verificadores OAuth vencidos; conserva cuentas e historial financiero')->daily();

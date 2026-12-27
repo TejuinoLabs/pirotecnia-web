@@ -15,7 +15,7 @@ final class PosPaymentSynchronizer
         if (! $intent->provider_order_id) {
             return;
         }
-        $this->accept($intent->provider_order_id, app(MercadoPagoClient::class)->order($intent->provider_order_id));
+        $this->accept($intent->provider_order_id, app(PaymentGateways::class)->forAccount($intent->provider_account_id ?? null)->order($intent->provider_order_id, $intent->provider_account_id ?? null));
     }
 
     public function accept(string $order, array $data): void
@@ -24,12 +24,15 @@ final class PosPaymentSynchronizer
             return;
         }
         $finalize = DB::transaction(function () use ($order, $data) {
-            $intent = DB::table('pos_payment_intents')->where('external_reference', $data['external_reference'] ?? '')->lockForUpdate()->first();
+            $intent = app(PaymentProviderAccounts::class)->scopeIntents(DB::table('pos_payment_intents'))->where('external_reference', $data['external_reference'] ?? '')->lockForUpdate()->first();
             if (! $intent) {
                 return null;
             }
             try {
-                $verified = app(MercadoPagoOrderState::class)->verify($data, $order, $intent->external_reference, (int) $intent->amount_cents, $intent->provider_order_id);
+                $seller = ($intent->provider_account_id ?? null) ? app(PaymentProviderAccounts::class)->account($intent->provider_account_id)->external_user_id : null;
+                $verified = ($intent->payment_channel ?? 'online') === 'point'
+                    ? app(MercadoPagoOrderState::class)->verifyPoint($data, $intent, $order)
+                    : app(MercadoPagoOrderState::class)->verify($data, $order, $intent->external_reference, (int) $intent->amount_cents, $intent->provider_order_id, $seller);
             } catch (\Throwable $error) {
                 $reason = $error instanceof InventoryException ? $error->errorCode : 'MP_RESPONSE_INVALID';
                 DB::table('pos_payment_intents')->where('id', $intent->id)->update(['reconciliation_reason' => $reason, 'last_synced_at' => now(), 'updated_at' => now()]);
@@ -62,6 +65,12 @@ final class PosPaymentSynchronizer
                     $values['reconciliation_reason'] = null;
                 }
             }
+            if (($intent->payment_channel ?? 'online') === 'point' && in_array($state, [...PosPaymentService::SAFE_TERMINAL, 'approved', 'failed'], true)) {
+                $values['active_terminal_id'] = null;
+            }
+            if ($state === 'failed' && ($intent->payment_channel ?? 'online') === 'point' && ! $intent->applied_at) {
+                $values['active_draft_id'] = null;
+            }
             if (in_array($state, PosPaymentService::SAFE_TERMINAL) && ! $intent->applied_at) {
                 $values['active_draft_id'] = null;
             }
@@ -69,6 +78,9 @@ final class PosPaymentSynchronizer
                 $values['reconciliation_reason'] = $state;
             }
             DB::table('pos_payment_intents')->where('id', $intent->id)->update($values);
+            if ($state === 'refunded' && ($intent->payment_channel ?? '') === 'point') {
+                DB::table('payment_refunds')->where('intent_id', $intent->id)->update(['status' => 'confirmed', 'updated_at' => now()]);
+            }
             app(PosPaymentService::class)->event($intent->id, 'provider_verified', $state, $time->format('YmdHis.u').':'.$state, ['order_id' => $order]);
 
             return $state === 'approved' && ! $intent->applied_at && ! $closedBefore && ! (int) $intent->cash_applied_cents && ! (int) $intent->transfer_applied_cents ? $intent->uuid : null;

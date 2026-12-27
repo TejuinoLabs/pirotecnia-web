@@ -1,0 +1,30 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="../../resources/css/cashier-pos.css"><style>body{margin:0;font-family:system-ui}#result{position:fixed;z-index:100;top:0;left:0;font-size:12px}.break-all{overflow-wrap:anywhere}</style><body><pre id="result">RUNNING</pre><div id="fixture"></div><script>window.livewireScriptConfig={csrf:'fixture',uri:'/livewire/update',progressBar:'data-no-progress-bar'};</script><script type="module">
+import {Alpine,Livewire} from '../../vendor/livewire/livewire/dist/livewire.esm.js';
+import {posQrPayments} from '../../resources/js/pos-qr-payments.js';
+const errors=[],calls=[];let assertions=0;
+window.addEventListener('error',e=>errors.push(e.message));window.addEventListener('unhandledrejection',e=>errors.push(String(e.reason)));
+const assert=(condition,message)=>{if(!condition)throw Error(message);assertions++;};
+const wait=async condition=>{const end=Date.now()+5000;while(Date.now()<end){if(condition())return;await new Promise(r=>setTimeout(r,25));}throw Error('Timeout: '+errors.join(';'));};
+try{
+ const fragment=await(await fetch('../../resources/views/panel/cashier/partials/qr-payments.blade.php')).text();
+ document.getElementById('fixture').innerHTML='<main class="pos" x-data="pointDialogFixture">'+fragment+'</main>';
+ const payment={uuid:'fixture-point',account_uuid:'fixture-account',account_number:7,reference:'MP-FIXTURE',payment_channel:'point',terminal_name:'NEWLAND_N950__TERMINAL_SINTETICA',cash_component_cents:0,transfer_component_cents:0,total_cents:2000,can_finalize:false,status:'created',label:'Esperando pago en terminal',amount_cents:2000,checkout_url:null,qr_url:null,can_cancel:true};
+ Alpine.data('pointDialogFixture',()=>({...posQrPayments(1),draftUuid:payment.account_uuid,money:v=>'$'+(Number(v||0)/100).toFixed(2),showDialog(ref){this.$refs[ref].showModal();},closeDialog(ref){this.$refs[ref].close();},showPayment(){},api:async(path,method,body)=>{calls.push({path,method,body});return{data:{...payment,status:'approved',label:'Pago recibido',paid_at:'2026-12-27T12:00:00Z',applied_at:'2026-12-27T12:00:00Z',sale_id:1}};}}));
+ Livewire.start();await wait(()=>document.querySelector('main')?._x_dataStack?.length);
+ const state=Alpine.$data(document.querySelector('main'));state.receiveQrPayments([payment]);state.openQrPayment(payment);await wait(()=>state.$refs.qrDialog.open&&document.querySelector('.qr-state-label'));
+ await new Promise(r=>setTimeout(r,100));
+ const visible=element=>!!element&&getComputedStyle(element).display!=='none'&&element.getBoundingClientRect().height>0;
+ assert(document.querySelector('.qr-amount').textContent.includes('20.00'),'server amount');
+ assert(document.querySelector('.qr-customer').textContent.includes(payment.terminal_name),'terminal identity');
+ assert(!visible(document.querySelector('.qr-customer img')),'Point must not display a QR image');
+ assert(!visible([...document.querySelectorAll('p')].find(p=>p.textContent==='Escanea con la cámara de tu teléfono para pagar')),'Point must not ask customer to scan');
+ const share=[...document.querySelectorAll('button')].find(b=>b.textContent==='Copiar enlace');assert(!visible(share.parentElement),'Point must not expose checkout sharing');
+ const consult=[...document.querySelectorAll('button')].find(b=>b.textContent==='Consultar estado');consult.click();await wait(()=>state.qrSelected.status==='approved');
+ assert(calls.length===1&&calls[0].path.endsWith('/refresh'),'query status of same intent');
+ assert(state.qrSelected.sale_id===1,'show existing receipt identity');
+ assert(!state.currentQrHeld(),'verified applied payment releases account');
+ assert(document.documentElement.scrollWidth<=innerWidth+1,'no horizontal page overflow');
+ assert(errors.length===0,'no JavaScript errors: '+errors.join(';'));
+ document.getElementById('result').textContent='PASS '+assertions+' Point dialog assertions';
+}catch(error){document.getElementById('result').textContent='FAIL '+error.message+' '+errors.join(';');}
+</script></body></html>

@@ -4,7 +4,9 @@
         <h2 id="pos-scanner-title" x-ref="scannerTitle" tabindex="-1">Escanear productos</h2>
         <button type="button" @click="closeScanner()" aria-label="Cerrar identificación">Cerrar ✕</button>
     </header>
-    <p x-text="scannerCartEnabled ? 'Decoración y accesorios habilitados: se agrega una presentación al carrito por lectura estable.' : 'Consulta de solo lectura; no modifica el carrito ni las existencias.'"></p>
+    <p
+        x-text="scannerCartEnabled ? 'Decoración y accesorios habilitados: se agrega una presentación al carrito por lectura estable.' : 'Consulta de solo lectura; no modifica el carrito ni las existencias.'">
+    </p>
     <div class="scanner-viewport" :data-state="scanner.status" :aria-busy="scanner.starting">
         <video x-ref="scannerVideo" playsinline webkit-playsinline muted autoplay
             aria-label="Cámara para identificar productos"></video>
@@ -20,7 +22,6 @@
         <p x-text="scanner.last?.presentation"></p>
         <p x-text="'SKU: '+(scanner.last?.sku || 'Sin SKU registrado')"></p>
         <p :hidden="scanner.last?.active">Producto o presentación inactiva. Requiere revisión del catálogo.</p>
-        <p :hidden="!scannerCartEnabled || !scanner.last || scanner.last?.cart_eligible">La incorporación desde el escáner requiere clasificar este producto como decoración o accesorio sin composición pirotécnica y revisar sus requisitos documentales en el catálogo.</p>
         <div :hidden="!scanner.reviewPending || scannerCartPending">
             <p x-text="scanner.last?.review_reason"></p>
             <p>Confirma el resultado de la revisión física. Esto no autoriza una venta ni ajusta el inventario.</p>
@@ -53,12 +54,15 @@
                     type="checkbox" x-model="prefs.haptic" @change="preference()">Vibración</label></div>
     </details>
     <button type="button" @click="scannerCamera()" :hidden="scanner.cameraActive"
-        :disabled="scanner.busy || scannerCartPending || scanner.starting || scanner.reviewPending">Activar cámara</button>
+        :disabled="scanner.busy || scannerCartPending || scanner.starting || scanner.reviewPending">Activar
+        cámara</button>
     <form class="scanner-manual" @submit.prevent="scannerManual()"><label for="scanner-manual-code">Código manual<input
                 id="scanner-manual-code" x-model="scanner.manual" type="text" maxlength="255" autocomplete="off"
-                autocapitalize="off" spellcheck="false" :disabled="scanner.busy || scannerCartPending || scanner.reviewPending"
+                autocapitalize="off" spellcheck="false"
+                :disabled="scanner.busy || scannerCartPending || scanner.reviewPending"
                 enterkeyhint="search"></label><button type="submit"
-            :disabled="scanner.busy || scannerCartPending || scanner.reviewPending || !scanner.manual.length">Identificar</button></form>
+            :disabled="scanner.busy || scannerCartPending || scanner.reviewPending || !scanner.manual.length">Identificar</button>
+    </form>
     <details class="scanner-history">
         <summary x-text="'Historial de esta sesión ('+scanner.history.length+'/100)'"></summary>
         <p>Solo permanece durante esta sesión; no sustituye un conteo de inventario.</p>

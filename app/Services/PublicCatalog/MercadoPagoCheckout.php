@@ -150,9 +150,11 @@ final class MercadoPagoCheckout
         return ['status' => $payment->status, 'checkout_url' => $url];
     }
 
-    public function synchronize(string $order): void
+    public function synchronize(string $order, ?int $accountId = null): void
     {
-        $data = app(MercadoPagoClient::class)->order($order);
+        // Resolve a recorded order to its original account; never try alternative sellers after failure.
+        $intent = \Illuminate\Support\Facades\Schema::hasColumn('pos_payment_intents', 'provider_account_id') ? DB::table('pos_payment_intents')->where('provider_order_id', $order)->first() : null;
+        $data = app(MercadoPagoClient::class)->order($order, $intent->provider_account_id ?? $accountId);
         if (str_starts_with((string) ($data['external_reference'] ?? ''), 'POS-')) {
             app(\App\Services\Payments\PosPaymentSynchronizer::class)->accept($order, $data);
             return;
@@ -176,7 +178,7 @@ final class MercadoPagoCheckout
 
     public function verifyWebhook(\Illuminate\Http\Request $request): string
     {
-        abort_unless(app(MercadoPagoClient::class)->configured(), 503);
+        abort_unless(config('mercadopago.webhook_secret') || config('mercadopago.oauth_webhook_secret'), 503);
         $parts = [];
         foreach (explode(',', $request->header('x-signature', '')) as $part) {
             $pair = explode('=', $part, 2);
@@ -191,7 +193,11 @@ final class MercadoPagoCheckout
         $seconds = strlen($ts) > 10 ? (int) floor((int) $ts / 1000) : (int) $ts;
         abort_unless(abs(time() - $seconds) <= 300, 401);
         $manifest = 'id:'.$id.';request-id:'.$rid.';ts:'.$ts.';';
-        abort_unless(hash_equals(hash_hmac('sha256', $manifest, config('mercadopago.webhook_secret')), $parts['v1']), 401);
+        $valid = false;
+        foreach (array_filter([config('mercadopago.webhook_secret'), config('mercadopago.oauth_webhook_secret')]) as $secret) {
+            $valid = hash_equals(hash_hmac('sha256', $manifest, $secret), $parts['v1']) || $valid;
+        }
+        abort_unless($valid, 401);
 
         return $id;
     }

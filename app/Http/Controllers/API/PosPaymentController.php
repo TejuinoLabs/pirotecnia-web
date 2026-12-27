@@ -34,6 +34,35 @@ final class PosPaymentController extends Controller
         return ['data' => $payments->start($r->user(), $uuid, $r->all())];
     }
 
+    public function createDecoration(Request $r, string $uuid, PosPaymentService $payments): array
+    {
+        $channel = $r->route('payment_channel');
+        abort_unless(in_array($channel, ['point', 'oauth_online'], true), 404);
+
+        return ['data' => $payments->start($r->user(), $uuid, $r->all(), $channel)];
+    }
+
+    public function decorationState(Request $r): array
+    {
+        abort_unless(app(\App\Services\Cashier\PosAccess::class)->internal($r->user()), 403);
+        $account = app(\App\Services\Payments\PaymentProviderAccounts::class)->active();
+        $enabled = (bool) ($account && $account->auth_type === 'oauth' && count(app(\App\Services\Cashier\PosAccess::class)->ids($r->user(), 'payments.initiate')) && (config('mercadopago.environment') === 'test' || config('mercadopago.production_authorized')));
+
+        $terminal = null;
+        if ($enabled) {
+            $shift = DB::table('pos_shifts')->where('active_owner', $r->user()->id)->where('status', 'open')->first();
+            if ($shift) {
+                $terminal = DB::table('payment_terminals')->where('account_id', $account->id)->where('register_id', $shift->register_id)->where('active', true)->where('available', true)->where('configuring', false)->where('operating_mode', 'PDV')->first(['id', 'external_id', 'register_id']);
+                if ($terminal) {
+                    $terminal->location_id = (int) $shift->location_id;
+                    $terminal->busy = DB::table('pos_payment_intents')->where('active_terminal_id', $terminal->id)->exists();
+                }
+            }
+        }
+
+        return ['data' => ['enabled' => $enabled, 'point_enabled' => $enabled && (bool) config('mercadopago.point_enabled'), 'terminal' => $terminal]];
+    }
+
     public function show(Request $r, string $uuid, PosPaymentService $payments): array
     {
         return ['data' => $payments->present($payments->intent($r->user(), $uuid))];
@@ -57,6 +86,11 @@ final class PosPaymentController extends Controller
         $money = $r->validate(['cash_received_cents' => 'required|integer|min:0|max:999999999999', 'transfer_received_cents' => 'required|integer|min:0|max:999999999999', 'transfer_reference' => 'nullable|string|max:150']);
 
         return ['data' => app(\App\Services\Payments\PosPaymentFinalizer::class)->finish($uuid, $r->user(), $money)];
+    }
+
+    public function refund(Request $r, string $uuid): array
+    {
+        return ['data' => app(\App\Services\Payments\PointRefunds::class)->request($r->user(), $uuid, $r->all())];
     }
 
     public function qr(Request $r, string $uuid, PosPaymentService $payments)

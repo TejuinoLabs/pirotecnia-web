@@ -9,10 +9,10 @@ final class PosPaymentReconciler
 {
     public function dispatch(): int
     {
-        if (! app(PosPaymentService::class)->available() || ! config('mercadopago.access_token') || ! config('mercadopago.seller_id')) {
+        if (! app(PosPaymentService::class)->available()) {
             return 0;
         }
-        $pending = DB::table('pos_payment_intents')->where(function ($q) {
+        $pending = app(PaymentProviderAccounts::class)->scopeIntents(DB::table('pos_payment_intents'))->where(function ($q) {
             $q->whereNull('applied_at')->whereNotIn('status', PosPaymentService::SAFE_TERMINAL)->orWhere(fn ($p) => $p->whereNotNull('applied_at')->where('created_at', '>=', now()->subDays(90))->where(fn ($s) => $s->whereNull('last_synced_at')->orWhere('last_synced_at', '<', now()->subHour())));
         })->where(fn ($q) => $q->whereNull('last_synced_at')->orWhere('last_synced_at', '<', now()->subMinute()))->orderBy('last_synced_at')->orderBy('id')->limit(100)->get();
         foreach ($pending as $intent) {
@@ -22,7 +22,7 @@ final class PosPaymentReconciler
             }
         }
         foreach (DB::table('mercadopago_webhook_events')->whereNull('processed_at')->where('created_at', '<=', now()->subMinute())->orderBy('id')->limit(100)->get() as $event) {
-            \App\Jobs\SynchronizeMercadoPagoOrder::dispatch($event->order_id, $event->id)->afterCommit();
+            \App\Jobs\SynchronizeMercadoPagoOrder::dispatch($event->order_id, $event->id, $event->provider_account_id ?? null)->afterCommit();
         }
 
         return $pending->count();

@@ -73,3 +73,15 @@ test('returning to the payment list clears the previous image error',async()=>{
     const state=model();state.qrImageError='No se pudo cargar el QR.';state.qrSelected=null;
     await state.loadQrImage();assert.equal(state.qrImageError,'');assert.equal(state.qrImageLoading,false);assert.equal(state.qrImageUrl,null);
 });
+test('Point uses the shared intent flow and leaves amount and terminal selection to the server',async()=>{
+    const state=model();let request,opened;
+    Object.assign(state,{paymentMethod:'point',pointPaymentsEnabled:true,decorationPaymentsEnabled:true,qrEnabled:false,accountsEnabled:true,captureAccount:()=>({draftRevision:3}),saveAccountFrame:async()=>{},closePayment(){},openQrPayment:p=>{opened=p;},api:async(path,method,body)=>{request={path,method,body};return{data:{uuid:'point-payment',account_uuid:a,payment_channel:'point',amount_cents:2000,status:'created'}};}});
+    await state.generateQrPayment();
+    assert.equal(request.path,'/drafts/'+a+'/point-payment');assert.equal(request.method,'POST');assert.equal(request.body.revision,3);assert.equal(request.body.amount_cents,undefined);assert.equal(request.body.terminal_id,undefined);assert.equal(opened.payment_channel,'point');assert.equal(state.currentQrHeld(),true);
+    state.receiveQrPayments([{...opened,status:'failed'}]);assert.equal(state.currentQrHeld(),false);
+});
+test('OAuth decoration uses its own server eligibility entry point while preserving legacy QR',async()=>{
+    const state=model();let path;
+    Object.assign(state,{paymentMethod:'decoration_qr',decorationPaymentsEnabled:true,accountsEnabled:false,flushDraft:async()=>{},closePayment(){},openQrPayment(){},api:async value=>{path=value;return{data:{uuid:'decoration',account_uuid:a,status:'created'}};}});
+    await state.generateQrPayment();assert.equal(path,'/drafts/'+a+'/decoration-payment');
+});

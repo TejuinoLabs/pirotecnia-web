@@ -3,9 +3,10 @@
     @vite('resources/css/cashier-pos.css')
 @endpush
 @section('content')
-    <section x-cloak class="pos" x-data="cashierPOS(@js(auth()->id()), @js($canReview), @js((app(\App\Services\Cashier\PosAccess::class)->allows(auth()->user(), 'sales.view_own') || (app(\App\Services\Cashier\PosAccess::class)->scoped(auth()->user()) && app(\App\Services\Cashier\PosAccess::class)->allows(auth()->user(), 'sales.view')))), @js($canRecord))" data-workflow-csrf="{{ csrf_token() }}" @focus.window="refreshBusinessDate()" :data-density="density"
-        :data-compact="compactUi" :data-mode="visualMode" :data-size="prefs.enabled ? prefs.size : 'normal'"
-        :data-text="prefs.enabled ? prefs.text : 1" :data-theme="prefs.theme" :data-pane="mobilePane"
+    <section x-cloak class="pos" x-data="cashierPOS(@js(auth()->id()), @js($canReview), @js(app(\App\Services\Cashier\PosAccess::class)->allows(auth()->user(), 'sales.view_own') || (app(\App\Services\Cashier\PosAccess::class)->scoped(auth()->user()) && app(\App\Services\Cashier\PosAccess::class)->allows(auth()->user(), 'sales.view'))), @js($canRecord))" data-workflow-csrf="{{ csrf_token() }}"
+        @focus.window="refreshBusinessDate()" :data-density="density" :data-compact="compactUi" :data-mode="visualMode"
+        :data-size="prefs.enabled ? prefs.size : 'normal'" :data-text="prefs.enabled ? prefs.text : 1"
+        :data-theme="prefs.theme" :data-pane="mobilePane"
         :class="{
             'high-contrast': prefs.contrast,
             'accounts-enabled': accountsEnabled,
@@ -21,14 +22,22 @@
                 .image,
             '--button-adjust': prefs.buttons
         }"
-        @keydown.window="visualAccountKeydown($event)" @beforeunload.window="beforeLeave($event)" @focus.window="refreshCatalog()"
-        @visibilitychange.document="refreshCatalog()" @pageshow.window="if($event.persisted) refreshCatalog()"
-        @resize.window="viewport=window.innerWidth" @online.window="online=true" @offline.window="online=false">
+        @keydown.window="visualAccountKeydown($event)" @beforeunload.window="beforeLeave($event)"
+        @focus.window="refreshCatalog()" @visibilitychange.document="refreshCatalog()"
+        @pageshow.window="if($event.persisted) refreshCatalog()" @resize.window="viewport=window.innerWidth"
+        @online.window="online=true" @offline.window="online=false">
         <header class="pos-header">
             <a href="/workspace" class="pos-brand" aria-label="Pirotecnia San Rafael, regresar a módulos"
                 @click="leavePos($event)"><span aria-hidden="true">✦</span><span>San Rafael<small>POS</small></span></a>
-@if($canRecord)<button type="button" class="context-launch mobile-only" @click="showDialog('contextDialog')" :aria-label="'Punto de venta: '+(context?.locations?.find(l=>Number(l.id)===Number(form.warehouse_location_id))?.name||'sin seleccionar')+'. Cambiar punto y tarifa'" :title="context?.locations?.find(l=>Number(l.id)===Number(form.warehouse_location_id))?.name||'Seleccionar punto'"><span x-text="context?.locations?.find(l=>Number(l.id)===Number(form.warehouse_location_id))?.name||'Punto'"></span><span aria-hidden="true">⌄</span></button><label
-                    class="location-picker" data-ui-group="context"><span>Punto de
+            @if ($canRecord)
+                <button type="button" class="context-launch mobile-only" @click="showDialog('contextDialog')"
+                    :aria-label="'Punto de venta: ' + (context?.locations?.find(l => Number(l.id) === Number(form
+                        .warehouse_location_id))?.name || 'sin seleccionar') + '. Cambiar punto y tarifa'"
+                    :title="context?.locations?.find(l => Number(l.id) === Number(form.warehouse_location_id))?.name ||
+                        'Seleccionar punto'"><span
+                        x-text="context?.locations?.find(l=>Number(l.id)===Number(form.warehouse_location_id))?.name||'Punto'"></span><span
+                        aria-hidden="true">⌄</span></button><label class="location-picker"
+                    data-ui-group="context"><span>Punto de
                         venta</span><select :disabled="locked" :value="form.warehouse_location_id || ''"
                         x-effect="context?.locations;$nextTick(()=>$el.value=form.warehouse_location_id||'')"
                         :aria-invalid="!form.warehouse_location_id" @change="changeLocation(Number($event.target.value))">
@@ -36,30 +45,50 @@
                             x-for="l in (context?.locations||[])" :key="l.id">
                             <option :value="l.id" x-text="l.name"></option>
                         </template>
-                    </select></label>@endif<div class="header-status"><span class="connection-state" role="status" :aria-label="online?'En línea':'Sin conexión'" :title="online?'En línea; los cobros requieren confirmación':'Sin conexión; conserva la cuenta'" x-text="online?'En línea':'Sin conexión'"></span>@include('panel.cashier.partials.continuity')</div><button type="button" class="header-operations" @click="closeDialog('operationDialog');openOperations()" :disabled="busy" aria-label="Caja y autorizaciones" title="Caja y autorizaciones"><span aria-hidden="true">▣</span><span class="desktop-label">Caja</span></button>
+                    </select></label>
+            @endif
+            <div class="header-status"><span class="connection-state" role="status"
+                    :aria-label="online ? 'En línea' : 'Sin conexión'"
+                    :title="online ? 'En línea; los cobros requieren confirmación' : 'Sin conexión; conserva la cuenta'"
+                    x-text="online?'En línea':'Sin conexión'"></span>@include('panel.cashier.partials.continuity')</div><button
+                type="button" class="header-operations" @click="closeDialog('operationDialog');openOperations()"
+                :disabled="busy" aria-label="Caja y autorizaciones" title="Caja y autorizaciones"><span
+                    aria-hidden="true">▣</span><span class="desktop-label">Caja</span></button>
             <button class="header-access" @click="toggleAccessibility()" :aria-pressed="prefs.enabled"
                 aria-label="Activar o desactivar accesibilidad"><span aria-hidden="true">Aa</span><span
                     class="desktop-label">Accesibilidad</span></button>
-            <button @click="openPublicInbox()" :hidden="!canRecord" :class="{'pos-requests-urgent':publicInbox?.unread||publicInbox?.overdue}" :title="(publicInbox?.unassigned||0)+' sin asignar · '+(publicInbox?.awaiting_customer||0)+' esperando al cliente · '+(publicInbox?.overdue||0)+' con demora'"
+            <button @click="openPublicInbox()" :hidden="!canRecord"
+                :class="{ 'pos-requests-urgent': publicInbox?.unread || publicInbox?.overdue }"
+                :title="(publicInbox?.unassigned || 0) + ' sin asignar · ' + (publicInbox?.awaiting_customer || 0) +
+                ' esperando al cliente · ' + (publicInbox?.overdue || 0) + ' con demora'"
                 :aria-label="'Solicitudes sin leer: ' + (publicInbox?.unread || 0)"><svg width="20" height="20"
                     viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                     <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 8h18c0-1-3-1-3-8M10 20h4" />
-                </svg><span class="desktop-label">Solicitudes</span> <span
-                    role="status" aria-live="polite" :hidden="compactUi && !(publicInbox?.unread||publicInbox?.pending)" x-text="compactUi ? (publicInbox?.unread||publicInbox?.pending||'') : (publicInbox?.unread||0)+' nuevas · '+(publicInbox?.pending||0)+' pendientes'"></span></button><button class="pos-menu"
-                @click="showDialog('operationDialog')" aria-haspopup="dialog" aria-label="Más opciones">•••</button>
+                </svg><span class="desktop-label">Solicitudes</span> <span role="status" aria-live="polite"
+                    :hidden="compactUi && !(publicInbox?.unread || publicInbox?.pending)"
+                    x-text="compactUi ? (publicInbox?.unread||publicInbox?.pending||'') : (publicInbox?.unread||0)+' nuevas · '+(publicInbox?.pending||0)+' pendientes'"></span></button><button
+                class="pos-menu" @click="showDialog('operationDialog')" aria-haspopup="dialog"
+                aria-label="Más opciones">•••</button>
         </header>
         @include('panel.cashier.partials.accounts')
-        <div class="qr-attention"><button type="button" @click="openQrPayment()">Pagos QR <span x-text="Object.values(qrPayments).filter(p=>!p.applied_at&&!['cancelled','expired','refunded'].includes(p.status)).length"></span></button><span role="status" x-text="qrNotice"></span></div>
-        <p class="consignment-indicator" x-show="consignmentMode" role="status"><strong x-text="'CONSIGNACIÓN · '+(consignment?.account.name||form.client_name)"></strong><button @click="openConsignment()" :disabled="busy">Revisar entrega</button></p>
+        <div class="qr-attention"><button type="button" @click="openQrPayment()">Pagos QR <span
+                    x-text="Object.values(qrPayments).filter(p=>!p.applied_at&&!['cancelled','expired','refunded'].includes(p.status)).length"></span></button><span
+                role="status" x-text="qrNotice"></span></div>
+        <p class="consignment-indicator" x-show="consignmentMode" role="status"><strong
+                x-text="'CONSIGNACIÓN · '+(consignment?.account.name||form.client_name)"></strong><button
+                @click="openConsignment()" :disabled="busy">Revisar entrega</button></p>
         @include('panel.cashier.consignments')
-        <div class="pos-feedback" data-ui-group="operations" data-ui-placement="dialog"><button type="button" @click="closeDialog('operationDialog');openOperations()" :disabled="busy">Caja y autorizaciones</button></div>
+        <div class="pos-feedback" data-ui-group="operations" data-ui-placement="dialog"><button type="button"
+                @click="closeDialog('operationDialog');openOperations()" :disabled="busy">Caja y
+                autorizaciones</button></div>
         <div class="pos-feedback draft-problem" role="status" :hidden="!canRecord || (!draftError && draftReady)"><span
                 x-text="draftError||'Recuperando venta…'"></span><button type="button" :hidden="!draftError"
                 @click="flushDraft().catch(()=>{})" :disabled="draftSaving">Reintentar guardar</button><button
                 type="button" :hidden="!draftError && draftReady" @click="recoverDraft()"
                 :disabled="draftSaving || busy">Recuperar versión guardada</button></div>
         <div class="pos-feedback" x-show="requestSaleUuid"><span>Hay una solicitud lista para abrir en el POS.</span><button
-                type="button" @click="openRequestSale()" :disabled="busy || pending || form.items.length > 0">Abrir venta de la
+                type="button" @click="openRequestSale()" :disabled="busy || pending || form.items.length > 0">Abrir venta
+                de la
                 solicitud</button></div>
         <div class="pos-feedback operational-feedback" aria-live="polite" aria-atomic="true">
             <p :hidden="!error" class="error" role="alert" x-text="'⚠ '+error"></p><a class="action"
@@ -80,7 +109,10 @@
                 <p :hidden="selected.receipt.cash_received_cents == null"
                     x-text="'Efectivo recibido: '+money(selected.receipt.cash_received_cents||0)+' · Cambio: '+money(selected.receipt.change_cents||0)">
                 </p>
-                <p x-show="selected.receipt.payment_reference" x-text="'Mercado Pago · Acreditado · '+(selected.receipt.payment_reference||'')+' · '+money(selected.receipt.other_cents||0)"></p><p class="total" x-text="'Cobrado: '+money(selected.receipt.amount_cents)+' MXN'"></p>
+                <p x-show="selected.receipt.payment_reference"
+                    x-text="'Mercado Pago · Acreditado · '+(selected.receipt.payment_reference||'')+' · '+money(selected.receipt.other_cents||0)">
+                </p>
+                <p class="total" x-text="'Cobrado: '+money(selected.receipt.amount_cents)+' MXN'"></p>
                 <p x-show="selected.receipt.totals_by_mode"
                     x-text="'Crédito: '+money(selected.receipt.totals_by_mode?.credit||0)+' · Consignación: '+money(selected.receipt.totals_by_mode?.consignment||0)">
                 </p>
@@ -100,54 +132,61 @@
                     </p>
                 </template>
                 <p x-text="'Recibido: '+selected.receipt.received_at+' · Registró #'+selected.receipt.received_by"></p>
-                @if(app(\App\Services\Cashier\PosAccess::class)->allows(auth()->user(), 'sales.cancel.request'))
+                @if (app(\App\Services\Cashier\PosAccess::class)->allows(auth()->user(), 'sales.cancel.request'))
                     <div :hidden="!(selected.sale?.status === 'completed')"><label>Motivo de cancelación (mínimo 5
                             caracteres)<input x-model="reason"></label><button @click="cancel()"
                             :disabled="busy || reason.trim().length < 5"><span class="icon"
                                 aria-hidden="true">⊗</span>Solicitar
-                        cancelación a otra persona</button></div>@endif
+                            cancelación a otra persona</button></div>
+                @endif
                 <p role="alert" :hidden="!pdfError" x-text="pdfError"></p>
                 <div class="actions"><a class="action" x-show="selected?.sale?.id&&context?.can_edit_confirmed_sales"
                         :href="'/panel/sales/' + selected.sale?.id + '/edit'">Editar venta</a><a class="action"
                         x-show="selected.valuation_summary?.pending_lines>0" href="/commercial">Asignar precios pendientes
-                        en consignaciones</a><button @click="shareReceipt()" :disabled="receiptShareBusy">Compartir nota · enlace público</button><p role="alert" x-text="receiptShareError"></p><button @click="downloadReceipt()" :disabled="pdfBusy"><span
+                        en consignaciones</a><button @click="shareReceipt()" :disabled="receiptShareBusy">Compartir nota ·
+                        enlace público</button>
+                    <p role="alert" x-text="receiptShareError"></p><button @click="downloadReceipt()"
+                        :disabled="pdfBusy"><span
                             x-text="pdfBusy?'Generando nota PDF…':'Descargar nota PDF'"></span></button><button
                         @click="window.print()"><span class="icon" aria-hidden="true">▤</span>Imprimir
                         comprobante</button><button @click="newSale()"><span class="icon"
                             aria-hidden="true">×</span>Nueva
-                        venta</button></div>
+                        venta</button>
+                </div>
             </section>
         </template>
 
-        @if($canRecord)
+        @if ($canRecord)
             <main class="layout" :hidden="history || !!selected?.receipt">
                 <section class="catalog-pane" aria-label="Catálogo visual">
                     <div class="catalog-head">
-                        <div class="search-row"><label class="search-field"><span class="search-icon" aria-hidden="true">⌕</span><span class="sr-only">Nombre, SKU, código de
-                                    barras, QR o categoría</span><input x-ref="searchInput" type="search" maxlength="255"
-                                    autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"
-                                    placeholder="Buscar producto, SKU o alias…" x-model="q"
+                        <div class="search-row"><label class="search-field"><span class="search-icon"
+                                    aria-hidden="true">⌕</span><span class="sr-only">Nombre, SKU, código de
+                                    barras, QR o categoría</span><input x-ref="searchInput" type="search"
+                                    maxlength="255" autocomplete="off" autocapitalize="off" spellcheck="false"
+                                    enterkeyhint="search" placeholder="Buscar producto, SKU o alias…" x-model="q"
                                     @input="queueSearch()" @keydown.enter.prevent="search(true)"
-                                    :disabled="busy || pending !== null || priceDraft !== null"><button class="search-clear"
-                                    @click="clearSearch()" :disabled="busy"
+                                    :disabled="busy || pending !== null || priceDraft !== null"><button
+                                    class="search-clear" @click="clearSearch()" :disabled="busy"
                                     aria-label="Limpiar búsqueda">×</button></label><button type="button"
                                 class="scanner-launch primary" @click="openScanner()" :disabled="locked || !canRecord"
                                 aria-haspopup="dialog" aria-label="Identificar producto con la cámara"><span
-                                    aria-hidden="true">▥</span><span>Escanear</span></button><button @click="openFilters()"
-                                aria-haspopup="dialog"
+                                    aria-hidden="true">▥</span><span>Escanear</span></button><button
+                                @click="openFilters()" aria-haspopup="dialog"
                                 :aria-label="'Filtros del catálogo, ' + activeFilterCount + ' activos'">☷<span
                                     class="desktop-label">Filtros</span><span :hidden="!activeFilterCount"
                                     x-text="activeFilterCount"></span></button><button class="dismiss-keyboard"
                                 :hidden="!searchKeyboard" @click="$refs.searchInput.blur()"
                                 aria-label="Ocultar teclado y ver resultados">Listo</button></div>
                         <div class="active-filters" :hidden="!activeFilterCount" role="group"
-                            aria-label="Filtros activos"><button :hidden="group === 'all'" @click="changeGroup('all')"
-                                :disabled="busy" :aria-label="'Quitar grupo ' + group"
+                            aria-label="Filtros activos"><button :hidden="group === 'all'"
+                                @click="changeGroup('all')" :disabled="busy" :aria-label="'Quitar grupo ' + group"
                                 x-text="({toy:'Juguetería',event:'Eventos',unclassified:'Otros'}[group]||group)+' ×'"></button><button
                                 :hidden="!category" @click="category='';changeCategory()" :disabled="busy"
                                 x-text="((context?.categories||[]).find(c=>Number(c.id)===Number(category))?.name||'Categoría')+' ×'"></button><button
-                                class="search-query" :hidden="!q.trim()" @click="clearSearch()" :disabled="busy"
-                                :aria-label="'Quitar búsqueda ' + q">Búsqueda: <strong x-text="q"></strong> ×</button>
+                                class="search-query" :hidden="!q.trim()" @click="clearSearch()"
+                                :disabled="busy" :aria-label="'Quitar búsqueda ' + q">Búsqueda: <strong
+                                    x-text="q"></strong> ×</button>
                         </div>
                         <p class="catalog-notice" role="status" :hidden="!context?.location_notice"
                             x-text="context?.location_notice"></p>
@@ -159,32 +198,86 @@
                         <div class="catalog" x-ref="catalogGrid" :aria-busy="catalogLoading"><template
                                 x-for="p in visibleProducts" :key="p.id">
                                 <article class="product" :class="{ 'selected': catalogHasProduct(p) }">
-                                    <button type="button" class="product-pick" @click="increaseCatalogQuantity(p)" :disabled="locked"
+                                    <button type="button" class="product-pick" @click="increaseCatalogQuantity(p)"
+                                        :disabled="locked"
                                         :aria-label="'Agregar ' + p.name + ', ' + presentationName(p) + ', ' + offer(p).unit_price +
                                             ' MXN'"
-                                        :title="p.name"><template x-if="p.image_url&&!p.photoFailed"><span class="photo-frame">
-                                                <img class="photo-backdrop" :src="p.image_url" alt="" aria-hidden="true" loading="lazy" decoding="async">
-                                                <img class="photo" :src="p.image_url" :alt="'Fotografía de ' + p.name"
-                                                    loading="lazy" decoding="async" x-on:error="p.photoFailed=true">
+                                        :title="p.name"><template x-if="p.image_url&&!p.photoFailed"><span
+                                                class="photo-frame">
+                                                <img class="photo-backdrop" :src="p.image_url" alt=""
+                                                    aria-hidden="true" loading="lazy" decoding="async">
+                                                <img class="photo" :src="p.image_url"
+                                                    :alt="'Fotografía de ' + p.name" loading="lazy" decoding="async"
+                                                    x-on:error="p.photoFailed=true">
                                             </span></template>
-                                        <h3><span class="product-added" x-show="catalogHasProduct(p)" aria-label="Producto en la cuenta activa">✓ </span><span x-text="p.name"></span></h3>
+                                        <h3><span class="product-added" x-show="catalogHasProduct(p)"
+                                                aria-label="Producto en la cuenta activa">✓ </span><span
+                                                x-text="p.name"></span></h3>
                                     </button>
-                                    <button class="photo-retry" type="button" x-show="p.image_url&&p.photoFailed" @click="p.photoFailed=false" :aria-label="'Reintentar fotografía de '+p.name">Reintentar foto</button>
-                                    <p class="card-availability card-match" :hidden="!matchLabel(p)" x-text="matchLabel(p)">
+                                    <button class="photo-retry" type="button" x-show="p.image_url&&p.photoFailed"
+                                        @click="p.photoFailed=false"
+                                        :aria-label="'Reintentar fotografía de ' + p.name">Reintentar foto</button>
+                                    <p class="card-availability card-match" :hidden="!matchLabel(p)"
+                                        x-text="matchLabel(p)">
                                     </p>
-                                    <div class="presentation" :class="{'has-options':presentationOptions(p).length>4}" role="group" :aria-label="'Presentaciones de ' + p.name">
-                                        <template x-for="o in displayPresentations(p)" :key="presentationKey(p, o)"><button
-                                                class="presentation-choice"
-                                                @click="chooseVisiblePresentation(p,presentationKey(p,o),$event)" :disabled="locked"
+                                    <div class="presentation"
+                                        :class="{ 'has-options': presentationOptions(p).length > 4 }" role="group"
+                                        :aria-label="'Presentaciones de ' + p.name">
+                                        <template x-for="o in displayPresentations(p)"
+                                            :key="presentationKey(p, o)"><button class="presentation-choice"
+                                                @click="chooseVisiblePresentation(p,presentationKey(p,o),$event)"
+                                                :disabled="locked"
                                                 :aria-pressed="presentationKey(p, offer(p)) === presentationKey(p, o)"><span
-                                                    x-text="presentationName(p,o)"></span><strong class="money" :class="{'wide-price':money(cents(effectivePresentation(p,o).unit_price||'0')).length>8}" x-text="cents(effectivePresentation(p,o).unit_price||'0')>0n?money(cents(effectivePresentation(p,o).unit_price)):'Sin precio'"></strong><small class="presentation-count" :data-in-cart="presentationQuantity(p,o)>0" x-text="presentationQuantity(p,o)>0?'✓ '+catalogQuantityLabel(p,o):''"></small></button></template><template x-if="presentationOptions(p).length>4"><details class="presentation-more" @toggle="positionPresentationMenu($event)"><summary :aria-label="'Más presentaciones de '+p.name" x-text="'Ver '+pluralQuantity(presentationOptions(p).length-4,'presentación más','presentaciones más')+' ▾'"></summary><div class="presentation-overflow"><strong x-text="p.name"></strong>                                        <template x-for="o in presentationOptions(p)" :key="presentationKey(p, o)"><button
-                                                class="presentation-choice"
-                                                @click="chooseVisiblePresentation(p,presentationKey(p,o),$event)" :disabled="locked"
-                                                :aria-pressed="presentationKey(p, offer(p)) === presentationKey(p, o)"><span
-                                                    x-text="presentationName(p,o)"></span><strong class="money" :class="{'wide-price':money(cents(effectivePresentation(p,o).unit_price||'0')).length>8}" x-text="cents(effectivePresentation(p,o).unit_price||'0')>0n?money(cents(effectivePresentation(p,o).unit_price)):'Sin precio'"></strong><small class="presentation-count" :data-in-cart="presentationQuantity(p,o)>0" x-text="presentationQuantity(p,o)>0?'✓ '+catalogQuantityLabel(p,o):''"></small></button></template></div></details></template>
+                                                    x-text="presentationName(p,o)"></span><strong class="money"
+                                                    :class="{
+                                                        'wide-price': money(cents(effectivePresentation(p, o)
+                                                            .unit_price || '0')).length > 8
+                                                    }"
+                                                    x-text="cents(effectivePresentation(p,o).unit_price||'0')>0n?money(cents(effectivePresentation(p,o).unit_price)):'Sin precio'"></strong><small
+                                                    class="presentation-count"
+                                                    :data-in-cart="presentationQuantity(p, o) > 0"
+                                                    x-text="presentationQuantity(p,o)>0?'✓ '+catalogQuantityLabel(p,o):''"></small></button></template><template
+                                            x-if="presentationOptions(p).length>4">
+                                            <details class="presentation-more" @toggle="positionPresentationMenu($event)">
+                                                <summary :aria-label="'Más presentaciones de ' + p.name"
+                                                    x-text="'Ver '+pluralQuantity(presentationOptions(p).length-4,'presentación más','presentaciones más')+' ▾'">
+                                                </summary>
+                                                <div class="presentation-overflow"><strong x-text="p.name"></strong>
+                                                    <template x-for="o in presentationOptions(p)"
+                                                        :key="presentationKey(p, o)"><button class="presentation-choice"
+                                                            @click="chooseVisiblePresentation(p,presentationKey(p,o),$event)"
+                                                            :disabled="locked"
+                                                            :aria-pressed="presentationKey(p, offer(p)) === presentationKey(p, o)"><span
+                                                                x-text="presentationName(p,o)"></span><strong
+                                                                class="money"
+                                                                :class="{
+                                                                    'wide-price': money(cents(effectivePresentation(p,
+                                                                            o)
+                                                                        .unit_price || '0')).length > 8
+                                                                }"
+                                                                x-text="cents(effectivePresentation(p,o).unit_price||'0')>0n?money(cents(effectivePresentation(p,o).unit_price)):'Sin precio'"></strong><small
+                                                                class="presentation-count"
+                                                                :data-in-cart="presentationQuantity(p, o) > 0"
+                                                                x-text="presentationQuantity(p,o)>0?'✓ '+catalogQuantityLabel(p,o):''"></small></button></template>
+                                                </div>
+                                            </details>
+                                        </template>
                                     </div>
-                                    <p class="additional-selected" x-show="selectedAdditional(p)" ><span x-text="'Seleccionada: '+presentationName(p)"></span> · <span class="money" x-text="money(cents(offer(p).unit_price||'0'))"></span></p>
-                                    <p class="card-availability card-stock" :hidden="offer(p).tracks_inventory===false && !(offer(p).sale_blockers||p.sale_blockers||[]).length" x-text="offer(p).availability_label||''"></p><button class="stock-untracked" type="button" :hidden="offer(p).tracks_inventory!==false" @click="openProductInfo(p)" :aria-label="'Sin seguimiento de inventario: '+p.name" title="Sin seguimiento de inventario"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M12 3 3 7.5V17l9 4 9-4V7.5L12 3Z M3 7.5l9 4 9-4M12 12v9M3 3l18 18"/></svg></button>
+                                    <p class="additional-selected" x-show="selectedAdditional(p)"><span
+                                            x-text="'Seleccionada: '+presentationName(p)"></span> · <span class="money"
+                                            x-text="money(cents(offer(p).unit_price||'0'))"></span></p>
+                                    <p class="card-availability card-stock"
+                                        :hidden="offer(p).tracks_inventory === false && !(offer(p).sale_blockers || p
+                                            .sale_blockers || []).length"
+                                        x-text="offer(p).availability_label||''"></p><button class="stock-untracked"
+                                        type="button" :hidden="offer(p).tracks_inventory !== false"
+                                        @click="openProductInfo(p)"
+                                        :aria-label="'Sin seguimiento de inventario: ' + p.name"
+                                        title="Sin seguimiento de inventario"><svg width="16" height="16"
+                                            viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
+                                            aria-hidden="true">
+                                            <path d="M12 3 3 7.5V17l9 4 9-4V7.5L12 3Z M3 7.5l9 4 9-4M12 12v9M3 3l18 18" />
+                                        </svg></button>
                                     <p class="card-warning"
                                         :hidden="!(offer(p).sale_blockers || p.sale_blockers || []).length"
                                         x-text="(offer(p).sale_blockers||p.sale_blockers||[]).join(' ')"></p>
@@ -193,8 +286,9 @@
                                         x-text="rateLabel(offer(p))+' · '+(cents(offer(p).unit_price||'0')>0n?money(cents(offer(p).unit_price)):'Sin precio')">
                                     </p>
                                     <details class="product-options">
-                                        <summary :aria-label="'Opciones de ' + p.name" :title="'Opciones de '+p.name"><span aria-hidden="true">•••</span></summary><button
-                                            @click="openProductInfo(p)">Nombre completo y estado</button>
+                                        <summary :aria-label="'Opciones de ' + p.name" :title="'Opciones de ' + p.name">
+                                            <span aria-hidden="true">•••</span>
+                                        </summary><button @click="openProductInfo(p)">Nombre completo y estado</button>
                                         <details class="card-rates">
                                             <summary x-text="'Tarifa: '+rateLabel(offer(p))"></summary><label><span
                                                     class="sr-only">Tarifa de <span x-text="p.name"></span></span><select
@@ -208,17 +302,21 @@
                                         <button type="button" @click="openCapture(p)"
                                             :hidden="!(context?.can_capture_products ?? context?.can_configure_products)"
                                             :disabled="locked || !form.warehouse_location_id"
-                                            :aria-label="'Agregar presentación de ' + p.name">Agregar presentación</button>
+                                            :aria-label="'Agregar presentación de ' + p.name">Agregar
+                                            presentación</button>
                                     </details>
                                     <div class="card-quantity"><button class="quantity-decrease"
                                             @click="decreaseCatalogQuantity(p)"
-                                            :disabled="locked || accountLoading || !catalogCountsReady() || catalogSelectedQuantity(p) === 0"
-                                            :aria-label="'Disminuir en uno ' + p.name">−</button><label><span class="sr-only"
-                                                x-text="'Cantidad de '+p.name"></span><input type="number" min="0"
-                                                max="999999" step="1" inputmode="numeric" :value="catalogSelectedQuantity(p)"
+                                            :disabled="locked || accountLoading || !catalogCountsReady() ||
+                                                catalogSelectedQuantity(p) === 0"
+                                            :aria-label="'Disminuir en uno ' + p.name">−</button><label><span
+                                                class="sr-only" x-text="'Cantidad de '+p.name"></span><input
+                                                type="number" min="0" max="999999" step="1"
+                                                inputmode="numeric" :value="catalogSelectedQuantity(p)"
                                                 @change="editCatalogQuantity(p,$event.target.value);$event.target.value=catalogSelectedQuantity(p)"
                                                 :disabled="locked"></label><button class="quantity-increase"
-                                            @click="increaseCatalogQuantity(p)" :disabled="locked||accountLoading||!catalogCountsReady()"
+                                            @click="increaseCatalogQuantity(p)"
+                                            :disabled="locked || accountLoading || !catalogCountsReady()"
                                             :aria-label="'Agregar una unidad de ' + p.name">＋</button></div>
                                 </article>
                             </template></div>
@@ -230,118 +328,228 @@
                         </div>
                     </div>
                 </section>
-                <aside class="summary" aria-label="Carrito de compra"><div data-ui-group="sale" data-ui-placement="dialog"><label class="cart-retention"
-                        x-show="!accountsEnabled&&context?.can_manage_public_catalog"><input type="checkbox" x-model="keepCart"
-                            @change="changeCartRetention()" :disabled="busy || pending || draftClosed">Guardar este carrito para
-                        continuar después</label>
-                    <p x-show="!keepCart" class="cart-retention-note">El carrito no se conserva al salir. Un cobro iniciado
-                        siempre se puede recuperar.</p></div>
+                <aside class="summary" aria-label="Carrito de compra">
+                    <div data-ui-group="sale" data-ui-placement="dialog"><label class="cart-retention"
+                            x-show="!accountsEnabled&&context?.can_manage_public_catalog"><input type="checkbox"
+                                x-model="keepCart" @change="changeCartRetention()"
+                                :disabled="busy || pending || draftClosed">Guardar este carrito para
+                            continuar después</label>
+                        <p x-show="!keepCart" class="cart-retention-note">El carrito no se conserva al salir. Un cobro
+                            iniciado
+                            siempre se puede recuperar.</p>
+                    </div>
                     <header class="cart-head">
                         <div>
                             <h2 x-text="accountsEnabled?activeAccountLabel:'Venta actual'"></h2>
-                            <p x-text="pluralQuantity(lineCount,'partida','partidas')+' · '+pluralQuantity(itemCount,'unidad','unidades')"></p><p x-show="Number(form.shipping_cost)>0" x-text="'Envío incluido: '+money(shippingAmount())"></p><p class="cart-commercial-mode" x-text="({cash:'Contado',credit:'Crédito',consignment:'Consignación',mixed:'Dividida'}[form.sale_mode])"></p>
+                            <p
+                                x-text="pluralQuantity(lineCount,'partida','partidas')+' · '+pluralQuantity(itemCount,'unidad','unidades')">
+                            </p>
+                            <p x-show="Number(form.shipping_cost)>0" x-text="'Envío incluido: '+money(shippingAmount())">
+                            </p>
+                            <p class="cart-commercial-mode"
+                                x-text="({cash:'Contado',credit:'Crédito',consignment:'Consignación',mixed:'Dividida'}[form.sale_mode])">
+                            </p>
                         </div><button @click="openClient()" :disabled="locked"
-                            x-text="form.client_name&&form.client_name!=='Venta al público'?form.client_name:'+ Cliente'"></button><button class="cart-options" @click="showDialog(accountsEnabled?'accountOptionsDialog':'saleOptionsDialog')" aria-haspopup="dialog" :aria-label="accountsEnabled?'Opciones de esta cuenta':'Opciones de venta'">•••</button>
+                            x-text="form.client_name&&form.client_name!=='Venta al público'?form.client_name:'+ Cliente'"></button><button
+                            class="cart-options"
+                            @click="showDialog(accountsEnabled?'accountOptionsDialog':'saleOptionsDialog')"
+                            aria-haspopup="dialog"
+                            :aria-label="accountsEnabled ? 'Opciones de esta cuenta' : 'Opciones de venta'">•••</button>
                     </header>
 
-                    <div class="sale-context"><button class="mobile-only tariff-launch" @click="showDialog('contextDialog')" :disabled="locked" x-text="context?.client_types?.find(t=>Number(t.id)===Number(form.client_type_id))?.name||'Elegir tarifa'"></button><label class="tariff-picker" data-ui-group="context"><span>Tipo de cliente</span><select :disabled="locked"
-                        :value="form.client_type_id || ''"
-                        x-effect="context?.client_types;$nextTick(()=>$el.value=form.client_type_id||'')"
-                        :aria-invalid="!!context?.client_types?.length && !form.client_type_id"
-                        @change="changeClientType($event.target.value)">
-                        <option value="">Selecciona tipo de cliente</option><template
-                            x-for="type in (context?.client_types||[])" :key="type.id">
-                            <option :value="type.id" x-text="viewClientTypeName(type)"></option>
-                        </template>
-                    </select></label><label class="mode-picker"><span class="sr-only">Modalidad general de la venta</span><select x-model="form.sale_mode" @change="if(form.sale_mode==='mixed')showDialog('saleOptionsDialog')"
+                    <div class="sale-context"><button class="mobile-only tariff-launch"
+                            @click="showDialog('contextDialog')" :disabled="locked"
+                            x-text="context?.client_types?.find(t=>Number(t.id)===Number(form.client_type_id))?.name||'Elegir tarifa'"></button><label
+                            class="tariff-picker" data-ui-group="context"><span>Tipo de cliente</span><select
+                                :disabled="locked" :value="form.client_type_id || ''"
+                                x-effect="context?.client_types;$nextTick(()=>$el.value=form.client_type_id||'')"
+                                :aria-invalid="!!context?.client_types?.length && !form.client_type_id"
+                                @change="changeClientType($event.target.value)">
+                                <option value="">Selecciona tipo de cliente</option><template
+                                    x-for="type in (context?.client_types||[])" :key="type.id">
+                                    <option :value="type.id" x-text="viewClientTypeName(type)"></option>
+                                </template>
+                            </select></label><label class="mode-picker"><span class="sr-only">Modalidad general de la
+                                venta</span><select x-model="form.sale_mode"
+                                @change="if(form.sale_mode==='mixed')showDialog('saleOptionsDialog')"
                                 :disabled="locked">
                                 <option value="cash" :disabled="hasPendingPrices">Contado</option>
                                 <option value="credit" :disabled="hasPendingPrices">Crédito</option>
                                 <option value="consignment">Consignación</option>
                                 <option value="mixed" :disabled="hasPendingPrices">Dividir por importes</option>
-                            </select></label></div><p class="context-required" :hidden="!contextRequirement" role="status" x-text="contextRequirement"></p>
+                            </select></label></div>
+                    <p class="context-required" :hidden="!contextRequirement" role="status"
+                        x-text="contextRequirement"></p>
                     <div class="cart-scroll">
-                        <p x-show="hasPendingPrices" class="warning">⚠ Precios pendientes. Solo entrega en consignación a un cliente identificado; importe parcial.</p><div data-ui-group="sale" data-ui-placement="dialog">
-                        <fieldset x-show="form.sale_mode==='mixed'" :disabled="locked">
-                            <legend>Dividir el total neto entre modalidades</legend><template
-                                x-for="mode in ['cash','credit','consignment']" :key="mode"><label><span
-                                        x-text="{cash:'Contado MXN',credit:'Crédito MXN',consignment:'Consignación MXN'}[mode]"></span><input
-                                        inputmode="decimal" :value="form.mode_amounts?.[mode] || ''"
-                                        @input="form.mode_amounts??={};form.mode_amounts[mode]=$event.target.value"></label></template>
-                            <p role="status"
-                                x-text="allocationDifference===0n?'Distribución completa':'Diferencia por distribuir: '+money(allocationDifference)">
-                            </p>
-                            <p>El reparto es monetario. Cada producto se entrega una sola vez.</p>
-                        </fieldset>
-                        <details x-ref="discountControls" x-show="context?.can_discount">
-                            <summary>Descuentos generales autorizados</summary><template
-                                x-for="(rule,index) in globalDiscounts()" :key="index">
-                                <div><label>Tipo<select x-model="rule.type" :disabled="locked">
-                                            <option value="amount">Importe MXN</option>
-                                            <option value="percent">Porcentaje</option>
-                                            <option value="bonus">Bonificación 100%</option>
-                                        </select></label><label>Valor<input inputmode="decimal" x-model="rule.value"
-                                            :disabled="locked"></label><button @click="removeGlobalDiscount(index)"
-                                        :disabled="locked">Quitar descuento general</button></div>
-                            </template><button @click="addGlobalDiscount()"
-                                :disabled="locked || globalDiscounts().length >= 10">Agregar descuento general</button>
-                            <p>Se aplican en orden sobre el total de la venta. La distribución debe coincidir con el total neto
-                                resultante.</p>
-                        </details></div>
+                        <p x-show="hasPendingPrices" class="warning">⚠ Precios pendientes. Solo entrega en consignación a
+                            un cliente identificado; importe parcial.</p>
+                        <div data-ui-group="sale" data-ui-placement="dialog">
+                            <fieldset x-show="form.sale_mode==='mixed'" :disabled="locked">
+                                <legend>Dividir el total neto entre modalidades</legend><template
+                                    x-for="mode in ['cash','credit','consignment']" :key="mode"><label><span
+                                            x-text="{cash:'Contado MXN',credit:'Crédito MXN',consignment:'Consignación MXN'}[mode]"></span><input
+                                            inputmode="decimal" :value="form.mode_amounts?.[mode] || ''"
+                                            @input="form.mode_amounts??={};form.mode_amounts[mode]=$event.target.value"></label></template>
+                                <p role="status"
+                                    x-text="allocationDifference===0n?'Distribución completa':'Diferencia por distribuir: '+money(allocationDifference)">
+                                </p>
+                                <p>El reparto es monetario. Cada producto se entrega una sola vez.</p>
+                            </fieldset>
+                            <details x-ref="discountControls" x-show="context?.can_discount">
+                                <summary>Descuentos generales autorizados</summary><template
+                                    x-for="(rule,index) in globalDiscounts()" :key="index">
+                                    <div><label>Tipo<select x-model="rule.type" :disabled="locked">
+                                                <option value="amount">Importe MXN</option>
+                                                <option value="percent">Porcentaje</option>
+                                                <option value="bonus">Bonificación 100%</option>
+                                            </select></label><label>Valor<input inputmode="decimal" x-model="rule.value"
+                                                :disabled="locked"></label><button
+                                            @click="removeGlobalDiscount(index)" :disabled="locked">Quitar descuento
+                                            general</button></div>
+                                </template><button @click="addGlobalDiscount()"
+                                    :disabled="locked || globalDiscounts().length >= 10">Agregar descuento
+                                    general</button>
+                                <p>Se aplican en orden sobre el total de la venta. La distribución debe coincidir con el
+                                    total neto
+                                    resultante.</p>
+                            </details>
+                        </div>
                         <div class="cart-lines">
-                            <p class="empty-state" :hidden="form.items.length > 0">Tu carrito está vacío.<br>Selecciona un
+                            <p class="empty-state" :hidden="form.items.length > 0">Tu carrito está vacío.<br>Selecciona
+                                un
                                 producto para comenzar.</p><template x-for="l in form.items"
                                 :key="l.line_uuid || l.product_id + ':' + (l.price_tier || 'unit') + ':' + (l
                                     .commercial_mode || 'cash')">
-                                <article class="line" :data-line-uuid="l.line_uuid" :class="{'recent-line':lastAddedLine===l.line_uuid,'selected-cart-line':selectedCartLineUuid===l.line_uuid}" @click="selectCartLine(l,$event)">
-                                    <div class="line-heading"><h3><button type="button" class="line-select" @click="selectCartLine(l)" :disabled="locked" :aria-pressed="selectedCartLineUuid===l.line_uuid" :aria-label="'Seleccionar '+l.name+' para escribir su cantidad'" :title="l.name" x-text="l.name"></button></h3><span class="line-presentation" x-text="l.presentation_label||'Unidad'"></span></div>
-                                    <strong class="line-price money" x-show="!l.price_pending" x-text="money(discountSummary.net[form.items.indexOf(l)]??(cents(l.unit_price||'0')*BigInt(l.count)))"></strong><button class="line-price line-price-button" x-show="l.price_pending" @click="editPrice(l)" :disabled="locked" :aria-label="'Asignar precio de '+l.name">Asignar precio</button>
-                                    <div class="line-bottom"><span class="line-unit money" x-text="l.price_pending?'Precio pendiente':money(cents(l.unit_price||'0'))+' c/u'"></span>
-                                        <div class="quantity"><button @click="decrease(l)" :disabled="locked||l.count<=1" :aria-label="'Disminuir '+l.name">−</button><input class="quantity-value" type="text" inputmode="numeric" enterkeyhint="done" pattern="[0-9]*" autocomplete="off" :data-cart-quantity="l.line_uuid" :value="l.count" :disabled="locked" :aria-label="'Cantidad de '+l.name+' · '+(l.presentation_label||'Unidad')" @focus="selectedCartLineUuid=l.line_uuid" @click="$event.target.select()" @input="editCartQuantity(l,$event)" @blur="finishCartQuantity(l,$event)" @keydown.enter.prevent="$event.target.blur()"><button @click="add(l)" :disabled="locked" :aria-label="'Aumentar '+l.name">＋</button></div>
-                                        <button class="line-menu" @click="openLineActions(l)" :aria-label="'Opciones de '+l.name" aria-haspopup="dialog">•••</button>
+                                <article class="line" :data-line-uuid="l.line_uuid"
+                                    :class="{
+                                        'recent-line': lastAddedLine === l
+                                            .line_uuid,
+                                        'selected-cart-line': selectedCartLineUuid === l.line_uuid
+                                    }"
+                                    @click="selectCartLine(l,$event)">
+                                    <div class="line-heading">
+                                        <h3><button type="button" class="line-select" @click="selectCartLine(l)"
+                                                :disabled="locked"
+                                                :aria-pressed="selectedCartLineUuid === l.line_uuid"
+                                                :aria-label="'Seleccionar ' + l.name + ' para escribir su cantidad'"
+                                                :title="l.name" x-text="l.name"></button></h3><span
+                                            class="line-presentation" x-text="l.presentation_label||'Unidad'"></span>
                                     </div>
-                                    <div class="line-flags" x-show="l.price_pending||l.entered_price!=null||discountSummary.discount[form.items.indexOf(l)]>0n"><span x-show="l.price_pending">Precio pendiente</span><span x-show="l.entered_price!=null">Precio manual</span><span class="line-discount" x-show="discountSummary.discount[form.items.indexOf(l)]>0n" x-text="'Descuento −'+money(discountSummary.discount[form.items.indexOf(l)]||0n)"></span></div>
-                                    <p class="warning" :hidden="!lineStock(l).warning" x-text="'⚠ '+stockMessage(lineStock(l))"></p>
+                                    <strong class="line-price money" x-show="!l.price_pending"
+                                        x-text="money(discountSummary.net[form.items.indexOf(l)]??(cents(l.unit_price||'0')*BigInt(l.count)))"></strong><button
+                                        class="line-price line-price-button" x-show="l.price_pending"
+                                        @click="editPrice(l)" :disabled="locked"
+                                        :aria-label="'Asignar precio de ' + l.name">Asignar precio</button>
+                                    <div class="line-bottom"><span class="line-unit money"
+                                            x-text="l.price_pending?'Precio pendiente':money(cents(l.unit_price||'0'))+' c/u'"></span>
+                                        <div class="quantity"><button @click="decrease(l)"
+                                                :disabled="locked || l.count <= 1"
+                                                :aria-label="'Disminuir ' + l.name">−</button><input
+                                                class="quantity-value" type="text" inputmode="numeric"
+                                                enterkeyhint="done" pattern="[0-9]*" autocomplete="off"
+                                                :data-cart-quantity="l.line_uuid" :value="l.count"
+                                                :disabled="locked"
+                                                :aria-label="'Cantidad de ' + l.name + ' · ' + (l.presentation_label || 'Unidad')"
+                                                @focus="selectedCartLineUuid=l.line_uuid" @click="$event.target.select()"
+                                                @input="editCartQuantity(l,$event)" @blur="finishCartQuantity(l,$event)"
+                                                @keydown.enter.prevent="$event.target.blur()"><button @click="add(l)"
+                                                :disabled="locked" :aria-label="'Aumentar ' + l.name">＋</button>
+                                        </div>
+                                        <button class="line-menu" @click="openLineActions(l)"
+                                            :aria-label="'Opciones de ' + l.name" aria-haspopup="dialog">•••</button>
+                                    </div>
+                                    <div class="line-flags"
+                                        x-show="l.price_pending||l.entered_price!=null||discountSummary.discount[form.items.indexOf(l)]>0n">
+                                        <span x-show="l.price_pending">Precio pendiente</span><span
+                                            x-show="l.entered_price!=null">Precio manual</span><span class="line-discount"
+                                            x-show="discountSummary.discount[form.items.indexOf(l)]>0n"
+                                            x-text="'Descuento −'+money(discountSummary.discount[form.items.indexOf(l)]||0n)"></span>
+                                    </div>
+                                    <p class="warning" :hidden="!lineStock(l).warning"
+                                        x-text="'⚠ '+stockMessage(lineStock(l))"></p>
                                 </article>
                             </template>
                         </div>
                     </div>
-                    <footer class="checkout"><div class="checkout-tools"><button class="sale-settings" @click="showDialog('saleOptionsDialog')" aria-haspopup="dialog" aria-label="Opciones de venta y distribución">⋯</button><button @click="showDialog('promotionDialog')" aria-haspopup="dialog" :disabled="locked">+ Promoción</button><button x-show="context?.can_discount" @click="openSaleDiscounts()" aria-haspopup="dialog" :disabled="locked">+ Descuento</button><button class="last-line-link" x-show="lastAddedLine" @click="scrollLastLine()" aria-label="Ver último producto agregado">↓ Último</button></div>
-                        <ul class="active-promotions" x-show="appliedPromotions().length" aria-label="Promociones activas"><template x-for="(benefit,index) in appliedPromotions()" :key="index"><li><button @click="showDialog('promotionDialog')" x-text="promotionBenefitLabel(benefit)"></button></li></template></ul>
-                        <div class="account-checkout-details"><div data-ui-group="promotion" data-ui-placement="dialog"><p x-show="form.sale_mode!=='cash'">Las promociones se aplican a ventas al contado. Crédito y consignación conservan sus reglas actuales.</p>
-                        <label for="pos-promotion-code">Código promocional (opcional)</label>
-                        <div class="pos-promotion-entry">
-                            <input id="pos-promotion-code" class="admin-input" x-model="form.promotion_code" maxlength="40"
-                                @keydown.enter.prevent.stop="applyPromotion()" :disabled="locked || form.sale_mode!=='cash'"
-                                aria-describedby="pos-promotion-feedback" autocomplete="off">
-                            <button type="button" @click="applyPromotion()" :disabled="locked || promotionApplying || !form.items.length || form.sale_mode!=='cash'"
-                                :aria-busy="promotionApplying" x-text="promotionApplying?'Aplicando…':'Aplicar promoción'"></button>
+                    <footer class="checkout">
+                        <div class="checkout-tools"><button class="sale-settings"
+                                @click="showDialog('saleOptionsDialog')" aria-haspopup="dialog"
+                                aria-label="Opciones de venta y distribución">⋯</button><button
+                                @click="showDialog('promotionDialog')" aria-haspopup="dialog" :disabled="locked">+
+                                Promoción</button><button x-show="context?.can_discount" @click="openSaleDiscounts()"
+                                aria-haspopup="dialog" :disabled="locked">+ Descuento</button><button
+                                class="last-line-link" x-show="lastAddedLine" @click="scrollLastLine()"
+                                aria-label="Ver último producto agregado">↓ Último</button></div>
+                        <ul class="active-promotions" x-show="appliedPromotions().length"
+                            aria-label="Promociones activas"><template x-for="(benefit,index) in appliedPromotions()"
+                                :key="index">
+                                <li><button @click="showDialog('promotionDialog')"
+                                        x-text="promotionBenefitLabel(benefit)"></button></li>
+                            </template></ul>
+                        <div class="account-checkout-details">
+                            <div data-ui-group="promotion" data-ui-placement="dialog">
+                                <p x-show="form.sale_mode!=='cash'">Las promociones se aplican a ventas al contado. Crédito
+                                    y consignación conservan sus reglas actuales.</p>
+                                <label for="pos-promotion-code">Código promocional (opcional)</label>
+                                <div class="pos-promotion-entry">
+                                    <input id="pos-promotion-code" class="admin-input" x-model="form.promotion_code"
+                                        maxlength="40" @keydown.enter.prevent.stop="applyPromotion()"
+                                        :disabled="locked || form.sale_mode!=='cash'"
+                                        aria-describedby="pos-promotion-feedback" autocomplete="off">
+                                    <button type="button" @click="applyPromotion()"
+                                        :disabled="locked || promotionApplying || !form.items.length || form.sale_mode!=='cash'"
+                                        :aria-busy="promotionApplying"
+                                        x-text="promotionApplying?'Aplicando…':'Aplicar promoción'"></button>
+                                </div>
+                                <button type="button" x-show="form.promotion_code"
+                                    @click="form.promotion_code='';applyPromotion()"
+                                    :disabled="locked || promotionApplying">Quitar código promocional</button>
+                                <p id="pos-promotion-feedback" role="status" aria-live="polite"
+                                    x-show="promotionMessage()" x-text="promotionMessage()"></p>
+                                <ul class="pos-applied-promotions" aria-label="Promociones aplicadas" aria-live="polite"
+                                    x-show="appliedPromotions().length">
+                                    <template x-for="(benefit, index) in appliedPromotions()" :key="index">
+                                        <li x-text="promotionBenefitLabel(benefit)"></li>
+                                    </template>
+                                </ul>
+                            </div>
+                            <dl class="pos-checkout-breakdown" aria-label="Desglose de la venta">
+                                <div x-show="cartDiscount>0n">
+                                    <dt x-text="hasPendingPrices?'Subtotal conocido':'Subtotal'"></dt>
+                                    <dd data-pos-subtotal x-text="money(cartSubtotal)"></dd>
+                                </div>
+                                <div x-show="cartDiscount>0n">
+                                    <dt>Descuento</dt>
+                                    <dd data-pos-discount x-text="money(cartDiscount)"></dd>
+                                </div>
+                                <div class="checkout-total">
+                                    <dt x-text="hasPendingPrices?'Total parcial':'Total'"></dt>
+                                    <dd class="total" data-pos-total aria-live="polite" x-text="money(total)"></dd>
+                                </div>
+                            </dl>
                         </div>
-                        <button type="button" x-show="form.promotion_code" @click="form.promotion_code='';applyPromotion()" :disabled="locked||promotionApplying">Quitar código promocional</button><p id="pos-promotion-feedback" role="status" aria-live="polite" x-show="promotionMessage()" x-text="promotionMessage()"></p>
-                        <ul class="pos-applied-promotions" aria-label="Promociones aplicadas" aria-live="polite" x-show="appliedPromotions().length">
-                            <template x-for="(benefit, index) in appliedPromotions()" :key="index">
-                                <li x-text="promotionBenefitLabel(benefit)"></li>
-                            </template>
-                        </ul></div>
-                        <dl class="pos-checkout-breakdown" aria-label="Desglose de la venta">
-                            <div x-show="cartDiscount>0n"><dt x-text="hasPendingPrices?'Subtotal conocido':'Subtotal'"></dt><dd data-pos-subtotal x-text="money(cartSubtotal)"></dd></div>
-                            <div x-show="cartDiscount>0n"><dt>Descuento</dt><dd data-pos-discount x-text="money(cartDiscount)"></dd></div>
-                            <div class="checkout-total"><dt x-text="hasPendingPrices?'Total parcial':'Total'"></dt><dd class="total" data-pos-total aria-live="polite" x-text="money(total)"></dd></div>
-                        </dl></div>
                         <p class="warning" :hidden="!hasPendingPrices">⚠ Importe parcial: las partidas sin precio quedan
                             pendientes de valoración.</p><button class="charge" @click="openPayment()"
-                            :disabled="(accountsEnabled && accountMeta?.permissions?.checkout===false) || busy || promotionApplying || (!pending && (!form.items.length || (hasPendingPrices && form
-                                    .sale_mode !==
+                            :disabled="(accountsEnabled && accountMeta?.permissions?.checkout === false) || busy ||
+                                promotionApplying || (!pending && (!form.items.length || (hasPendingPrices && form
+                                        .sale_mode !==
                                 'consignment') ||
-                                allocationDifference !== 0n))"
-                            ><span x-text="draftOnlinePayment?.status==='approved'?'Confirmar pedido pagado':pending?'Recuperar operación':form.sale_mode==='credit'?'Confirmar crédito':form.sale_mode==='consignment'?'Confirmar consignación':'Cobrar'"></span><span class="money" x-show="!pending&&!['credit','consignment'].includes(form.sale_mode)" x-text="money(dueNow)"></span></button>
+                                    allocationDifference !== 0n))"><span
+                                x-text="draftOnlinePayment?.status==='approved'?'Confirmar pedido pagado':pending?'Recuperar operación':form.sale_mode==='credit'?'Confirmar crédito':form.sale_mode==='consignment'?'Confirmar consignación':'Cobrar'"></span><span
+                                class="money" x-show="!pending&&!['credit','consignment'].includes(form.sale_mode)"
+                                x-text="money(dueNow)"></span></button>
                     </footer>
                 </aside>
             </main>
             <nav class="mobile-switch" aria-label="Vista de venta" :hidden="history || !!selected?.receipt"><button
-                    @click="switchPosPane('catalog')" :aria-pressed="mobilePane === 'catalog'"><span aria-hidden="true">▦</span>Catálogo</button><button
-                    @click="switchPosPane('cart')" :aria-pressed="mobilePane === 'cart'" :aria-label="'Carrito: '+viewQuantity(lineCount)+' partidas, '+viewQuantity(itemCount)+' unidades'"><span aria-hidden="true">🛒</span><span>Carrito <span class="nav-count" x-text="lineCount"></span></span><strong class="nav-amount" x-text="money(total)"></strong><span
-                        :hidden="!hasPendingPrices">Precios pendientes</span></button></nav>
+                    @click="switchPosPane('catalog')" :aria-pressed="mobilePane === 'catalog'"><span
+                        aria-hidden="true">▦</span>Catálogo</button><button @click="switchPosPane('cart')"
+                    :aria-pressed="mobilePane === 'cart'"
+                    :aria-label="'Carrito: ' + viewQuantity(lineCount) + ' partidas, ' + viewQuantity(itemCount) + ' unidades'"><span
+                        aria-hidden="true">🛒</span><span>Carrito <span class="nav-count"
+                            x-text="lineCount"></span></span><strong class="nav-amount"
+                        x-text="money(total)"></strong><span :hidden="!hasPendingPrices">Precios
+                        pendientes</span></button></nav>
         @endif
         <section :hidden="!(history && viewOwn)" aria-label="Historial de ventas">
             <h2>Historial de mis ventas</h2><button @click="run(()=>loadCheckouts())" :disabled="busy">Consultar
@@ -360,25 +568,39 @@
                     @click="page++;run(()=>load())" :disabled="busy || page >= (list?.sales.last_page || 1)"><span
                         class="icon" aria-hidden="true">→</span>Historial siguiente</button></div>
         </section>
-        @if($canReview)<section :hidden="!history" aria-label="Revisión independiente">
+        @if ($canReview)
+            <section :hidden="!history" aria-label="Revisión independiente">
                 <h2>Cancelaciones para revisión independiente</h2><label>Motivo de decisión (mínimo 5 caracteres)<input
                         x-model="reason"></label><template x-for="r in reviews" :key="r.id">
                     <div class="line">
                         <p x-text="'Solicitud #'+r.id+' · Venta #'+r.sale_id+' · '+r.status+' · '+r.reason"></p>
-                        <div class="actions" :hidden="!(r.status === 'pending')"><button @click="review(r.id,'approve')"
-                                :disabled="busy || reason.trim().length < 5"><span class="icon"
-                                    aria-hidden="true">✓</span>Aprobar cancelación ajena</button><button
+                        <div class="actions" :hidden="!(r.status === 'pending')"><button
+                                @click="review(r.id,'approve')" :disabled="busy || reason.trim().length < 5"><span
+                                    class="icon" aria-hidden="true">✓</span>Aprobar cancelación ajena</button><button
                                 @click="review(r.id,'reject')" :disabled="busy || reason.trim().length < 5"><span
                                     class="icon" aria-hidden="true">×</span>Rechazar cancelación</button></div>
                     </div>
                 </template>
-        </section>@endif
+            </section>
+        @endif
 
-        <dialog x-ref="presentationLinesDialog" aria-labelledby="presentation-lines-title" @cancel.prevent="closeDialog('presentationLinesDialog')"><header class="sheet-heading"><h2 id="presentation-lines-title">Elige la partida que deseas editar</h2><button @click="closeDialog('presentationLinesDialog')" aria-label="Cerrar">×</button></header><p>La cantidad mostrada suma varias partidas. Sus precios y condiciones se conservan por separado.</p><div class="actions"><template x-for="line in presentationEditLines" :key="line.line_uuid"><button @click="closeDialog('presentationLinesDialog');openQuantity(line)" x-text="line.name+' · '+viewQuantity(line.count)+' · '+money(cents(line.unit_price||'0'))+(line.entered_price!=null?' · Precio manual':'')+(line.notes?' · '+line.notes:'')"></button></template></div></dialog>
+        <dialog x-ref="presentationLinesDialog" aria-labelledby="presentation-lines-title"
+            @cancel.prevent="closeDialog('presentationLinesDialog')">
+            <header class="sheet-heading">
+                <h2 id="presentation-lines-title">Elige la partida que deseas editar</h2><button
+                    @click="closeDialog('presentationLinesDialog')" aria-label="Cerrar">×</button>
+            </header>
+            <p>La cantidad mostrada suma varias partidas. Sus precios y condiciones se conservan por separado.</p>
+            <div class="actions"><template x-for="line in presentationEditLines" :key="line.line_uuid"><button
+                        @click="closeDialog('presentationLinesDialog');openQuantity(line)"
+                        x-text="line.name+' · '+viewQuantity(line.count)+' · '+money(cents(line.unit_price||'0'))+(line.entered_price!=null?' · Precio manual':'')+(line.notes?' · '+line.notes:'')"></button></template>
+            </div>
+        </dialog>
         @include('panel.cashier.partials.mobile-options')
         @include('panel.cashier.partials.scanner')
         @include('panel.cashier.operations')
-        <dialog x-ref="captureDialog" @close="onCaptureDialogClosed()" @cancel.prevent="closeCapture()" aria-labelledby="capture-title">
+        <dialog x-ref="captureDialog" @close="onCaptureDialogClosed()" @cancel.prevent="closeCapture()"
+            aria-labelledby="capture-title">
             <form @submit.prevent="saveCapture()">
                 <h2 id="capture-title" x-text="captureDraft?.product_id?'Agregar presentación':'Agregar producto'"></h2>
                 <p>Confirma la identidad del artículo físico y su autorización para venta. No se registran entradas de
@@ -432,8 +654,8 @@
                 </fieldset>
                 <p role="alert" class="error" x-text="captureError"></p>
                 <p :hidden="!captureRequest">Reintenta para recuperar la misma alta antes de continuar.</p>
-                <div class="actions"><button type="button" @click="closeCapture()">Volver a la venta</button><button type="submit"
-                        :disabled="captureSaving"
+                <div class="actions"><button type="button" @click="closeCapture()">Volver a la venta</button><button
+                        type="submit" :disabled="captureSaving"
                         x-text="captureRequest?'Recuperar artículo':'Guardar y agregar al carrito'"></button></div>
             </form>
         </dialog>
@@ -456,8 +678,8 @@
                         </template>
                     </select></label><label>Nombre<input x-ref="clientInput" x-model="form.client_name"
                         :readonly="!!customerRequest || !!form.customer_id" maxlength="255"
-                        autocomplete="name"></label><label>Fecha de venta (día actual de México)<input type="date" x-model="form.date" readonly
-                        required></label><label>Dirección<input x-model="form.client_address"
+                        autocomplete="name"></label><label>Fecha de venta (día actual de México)<input type="date"
+                        x-model="form.date" readonly required></label><label>Dirección<input x-model="form.client_address"
                         :readonly="!!customerRequest || !!form.customer_id" maxlength="255"
                         autocomplete="street-address"></label><label>Teléfono<input x-model="form.client_phone"
                         :readonly="!!customerRequest || !!form.customer_id" maxlength="100" type="tel"
@@ -544,7 +766,9 @@
         </dialog>
         <dialog x-ref="operationDialog" class="operation-options" @cancel.prevent="closeDialog('operationDialog')"
             aria-labelledby="operation-title">
-            <h2 id="operation-title">Opciones del punto de venta</h2><div data-ui-slot="operations"></div><button class="mobile-only" @click="toggleAccessibility()" :aria-pressed="prefs.enabled">Accesibilidad</button>
+            <h2 id="operation-title">Opciones del punto de venta</h2>
+            <div data-ui-slot="operations"></div><button class="mobile-only" @click="toggleAccessibility()"
+                :aria-pressed="prefs.enabled">Accesibilidad</button>
             <p>{{ auth()->user()->name }}</p>
             <p :hidden="!canRecord" x-text="context?.season_name||'Temporada actual'" role="status"></p>
             <p x-show="canRecord && (context?.commercial_seasons||[]).length===1"
@@ -557,16 +781,19 @@
                         x-for="s in (context?.commercial_seasons||[])" :key="s.id">
                         <option :value="s.id" x-text="s.principal_name"></option>
                     </template>
-                </select></label><button :hidden="!context?.can_record_season_payment" @click="closeDialog('operationDialog');openSeasonPayment()"
-                :disabled="locked">Registrar abono de temporada</button>
+                </select></label><button :hidden="!context?.can_record_season_payment"
+                @click="closeDialog('operationDialog');openSeasonPayment()" :disabled="locked">Registrar abono de
+                temporada</button>
             <p role="status"
                 x-text="draftSaving?'Guardando venta…':draftError||(draftUnsaved?'Cambios pendientes de guardar':'Venta guardada')">
             </p>
             <p x-text="status"></p>
             <div class="actions"><button x-show="context?.can_manage_public_catalog"
-                    @click="closeDialog('operationDialog');openPublicConfig()">Configurar catálogo, entregas y pagos</button><button @click="closeDialog('operationDialog');suspendSale()"
+                    @click="closeDialog('operationDialog');openPublicConfig()">Configurar catálogo, entregas y
+                    pagos</button><button @click="closeDialog('operationDialog');suspendSale()"
                     :disabled="locked || !form.items.length">Suspender venta</button><button
-                    @click="closeDialog('operationDialog');accountsEnabled?showDialog('accountsDialog'):listSuspended()" :disabled="locked">Ventas
+                    @click="closeDialog('operationDialog');accountsEnabled?showDialog('accountsDialog'):listSuspended()"
+                    :disabled="locked">Ventas
                     suspendidas</button><button @click="closeDialog('operationDialog');fullscreen()">Pantalla
                     completa</button><button @click="closeDialog('operationDialog');openSettings()">Ajustes de
                     visualización</button><button :hidden="!(viewOwn || reviewEnabled)"
@@ -600,8 +827,10 @@
                 <div>
                     <p x-text="productInfo.name"></p>
                     <p x-text="'Referencia: '+(offer(productInfo).reference||productInfo.sku||'Sin configurar')"></p>
-                    <p x-show="offer(productInfo).tracks_inventory===false">Sin seguimiento de inventario. Las existencias no se controlan para esta presentación.</p>
-                    <p x-show="offer(productInfo).tracks_inventory!==false" x-text="offer(productInfo).availability_label||''"></p>
+                    <p x-show="offer(productInfo).tracks_inventory===false">Sin seguimiento de inventario. Las existencias
+                        no se controlan para esta presentación.</p>
+                    <p x-show="offer(productInfo).tracks_inventory!==false"
+                        x-text="offer(productInfo).availability_label||''"></p>
                     <p class="warning"
                         x-text="(offer(productInfo).sale_blockers||productInfo.sale_blockers||[]).join(' ')"></p>
                 </div>
@@ -667,7 +896,9 @@
             </template><button x-show="seasonPaymentReceipt"
                 @click="seasonPaymentReceipt=null;seasonPaymentRequest=null;seasonPayment={location_id:form.warehouse_location_id,season_id:form.season_id,date:form.date,amount:'',method:'cash',reference:''}">Registrar
                 otro abono</button>
-            <p x-show="seasonPaymentReceipt" x-text="seasonPaymentReceipt?.status==='pending_review'?seasonPaymentReceipt.message:'Abono confirmado: '+(seasonPaymentReceipt?.folio||'')"></p>
+            <p x-show="seasonPaymentReceipt"
+                x-text="seasonPaymentReceipt?.status==='pending_review'?seasonPaymentReceipt.message:'Abono confirmado: '+(seasonPaymentReceipt?.folio||'')">
+            </p>
             <p role="alert" x-text="error"></p><button @click="recordSeasonPayment()"
                 :disabled="busy || !!seasonPaymentReceipt"
                 x-text="seasonPaymentRequest?'Recuperar mismo abono':'Registrar abono'"></button><button
@@ -676,33 +907,63 @@
         @include('panel.cashier.partials.qr-payments')
         <dialog x-ref="paymentDialog" class="payment-dialog" @cancel.prevent="closePayment()"
             aria-labelledby="payment-title">
-            <p role="status" x-show="draftOnlinePayment?.status==='approved'">Este pedido ya tiene un pago confirmado. Confirma la entrega sin recibir otro pago.</p><h2 id="payment-title">Cobrar venta</h2>
+            <p role="status" x-show="draftOnlinePayment?.status==='approved'">Este pedido ya tiene un pago confirmado.
+                Confirma la entrega sin recibir otro pago.</p>
+            <h2 id="payment-title">Cobrar venta</h2>
             <p>Total a pagar</p><strong class="payment-total" x-text="money(dueNow)+' MXN'"></strong><label>Método de
-                pago<select x-model="paymentMethod" :disabled="!!pending || busy"
-                    @change="if(paymentMethod==='cash')transferReceived='0.00';if(paymentMethod==='transfer')cashReceived='0.00'">
-                    <option value="qr" :disabled="!qrEnabled || form.sale_mode!=='cash'">Tarjeta / QR Mercado Pago</option>
+                pago<select x-model="paymentMethod" :disabled="!!pending || busy || qrBusy"
+                    @change="if(paymentMethod==='cash')transferReceived='0.00';if(paymentMethod==='transfer')cashReceived='0.00';if(paymentMethod==='point')loadDecorationState()">
+                    <option value="qr" :disabled="!qrEnabled || form.sale_mode!=='cash'">Tarjeta / QR Mercado Pago
+                    </option>
+                    <option value="decoration_qr" :disabled="!decorationPaymentsEnabled || form.sale_mode!=='cash'">
+                        Mercado Pago OAuth</option>
+                    <option value="point" :disabled="!pointPaymentsEnabled || form.sale_mode!=='cash'">Terminal Point
+                    </option>
                     <option value="cash">Efectivo</option>
                     <option value="transfer">Transferencia</option>
                     <option value="mixed">Efectivo y transferencia</option>
-                </select></label><label x-show="paymentMethod!=='cash' && paymentMethod!=='qr'">Transferencia recibida (MXN)<input
-                    inputmode="decimal" x-model="transferReceived" :readonly="!!pending || busy"></label><label
-                x-show="paymentMethod!=='cash' && paymentMethod!=='qr'">Referencia opcional<input x-model="transferReference"
-                    :readonly="!!pending || busy" maxlength="255"></label><label x-show="paymentMethod!=='qr'">Efectivo recibido (MXN)<input
+                </select></label><label x-show="['transfer','mixed'].includes(paymentMethod)">Transferencia recibida
+                (MXN)<input inputmode="decimal" x-model="transferReceived" :readonly="!!pending || busy"></label><label
+                x-show="['transfer','mixed'].includes(paymentMethod)">Referencia opcional<input
+                    x-model="transferReference" :readonly="!!pending || busy" maxlength="255"></label><label
+                x-show="!['qr','decoration_qr','point'].includes(paymentMethod)">Efectivo recibido (MXN)<input
                     x-ref="cashInput" type="text" inputmode="decimal" x-model="cashReceived"
                     :readonly="!!pending || busy || paymentMethod === 'transfer'" autocomplete="off"
                     @keydown.enter.prevent="confirmPayment()"></label>
-            <div class="cash-suggestions" :hidden="!!pending || paymentMethod === 'transfer' || paymentMethod === 'qr'"><template
-                    x-for="value in cashSuggestions" :key="value"><button
+            <div class="cash-suggestions"
+                :hidden="!!pending || paymentMethod === 'transfer' || ['qr', 'decoration_qr', 'point'].includes(paymentMethod)">
+                <template x-for="value in cashSuggestions" :key="value"><button
                         @click="cashReceived=money(value).slice(1)" :disabled="busy"
-                        x-text="BigInt(value)===total?'Pago exacto':money(value)"></button></template></div>
-            <p x-show="paymentMethod!=='qr'" class="payment-change" role="status"
+                        x-text="BigInt(value)===total?'Pago exacto':money(value)"></button></template>
+            </div>
+            <p x-show="!['qr','decoration_qr','point'].includes(paymentMethod)" class="payment-change" role="status"
                 x-text="cashShortage>0n?'Faltan '+money(cashShortage):'Cambio a entregar: '+money(change)"></p>
-            <div x-show="paymentMethod==='qr'" class="qr-plan"><p>El cliente pagará con Mercado Pago. Para combinar métodos, indica cuánto se cobrará por separado; se confirmará después de acreditar el QR.</p><label>Efectivo por cobrar (MXN)<input x-model="qrCashPlan" inputmode="decimal" :disabled="qrBusy"></label><label>Transferencia por verificar (MXN)<input x-model="qrTransferPlan" inputmode="decimal" :disabled="qrBusy"></label><label>Referencia de transferencia<input x-model="qrReference" maxlength="150" :disabled="qrBusy"></label></div><p role="alert" class="error" x-text="paymentError||error"></p>
+            <div x-show="paymentMethod==='point'" role="status">
+                <p x-show="pointStateLoading">Consultando terminal…</p>
+                <p class="break-all" x-show="!pointStateLoading"
+                    x-text="pointTerminal && Number(pointTerminal.location_id)===Number(form.warehouse_location_id) ? 'Terminal: '+pointTerminal.external_id+(pointTerminal.busy?' · Atendiendo otro cobro':'') : 'Abre el turno de una caja con terminal Point asignada.'">
+                </p>
+            </div>
+            <div x-show="['qr','decoration_qr','point'].includes(paymentMethod)" class="qr-plan">
+                <p>El cliente pagará con Mercado Pago. Para combinar métodos, indica cuánto se cobrará por separado; se
+                    confirmará después de verificar el pago electrónico.</p><label>Efectivo por cobrar (MXN)<input
+                        x-model="qrCashPlan" inputmode="decimal" :disabled="qrBusy"></label><label>Transferencia por
+                    verificar (MXN)<input x-model="qrTransferPlan" inputmode="decimal"
+                        :disabled="qrBusy"></label><label>Referencia de transferencia<input x-model="qrReference"
+                        maxlength="150" :disabled="qrBusy"></label>
+            </div>
+            <p role="alert" class="error" x-text="paymentError||error"></p>
             <p :hidden="!pending">La solicitud está protegida: reintenta para recuperar el mismo comprobante.</p>
             <div class="actions"><button @click="closePayment()" :disabled="busy || !!pending">Volver al
-                    carrito</button><button x-show="paymentMethod==='qr'" class="primary" @click="generateQrPayment()" :disabled="qrBusy" x-text="qrBusy?'Preparando…':'Generar QR'"></button><button x-show="paymentMethod!=='qr'" class="primary" @click="confirmPayment()"
-                    :disabled="busy || (!pending && cashShortage > 0n)"
-                    x-text="consignmentMode?'Entregar a consignación':(pending?'Recuperar comprobante':'Confirmar cobro')"></button></div>
+                    carrito</button><button x-show="['qr','decoration_qr','point'].includes(paymentMethod)"
+                    class="primary" @click="generateQrPayment()"
+                    :disabled="qrBusy || (paymentMethod==='point' && (pointStateLoading || !pointTerminal || pointTerminal.busy ||
+                    Number(pointTerminal.location_id) !== Number(form.warehouse_location_id)))"
+                    x-text="qrBusy?'Preparando…':paymentMethod==='point'?'Enviar a terminal':'Generar QR'"></button><button
+                    x-show="!['qr','decoration_qr','point'].includes(paymentMethod)" class="primary"
+                    @click="confirmPayment()" :disabled="busy || (!pending && cashShortage > 0n)"
+                    x-text="consignmentMode?'Entregar a consignación':(pending?'Recuperar comprobante':'Confirmar cobro')"></button>
+            </div>
         </dialog>
         <dialog x-ref="priceDialog" @close="onPriceDialogClosed()" @cancel.prevent="cancelPrice()" class="price-dialog"
             aria-labelledby="pos-price-title">
@@ -748,7 +1009,9 @@
                     target="_blank" rel="noopener">Regularizar inventario sin cerrar esta venta</a>
                 <details :hidden="!context?.can_request_stock || !priceDraft?.stock.warning || !priceDraft?.stock.tracks">
                     <summary>Solicitar regularización de inventario</summary><label><span
-                            x-text="'Conteo físico real en '+(priceDraft?.offer.inventory_unit||'unidades de inventario')"></span><input
+                            x-text="'Conteo físico real en
+                        '+(priceDraft?.offer.inventory_unit||'
+                    unidades de inventario ')"></span><input
                         type="text" inputmode="decimal" x-model="stockCount"
                         @keydown.enter.prevent="requestStockCount()" :readonly="!!priceDraft?.stockRequest"
                         :disabled="stockSaving"></label><label>Motivo del conteo<input x-model="stockReason"
@@ -762,12 +1025,17 @@
                         target="_blank" rel="noopener">Configurar control de inventario</a>
                     <p id="pos-price-error" class="error" :hidden="!priceError" x-text="priceError" role="alert">
                     </p>
-                    <div class="actions"><button type="button" @click="cancelPrice()">Cancelar</button><button type="button" @click="pendingPrice()"
-                            :disabled="false">Agregar con precio pendiente</button><button
-                            type="submit" :disabled="false">Usar precio solo para esta venta</button><button type="button" x-show="priceDraft?.request" @click="retryCatalogPrice(false)" :disabled="priceSaving">Reintentar guardar precio</button><button type="button" x-show="!priceDraft?.offer.requires_price" @click="existingPrice()">Agregar con precio existente</button><button type="button" @click="confirmPrice(true)"
+                    <div class="actions"><button type="button" @click="cancelPrice()">Cancelar</button><button
+                            type="button" @click="pendingPrice()" :disabled="false">Agregar con precio
+                            pendiente</button><button type="submit" :disabled="false">Usar precio solo para esta
+                            venta</button><button type="button" x-show="priceDraft?.request"
+                            @click="retryCatalogPrice(false)" :disabled="priceSaving">Reintentar guardar
+                            precio</button><button type="button" x-show="!priceDraft?.offer.requires_price"
+                            @click="existingPrice()">Agregar con precio existente</button><button type="button"
+                            @click="confirmPrice(true)"
                             :hidden="!context?.can_save_prices || cents(priceDraft?.offer.unit_price || '0') > 0n || (form
                                 .client_type_id && (priceDraft?.offer.price_tier || priceDraft?.offer
-                                .key) !== 'unit')"
+                                    .key) !== 'unit')"
                             :disabled="priceSaving">Agregar y guardar precio</button></div>
             </form>
         </dialog>

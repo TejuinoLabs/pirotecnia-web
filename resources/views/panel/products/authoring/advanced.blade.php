@@ -14,9 +14,7 @@
     </div>
     <p class="text-sm text-primary-200">Activar un producto conserva las validaciones de identificación, autorizaciones,
         documentos y operación. Un borrador aún no está disponible en ventas.</p>
-    <p class="text-sm text-primary-200">La clasificación de decoración o accesorios aplica a este producto y sus
-        presentaciones. Las presentaciones que requieren revisión documental conservan ese requisito y no se incorporan
-        automáticamente desde el escáner.</p>
+
     <details class="pa-details" open>
         <summary>Atributos del tipo de artículo</summary>
         <p class="my-3 text-sm text-primary-200">Se muestran los atributos configurados para el tipo seleccionado. Los

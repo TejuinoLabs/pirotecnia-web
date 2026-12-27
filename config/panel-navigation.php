@@ -55,6 +55,7 @@ return [
         ]],
     ],
     'settings' => [
+        'integrations' => ['label' => 'Integraciones', 'icon' => 'hub', 'items' => [['id' => 'mercadopago', 'label' => 'Mercado Pago', 'description' => 'Cuentas OAuth y terminales para pirotécnica.', 'icon' => 'payments', 'route' => 'integrations.mercadopago', 'all' => ['payments.transactions.view']]]],
         'general' => ['label' => 'General', 'icon' => 'settings', 'items' => [
             ['id' => 'user-access', 'label' => 'Usuarios y accesos', 'description' => 'Identidades, concesiones, invitaciones y sesiones.', 'icon' => 'manage_accounts', 'path' => '/authorization', 'all' => ['users.view']],
             ['id' => 'website', 'label' => 'Sitio web público', 'description' => 'Contenido, medios autorizados y publicación del sitio institucional.', 'icon' => 'language', 'route' => 'settings.website.index', 'aliases' => ['/panel/website'], 'all' => ['settings.manage']],

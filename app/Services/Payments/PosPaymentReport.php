@@ -12,7 +12,7 @@ final class PosPaymentReport
 {
     public function listing(User $actor, array $input): array
     {
-        $v = Validator::make($input, ['from' => 'sometimes|date_format:Y-m-d', 'to' => 'sometimes|date_format:Y-m-d|after_or_equal:from', 'location_id' => 'nullable|integer|min:1', 'seller_id' => 'nullable|integer|min:1', 'status' => 'nullable|string|max:40', 'reference' => 'nullable|string|max:100', 'page' => 'sometimes|integer|min:1', 'method' => 'nullable|in:mercadopago,mixed'])->validate();
+        $v = Validator::make($input, ['from' => 'sometimes|date_format:Y-m-d', 'to' => 'sometimes|date_format:Y-m-d|after_or_equal:from', 'location_id' => 'nullable|integer|min:1', 'seller_id' => 'nullable|integer|min:1', 'status' => 'nullable|string|max:40', 'reference' => 'nullable|string|max:100', 'page' => 'sometimes|integer|min:1', 'method' => 'nullable|in:mercadopago,mixed,point,oauth_online'])->validate();
         abort_unless(app(PosPaymentService::class)->available(), 503, 'Falta instalar el esquema de cobros QR.');
         $access = app(PosAccess::class);
         abort_unless($access->internal($actor), 403);
@@ -22,6 +22,7 @@ final class PosPaymentReport
         $to = \Carbon\Carbon::parse($v['to'] ?? $from->toDateString(), config('pos.timezone'))->endOfDay();
         abort_if($from->diffInDays($to) > 366, 422, 'Elige un rango de hasta un año.');
         $query = DB::table('pos_payment_intents as p')->whereIn('p.location_id', $locations)->whereBetween('p.created_at', [$from->copy()->setTimezone(config('app.timezone')), $to->copy()->setTimezone(config('app.timezone'))]);
+        app(PaymentProviderAccounts::class)->scopeIntents($query, 'p.');
         foreach (['location_id', 'seller_id' => 'created_by', 'status'] as $key => $column) {
             $field = is_int($key) ? $column : $key;
             if (! empty($v[$field])) {
@@ -37,7 +38,13 @@ final class PosPaymentReport
         if (($v['method'] ?? null) === 'mercadopago') {
             $query->where('p.cash_applied_cents', 0)->where('p.transfer_applied_cents', 0);
         }
+        if (in_array($v['method'] ?? null, ['point', 'oauth_online'], true)) {
+            $query->where('p.payment_channel', $v['method']);
+        }
         $summary = (clone $query)->selectRaw("COUNT(*) as operations, SUM(CASE WHEN p.paid_at IS NOT NULL THEN p.amount_cents ELSE 0 END) as accredited_gross_cents, SUM(CASE WHEN p.applied_at IS NOT NULL THEN p.cash_applied_cents ELSE 0 END) as physical_cash_cents, SUM(CASE WHEN p.applied_at IS NOT NULL THEN p.transfer_applied_cents ELSE 0 END) as transfer_cents, SUM(CASE WHEN p.paid_at IS NOT NULL AND p.applied_at IS NULL THEN 1 ELSE 0 END) as unapplied, SUM(CASE WHEN p.status IN ('refunded','partially_refunded','charged_back') THEN 1 ELSE 0 END) as reversals")->first();
+        $refunds = \Illuminate\Support\Facades\Schema::hasTable('payment_refunds')
+            ? (int) DB::table('payment_refunds')->where('status', 'confirmed')->whereIn('intent_id', (clone $query)->select('p.id'))->sum('amount_cents') : 0;
+        $summary->refunded_electronic_cents = $refunds;
         $rows = $query->leftJoin('users as u', 'u.id', '=', 'p.created_by')->leftJoin('inventory_locations as l', 'l.id', '=', 'p.location_id')->orderByDesc('p.id')->paginate(25, ['p.*', 'u.name as seller_name', 'l.name as location_name'], 'page', $v['page'] ?? 1);
         $rows->setCollection($rows->getCollection()->map(function ($p) {
             $result = app(PosPaymentService::class)->present($p);
@@ -50,7 +57,7 @@ final class PosPaymentReport
 
     public function events(User $actor, string $uuid): array
     {
-        $intent = DB::table('pos_payment_intents')->where('uuid', $uuid)->firstOrFail();
+        $intent = app(PaymentProviderAccounts::class)->scopeIntents(DB::table('pos_payment_intents'))->where('uuid', $uuid)->firstOrFail();
         abort_unless(app(PosAccess::class)->at($actor, 'finance.cash.view', $intent->location_id), 403);
 
         return DB::table('pos_payment_events')->where('intent_id', $intent->id)->orderByDesc('id')->limit(100)->get(['kind', 'status', 'created_at'])->all();

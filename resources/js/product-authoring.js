@@ -312,13 +312,23 @@ window.productAuthoring = (id = null) => ({
     },
     async removeProduct() {
         if (!this.id || this.locked) return;
-        const name = this.base.general.name || this.sections.general.name || 'este producto';
-        const unsaved = this.dirty ? ' Los cambios sin guardar se descartarán.' : '';
-        if (!window.confirm(`¿Eliminar «${name}»? El producto quedará inactivo; se conservarán sus ventas, precios e historial.${unsaved}`)) return;
+        const name =
+            this.base.general.name ||
+            this.sections.general.name ||
+            "este producto";
+        const unsaved = this.dirty
+            ? " Los cambios sin guardar se descartarán."
+            : "";
+        if (
+            !window.confirm(
+                `¿Eliminar «${name}»? El producto quedará inactivo; se conservarán sus ventas, precios e historial.${unsaved}`,
+            )
+        )
+            return;
         await this.run(async () => {
-            await this.api('catalog/' + this.id, 'PUT', {active:false});
+            await this.api("catalog/" + this.id, "PUT", { active: false });
             this.ready = false;
-            window.location.assign('/settings/products');
+            window.location.assign("/settings/products");
         });
     },
     destroy() {

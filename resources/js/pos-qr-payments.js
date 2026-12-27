@@ -4,21 +4,32 @@ import { posToday } from './pos-date.js';
 const terminal = new Set(['cancelled', 'expired', 'refunded']);
 export function posQrPayments(user) {
     return {
-        qrImageUrl: null, qrImageKey: null, qrImageController: null, qrCreatingAccount: null, qrEnabled: false, qrPayments: {}, qrSelected: null, qrBusy: false,
+        decorationPaymentsEnabled: false, pointPaymentsEnabled: false, pointTerminal: null, pointStateLoading: false, qrImageUrl: null, qrImageKey: null, qrImageController: null, qrCreatingAccount: null, qrEnabled: false, qrPayments: {}, qrSelected: null, qrBusy: false,
         qrError: '', qrImageError: '', qrImageLoading: false, qrTimer: null, qrPolling: false, qrInitialized: false,
         qrReport: null, qrEvents: [], qrFilters: {from: '', to: '', status: '', location_id: '', seller_id: '', reference: '', method: ''}, qrSound: false, qrAudio: null,
-        qrCashPlan: '0.00', qrTransferPlan: '0.00', qrReference: '',
+        qrRefundReason: '', qrRefundRequest: null, qrCashPlan: '0.00', qrTransferPlan: '0.00', qrReference: '',
         qrCashReceived: '0.00', qrTransferReceived: '0.00', qrNotice: '', qrListener: null,
         qrAccountName(p) {return accountDisplayName({number:p.account_number||p.reference,alias:p.account_alias,customer_name:p.account_customer_name});},
         currentQrHeld() {
             const p = this.qrPayments[this.draftUuid];
-            return this.qrCreatingAccount===this.draftUuid || !!p && !terminal.has(p.status) && !p.applied_at;
+            return this.qrCreatingAccount===this.draftUuid || !!p && !terminal.has(p.status) && !(p.payment_channel==='point'&&p.status==='failed') && !p.applied_at;
         },
         async initQrPayments() {
             this.$watch?.('qrSelected',()=>void this.loadQrImage());
             this.qrListener = () => { if (!document.hidden) void this.pollQrPayments(); };
             document.addEventListener('visibilitychange', this.qrListener);
             await this.pollQrPayments();
+            await this.loadDecorationState();
+        },
+        async loadDecorationState() {
+            this.pointStateLoading = true;
+            try {
+                const state = (await this.api('/decoration-payments/state')).data;
+                this.decorationPaymentsEnabled = state.enabled;
+                this.pointPaymentsEnabled = state.point_enabled;
+                this.pointTerminal = state.terminal || null;
+            } catch { this.decorationPaymentsEnabled = false; this.pointPaymentsEnabled = false; this.pointTerminal = null; }
+            finally { this.pointStateLoading = false; }
         },
         destroyQrPayments() {
             clearTimeout(this.qrTimer);
@@ -62,7 +73,8 @@ export function posQrPayments(user) {
             }
         },
         async generateQrPayment() {
-            if (this.qrBusy || !this.qrEnabled) return;
+            const channel = this.paymentMethod === 'point' ? 'point' : this.paymentMethod === 'decoration_qr' ? 'oauth_online' : 'online';
+            if (this.qrBusy || (channel === 'online' ? !this.qrEnabled : !this.decorationPaymentsEnabled) || (channel === 'point' && !this.pointPaymentsEnabled)) return;
             const account = this.draftUuid;
             const frame = this.accountsEnabled ? this.captureAccount() : null;
             const decimal = value => /^\d{1,9}(?:[.,]\d{1,2})?$/.test(value);
@@ -71,7 +83,7 @@ export function posQrPayments(user) {
             this.qrBusy = true; this.qrCreatingAccount=account; this.paymentError = '';
             try {
                 if (frame) await this.saveAccountFrame(frame); else await this.flushDraft();
-                const p = (await this.api('/drafts/' + account + '/qr-payment', 'POST', { request_id: crypto.randomUUID(), revision: frame ? frame.draftRevision : this.draftRevision, ...components })).data;
+                const p = (await this.api('/drafts/' + account + (channel === 'point' ? '/point-payment' : channel === 'oauth_online' ? '/decoration-payment' : '/qr-payment'), 'POST', { request_id: crypto.randomUUID(), revision: frame ? frame.draftRevision : this.draftRevision, ...components })).data;
                 this.receiveQrPayments([p]);
                 if (this.draftUuid === account) { this.closePayment(); this.openQrPayment(p); }
                 else this.qrNotice = 'QR preparado para otra cuenta. Consulta Pagos QR.';
@@ -79,7 +91,7 @@ export function posQrPayments(user) {
             finally { this.qrBusy = false; this.qrCreatingAccount=null; }
         },
         openQrPayment(payment = null) {
-            this.qrError = ''; this.qrSelected = payment;
+            this.qrError = ''; if(this.qrSelected?.uuid!==payment?.uuid){this.qrRefundRequest=null;this.qrRefundReason='';} this.qrSelected = payment;
             this.showDialog('qrDialog');
             void this.loadQrImage();
         },
@@ -119,6 +131,18 @@ export function posQrPayments(user) {
                 await this.pollQrPayments();
             } catch (e) { this.qrError = e.message || 'Sin confirmación. El pago se conserva para revisión.'; }
             finally { this.qrBusy = false; }
+        },
+        async refundPoint() {
+            if (this.qrBusy || !this.qrSelected || this.qrSelected.payment_channel !== 'point') return;
+            if (!window.confirm('Solicitar el reembolso electrónico completo de este pago. ¿Continuar?')) return;
+            this.qrRefundRequest ??= crypto.randomUUID();
+            this.qrBusy = true; this.qrError = '';
+            try {
+                const result = (await this.api('/qr-payments/'+this.qrSelected.uuid+'/refund', 'POST', {request_id:this.qrRefundRequest,reason:this.qrRefundReason})).data;
+                this.receiveQrPayments([result]);
+                this.qrError = result.status==='refunded' ? 'Reembolso confirmado por el proveedor. Revisa la conciliación de la venta.' : 'Solicitud registrada. Consulta el estado antes de realizar otra devolución.';
+            } catch(e) { this.qrError=e.message; }
+            finally {this.qrBusy=false;}
         },
         qrShareUrl() {
             const p = this.qrSelected;

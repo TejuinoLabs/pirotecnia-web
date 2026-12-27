@@ -46,7 +46,7 @@ final class PosPaymentService
     public function intent(User $actor, string $uuid, string $action = 'view'): object
     {
         abort_unless($this->available(), 404);
-        $intent = DB::table('pos_payment_intents')->where('uuid', $uuid)->first();
+        $intent = app(PaymentProviderAccounts::class)->scopeIntents(DB::table('pos_payment_intents'))->where('uuid', $uuid)->first();
         abort_unless($intent, 404);
         $draft = DB::table('pos_drafts')->find($intent->draft_id);
         abort_unless($draft, 404);
@@ -61,11 +61,14 @@ final class PosPaymentService
             return null;
         }
         $intent = DB::table('pos_payment_intents')->where('active_draft_id', $draft)->first();
+        if ($intent && ($intent->provider_account_id ?? null)) {
+            app(PaymentProviderAccounts::class)->account($intent->provider_account_id);
+        }
         if (! $intent) {
             return null;
         }
 
-        return (object) ['id' => $intent->id, 'uuid' => $intent->uuid, 'source_type' => 'pos', 'shift_id' => $intent->shift_id, 'provider' => 'mercadopago', 'status' => $intent->status, 'amount_cents' => (int) $intent->amount_cents, 'total_cents' => (int) $intent->total_cents, 'cash_due_cents' => (int) $intent->cash_applied_cents, 'transfer_due_cents' => (int) $intent->transfer_applied_cents, 'transfer_reference' => $intent->transfer_reference, 'verified_at' => $intent->verified_at, 'applied_at' => $intent->applied_at, 'reconciliation_reason' => $intent->reconciliation_reason];
+        return (object) ['payment_channel' => $intent->payment_channel ?? 'online', 'provider_account_id' => $intent->provider_account_id ?? null, 'terminal_id' => $intent->terminal_id ?? null, 'id' => $intent->id, 'uuid' => $intent->uuid, 'source_type' => 'pos', 'shift_id' => $intent->shift_id, 'provider' => 'mercadopago', 'status' => $intent->status, 'amount_cents' => (int) $intent->amount_cents, 'total_cents' => (int) $intent->total_cents, 'cash_due_cents' => (int) $intent->cash_applied_cents, 'transfer_due_cents' => (int) $intent->transfer_applied_cents, 'transfer_reference' => $intent->transfer_reference, 'verified_at' => $intent->verified_at, 'applied_at' => $intent->applied_at, 'reconciliation_reason' => $intent->reconciliation_reason];
     }
 
     public function assertUnencumbered(int $draft): void
@@ -73,28 +76,49 @@ final class PosPaymentService
         Data::assert(! $this->forDraft($draft), 'Esta cuenta tiene un pago QR activo o recibido. Consulta el pago antes de cancelar, mover o transferir la cuenta.', 'POS_QR_LOCKED');
     }
 
-    public function start(User $actor, string $draftUuid, array $input): array
+    public function start(User $actor, string $draftUuid, array $input, string $channel = 'online'): array
     {
         $v = Validator::make($input, ['request_id' => 'required|uuid', 'revision' => 'required|integer|min:0', 'cash_component_cents' => 'sometimes|integer|min:0|max:999999999999', 'transfer_component_cents' => 'sometimes|integer|min:0|max:999999999999', 'transfer_reference' => 'nullable|string|max:150', 'physical_stock_confirmed' => 'sometimes|boolean'])->validate();
         abort_unless($this->available(), 503, 'Falta habilitar el esquema de cobros QR.');
-        $intent = DB::transaction(function () use ($actor, $draftUuid, $v) {
+        $intent = DB::transaction(function () use ($actor, $draftUuid, $v, $channel) {
             $draft = $this->draft($actor, $draftUuid, 'checkout', true);
             app(PosAccess::class)->authorize($actor, 'sales.record_own');
             $old = DB::table('pos_payment_intents')->where('uuid', $v['request_id'])->first();
             if ($old) {
+                if ($old->provider_account_id ?? null) {
+                    app(PaymentProviderAccounts::class)->account($old->provider_account_id);
+                }
                 abort_unless((int) $old->draft_id === (int) $draft->id, 409);
 
                 return $old;
             }
             $old = DB::table('pos_payment_intents')->where('active_draft_id', $draft->id)->first();
             if ($old) {
+                if ($old->provider_account_id ?? null) {
+                    app(PaymentProviderAccounts::class)->account($old->provider_account_id);
+                }
+
                 return $old;
             }
-            Data::assert($this->enabled(), 'Tarjeta / QR no está disponible. Los demás métodos siguen funcionando.');
+            $account = null;
+            $terminal = null;
+            if ($channel !== 'online') {
+                Data::assert(in_array($channel, ['point', 'oauth_online'], true) && ($channel !== 'point' || config('mercadopago.point_enabled')), 'Este medio de pago no está habilitado.');
+                Data::assert(config('mercadopago.environment') === 'test' || config('mercadopago.production_authorized'), 'La activación productiva todavía no está autorizada.');
+                app(PaymentIntegrationAccess::class)->at($actor, 'payments.initiate', (int) $draft->location_id);
+                $account = app(PaymentProviderAccounts::class)->active();
+                Data::assert($account !== null, 'Vincula y activa una cuenta de Mercado Pago.');
+                Data::assert($account->auth_type === 'oauth', 'Migra y verifica la cuenta mediante OAuth antes de usar este medio de pago.');
+            } else {
+                Data::assert($this->enabled(), 'Tarjeta / QR no está disponible. Los demás métodos siguen funcionando.');
+            }
             Data::assert(in_array($draft->status, ['open', 'suspended']) && ! $draft->payment_request, 'La cuenta no permite iniciar otro cobro.');
             Data::assert((int) $draft->revision === $v['revision'], 'La cuenta cambió. Guarda y recarga antes de generar el QR.', 'DRAFT_REVISION_CONFLICT');
             Data::assert(! DB::table('public_catalog_requests')->where('draft_id', $draft->id)->exists(), 'Este pedido tiene su propio flujo de pago del catálogo; revísalo desde solicitudes.');
             $snapshot = app(PosPaymentSnapshot::class)->capture($actor, $draft, true);
+            if ($account) {
+                app(NonPyrotechnicEligibility::class)->assertItems($snapshot['items']);
+            }
             $cash = (int) ($v['cash_component_cents'] ?? 0);
             $transfer = (int) ($v['transfer_component_cents'] ?? 0);
             Data::assert($cash + $transfer < $snapshot['total_cents'], 'El componente electrónico debe ser positivo.');
@@ -104,12 +128,20 @@ final class PosPaymentService
             }
             $shift = DB::table('pos_shifts')->where('active_owner', $actor->id)->where('location_id', $draft->location_id)->first();
             Data::assert(! app(PosAccess::class)->scoped($actor) || $shift, 'Abre el turno de caja antes de cobrar con QR.');
+            if ($channel === 'point') {
+                Data::assert($shift !== null, 'Abre el turno de la caja que tiene asignada la terminal.');
+                $terminal = app(PointTerminals::class)->forRegister($account->id, $shift->register_id);
+            }
             $amount = $snapshot['total_cents'] - $cash - $transfer;
             $uuid = $v['request_id'];
             $reference = 'POS-'.$uuid;
             $return = $this->customerUrl($uuid, now());
             $body = ['type' => 'online', 'processing_mode' => 'manual', 'capture_mode' => 'automatic_async', 'total_amount' => Fixed::money($amount), 'external_reference' => $reference, 'description' => 'Cuenta '.($draft->account_number ?? $draft->id), 'expiration_time' => 'PT'.config('mercadopago.pos_expiration_minutes').'M', 'items' => app(PosPaymentSnapshot::class)->items($snapshot, $reference, $amount), 'config' => ['online' => ['success_url' => $return, 'failure_url' => $return, 'pending_url' => $return, 'auto_return' => 'all']]];
-            $id = DB::table('pos_payment_intents')->insertGetId(['uuid' => $uuid, 'draft_id' => $draft->id, 'active_draft_id' => $draft->id, 'location_id' => $draft->location_id, 'created_by' => $actor->id, 'register_id' => $shift?->register_id, 'shift_id' => $shift?->id, 'external_reference' => $reference, 'idempotency_key' => $uuid, 'cancel_key' => (string) Str::uuid(), 'amount_cents' => $amount, 'total_cents' => $snapshot['total_cents'], 'cash_applied_cents' => $cash, 'transfer_applied_cents' => $transfer, 'transfer_reference' => $v['transfer_reference'] ?? null, 'status' => 'creating', 'physical_stock_confirmed' => (bool) ($v['physical_stock_confirmed'] ?? false), 'snapshot' => Crypt::encryptString(json_encode($snapshot, JSON_THROW_ON_ERROR)), 'snapshot_hash' => app(PosPaymentSnapshot::class)->hash($snapshot), 'provider_request' => Crypt::encryptString(json_encode($body, JSON_THROW_ON_ERROR)), 'expires_at' => now()->addMinutes(config('mercadopago.pos_expiration_minutes')), 'created_at' => now(), 'updated_at' => now()]);
+            if ($terminal) {
+                $body = ['type' => 'point', 'external_reference' => $reference, 'expiration_time' => 'PT15M', 'description' => $reference, 'transactions' => ['payments' => [['amount' => Fixed::money($amount)]]], 'config' => ['point' => ['terminal_id' => $terminal->external_id, 'print_on_terminal' => 'no_ticket']]];
+            }
+            $providerFields = $account ? ['provider_account_id' => $account->id, 'terminal_id' => $terminal?->id, 'active_terminal_id' => $terminal?->id, 'payment_channel' => $channel] : [];
+            $id = DB::table('pos_payment_intents')->insertGetId($providerFields + ['uuid' => $uuid, 'draft_id' => $draft->id, 'active_draft_id' => $draft->id, 'location_id' => $draft->location_id, 'created_by' => $actor->id, 'register_id' => $shift?->register_id, 'shift_id' => $shift?->id, 'external_reference' => $reference, 'idempotency_key' => $uuid, 'cancel_key' => (string) Str::uuid(), 'amount_cents' => $amount, 'total_cents' => $snapshot['total_cents'], 'cash_applied_cents' => $cash, 'transfer_applied_cents' => $transfer, 'transfer_reference' => $v['transfer_reference'] ?? null, 'status' => 'creating', 'physical_stock_confirmed' => (bool) ($v['physical_stock_confirmed'] ?? false), 'snapshot' => Crypt::encryptString(json_encode($snapshot, JSON_THROW_ON_ERROR)), 'snapshot_hash' => app(PosPaymentSnapshot::class)->hash($snapshot), 'provider_request' => Crypt::encryptString(json_encode($body, JSON_THROW_ON_ERROR)), 'expires_at' => now()->addMinutes(config('mercadopago.pos_expiration_minutes')), 'created_at' => now(), 'updated_at' => now()]);
             $this->event($id, 'created', 'creating', 'created');
 
             return DB::table('pos_payment_intents')->find($id);
@@ -124,11 +156,14 @@ final class PosPaymentService
             return $intent;
         }
         try {
-            $response = app(MercadoPagoClient::class)->create(json_decode(Crypt::decryptString($intent->provider_request), true, flags: JSON_THROW_ON_ERROR), $intent->idempotency_key);
+            if ($intent->provider_account_id ?? null) {
+                app(NonPyrotechnicEligibility::class)->assertItems(json_decode(Crypt::decryptString($intent->snapshot), true, flags: JSON_THROW_ON_ERROR)['items']);
+            }
+            $response = app(PaymentGateways::class)->forAccount($intent->provider_account_id ?? null)->create(json_decode(Crypt::decryptString($intent->provider_request), true, flags: JSON_THROW_ON_ERROR), $intent->idempotency_key, $intent->provider_account_id ?? null);
             Data::assert($response->successful(), 'Mercado Pago no confirmó la creación. Recupera esta misma operación.', 'MP_CREATE_UNKNOWN');
             $data = $response->json();
-            $url = $data['checkout_url'] ?? null;
-            Data::assert(preg_match('/^[A-Za-z0-9_-]{1,80}$/D', $data['id'] ?? '') && app(MercadoPagoClient::class)->checkoutUrl($url), 'La respuesta no incluye un checkout oficial válido.', 'MP_CREATE_UNKNOWN');
+            $url = ($intent->payment_channel ?? 'online') === 'point' ? null : ($data['checkout_url'] ?? null);
+            Data::assert(preg_match('/^[A-Za-z0-9_-]{1,80}$/D', $data['id'] ?? '') && (($intent->payment_channel ?? 'online') === 'point' || app(MercadoPagoClient::class)->checkoutUrl($url)), 'La respuesta no incluye un checkout oficial válido.', 'MP_CREATE_UNKNOWN');
             DB::transaction(function () use ($intent, $data, $url) {
                 $locked = DB::table('pos_payment_intents')->where('id', $intent->id)->lockForUpdate()->firstOrFail();
                 Data::assert(! $locked->provider_order_id || $locked->provider_order_id === $data['id'], 'La referencia de la orden cambió. Requiere conciliación.');
@@ -163,6 +198,14 @@ final class PosPaymentService
         $data['account_customer_name'] = $draft->client_name;
         $data['reconciliation_reason'] = $intent->reconciliation_reason;
         $data['qr_url'] = $usable ? route('pos.payments.qr', ['uuid' => $intent->uuid]) : null;
+        $viewer = request()->user();
+        $data['can_refund'] = ($intent->payment_channel ?? '') === 'point' && $intent->status === 'approved' && (bool) $intent->applied_at && $viewer && app(PosAccess::class)->at($viewer, 'payments.refunds.authorize', (int) $intent->location_id);
+        $data['payment_channel'] = $intent->payment_channel ?? 'online';
+        $data['provider_account_id'] = $intent->provider_account_id ?? null;
+        $data['terminal_name'] = ($intent->terminal_id ?? null) ? DB::table('payment_terminals')->where('id', $intent->terminal_id)->value('external_id') : null;
+        if ($data['payment_channel'] === 'point' && in_array($intent->status, ['creating', 'created'], true)) {
+            $data['label'] = $intent->status === 'creating' ? 'Enviando a terminal' : 'Esperando pago en terminal';
+        }
         $data['customer_url'] = $this->customerUrl($intent->uuid, \Carbon\Carbon::parse($intent->created_at));
 
         return $data;
@@ -190,7 +233,7 @@ final class PosPaymentService
         }
         $latest = DB::table('pos_payment_intents')->whereIn('draft_id', $candidates->keys())->groupBy('draft_id')->selectRaw('MAX(id)');
 
-        return DB::table('pos_payment_intents')->whereIn('id', $latest)->get()->map(fn ($intent) => $this->present($intent, false, $candidates[$intent->draft_id]))->all();
+        return app(PaymentProviderAccounts::class)->scopeIntents(DB::table('pos_payment_intents'))->whereIn('id', $latest)->get()->map(fn ($intent) => $this->present($intent, false, $candidates[$intent->draft_id]))->all();
     }
 
     public function customerUrl(string $uuid, \DateTimeInterface $created): string
@@ -209,6 +252,9 @@ final class PosPaymentService
     public function cancel(User $actor, string $uuid): array
     {
         $intent = $this->intent($actor, $uuid, 'checkout');
+        if ($intent->provider_account_id ?? null) {
+            app(PaymentIntegrationAccess::class)->at($actor, 'payments.cancel', (int) $intent->location_id);
+        }
         if (in_array($intent->status, self::SAFE_TERMINAL) || $intent->applied_at) {
             return $this->present($intent);
         }
@@ -220,8 +266,8 @@ final class PosPaymentService
         try {
             app(PosPaymentSynchronizer::class)->refresh($intent);
             $current = DB::table('pos_payment_intents')->find($intent->id);
-            if (in_array($current->status, ['created', 'action_required'])) {
-                app(MercadoPagoClient::class)->cancel($current->provider_order_id, $current->cancel_key);
+            if (in_array($current->status, ['created', 'action_required', 'processing'])) {
+                app(PaymentGateways::class)->forAccount($current->provider_account_id ?? null)->cancel($current->provider_order_id, $current->cancel_key, $current->provider_account_id ?? null);
                 app(PosPaymentSynchronizer::class)->refresh($current);
             }
         } catch (\Throwable) {

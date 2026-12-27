@@ -406,3 +406,16 @@ Route::get('/cashier/qr-payments/{uuid}/qr', [\App\Http\Controllers\API\PosPayme
 Route::get('/cashier/qr-payments/{uuid}/qr.svg', [\App\Http\Controllers\API\PosPaymentController::class,'qr'])->whereUuid('uuid')->middleware(['auth','throttle:120,1']);
 Route::get('/pago/{token}', [\App\Http\Controllers\Website\PosPaymentResultController::class,'show'])->where('token','[A-Za-z0-9_-]+')->middleware('throttle:60,1');
 Route::get('/pago/{token}/estado', [\App\Http\Controllers\Website\PosPaymentResultController::class,'state'])->where('token','[A-Za-z0-9_-]+')->middleware('throttle:30,1');
+
+Route::middleware(['auth:web', 'throttle:60,1'])->prefix('settings/integrations/mercadopago')->name('integrations.mercadopago')->controller(\App\Http\Controllers\Panel\PaymentIntegrationController::class)->group(function () {
+    Route::get('/', 'index');
+    Route::post('/connect', 'connect')->name('.connect');
+    Route::get('/callback', 'callback')->name('.callback');
+    Route::post('/manual', 'manual')->name('.manual');
+    Route::post('/accounts/{id}/activate', 'activate')->whereNumber('id')->name('.activate');
+    Route::post('/accounts/{id}/disconnect', 'disconnect')->whereNumber('id')->name('.disconnect');
+    Route::post('/accounts/{id}/synchronize', 'synchronize')->whereNumber('id')->name('.synchronize');
+    Route::post('/accounts/{id}/reconcile', 'reconcile')->whereNumber('id')->name('.reconcile');
+    Route::put('/terminals/{id}', 'assign')->whereNumber('id')->name('.assign');
+    Route::post('/terminals/{id}/pdv', 'pdv')->whereNumber('id')->name('.pdv');
+});

@@ -54,6 +54,9 @@ final class PosPaymentFinalizer
             Data::assert((int) $draft->location_id === (int) $intent->location_id, 'La cuenta cambió de sucursal.');
             if ($draft->status !== 'confirmed') {
                 $snapshot = app(PosPaymentSnapshot::class)->capture($actor, $draft);
+                if ($intent->provider_account_id ?? null) {
+                    app(NonPyrotechnicEligibility::class)->assertItems($snapshot['items']);
+                }
                 Data::assert(hash_equals($intent->snapshot_hash, app(PosPaymentSnapshot::class)->hash($snapshot)), 'El estado comercial cambió. El pago se conserva para conciliación.', 'QR_SNAPSHOT_CHANGED');
             }
             $cash = (int) ($money['cash_received_cents'] ?? 0);

@@ -1,0 +1,449 @@
+<?php
+
+namespace Tests\Feature\Authorization;
+
+use App\Models\Product;
+use App\Models\Role;
+use App\Models\User;
+use App\Services\Payments\PaymentProviderAccounts;
+use App\Services\Payments\PosPaymentSynchronizer;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
+use Tests\TestCase;
+
+class PaymentIntegrationTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private User $admin;
+
+    private Product $product;
+
+    private int $location;
+
+    private string $seller = '201';
+
+    private array $orders = [];
+
+    private string $providerStatus = 'created';
+
+    private string $base = '/settings/integrations/mercadopago';
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config(['mercadopago.environment' => 'test', 'mercadopago.organization_key' => 'fixture-one', 'mercadopago.oauth_client_id' => 'synthetic-app', 'mercadopago.oauth_client_secret' => 'synthetic-secret', 'mercadopago.oauth_redirect_uri' => 'https://fixture.example/oauth/callback', 'mercadopago.oauth_webhook_secret' => 'synthetic-hook', 'mercadopago.access_token' => 'synthetic-legacy', 'mercadopago.seller_id' => '100', 'mercadopago.webhook_secret' => 'synthetic-legacy-hook', 'mercadopago.point_enabled' => true, 'pos.accounts.enabled' => true]);
+        $role = Role::create(['name' => 'admin']);
+        $this->admin = User::factory()->create(['role_id' => $role->id, 'phone' => '3125550771']);
+        $this->seed(\Database\Seeders\AuthorizationSeeder::class);
+        DB::table('product_roles')->insert(['id' => 1, 'name' => 'Materiales']);
+        $this->location = DB::table('inventory_locations')->insertGetId(['name' => 'Decoración', 'code' => 'DECOR-TEST', 'type' => 'warehouse', 'active' => true]);
+        $this->product = new Product;
+        $this->product->forceFill(['name' => 'Guirnalda de papel', 'description' => 'Decoración no pirotécnica', 'unit' => 'pz', 'sku' => 'PAPER-1', 'product_role_id' => 1, 'sale_price' => '20.00', 'is_sellable' => true, 'active' => true, 'tracks_inventory' => false, 'is_decoration' => true, 'requires_document_review' => false])->save();
+        $this->actingAs($this->admin, 'api')->withHeader('X-POS-Device', (string) Str::uuid());
+        Http::preventStrayRequests();
+        Http::fake(function ($request) {
+            if ($request->url() === 'https://api.mercadopago.com/oauth/token') {
+                return Http::response(['access_token' => 'synthetic-access-'.$this->seller, 'refresh_token' => 'synthetic-refresh-'.$this->seller, 'user_id' => (int) $this->seller, 'expires_in' => 3600, 'live_mode' => false]);
+            }
+            if (str_contains($request->url(), '/terminals/v1/list')) {
+                return Http::response(['data' => ['terminals' => [['id' => 'NEWLAND_N950__SYNTHETIC', 'pos_id' => '22', 'store_id' => '11', 'operating_mode' => 'PDV']]], 'paging' => ['total' => 1]]);
+            }
+            if ($request->url() === 'https://api.mercadopago.com/v1/orders' && $request->method() === 'POST') {
+                $id = 'ORD-'.str_replace('-', '', $request->header('X-Idempotency-Key')[0]);
+                $this->orders[$id] = $request->data();
+
+                return Http::response(['id' => $id, 'status' => 'created', 'checkout_url' => 'https://www.mercadopago.com.mx/checkout/v1/redirect?order='.$id], 201);
+            }
+            if ($request->method() === 'POST' && str_ends_with($request->url(), '/refund')) {
+                $this->providerStatus = 'refunded';
+
+                return Http::response(['status' => 'refunded']);
+            }
+            $id = basename($request->url());
+            if (isset($this->orders[$id]) && $request->method() === 'GET') {
+                $body = $this->orders[$id];
+                $amount = $body['transactions']['payments'][0]['amount'];
+
+                return Http::response(['id' => $id, 'type' => 'point', 'external_reference' => $body['external_reference'], 'user_id' => $this->seller, 'currency' => 'MXN', 'status' => $this->providerStatus, 'status_detail' => $this->providerStatus, 'last_updated_date' => now()->utc()->format('Y-m-d\TH:i:s.u\Z'), 'config' => $body['config'], 'transactions' => ['payments' => [['id' => 'PAY-'.$id, 'amount' => $amount, 'status' => $this->providerStatus, 'status_detail' => $this->providerStatus === 'processed' ? 'accredited' : $this->providerStatus]]]]);
+            }
+
+            return Http::response([], 404);
+        });
+    }
+
+    private function oauth(): array
+    {
+        $this->actingAs($this->admin, 'web');
+        $this->assertTrue(app(\App\Services\Authorization\AuthorizationService::class)->allows($this->admin, 'settings.manage'), 'settings permission');
+        $this->assertTrue(app(\App\Services\Authorization\AuthorizationService::class)->allows($this->admin, 'payments.accounts.link'), 'link permission');
+        $response = $this->post($this->base.'/connect')->assertRedirect();
+        parse_str(parse_url($response->headers->get('Location'), PHP_URL_QUERY), $params);
+        $this->withCookie(config('session.cookie'), session()->getId());
+
+        return $params;
+    }
+
+    private function connected(): int
+    {
+        $params = $this->oauth();
+        $this->get($this->base.'/callback?'.http_build_query(['state' => $params['state'], 'code' => 'synthetic-code']))->assertRedirect();
+        $account = app(PaymentProviderAccounts::class)->query()->where('external_user_id', $this->seller)->firstOrFail();
+        $this->post($this->base.'/accounts/'.$account->id.'/activate', ['confirm' => '1', 'expected_active_id' => app(PaymentProviderAccounts::class)->selectedId()])->assertRedirect();
+
+        return $account->id;
+    }
+
+    private function ready(): array
+    {
+        $account = $this->connected();
+        $this->post($this->base.'/accounts/'.$account.'/synchronize')->assertRedirect();
+        $this->actingAs($this->admin, 'api');
+        $register = $this->postJson('/api/cashier/registers', ['name' => 'Caja decoración', 'location_id' => $this->location])->assertOk()->json('data');
+        $this->postJson('/api/cashier/shifts', ['uuid' => (string) Str::uuid(), 'register_id' => $register['id'], 'opening_cents' => 0])->assertOk();
+        $terminal = DB::table('payment_terminals')->first();
+        $this->actingAs($this->admin, 'web')->put($this->base.'/terminals/'.$terminal->id, ['register_id' => $register['id'], 'active' => true])->assertRedirect();
+        $this->actingAs($this->admin, 'api');
+
+        return $this->draftAccount();
+    }
+
+    private function draftAccount(): array
+    {
+        $a = $this->postJson('/api/cashier/accounts', ['uuid' => (string) Str::uuid(), 'request_id' => (string) Str::uuid(), 'location_id' => $this->location])->assertOk()->json('data');
+
+        return $this->putJson('/api/cashier/accounts/'.$a['uuid'], ['revision' => $a['revision'], 'request_id' => (string) Str::uuid(), 'date' => now()->toDateString(), 'location_id' => $this->location, 'items' => [['line_uuid' => (string) Str::uuid(), 'product_id' => $this->product->id, 'price_tier' => 'unit', 'quantity' => '1', 'unit_price' => '20.00', 'reference_price' => '20.00', 'price_state' => 'registered', 'captured_name' => $this->product->name]]])->assertOk()->json('data');
+    }
+
+    public function test_oauth_uses_pkce_one_time_state_encrypted_credentials_and_explicit_seller_switch(): void
+    {
+        $params = $this->oauth();
+        $this->assertSame('S256', $params['code_challenge_method']);
+        $url = $this->base.'/callback?'.http_build_query(['state' => $params['state'], 'code' => 'synthetic-code']);
+        $this->get($url)->assertRedirect();
+        $accounts = app(PaymentProviderAccounts::class);
+        $this->assertNull($accounts->active());
+        $manual = $accounts->query()->where('external_user_id', '100')->firstOrFail();
+        $this->assertSame('manual', $manual->auth_type);
+        $this->assertSame('synthetic-legacy', Crypt::decryptString($manual->legacy_access_token));
+        $oauth = $accounts->query()->where('external_user_id', '201')->firstOrFail();
+        $this->assertNotSame('synthetic-access-201', $oauth->access_token);
+        $this->get($url)->assertForbidden();
+        $this->post($this->base.'/accounts/'.$oauth->id.'/activate', ['confirm' => '1'])->assertRedirect();
+        $this->assertSame($oauth->id, $accounts->active()->id);
+        $this->get($this->base)->assertOk()->assertDontSee('synthetic-access')->assertDontSee('synthetic-refresh')->assertSee('Terminales Point');
+    }
+
+    public function test_same_manual_seller_migrates_without_duplicate_or_erasing_old_credentials(): void
+    {
+        $this->seller = '100';
+        $params = $this->oauth();
+        $this->get($this->base.'/callback?'.http_build_query(['state' => $params['state'], 'code' => 'synthetic-code']))->assertRedirect();
+        $this->assertDatabaseCount('payment_provider_accounts', 1);
+        $account = app(PaymentProviderAccounts::class)->active();
+        $this->assertSame('oauth', $account->auth_type);
+        $this->assertSame('synthetic-legacy', Crypt::decryptString($account->legacy_access_token));
+    }
+
+    public function test_invalid_and_denied_callbacks_preserve_existing_account(): void
+    {
+        $this->actingAs($this->admin, 'web')->get($this->base.'/callback?state='.str_repeat('a', 64).'&code=invalid')->assertForbidden();
+        $params = $this->oauth();
+        $this->get($this->base.'/callback?'.http_build_query(['state' => $params['state'], 'error' => 'access_denied']))->assertRedirect()->assertSessionHas('integration_error');
+        $this->assertDatabaseMissing('payment_provider_accounts', ['auth_type' => 'oauth']);
+        Http::assertNothingSent();
+    }
+
+    public function test_refresh_is_pinned_and_reserved_refresh_is_never_sent_twice(): void
+    {
+        $id = $this->connected();
+        DB::table('payment_provider_accounts')->where('id', $id)->update(['expires_at' => now()->subMinute()]);
+        $token = app(PaymentProviderAccounts::class)->token($id);
+        $this->assertSame('synthetic-access-201', $token);
+        $this->assertSame($token, app(PaymentProviderAccounts::class)->token($id));
+        $calls = Http::recorded(fn ($r) => ($r['grant_type'] ?? '') === 'refresh_token');
+        $this->assertCount(1, $calls);
+        DB::table('payment_provider_accounts')->where('id', $id)->update(['expires_at' => now()->subMinute(), 'refresh_owner' => (string) Str::uuid()]);
+        try {
+            app(PaymentProviderAccounts::class)->token($id);
+            $this->fail('Expected a reserved refresh to be rejected.');
+        } catch (\App\Services\Inventory\InventoryException $e) {
+            $this->assertSame('MP_REFRESH_PENDING', $e->errorCode);
+        }
+        $this->assertCount(1, Http::recorded(fn ($r) => ($r['grant_type'] ?? '') === 'refresh_token'));
+    }
+
+    public function test_point_sends_exact_amount_and_verifies_before_finalizing_once_without_cash(): void
+    {
+        $this->product->forceFill(['tracks_inventory' => true])->save();
+        app(\App\Services\Inventory\InventoryMovementService::class)->record($this->product->id, 10, null, $this->location, 'adjustment_in', $this->admin->id, 'Saldo sintético de decoración');
+        $a = $this->ready();
+        $this->getJson('/api/cashier/decoration-payments/state')->assertOk()->assertJsonPath('data.point_enabled', true)->assertJsonPath('data.terminal.external_id', 'NEWLAND_N950__SYNTHETIC')->assertJsonPath('data.terminal.location_id', $this->location);
+        $body = ['request_id' => (string) Str::uuid(), 'revision' => $a['revision']];
+        $path = '/api/cashier/drafts/'.$a['uuid'].'/point-payment';
+        $payment = $this->postJson($path, $body)->assertOk()->assertJsonPath('data.payment_channel', 'point')->assertJsonPath('data.amount_cents', 2000)->json('data');
+        $this->postJson($path, $body)->assertOk()->assertJsonPath('data.uuid', $payment['uuid']);
+        $this->assertDatabaseCount('sales', 0);
+        $this->assertCount(1, $this->orders);
+        $this->assertSame('20.00', array_values($this->orders)[0]['transactions']['payments'][0]['amount']);
+        Http::assertSent(fn ($r) => str_ends_with($r->url(), '/v1/orders') && $r->hasHeader('Authorization', 'Bearer synthetic-access-201'));
+        $intent = DB::table('pos_payment_intents')->where('uuid', $payment['uuid'])->firstOrFail();
+        $this->providerStatus = 'at_terminal';
+        app(PosPaymentSynchronizer::class)->refresh($intent);
+        $this->assertDatabaseCount('sales', 0);
+        $this->providerStatus = 'processed';
+        app(PosPaymentSynchronizer::class)->refresh($intent);
+        app(PosPaymentSynchronizer::class)->refresh(DB::table('pos_payment_intents')->find($intent->id));
+        $this->assertDatabaseCount('sales', 1);
+        $this->assertDatabaseCount('cashier_receipts', 1);
+        $this->assertDatabaseHas('pos_payment_intents', ['id' => $intent->id, 'status' => 'approved', 'active_terminal_id' => null]);
+        $receipt = json_decode(DB::table('cashier_receipts')->value('receipt'), true);
+        $this->assertSame(0, $receipt['cash_received_cents']);
+        $this->assertSame(9.0, (float) DB::table('inventory_balances')->where('product_id', $this->product->id)->value('quantity'));
+        $this->assertDatabaseCount('inventory_movements', 2);
+    }
+
+    public function test_decoration_mark_does_not_admit_regulated_or_pyrotechnic_items(): void
+    {
+        $a = $this->ready();
+        foreach ([['requires_document_review' => true], ['requires_document_review' => false, 'shots' => '100'], ['shots' => null, 'caliber' => '0.8'], ['caliber' => null, 'is_decoration' => false]] as $change) {
+            $this->product->forceFill($change)->save();
+            $this->postJson('/api/cashier/drafts/'.$a['uuid'].'/point-payment', ['request_id' => (string) Str::uuid(), 'revision' => $a['revision']])->assertUnprocessable();
+        }
+        $this->assertDatabaseCount('pos_payment_intents', 0);
+        $this->assertCount(0, $this->orders);
+    }
+
+    public function test_credentials_are_isolated_by_organization_and_permissions(): void
+    {
+        $id = $this->connected();
+        config(['mercadopago.organization_key' => 'fixture-two']);
+        $this->assertNull(app(PaymentProviderAccounts::class)->active());
+        $this->actingAs($this->admin, 'web')->post($this->base.'/accounts/'.$id.'/activate', ['confirm' => '1'])->assertNotFound();
+        config(['mercadopago.organization_key' => 'fixture-one']);
+        $role = Role::create(['name' => 'no_payment_access', 'permissions_configured' => true]);
+        $user = User::factory()->create(['role_id' => $role->id, 'phone' => '3125550772']);
+        $this->actingAs($user, 'web')->post($this->base.'/connect')->assertForbidden();
+        $this->get($this->base)->assertForbidden();
+    }
+
+    public function test_terminal_busy_and_verified_rejection_preserve_safe_retries(): void
+    {
+        $a = $this->ready();
+        $b = $this->draftAccount();
+        $key = (string) Str::uuid();
+        $body = ['request_id' => $key, 'revision' => $a['revision']];
+        $first = $this->postJson('/api/cashier/drafts/'.$a['uuid'].'/point-payment', $body)->assertOk()->json('data');
+        $this->postJson('/api/cashier/drafts/'.$b['uuid'].'/point-payment', ['request_id' => (string) Str::uuid(), 'revision' => $b['revision']])->assertUnprocessable();
+        $this->assertCount(1, $this->orders);
+        $this->providerStatus = 'failed';
+        app(PosPaymentSynchronizer::class)->refresh(DB::table('pos_payment_intents')->where('uuid', $first['uuid'])->first());
+        $this->postJson('/api/cashier/drafts/'.$b['uuid'].'/point-payment', ['request_id' => (string) Str::uuid(), 'revision' => $b['revision']])->assertOk();
+        $this->assertCount(2, $this->orders);
+        $this->assertDatabaseCount('sales', 0);
+    }
+
+    public function test_disconnect_and_account_switch_do_not_change_the_original_payment_credentials(): void
+    {
+        $a = $this->ready();
+        $payment = $this->postJson('/api/cashier/drafts/'.$a['uuid'].'/point-payment', ['request_id' => (string) Str::uuid(), 'revision' => $a['revision']])->assertOk()->json('data');
+        $intent = DB::table('pos_payment_intents')->where('uuid', $payment['uuid'])->first();
+        $original = $intent->provider_account_id;
+        app(PaymentProviderAccounts::class)->disconnect($original);
+        $this->assertNull(app(PaymentProviderAccounts::class)->active());
+        $this->providerStatus = 'processed';
+        app(PosPaymentSynchronizer::class)->refresh($intent);
+        $this->assertDatabaseCount('sales', 1);
+        $this->assertDatabaseHas('pos_payment_intents', ['id' => $intent->id, 'provider_account_id' => $original, 'status' => 'approved']);
+        Http::assertSent(fn ($r) => str_ends_with($r->url(), '/'.$intent->provider_order_id) && $r->hasHeader('Authorization', 'Bearer synthetic-access-201'));
+    }
+
+    public function test_refresh_timeout_requires_reconnection_without_using_manual_credentials(): void
+    {
+        $id = $this->connected();
+        DB::table('payment_provider_accounts')->where('id', $id)->update(['expires_at' => now()->subMinute()]);
+        Http::fake(['https://api.mercadopago.com/oauth/token' => fn () => throw new \Illuminate\Http\Client\ConnectionException('synthetic timeout')]);
+        foreach (['MP_REFRESH_RECONNECT', 'MP_RECONNECT_REQUIRED'] as $expected) {
+            try {
+                app(PaymentProviderAccounts::class)->token($id);
+                $this->fail('Expected reconnection.');
+            } catch (\App\Services\Inventory\InventoryException $e) {
+                $this->assertSame($expected, $e->errorCode);
+            }
+        }
+        $this->assertDatabaseHas('payment_provider_accounts', ['id' => $id, 'status' => 'refresh_unknown']);
+        Http::assertNotSent(fn ($r) => $r->hasHeader('Authorization', 'Bearer synthetic-legacy'));
+    }
+
+    public function test_production_is_not_enabled_by_a_decoration_mark_or_browser_amount(): void
+    {
+        $a = $this->ready();
+        config(['mercadopago.environment' => 'production', 'mercadopago.production_authorized' => false]);
+        $this->postJson('/api/cashier/drafts/'.$a['uuid'].'/point-payment', ['request_id' => (string) Str::uuid(), 'revision' => $a['revision'], 'amount_cents' => 1])->assertUnprocessable();
+        $this->assertCount(0, $this->orders);
+        config(['mercadopago.environment' => 'test']);
+        $this->postJson('/api/cashier/drafts/'.$a['uuid'].'/point-payment', ['request_id' => (string) Str::uuid(), 'revision' => $a['revision'], 'amount_cents' => 1])->assertOk()->assertJsonPath('data.amount_cents', 2000);
+    }
+
+    public function test_refund_is_verified_and_idempotent_and_does_not_mutate_inventory_or_cash(): void
+    {
+        $a = $this->ready();
+        $payment = $this->postJson('/api/cashier/drafts/'.$a['uuid'].'/point-payment', ['request_id' => (string) Str::uuid(), 'revision' => $a['revision']])->assertOk()->json('data');
+        $this->providerStatus = 'processed';
+        app(PosPaymentSynchronizer::class)->refresh(DB::table('pos_payment_intents')->where('uuid', $payment['uuid'])->first());
+        $body = ['request_id' => (string) Str::uuid(), 'reason' => 'Devolución acordada'];
+        $path = '/api/cashier/qr-payments/'.$payment['uuid'].'/refund';
+        $this->postJson($path, $body)->assertOk()->assertJsonPath('data.status', 'refunded');
+        $this->postJson($path, $body)->assertOk();
+        $this->assertDatabaseCount('payment_refunds', 1);
+        $this->assertDatabaseHas('payment_refunds', ['status' => 'confirmed', 'amount_cents' => 2000, 'authorized_by' => $this->admin->id]);
+        $this->assertDatabaseCount('sales', 1);
+        $this->assertDatabaseCount('cashier_receipts', 1);
+        $this->assertDatabaseCount('inventory_movements', 0);
+        $this->getJson('/api/cashier/qr-payments/report?method=point')->assertOk()->assertJsonPath('data.summary.refunded_electronic_cents', 2000);
+        $this->assertCount(1, Http::recorded(fn ($r) => str_ends_with($r->url(), '/refund')));
+    }
+
+    public function test_token_environment_and_callback_session_are_checked(): void
+    {
+        $params = $this->oauth();
+        $this->withCookie(config('session.cookie'), Str::random(40));
+        $this->get($this->base.'/callback?'.http_build_query(['state' => $params['state'], 'code' => 'synthetic-code']))->assertForbidden();
+        Http::assertNothingSent();
+    }
+
+    public function test_point_identity_terminal_and_transaction_status_are_verified_independently(): void
+    {
+        $a = $this->ready();
+        $payment = $this->postJson('/api/cashier/drafts/'.$a['uuid'].'/point-payment', ['request_id' => (string) Str::uuid(), 'revision' => $a['revision']])->assertOk()->json('data');
+        $intent = DB::table('pos_payment_intents')->where('uuid', $payment['uuid'])->first();
+        $this->providerStatus = 'processed';
+        $data = app(\App\Services\Payments\MercadoPagoClient::class)->order($intent->provider_order_id, $intent->provider_account_id);
+        foreach ([['user_id' => '999'], ['config' => ['point' => ['terminal_id' => 'WRONG']]], ['transactions' => ['payments' => [['id' => 'PAY', 'amount' => '0.01', 'status' => 'processed', 'status_detail' => 'accredited']]]]] as $change) {
+            app(PosPaymentSynchronizer::class)->accept($intent->provider_order_id, array_replace($data, $change));
+            $this->assertDatabaseCount('sales', 0);
+        }
+        $contradictory = array_replace($data, ['status' => 'failed', 'status_detail' => 'failed']);
+        app(PosPaymentSynchronizer::class)->accept($intent->provider_order_id, $contradictory);
+        $this->assertDatabaseHas('pos_payment_intents', ['id' => $intent->id, 'status' => 'reconciliation_required', 'active_terminal_id' => $intent->terminal_id]);
+        $this->assertDatabaseCount('sales', 0);
+        app(PosPaymentSynchronizer::class)->accept($intent->provider_order_id, $data);
+        $this->assertDatabaseCount('sales', 1);
+    }
+
+    public function test_mixed_point_collects_only_its_electronic_component(): void
+    {
+        $a = $this->ready();
+        $payment = $this->postJson('/api/cashier/drafts/'.$a['uuid'].'/point-payment', ['request_id' => (string) Str::uuid(), 'revision' => $a['revision'], 'cash_component_cents' => 500, 'transfer_component_cents' => 300, 'transfer_reference' => 'FIXTURE-BANK'])->assertOk()->assertJsonPath('data.amount_cents', 1200)->json('data');
+        $this->providerStatus = 'processed';
+        app(PosPaymentSynchronizer::class)->refresh(DB::table('pos_payment_intents')->where('uuid', $payment['uuid'])->first());
+        $this->assertDatabaseCount('sales', 0);
+        $path = '/api/cashier/qr-payments/'.$payment['uuid'].'/finalize';
+        $body = ['cash_received_cents' => 1000, 'transfer_received_cents' => 300, 'transfer_reference' => 'FIXTURE-BANK'];
+        $this->postJson($path, $body)->assertOk();
+        $this->postJson($path, $body)->assertOk();
+        $this->assertDatabaseCount('sales', 1);
+        $receipt = json_decode(DB::table('cashier_receipts')->value('receipt'), true);
+        $this->assertSame('point', $receipt['payment_channel']);
+        $this->assertSame(1200, $receipt['other_cents']);
+        $this->assertSame(500, $receipt['change_cents']);
+        $shift = DB::table('pos_shifts')->first();
+        $this->getJson('/api/cashier/shifts/'.$shift->id)->assertOk()->assertJsonPath('data.mercadopago_point_cents', 1200)->assertJsonPath('data.mercadopago_qr_cents', 0)->assertJsonPath('data.expected_now_cents', 500);
+    }
+
+    public function test_lost_creation_response_reuses_the_original_key_and_body(): void
+    {
+        $a = $this->ready();
+        Http::swap(new \Illuminate\Http\Client\Factory);
+        Http::preventStrayRequests();
+        $calls = [];
+        Http::fake(function ($r) use (&$calls) {
+            $calls[] = ['key' => $r->header('X-Idempotency-Key')[0], 'body' => $r->data()];
+            if (count($calls) === 1) {
+                throw new \Illuminate\Http\Client\ConnectionException('synthetic response lost');
+            }
+
+            return Http::response(['id' => 'ORD-RECOVERED'], 201);
+        });
+        $body = ['request_id' => (string) Str::uuid(), 'revision' => $a['revision']];
+        $path = '/api/cashier/drafts/'.$a['uuid'].'/point-payment';
+        $this->postJson($path, $body)->assertOk()->assertJsonPath('data.status', 'unknown');
+        $this->postJson($path, $body)->assertOk()->assertJsonPath('data.status', 'created');
+        $this->assertCount(2, $calls);
+        $this->assertSame($calls[0], $calls[1]);
+        $this->assertDatabaseCount('pos_payment_intents', 1);
+        $this->assertDatabaseCount('sales', 0);
+    }
+
+    public function test_a_mixed_cart_cannot_charge_even_the_decoration_component_if_it_contains_pyrotechnics(): void
+    {
+        $a = $this->ready();
+        $other = $this->product->replicate();
+        $other->forceFill(['name' => 'Artículo regulado de prueba', 'sku' => 'BLOCKED-FIXTURE', 'shots' => '100'])->save();
+        $items = [];
+        foreach ([$this->product, $other] as $p) {
+            $items[] = ['line_uuid' => (string) Str::uuid(), 'product_id' => $p->id, 'price_tier' => 'unit', 'quantity' => '1', 'unit_price' => '20.00', 'reference_price' => '20.00', 'price_state' => 'registered', 'captured_name' => $p->name];
+        }
+        $updated = $this->putJson('/api/cashier/accounts/'.$a['uuid'], ['revision' => $a['revision'], 'request_id' => (string) Str::uuid(), 'date' => now()->toDateString(), 'location_id' => $this->location, 'items' => $items])->assertOk()->json('data');
+        $this->postJson('/api/cashier/drafts/'.$a['uuid'].'/point-payment', ['request_id' => (string) Str::uuid(), 'revision' => $updated['revision'], 'cash_component_cents' => 2000])->assertUnprocessable();
+        $this->assertCount(0, $this->orders);
+        $this->assertDatabaseCount('pos_payment_intents', 0);
+    }
+
+    public function test_manual_credentials_do_not_enable_point_or_assume_a_test_environment(): void
+    {
+        $this->actingAs($this->admin, 'web');
+        $account = app(PaymentProviderAccounts::class)->importManual();
+        $this->assertSame('legacy', $account->status);
+        $this->postJson($this->base.'/accounts/'.$account->id.'/activate', ['confirm' => '1'])->assertUnprocessable();
+        $this->assertNull(app(PaymentProviderAccounts::class)->active());
+        Http::assertNothingSent();
+    }
+
+    public function test_additive_schema_rollback_preserves_legacy_sales_in_an_isolated_database(): void
+    {
+        $id = DB::table('sales')->insertGetId(['client_name' => 'Venta sintética anterior', 'client_email' => '', 'client_phone' => '', 'date' => '2026-12-01', 'status' => 'completed', 'total' => '12.34']);
+        $migration = require database_path('migrations/2027_01_12_000002_add_provider_accounts_and_point.php');
+        $migration->down();
+        $this->assertDatabaseHas('sales', ['id' => $id, 'total' => '12.34']);
+        $this->assertFalse(\Illuminate\Support\Facades\Schema::hasColumn('pos_payment_intents', 'provider_account_id'));
+        $migration->up();
+        $this->assertTrue(\Illuminate\Support\Facades\Schema::hasColumn('pos_payment_intents', 'provider_account_id'));
+        $this->assertDatabaseHas('sales', ['id' => $id, 'total' => '12.34']);
+    }
+
+    public function test_a_late_regulatory_change_retains_verified_payment_without_delivering_the_sale(): void
+    {
+        $a = $this->ready();
+        $payment = $this->postJson('/api/cashier/drafts/'.$a['uuid'].'/point-payment', ['request_id' => (string) Str::uuid(), 'revision' => $a['revision']])->assertOk()->json('data');
+        $this->product->forceFill(['requires_document_review' => true])->save();
+        $this->providerStatus = 'processed';
+        app(PosPaymentSynchronizer::class)->refresh(DB::table('pos_payment_intents')->where('uuid', $payment['uuid'])->first());
+        $this->assertDatabaseCount('sales', 0);
+        $intent = DB::table('pos_payment_intents')->where('uuid', $payment['uuid'])->first();
+        $this->assertNotNull($intent->paid_at);
+        $this->assertSame('approved', $intent->status);
+        $this->assertSame('PAYMENT_PRODUCT_NOT_ELIGIBLE', $intent->reconciliation_reason);
+    }
+
+    public function test_other_organization_cannot_read_an_active_payment_or_treat_it_as_an_unpaid_draft(): void
+    {
+        $a = $this->ready();
+        $payment = $this->postJson('/api/cashier/drafts/'.$a['uuid'].'/point-payment', ['request_id' => (string) Str::uuid(), 'revision' => $a['revision']])->assertOk()->json('data');
+        config(['mercadopago.organization_key' => 'fixture-other']);
+        $this->getJson('/api/cashier/qr-payments/'.$payment['uuid'])->assertNotFound();
+        $this->getJson('/api/cashier/qr-payments/report?method=point')->assertOk()->assertJsonCount(0, 'data.payments.data');
+        $this->expectException(\Illuminate\Database\RecordNotFoundException::class);
+        app(\App\Services\Payments\PosPaymentService::class)->forDraft(DB::table('pos_drafts')->where('uuid', $a['uuid'])->value('id'));
+    }
+
+    public function test_terminal_controls_do_not_depend_on_the_last_account_in_the_screen(): void
+    {
+        $this->ready();
+        DB::table('payment_provider_accounts')->insert(app(PaymentProviderAccounts::class)->scope() + ['external_user_id' => '300', 'auth_type' => 'manual', 'status' => 'legacy', 'created_at' => now(), 'updated_at' => now()]);
+        $this->actingAs($this->admin, 'web')->get($this->base)->assertOk()->assertSee('Configurar PDV');
+    }
+}
