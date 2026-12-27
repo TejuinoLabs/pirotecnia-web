@@ -162,7 +162,7 @@ final class PosPaymentService
         $data['account_alias'] = $draft->label;
         $data['account_customer_name'] = $draft->client_name;
         $data['reconciliation_reason'] = $intent->reconciliation_reason;
-        $data['qr_url'] = $usable ? url('/cashier/qr-payments/'.$intent->uuid.'/qr.svg') : null;
+        $data['qr_url'] = $usable ? route('pos.payments.qr', ['uuid' => $intent->uuid]) : null;
         $data['customer_url'] = $this->customerUrl($intent->uuid, \Carbon\Carbon::parse($intent->created_at));
 
         return $data;

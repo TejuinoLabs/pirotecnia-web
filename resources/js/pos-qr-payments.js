@@ -1,11 +1,11 @@
 import { accountDisplayName } from './pos-account-label.js';
-import { accessHeaders } from './access-context.js';
+import { accessHeaders, requestAccessRefresh } from './access-context.js';
 import { posToday } from './pos-date.js';
 const terminal = new Set(['cancelled', 'expired', 'refunded']);
 export function posQrPayments(user) {
     return {
         qrImageUrl: null, qrImageKey: null, qrImageController: null, qrCreatingAccount: null, qrEnabled: false, qrPayments: {}, qrSelected: null, qrBusy: false,
-        qrError: '', qrTimer: null, qrPolling: false, qrInitialized: false,
+        qrError: '', qrImageError: '', qrImageLoading: false, qrTimer: null, qrPolling: false, qrInitialized: false,
         qrReport: null, qrEvents: [], qrFilters: {from: '', to: '', status: '', location_id: '', seller_id: '', reference: '', method: ''}, qrSound: false, qrAudio: null,
         qrCashPlan: '0.00', qrTransferPlan: '0.00', qrReference: '',
         qrCashReceived: '0.00', qrTransferReceived: '0.00', qrNotice: '', qrListener: null,
@@ -83,22 +83,29 @@ export function posQrPayments(user) {
             this.showDialog('qrDialog');
             void this.loadQrImage();
         },
-        async loadQrImage() {
+        async loadQrImage(retry = false) {
             const p=this.qrSelected, key=p?.qr_url ? p.uuid+':'+p.qr_url : null;
-            if(this.qrImageKey===key) return;
+            if(!retry&&key&&this.qrImageKey===key) return;
             this.qrImageController?.abort();
             if(this.qrImageUrl) URL.revokeObjectURL(this.qrImageUrl);
-            this.qrImageUrl=null;this.qrImageKey=key;
+            this.qrImageUrl=null;this.qrImageKey=key;this.qrImageError='';this.qrImageLoading=false;
             if(!key)return;
             const controller=new AbortController();this.qrImageController=controller;
+            this.qrImageLoading=true;
             const timer=setTimeout(()=>controller.abort(),15000);
             try {
-                const response=await fetch(p.qr_url,{credentials:'same-origin',cache:'no-store',signal:controller.signal,headers:{...accessHeaders(),...(this.deviceId?{'X-POS-Device':this.deviceId}:{}),Accept:'image/svg+xml'}});
+                // Use the authenticated page origin, including when a proxy generated an HTTP URL.
+                // Ignore the URL host and use only the known payment identity, never a remote image host.
+                const path='/cashier/qr-payments/'+encodeURIComponent(p.uuid)+'/qr';
+                const response=await fetch(path,{credentials:'same-origin',cache:'no-store',signal:controller.signal,headers:{...accessHeaders(),...(this.deviceId?{'X-POS-Device':this.deviceId}:{}),Accept:'image/svg+xml, application/json'}});
+                requestAccessRefresh(response.status);
+                if([401,403].includes(response.status))throw Error('No se pudo cargar el QR. Verifica tu sesión y el acceso a esta cuenta.');
+                if(response.status===409)throw Error('Este QR ya no está disponible. Consulta el estado del pago.');
                 if(!response.ok||!response.headers.get('Content-Type')?.startsWith('image/svg+xml'))throw Error('No se pudo cargar el QR. Consulta su estado.');
                 const blob=await response.blob();
                 if(this.qrImageKey===key&&this.qrImageController===controller&&!controller.signal.aborted)this.qrImageUrl=URL.createObjectURL(blob);
-            }catch(e){if(this.qrImageKey===key&&this.qrImageController===controller){this.qrImageKey=null;this.qrError=e.name==='AbortError'?'La carga del QR no se confirmó. Vuelve a consultar el pago.':e.message;}}
-            finally {clearTimeout(timer);}
+            }catch(e){if(this.qrImageKey===key&&this.qrImageController===controller){this.qrImageKey=null;this.qrImageError=e.name==='AbortError'?'La carga del QR no se confirmó. Reintenta cargarlo o consulta el pago.':e.message;}}
+            finally {clearTimeout(timer);if(this.qrImageController===controller)this.qrImageLoading=false;}
         },
         async qrAction(action) {
             const p = this.qrSelected;

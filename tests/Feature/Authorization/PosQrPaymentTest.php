@@ -277,6 +277,34 @@ class PosQrPaymentTest extends TestCase
         $this->actingAs($this->seller)->get('/cashier/qr-payments/'.$qr['uuid'].'/qr.svg')->assertOk()->assertHeader('Content-Type', 'image/svg+xml')->assertSee('<svg', false);
     }
 
+    public function test_private_qr_uses_extensionless_route_and_reloading_never_creates_another_payment(): void
+    {
+        $qr = $this->start($this->account());
+        $path = '/cashier/qr-payments/'.$qr['uuid'].'/qr';
+        $this->assertSame(url($path), $qr['qr_url']);
+        $this->actingAs($this->seller);
+        for ($i = 0; $i < 2; $i++) {
+            $this->get($path, ['Accept' => 'image/svg+xml, application/json'])->assertOk()
+                ->assertHeader('Content-Type', 'image/svg+xml')->assertSee('<svg', false);
+        }
+        $this->assertDatabaseCount('pos_payment_intents', 1);
+        $this->assertDatabaseCount('sales', 0);
+        $this->assertCount(1, $this->orders);
+        DB::table('pos_payment_intents')->where('uuid', $qr['uuid'])->update(['expires_at' => now()->subMinute()]);
+        $this->get($path, ['Accept' => 'application/json'])->assertConflict();
+    }
+
+    public function test_private_qr_keeps_account_authorization_on_both_image_routes(): void
+    {
+        $qr = $this->start($this->account());
+        $role = Role::create(['name' => 'qr_outsider', 'permissions_configured' => true]);
+        $outsider = User::factory()->create(['role_id' => $role->id, 'phone' => '3125550299']);
+        $this->actingAs($outsider);
+        foreach (['qr', 'qr.svg'] as $suffix) {
+            $this->get('/cashier/qr-payments/'.$qr['uuid'].'/'.$suffix, ['Accept' => 'application/json'])->assertNotFound();
+        }
+    }
+
     public function test_report_sums_electronic_component_and_preserves_cash_drawer_separation(): void
     {
         $qr = $this->start($this->account(), ['cash_component_cents' => 50000]);

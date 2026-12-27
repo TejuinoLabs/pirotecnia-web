@@ -31,3 +31,45 @@ test('the private QR image carries the POS device identity and is not loaded as 
     try{await state.loadQrImage();assert.equal(captured.options.headers['X-POS-Device'],'synthetic-device');assert.equal(captured.options.credentials,'same-origin');assert.ok(state.qrImageUrl.startsWith('blob:'));}
     finally{if(state.qrImageUrl)URL.revokeObjectURL(state.qrImageUrl);globalThis.fetch=previousFetch;globalThis.document=previousDocument;}
 });
+test('QR loading ignores a proxy HTTP host and bypasses static SVG paths',async(t)=>{
+    const previousFetch=globalThis.fetch,previousDocument=globalThis.document;t.after(()=>{globalThis.fetch=previousFetch;globalThis.document=previousDocument;});
+    globalThis.document={querySelector:()=>null};
+    const state=model();let url;
+    state.qrSelected={uuid:a,qr_url:`http://proxy.internal/cashier/qr-payments/${a}/qr.svg`};
+    globalThis.fetch=async path=>{url=path;return new Response('<svg xmlns="http://www.w3.org/2000/svg"/>',{headers:{'Content-Type':'image/svg+xml'}});};
+    await state.loadQrImage();
+    assert.equal(url,`/cashier/qr-payments/${a}/qr`);assert.ok(state.qrImageUrl);assert.equal(state.qrImageError,'');
+    URL.revokeObjectURL(state.qrImageUrl);
+});
+test('failed QR fetch retries the same intent without creating a payment or clearing action errors',async(t)=>{
+    const previousFetch=globalThis.fetch,previousDocument=globalThis.document;t.after(()=>{globalThis.fetch=previousFetch;globalThis.document=previousDocument;});
+    globalThis.document={querySelector:()=>null};
+    const state=model(),requests=[];state.qrSelected={uuid:a,qr_url:`/cashier/qr-payments/${a}/qr`};state.qrError='Consulta pendiente';
+    globalThis.fetch=async(path,options)=>{requests.push({path,options});return requests.length===1?new Response('Not found',{status:404}):new Response('<svg/>',{headers:{'Content-Type':'image/svg+xml'}});};
+    await state.loadQrImage();assert.match(state.qrImageError,/No se pudo/);assert.equal(state.qrImageUrl,null);assert.equal(state.qrImageLoading,false);
+    await state.loadQrImage(true);assert.equal(requests.length,2);assert.equal(requests[0].path,requests[1].path);assert.ok(requests.every(r=>!r.options.method||r.options.method==='GET'));
+    assert.ok(state.qrImageUrl);assert.equal(state.qrImageError,'');assert.equal(state.qrError,'Consulta pendiente');assert.equal(state.qrSelected.uuid,a);
+    URL.revokeObjectURL(state.qrImageUrl);
+});
+test('HTML login pages and expired QR responses never become QR images',async(t)=>{
+    const previousFetch=globalThis.fetch,previousDocument=globalThis.document;t.after(()=>{globalThis.fetch=previousFetch;globalThis.document=previousDocument;});
+    globalThis.document={querySelector:()=>null};
+    for(const response of [new Response('<html>login</html>',{headers:{'Content-Type':'text/html'}}),new Response('{}',{status:409,headers:{'Content-Type':'application/json'}})]){
+        const state=model();state.qrSelected={uuid:a,qr_url:'/qr'};globalThis.fetch=async()=>response;
+        await state.loadQrImage();assert.equal(state.qrImageUrl,null);assert.ok(state.qrImageError);assert.equal(state.qrImageLoading,false);
+    }
+});
+test('switching accounts while an image is loading cannot display the previous account QR',async(t)=>{
+    const previousFetch=globalThis.fetch,previousDocument=globalThis.document;t.after(()=>{globalThis.fetch=previousFetch;globalThis.document=previousDocument;});
+    globalThis.document={querySelector:()=>null};
+    let firstResolve;let first=true;globalThis.fetch=async()=>first?(first=false,await new Promise(resolve=>{firstResolve=resolve;})):new Response('<svg/>',{headers:{'Content-Type':'image/svg+xml'}});
+    const state=model();state.qrSelected={uuid:a,qr_url:'/qr-a'};const pending=state.loadQrImage();
+    state.qrSelected={uuid:b,qr_url:'/qr-b'};await state.loadQrImage();const selectedImage=state.qrImageUrl;
+    firstResolve(new Response('old',{status:404}));await pending;
+    assert.equal(state.qrImageUrl,selectedImage);assert.equal(state.qrImageError,'');assert.equal(state.qrImageLoading,false);assert.equal(state.qrSelected.uuid,b);
+    URL.revokeObjectURL(state.qrImageUrl);
+});
+test('returning to the payment list clears the previous image error',async()=>{
+    const state=model();state.qrImageError='No se pudo cargar el QR.';state.qrSelected=null;
+    await state.loadQrImage();assert.equal(state.qrImageError,'');assert.equal(state.qrImageLoading,false);assert.equal(state.qrImageUrl,null);
+});

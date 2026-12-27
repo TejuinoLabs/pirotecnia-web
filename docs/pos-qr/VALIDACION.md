@@ -54,3 +54,15 @@ Capturas: [método](evidencia/01-metodo-qr.png), [QR escritorio](evidencia/02-qr
 ## Pendientes externos y opcionales
 
 La activación requiere pruebas con credenciales de prueba reales y HTTPS, firmas/cancelaciones/expiración del proveedor y autorización comercial; no están sustituidas por los mocks. Pendientes opcionales: pantalla secundaria vinculada, app NFC, API QR presencial, terminales y UI Flutter. Las liquidaciones/comisiones y la resolución administrativa de turnos cerrados requieren su fuente/proceso contable; no se inventaron ni se automatizaron fuera del alcance autorizado.
+
+## Corrección de carga de imagen — 25 de diciembre de 2026
+
+La captura reportada muestra una intención pendiente con error al obtener la imagen; no demuestra que Mercado Pago haya rechazado el cobro. Sin respuesta HTTP ni logs del servidor afectado, la causa exacta de producción queda por confirmar.
+
+La ruta generada pasa de `/cashier/qr-payments/{uuid}/qr.svg` a `/cashier/qr-payments/{uuid}/qr`, para evitar la interceptación de extensiones estáticas por servidores/proxies. La anterior se conserva como alias autenticado. El formato de la respuesta sigue siendo SVG privado, sin caché, generado desde el checkout oficial persistido. El navegador solicita la ruta conocida de la intención en su propio origen, conservando sesión, contexto y `X-POS-Device`; no depende del host/esquema de una URL absoluta construida detrás de un proxy.
+
+El modal informa carga y errores de imagen por separado de otras acciones. **Reintentar cargar QR** repite solo el GET de imagen; no crea otra intención ni reenvía una orden a Mercado Pago. Una respuesta HTML, un QR expirado o la falta de acceso no se muestran como imagen. Las respuestas tardías de otra cuenta no sustituyen el QR seleccionado. Los controles de autorización y expiración permanecen en servidor.
+
+Regresiones: `pos-qr-payments.test.mjs` cubre origen/proxy, reintento del mismo pago tras 404, HTML inesperado, expiración y cambio de cuenta durante la petición. `PosQrPaymentTest` cubre la ruta nueva, el alias, acceso por cuenta y lecturas repetidas sin otra intención/orden/venta. Pruebas PHP en SQLite en memoria y proveedor simulado, sin cobros ni datos de producción.
+
+Desplegar rutas, servicio, Blade y assets juntos; actualizar la caché de rutas mediante el procedimiento habitual del entorno y recargar el POS. Queda pendiente verificar la respuesta HTTP y el escaneo en el entorno afectado después del despliegue autorizado.
