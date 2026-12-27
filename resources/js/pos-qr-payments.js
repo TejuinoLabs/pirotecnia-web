@@ -23,44 +23,76 @@ export function posQrPayments(user) {
         },
         pointElectronicAmountLabel() {
             try {
-                const amount = this.dueNow - this.cents(this.qrCashPlan.replace(",", ".")) - this.cents(this.qrTransferPlan.replace(",", "."));
-                return amount >= 0n ? this.money(amount) + " MXN" : "Revisa la distribución";
-            } catch { return "Revisa la distribución"; }
+                const amount =
+                    this.dueNow -
+                    this.cents(this.qrCashPlan.replace(",", ".")) -
+                    this.cents(this.qrTransferPlan.replace(",", "."));
+                return amount >= 0n
+                    ? this.money(amount) + " MXN"
+                    : "Revisa la distribución";
+            } catch {
+                return "Revisa la distribución";
+            }
         },
         pointPaymentPresentation() {
             const state = (code, title, description, tone = "warning") => ({
-                code, title, description, tone,
+                code,
+                title,
+                description,
+                tone,
             });
-            if (this.qrBusy) return state(
-                "sending", "Preparando el cobro…",
-                "Espera a que termine la operación en curso.", "info",
-            );
-            if (this.pointStateLoading) return state(
-                "loading", "Verificando la terminal…",
-                "Estamos consultando la configuración de tu caja.", "info",
-            );
-            if (this.pointStateError) return state(
-                "error", "No pudimos consultar la terminal", this.pointStateError,
-            );
-            if (!this.pointTerminal) return state(
-                "missing", "No hay una terminal disponible para esta caja",
-                "Revisa con administración la asignación y el modo de la terminal.",
-            );
-            if (Number(this.pointTerminal.location_id) !== Number(this.form.warehouse_location_id)) return state(
-                "location", "La terminal pertenece a otra ubicación",
-                "La ubicación de esta venta no coincide con la del turno de la terminal.",
-            );
-            if (this.pointTerminal.busy) return state(
-                "busy", "La terminal está atendiendo otro cobro",
-                "Consulta el pago pendiente antes de iniciar otro.",
-            );
-            if (!this.decorationPaymentsEnabled || !this.pointPaymentsEnabled) return state(
-                "unavailable", "Cobro por terminal no disponible",
-                "Este medio no está habilitado para tu sesión. Puedes volver a consultar.",
-            );
+            if (this.qrBusy)
+                return state(
+                    "sending",
+                    "Preparando el cobro…",
+                    "Espera a que termine la operación en curso.",
+                    "info",
+                );
+            if (this.pointStateLoading)
+                return state(
+                    "loading",
+                    "Verificando la terminal…",
+                    "Estamos consultando la configuración de tu caja.",
+                    "info",
+                );
+            if (this.pointStateError)
+                return state(
+                    "error",
+                    "No pudimos consultar la terminal",
+                    this.pointStateError,
+                );
+            if (!this.pointTerminal)
+                return state(
+                    "missing",
+                    "No hay una terminal disponible para esta caja",
+                    "Revisa con administración la asignación y el modo de la terminal.",
+                );
+            if (
+                Number(this.pointTerminal.location_id) !==
+                Number(this.form.warehouse_location_id)
+            )
+                return state(
+                    "location",
+                    "La terminal pertenece a otra ubicación",
+                    "La ubicación de esta venta no coincide con la del turno de la terminal.",
+                );
+            if (this.pointTerminal.busy)
+                return state(
+                    "busy",
+                    "La terminal está atendiendo otro cobro",
+                    "Consulta el pago pendiente antes de iniciar otro.",
+                );
+            if (!this.decorationPaymentsEnabled || !this.pointPaymentsEnabled)
+                return state(
+                    "unavailable",
+                    "Cobro por terminal no disponible",
+                    "Este medio no está habilitado para tu sesión. Puedes volver a consultar.",
+                );
             return state(
-                "available", "Terminal disponible según la última consulta",
-                "El pago se confirmará después de verificar el resultado.", "success",
+                "available",
+                "Terminal disponible según la última consulta",
+                "El pago se confirmará después de verificar el resultado.",
+                "success",
             );
         },
         pointPaymentNotices() {
@@ -74,7 +106,7 @@ export function posQrPayments(user) {
         qrEnabled: false,
         qrPayments: {},
         qrSelected: null,
-        qrBusy: true,
+        qrBusy: false,
         qrError: "",
         qrImageError: "",
         qrImageLoading: false,
@@ -131,21 +163,24 @@ export function posQrPayments(user) {
         },
         async loadDecorationState() {
             const context = `${this.draftUuid || ""}:${this.form?.warehouse_location_id || ""}`;
-            if (pointLookup && pointLookupContext === context) return pointLookup;
+            if (pointLookup && pointLookupContext === context)
+                return pointLookup;
             const sequence = ++pointLookupSequence;
             pointLookupContext = context;
             this.pointStateLoading = true;
             this.pointStateError = "";
             pointLookup = (async () => {
                 try {
-                    const state = (await this.api("/decoration-payments/state")).data;
+                    const state = (await this.api("/decoration-payments/state"))
+                        .data;
                     if (sequence !== pointLookupSequence) return;
                     this.decorationPaymentsEnabled = state.enabled;
                     this.pointPaymentsEnabled = state.point_enabled;
                     this.pointTerminal = state.terminal || null;
                 } catch {
                     if (sequence !== pointLookupSequence) return;
-                    this.pointStateError = "Intenta nuevamente. Si el problema continúa, revisa tu conexión o sesión.";
+                    this.pointStateError =
+                        "Intenta nuevamente. Si el problema continúa, revisa tu conexión o sesión.";
                     this.decorationPaymentsEnabled = true;
                     this.pointPaymentsEnabled = false;
                     this.pointTerminal = null;
