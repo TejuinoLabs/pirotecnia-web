@@ -340,3 +340,12 @@ body.pos-workspace{overflow:hidden}body.pos-workspace>header,body.pos-workspace 
 .pos .qr-attention{flex:none;padding:4px 12px;background:var(--pos-panel);border-bottom:1px solid var(--pos-border)}.pos .qr-attention button{min-height:40px;padding:6px 14px}.pos .qr-dialog{background:var(--pos-panel);color:var(--pos-ink)}.pos .qr-customer p,.pos .qr-customer h3{margin:4px 0}@media(max-width:600px){.pos .qr-dialog{padding:16px}.pos .qr-customer{padding:16px}.pos .qr-customer img{width:min(300px,100%)}.pos .qr-dialog header h2{font-size:1.1rem}}
 @media(max-width:600px){.pos .qr-has-selection .qr-account-list{display:none}.pos .qr-customer img{width:min(240px,100%)}.pos .qr-dialog header{gap:8px}.pos .qr-dialog header h2{margin:0;width:100%}.pos .qr-dialog header button{font-size:.9rem;min-height:40px;padding:8px 12px}.pos .qr-dialog .qr-customer{gap:3px}.pos .qr-customer h3{font-size:1rem}.pos .qr-customer .qr-brand{font-size:.9rem}}
 .pos .qr-state-label{font-weight:800;padding:8px 14px;border-radius:10px;background:#eef2ff}.pos .qr-customer[data-state=approved] .qr-state-label{background:#c3f0d9;color:#125b39}.pos .qr-customer[data-state=processing] .qr-state-label{background:#fff0b0;color:#765000}.pos .qr-customer[data-state=failed] .qr-state-label,.pos .qr-customer[data-state=charged_back] .qr-state-label{background:#ffdae2;color:#981a3c}.pos .qr-customer[data-state=unknown] .qr-state-label{background:#ffedc5;color:#714700}
+
+.pos .point-payment-notices{display:grid;gap:.65rem;margin:.75rem 0;padding:0;list-style:none}
+.pos .point-payment-notice{display:flex;align-items:flex-start;gap:.65rem;padding:.85rem 1rem;border:1px solid #F4A203;border-radius:.85rem;background:var(--pos-panel);border-inline-start-width:4px}
+.pos .point-payment-notice--info{border-color:#93c5fd}
+.pos .point-payment-notice>span{font-size:1.3em;line-height:1.2;color:#F4A203}
+.pos .point-payment-notice--info>span{color:#93c5fd}
+.pos .point-payment-notice strong{display:block}
+.pos .point-payment-notice p{margin:.25rem 0 0;line-height:1.45}
+.pos .point-payment-ready{padding:.75rem 0;font-weight:700}
