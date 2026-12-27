@@ -106,6 +106,7 @@ final class PosPaymentService
 
                 app(PaymentIntegrationAccess::class)->at($actor, 'payments.initiate', (int) $draft->location_id);
                 $account = app(PaymentProviderAccounts::class)->active();
+                Data::assert($account !== null, 'La cuenta fue retirada o no está conectada. Selecciona una cuenta activa antes de iniciar el cobro.');
 
             } else {
                 Data::assert($this->enabled(), 'Tarjeta / QR no está disponible. Los demás métodos siguen funcionando.');

@@ -55,7 +55,7 @@ final class PaymentProviderAccounts
             return null;
         }
         $id = $this->selectedId();
-        $account = $id ? $this->query()->where('id', $id)->first() : null;
+        $account = $id ? $this->query()->where('id', $id)->whereNull('archived_at')->lockForUpdate()->first() : null;
 
         return $account?->status === 'connected' ? $account : null;
     }
@@ -73,9 +73,9 @@ final class PaymentProviderAccounts
 
     public function activate(int $id, ?int $expected): void
     {
-        $account = $this->account($id);
-        Data::assert($account->status === 'connected', 'Reconecta esta cuenta antes de activarla.');
         DB::transaction(function () use ($id, $expected) {
+            $account = $this->query()->where('id', $id)->lockForUpdate()->firstOrFail();
+            Data::assert(! $account->archived_at && $account->status === 'connected', 'Reconecta esta cuenta antes de activarla.');
             DB::table('payment_provider_settings')->insertOrIgnore($this->scope() + ['created_at' => now(), 'updated_at' => now()]);
             $setting = DB::table('payment_provider_settings')->where($this->scope())->lockForUpdate()->first();
             Data::assert(($setting->active_account_id ? (int) $setting->active_account_id : null) === $expected, 'La cuenta activa cambió. Actualiza la página antes de confirmar.');

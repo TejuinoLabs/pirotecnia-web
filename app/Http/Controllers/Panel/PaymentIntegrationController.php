@@ -7,6 +7,7 @@ use App\Services\Inventory\AuditService;
 use App\Services\Inventory\InventoryException;
 use App\Services\Payments\MercadoPagoOAuth;
 use App\Services\Payments\PaymentIntegrationAccess;
+use App\Services\Payments\PaymentIntegrationRemoval;
 use App\Services\Payments\PaymentProviderAccounts;
 use App\Services\Payments\PointTerminals;
 use Illuminate\Http\Request;
@@ -23,13 +24,47 @@ final class PaymentIntegrationController extends Controller
     {
         $this->authorize($r, 'payments.transactions.view');
         $accounts = app(PaymentProviderAccounts::class);
-        $rows = $accounts->query()->get(['id', 'external_user_id', 'environment', 'auth_type', 'status', 'last_error', 'expires_at', 'last_synced_at']);
-        $terminals = DB::table('payment_terminals')->whereIn('account_id', $rows->pluck('id'))->get();
-        $transactions = DB::table('pos_payment_intents')->whereIn('provider_account_id', $rows->pluck('id'))->orderByDesc('id')->limit(50)->get(['uuid', 'status', 'payment_channel', 'amount_cents', 'register_id', 'provider_account_id', 'created_at', 'reconciliation_reason', 'sale_id']);
+        $allRows = $accounts->query()->get(['id', 'external_user_id', 'environment', 'auth_type', 'status', 'last_error', 'expires_at', 'last_synced_at', 'archived_at']);
+        $rows = $allRows->whereNull('archived_at')->values();
+        $terminals = DB::table('payment_terminals')->whereIn('account_id', $rows->pluck('id'))->whereNull('archived_at')->get();
+        $archivedTerminals = DB::table('payment_terminals')->whereIn('account_id', $rows->pluck('id'))->whereNotNull('archived_at')->get();
+        $transactions = DB::table('pos_payment_intents')->whereIn('provider_account_id', $allRows->pluck('id'))->orderByDesc('id')->limit(50)->get(['uuid', 'status', 'payment_channel', 'amount_cents', 'register_id', 'provider_account_id', 'created_at', 'reconciliation_reason', 'sale_id']);
 
         $active = $accounts->active();
 
-        return response()->view('panel.integrations.mercadopago', ['accounts' => $rows, 'active' => $active ? (object) ['id' => $active->id, 'external_user_id' => $active->external_user_id] : null, 'activeId' => $accounts->selectedId(), 'permissions' => app(\App\Services\Authorization\AuthorizationService::class)->effective($r->user()), 'terminals' => $terminals, 'transactions' => $transactions, 'registers' => DB::table('pos_registers')->where('active', true)->get(['id', 'name']), 'manualConfigured' => (bool) config('mercadopago.seller_id'), 'environment' => $accounts->scope()['environment']])->header('Cache-Control', 'private, no-store');
+        return response()->view('panel.integrations.mercadopago', ['accounts' => $rows, 'archivedAccounts' => $allRows->whereNotNull('archived_at')->values(), 'archivedTerminals' => $archivedTerminals, 'active' => $active ? (object) ['id' => $active->id, 'external_user_id' => $active->external_user_id] : null, 'activeId' => $accounts->selectedId(), 'permissions' => app(\App\Services\Authorization\AuthorizationService::class)->effective($r->user()), 'terminals' => $terminals, 'transactions' => $transactions, 'registers' => DB::table('pos_registers')->where('active', true)->get(['id', 'name']), 'manualConfigured' => (bool) config('mercadopago.seller_id'), 'environment' => $accounts->scope()['environment']])->header('Cache-Control', 'private, no-store');
+    }
+
+    public function removeAccount(Request $r, int $id)
+    {
+        $this->authorize($r, 'payments.accounts.disconnect');
+        $r->validate(['confirm' => 'required|accepted']);
+        app(PaymentIntegrationRemoval::class)->account($id);
+        app(AuditService::class)->record($r->user()->id, 'payment_account_removed', 'payment_provider_account', $id);
+
+        return back()->with('integration_status', 'Cuenta retirada del panel. Sus terminales se retiraron y sus cajas quedaron libres. El historial se conserva.');
+    }
+
+    public function removeTerminal(Request $r, int $id)
+    {
+        $this->authorize($r, 'payments.terminals.manage');
+        $this->authorize($r, 'payments.terminals.assign');
+        $r->validate(['confirm' => 'required|accepted']);
+        app(PaymentIntegrationRemoval::class)->terminal($id);
+        app(AuditService::class)->record($r->user()->id, 'payment_terminal_removed', 'payment_terminal', $id);
+
+        return back()->with('integration_status', 'Terminal retirada del panel y caja liberada. El historial se conserva.');
+    }
+
+    public function restoreTerminal(Request $r, int $id)
+    {
+        $this->authorize($r, 'payments.terminals.manage');
+        $this->authorize($r, 'payments.terminals.assign');
+        $r->validate(['confirm' => 'required|accepted']);
+        app(PaymentIntegrationRemoval::class)->restoreTerminal($id);
+        app(AuditService::class)->record($r->user()->id, 'payment_terminal_restored', 'payment_terminal', $id);
+
+        return back()->with('integration_status', 'Terminal recuperada sin caja y deshabilitada. Revisa su configuración antes de volver a usarla.');
     }
 
     public function connect(Request $r)

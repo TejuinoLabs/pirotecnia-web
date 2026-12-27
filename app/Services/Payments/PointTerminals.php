@@ -12,6 +12,7 @@ final class PointTerminals
     public function synchronize(int $account): void
     {
         $identity = app(PaymentProviderAccounts::class)->account($account);
+        Data::assert(! $identity->archived_at, 'Esta cuenta fue retirada del sistema. Vuelve a vincularla antes de sincronizar.');
         Data::assert($identity->auth_type === 'oauth', 'Verifica primero la cuenta mediante OAuth; no se infiere el ambiente de una credencial manual.');
         $client = app(MercadoPagoClient::class);
         $all = [];
@@ -33,9 +34,12 @@ final class PointTerminals
             Data::assert($offset <= 5000 && ($offset >= $total || count($rows) > 0), 'No se confirmó la lista completa de terminales.');
         } while ($offset < $total);
         DB::transaction(function () use ($all, $account) {
-            DB::table('payment_provider_accounts')->where('id', $account)->lockForUpdate()->firstOrFail();
+            app(PaymentProviderAccounts::class)->query()->where('id', $account)->whereNull('archived_at')->lockForUpdate()->firstOrFail();
             DB::table('payment_terminals')->where('account_id', $account)->update(['available' => false]);
             foreach ($all as $row) {
+                if (DB::table('payment_terminals')->where('account_id', $account)->where('external_id', $row['id'])->whereNotNull('archived_at')->exists()) {
+                    continue;
+                }
                 DB::table('payment_terminals')->updateOrInsert(['account_id' => $account, 'external_id' => $row['id']], ['model' => mb_substr(explode('__', $row['id'])[0], 0, 80), 'store_id' => $row['store_id'] ?? null, 'pos_id' => $row['pos_id'] ?? null, 'operating_mode' => $row['operating_mode'], 'available' => true, 'synced_at' => now(), 'updated_at' => now()]);
             }
             DB::table('payment_provider_accounts')->where('id', $account)->update(['last_synced_at' => now(), 'updated_at' => now()]);
@@ -47,8 +51,10 @@ final class PointTerminals
         $v = Validator::make($input, ['register_id' => 'nullable|integer|exists:pos_registers,id', 'active' => 'required|boolean'])->validate();
         $terminal = DB::table('payment_terminals')->where('id', $id)->firstOrFail();
         app(PaymentProviderAccounts::class)->account($terminal->account_id);
-        DB::transaction(function () use ($id, $v) {
+        DB::transaction(function () use ($id, $v, $terminal) {
+            app(PaymentProviderAccounts::class)->query()->where('id', $terminal->account_id)->whereNull('archived_at')->lockForUpdate()->firstOrFail();
             $row = DB::table('payment_terminals')->where('id', $id)->lockForUpdate()->firstOrFail();
+            Data::assert(! $row->archived_at, 'Esta terminal fue retirada del sistema.');
             Data::assert(! $row->configuring, 'La terminal está actualizando su configuración.');
             Data::assert(! DB::table('pos_payment_intents')->where('active_terminal_id', $id)->exists(), 'La terminal tiene un cobro pendiente; concílialo antes de cambiar su asignación.');
             if ($v['register_id'] ?? null) {
@@ -64,9 +70,11 @@ final class PointTerminals
     {
         $terminal = DB::table('payment_terminals')->where('id', $id)->firstOrFail();
         $identity = app(PaymentProviderAccounts::class)->account($terminal->account_id);
-        Data::assert($identity->auth_type === 'oauth' && $identity->status === 'connected', 'Reconecta y verifica la cuenta antes de configurar terminales.');
-        DB::transaction(function () use ($id) {
+        Data::assert(! $identity->archived_at && $identity->auth_type === 'oauth' && $identity->status === 'connected', 'Reconecta y verifica la cuenta antes de configurar terminales.');
+        DB::transaction(function () use ($id, $terminal) {
+            app(PaymentProviderAccounts::class)->query()->where('id', $terminal->account_id)->whereNull('archived_at')->lockForUpdate()->firstOrFail();
             $row = DB::table('payment_terminals')->where('id', $id)->lockForUpdate()->firstOrFail();
+            Data::assert(! $row->archived_at, 'Esta terminal fue retirada del sistema.');
             Data::assert(! $row->configuring && ! DB::table('pos_payment_intents')->where('active_terminal_id', $id)->exists(), 'La terminal tiene una operación pendiente.');
             DB::table('payment_terminals')->where('id', $id)->update(['configuring' => true, 'available' => false]);
         });
@@ -83,7 +91,8 @@ final class PointTerminals
 
     public function forRegister(int $account, int $register): object
     {
-        $terminal = DB::table('payment_terminals')->where('account_id', $account)->where('register_id', $register)->lockForUpdate()->first();
+        app(PaymentProviderAccounts::class)->query()->where('id', $account)->whereNull('archived_at')->lockForUpdate()->firstOrFail();
+        $terminal = DB::table('payment_terminals')->where('account_id', $account)->whereNull('archived_at')->where('register_id', $register)->lockForUpdate()->firstOrFail();
 
         return $terminal;
     }

@@ -8,3 +8,4 @@
 @media(max-width:480px){.mp-workspace{padding:1rem .75rem 2rem}.mp-section{padding:1rem}.mp-assignment{grid-template-columns:1fr}.mp-assignment button{width:100%}.mp-overview{gap:.75rem;padding:1rem}.mp-details dl{grid-template-columns:1fr}.mp-details dd{margin-bottom:.5rem}}
 
 .mp-workspace :is(h1,h2,h3,dl,dd){margin:0}
+.mp-card-tools{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:.5rem}

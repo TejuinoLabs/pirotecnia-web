@@ -414,8 +414,11 @@ Route::middleware(['auth:web', 'throttle:60,1'])->prefix('settings/integrations/
     Route::post('/manual', 'manual')->name('.manual');
     Route::post('/accounts/{id}/activate', 'activate')->whereNumber('id')->name('.activate');
     Route::post('/accounts/{id}/disconnect', 'disconnect')->whereNumber('id')->name('.disconnect');
+    Route::delete('/accounts/{id}', 'removeAccount')->whereNumber('id')->name('.remove-account');
     Route::post('/accounts/{id}/synchronize', 'synchronize')->whereNumber('id')->name('.synchronize');
     Route::post('/accounts/{id}/reconcile', 'reconcile')->whereNumber('id')->name('.reconcile');
     Route::put('/terminals/{id}', 'assign')->whereNumber('id')->name('.assign');
+    Route::delete('/terminals/{id}', 'removeTerminal')->whereNumber('id')->name('.remove-terminal');
+    Route::post('/terminals/{id}/restore', 'restoreTerminal')->whereNumber('id')->name('.restore-terminal');
     Route::post('/terminals/{id}/pdv', 'pdv')->whereNumber('id')->name('.pdv');
 });

@@ -40,7 +40,7 @@ final class MercadoPagoOAuth
             $identity = $accounts->scope() + ['external_user_id' => (string) $data['user_id']];
             DB::table('payment_provider_accounts')->insertOrIgnore($identity + ['auth_type' => 'oauth', 'status' => 'pending', 'created_at' => now(), 'updated_at' => now()]);
             $row = $accounts->query()->where('external_user_id', $identity['external_user_id'])->lockForUpdate()->firstOrFail();
-            $accounts->query()->where('id', $row->id)->update($accounts->credentials($data));
+            $accounts->query()->where('id', $row->id)->update($accounts->credentials($data) + ['archived_at' => null]);
             $activeId = $accounts->selectedId();
             $manualId = (string) config('mercadopago.seller_id');
             if (($activeId === (int) $row->id) || ($activeId === null && ($manualId === '' || $manualId === $identity['external_user_id']))) {

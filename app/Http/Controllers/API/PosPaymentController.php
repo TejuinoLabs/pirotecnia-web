@@ -52,7 +52,7 @@ final class PosPaymentController extends Controller
 
         $shift = DB::table('pos_shifts')->where('active_owner', $r->user()->id)->where('status', 'open')->first();
         if ($shift) {
-            $terminal = DB::table('payment_terminals')->where('account_id', $account->id)->where('register_id', $shift->register_id)->where('active', true)->where('available', true)->where('configuring', false)->where('operating_mode', 'PDV')->first(['id', 'external_id', 'register_id']);
+            $terminal = $account ? DB::table('payment_terminals')->where('account_id', $account->id)->whereNull('archived_at')->where('register_id', $shift->register_id)->where('active', true)->where('available', true)->where('configuring', false)->where('operating_mode', 'PDV')->first(['id', 'external_id', 'register_id']) : null;
             if ($terminal) {
                 $terminal->location_id = (int) $shift->location_id;
                 $terminal->busy = DB::table('pos_payment_intents')->where('active_terminal_id', $terminal->id)->exists();

@@ -80,6 +80,13 @@ test('payment UX shows one status, an opt-in split and responsive account admini
         state.cancelConfirmation();
         if(state.$refs.confirmation.open)throw Error('Cannot cancel');
         activate.closest('details').open=false;input.closest('details').open=false;
+        const removalForms=[...document.querySelectorAll('form')].filter(form=>form.querySelector('input[name=_method]')?.value==='DELETE');
+        if(removalForms.length!==3)throw Error('Missing account or terminal removal actions');
+        for(const form of removalForms){
+            form.closest('details').open=true;form.requestSubmit();await Alpine.nextTick();
+            if(!state.$refs.confirmation.open||!state.confirmation.title.includes('Quitar'))throw Error('Missing removal confirmation');
+            state.cancelConfirmation();form.closest('details').open=false;
+        }
         state.accountFilter='2';await Alpine.nextTick();
         if(!document.querySelector('.mp-terminal-grid article').hidden)throw Error('Account filter');
         state.accountFilter='';await Alpine.nextTick();

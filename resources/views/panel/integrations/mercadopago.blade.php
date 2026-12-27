@@ -61,6 +61,11 @@
                                     <input type="hidden" name="confirm" value="1"><button class="mp-danger" disabled :disabled="false">Desvincular localmente</button>
                                 </form>
                             @endif
+                            @if (in_array('payments.accounts.disconnect', $permissions, true))
+                                <form method="POST" action="{{ route('integrations.mercadopago.remove-account', $account->id) }}" @submit="confirmAction($event, 'Quitar cuenta del sistema', 'Esta cuenta y sus terminales dejarán de mostrarse en el panel. Sus cajas quedarán libres. Se conservarán los cobros y la conciliación. No se eliminará la cuenta en Mercado Pago.', 'Quitar cuenta')">@csrf @method('DELETE')
+                                    <input type="hidden" name="confirm" value="1"><button class="mp-danger" disabled :disabled="false">Quitar cuenta del sistema</button>
+                                </form>
+                            @endif
                         </div></details></div>
                         <div class="mp-meta"><span>{{ $account->auth_type === 'manual' ? 'Configuración manual' : 'OAuth' }}</span><span>{{ $terminals->where('account_id', $account->id)->count() }} terminales</span></div>
                         @if ($isActive)<span class="mp-badge mp-badge--active">Activa para nuevos cobros</span>@endif
@@ -109,7 +114,17 @@
                         };
                     @endphp
                     <article class="mp-card" :hidden="accountFilter !== '' && accountFilter !== @js((string) $terminal->account_id)">
-                        <div class="mp-card-head"><div><h3 x-text="alias('terminal', {{ $terminal->id }}, @js($terminalName))">{{ $terminalName }}</h3><p class="mp-muted">{{ $masked($terminal->external_id) }}</p></div><span class="mp-badge {{ $terminalState === 'Configurada en PDV' ? '' : 'mp-badge--attention' }}">{{ $terminalState }}</span></div>
+                        <div class="mp-card-head"><div><h3 x-text="alias('terminal', {{ $terminal->id }}, @js($terminalName))">{{ $terminalName }}</h3><p class="mp-muted">{{ $masked($terminal->external_id) }}</p></div>
+                            <div class="mp-card-tools"><span class="mp-badge {{ $terminalState === 'Configurada en PDV' ? '' : 'mp-badge--attention' }}">{{ $terminalState }}</span>
+                                @if (in_array('payments.terminals.manage', $permissions, true) && in_array('payments.terminals.assign', $permissions, true))
+                                    <details class="mp-menu" @click.outside="$el.open=false" @keydown.escape.stop="$el.open=false;$el.querySelector('summary').focus()"><summary aria-label="Acciones de la terminal {{ $masked($terminal->external_id) }}">Acciones</summary><div class="mp-menu-body">
+                                        <form method="POST" action="{{ route('integrations.mercadopago.remove-terminal', $terminal->id) }}" @submit="confirmAction($event, 'Quitar terminal del sistema', 'La terminal dejará de mostrarse y su caja quedará libre. Se conservará el historial de cobros. Esta acción no elimina el dispositivo en Mercado Pago.', 'Quitar terminal')">@csrf @method('DELETE')
+                                            <input type="hidden" name="confirm" value="1"><button class="mp-danger" disabled :disabled="false">Quitar terminal</button>
+                                        </form>
+                                    </div></details>
+                                @endif
+                            </div>
+                        </div>
                         <div class="mp-meta"><span x-text="alias('account', {{ $terminal->account_id }}, @js('Cuenta '.$masked($owner?->external_user_id)))">Cuenta {{ $masked($owner?->external_user_id) }}</span><span>Caja: {{ $registerName ?? 'Sin asignar' }}</span></div>
                         @if (in_array('payments.terminals.assign', $permissions, true))
                             <form method="POST" action="{{ route('integrations.mercadopago.assign', $terminal->id) }}" class="mp-assignment">@csrf @method('PUT')
@@ -134,6 +149,32 @@
                 @empty <tr><td colspan="3">Sin operaciones registradas.</td></tr> @endforelse
             </tbody></table></div>
         </details>
+        @if (($archivedTerminals ?? collect())->isNotEmpty())
+            <details class="mp-section"><summary><h2>Terminales retiradas</h2></summary>
+                <p>Recuperar una terminal no la habilita ni le asigna una caja automáticamente.</p>
+                @foreach ($archivedTerminals as $archived)
+                    <article class="mp-card"><h3>Terminal {{ $masked($archived->external_id) }}</h3>
+                        @if (in_array('payments.terminals.manage', $permissions, true) && in_array('payments.terminals.assign', $permissions, true))
+                            <form method="POST" action="{{ route('integrations.mercadopago.restore-terminal', $archived->id) }}" @submit="confirmAction($event, 'Recuperar terminal', 'Volverá a mostrarse en el panel, sin caja asignada y deshabilitada. Sus cobros anteriores se conservarán.', 'Recuperar terminal')">@csrf
+                                <input type="hidden" name="confirm" value="1"><button disabled :disabled="false">Recuperar terminal</button>
+                            </form>
+                        @endif
+                    </article>
+                @endforeach
+            </details>
+        @endif
+        @if (($archivedAccounts ?? collect())->isNotEmpty())
+            <details class="mp-section"><summary><h2>Cuentas retiradas · historial</h2></summary>
+                <p>Se conservan únicamente para consultar sus operaciones. Para volver a usar una cuenta OAuth, vincúlala de nuevo.</p>
+                @foreach ($archivedAccounts as $archived)
+                    <article class="mp-card"><h3>Cuenta {{ $masked($archived->external_user_id) }}</h3><p>Retirada del panel de configuración.</p>
+                        @if (in_array('payments.reconcile', $permissions, true))
+                            <form method="POST" action="{{ route('integrations.mercadopago.reconcile', $archived->id) }}">@csrf<button>Consultar conciliación histórica</button></form>
+                        @endif
+                    </article>
+                @endforeach
+            </details>
+        @endif
         <dialog x-ref="confirmation" class="mp-confirmation" aria-labelledby="mp-confirm-title" aria-describedby="mp-confirm-description" @cancel.prevent="cancelConfirmation()">
             <h2 id="mp-confirm-title" x-text="confirmation.title"></h2><p id="mp-confirm-description" x-text="confirmation.description"></p>
             <div class="mp-dialog-actions"><button type="button" autofocus @click="cancelConfirmation()">Cancelar</button><button type="button" class="mp-primary" @click="submitConfirmation()" x-text="confirmation.action"></button></div>

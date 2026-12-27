@@ -446,4 +446,143 @@ class PaymentIntegrationTest extends TestCase
         DB::table('payment_provider_accounts')->insert(app(PaymentProviderAccounts::class)->scope() + ['external_user_id' => '300', 'auth_type' => 'manual', 'status' => 'legacy', 'created_at' => now(), 'updated_at' => now()]);
         $this->actingAs($this->admin, 'web')->get($this->base)->assertOk()->assertSee('Guardar asignación')->assertDontSee('Configurar modo PDV');
     }
+
+    public function test_removing_terminal_releases_register_and_preserves_sale_history(): void
+    {
+        $a = $this->ready();
+        $payment = $this->postJson('/api/cashier/drafts/'.$a['uuid'].'/point-payment', ['request_id' => (string) Str::uuid(), 'revision' => $a['revision']])->assertOk()->json('data');
+        $intent = DB::table('pos_payment_intents')->where('uuid', $payment['uuid'])->firstOrFail();
+        $this->providerStatus = 'processed';
+        app(PosPaymentSynchronizer::class)->refresh($intent);
+        $sales = DB::table('sales')->count();
+        $requests = count(Http::recorded());
+        $this->actingAs($this->admin, 'web')->delete($this->base.'/terminals/'.$intent->terminal_id, ['confirm' => '1'])->assertRedirect();
+        $terminal = DB::table('payment_terminals')->find($intent->terminal_id);
+        $this->assertNotNull($terminal->archived_at);
+        $this->assertNull($terminal->register_id);
+        $this->assertFalse((bool) $terminal->active);
+        $this->assertSame($sales, DB::table('sales')->count());
+        $this->assertDatabaseHas('pos_payment_intents', ['id' => $intent->id, 'terminal_id' => $terminal->id, 'status' => 'approved']);
+        $this->assertSame($requests, count(Http::recorded()));
+        $this->get($this->base)->assertOk()->assertViewHas('terminals', fn ($rows) => $rows->isEmpty())->assertViewHas('transactions', fn ($rows) => $rows->contains('uuid', $payment['uuid']));
+        $this->actingAs($this->admin, 'api')->getJson('/api/cashier/qr-payments/'.$payment['uuid'])->assertOk()->assertJsonPath('data.uuid', $payment['uuid']);
+        $this->actingAs($this->admin, 'web')->delete($this->base.'/terminals/'.$terminal->id, ['confirm' => '1'])->assertRedirect();
+        $this->delete($this->base.'/accounts/'.$intent->provider_account_id, ['confirm' => '1'])->assertRedirect();
+        $this->get($this->base)->assertOk()->assertViewHas('transactions', fn ($rows) => $rows->contains('uuid', $payment['uuid']));
+        $this->actingAs($this->admin, 'api')->getJson('/api/cashier/qr-payments/'.$payment['uuid'])->assertOk()->assertJsonPath('data.uuid', $payment['uuid']);
+    }
+
+    public function test_removing_account_clears_active_selection_and_terminal_assignments_without_deleting_credentials(): void
+    {
+        $a = $this->ready();
+        $account = app(PaymentProviderAccounts::class)->active();
+        $requests = count(Http::recorded());
+        $this->actingAs($this->admin, 'web')->delete($this->base.'/accounts/'.$account->id, ['confirm' => '1'])->assertRedirect();
+        $removed = app(PaymentProviderAccounts::class)->account($account->id);
+        $this->assertNotNull($removed->archived_at);
+        $this->assertSame($account->access_token, $removed->access_token);
+        $this->assertNull(app(PaymentProviderAccounts::class)->selectedId());
+        $this->assertNull(app(PaymentProviderAccounts::class)->active());
+        $terminal = DB::table('payment_terminals')->where('account_id', $account->id)->first();
+        $this->assertNotNull($terminal->archived_at);
+        $this->assertNull($terminal->register_id);
+        $this->assertSame($requests, count(Http::recorded()));
+        $this->get($this->base)->assertOk()->assertViewHas('accounts', fn ($rows) => ! $rows->contains('id', $account->id))->assertViewHas('archivedAccounts', fn ($rows) => $rows->contains('id', $account->id));
+        $this->postJson($this->base.'/accounts/'.$account->id.'/activate', ['confirm' => '1'])->assertUnprocessable();
+        $this->actingAs($this->admin, 'api')->getJson('/api/cashier/decoration-payments/state')->assertOk()->assertJsonPath('data.terminal', null);
+        $this->postJson('/api/cashier/drafts/'.$a['uuid'].'/point-payment', ['request_id' => (string) Str::uuid(), 'revision' => $a['revision']])->assertUnprocessable();
+        $this->assertDatabaseCount('pos_payment_intents', 0);
+    }
+
+    public function test_removal_rejects_pending_payments_without_releasing_the_terminal_or_account(): void
+    {
+        $a = $this->ready();
+        $this->postJson('/api/cashier/drafts/'.$a['uuid'].'/point-payment', ['request_id' => (string) Str::uuid(), 'revision' => $a['revision']])->assertOk();
+        $account = app(PaymentProviderAccounts::class)->active();
+        $terminal = DB::table('payment_terminals')->first();
+        $this->actingAs($this->admin, 'web')->deleteJson($this->base.'/terminals/'.$terminal->id, ['confirm' => '1'])->assertUnprocessable();
+        $this->deleteJson($this->base.'/accounts/'.$account->id, ['confirm' => '1'])->assertUnprocessable();
+        $this->assertNull(DB::table('payment_terminals')->find($terminal->id)->archived_at);
+        $this->assertSame($terminal->register_id, DB::table('payment_terminals')->find($terminal->id)->register_id);
+        $this->assertSame($account->id, app(PaymentProviderAccounts::class)->selectedId());
+    }
+
+    public function test_removal_requires_confirmation_permissions_and_matching_organization(): void
+    {
+        $this->ready();
+        $account = app(PaymentProviderAccounts::class)->active();
+        $terminal = DB::table('payment_terminals')->first();
+        $this->actingAs($this->admin, 'web')->deleteJson($this->base.'/accounts/'.$account->id)->assertUnprocessable();
+        $this->deleteJson($this->base.'/terminals/'.$terminal->id)->assertUnprocessable();
+        config(['mercadopago.organization_key' => 'other-fixture']);
+        $this->deleteJson($this->base.'/accounts/'.$account->id, ['confirm' => '1'])->assertNotFound();
+        $this->deleteJson($this->base.'/terminals/'.$terminal->id, ['confirm' => '1'])->assertNotFound();
+        config(['mercadopago.organization_key' => 'fixture-one']);
+        $role = Role::create(['name' => 'no_removal_access', 'permissions_configured' => true]);
+        $user = User::factory()->create(['role_id' => $role->id, 'phone' => '3125550999']);
+        $this->actingAs($user, 'web')->deleteJson($this->base.'/accounts/'.$account->id, ['confirm' => '1'])->assertForbidden();
+        $this->deleteJson($this->base.'/terminals/'.$terminal->id, ['confirm' => '1'])->assertForbidden();
+        $this->assertNull(DB::table('payment_terminals')->find($terminal->id)->archived_at);
+    }
+
+    public function test_removed_terminals_do_not_reappear_after_synchronizing_and_a_new_authorization_can_restore_the_account(): void
+    {
+        $this->ready();
+        $account = app(PaymentProviderAccounts::class)->active();
+        $terminal = DB::table('payment_terminals')->first();
+        $this->actingAs($this->admin, 'web')->delete($this->base.'/terminals/'.$terminal->id, ['confirm' => '1'])->assertRedirect();
+        $this->post($this->base.'/accounts/'.$account->id.'/synchronize')->assertRedirect();
+        $this->assertNotNull(DB::table('payment_terminals')->find($terminal->id)->archived_at);
+        $this->assertDatabaseCount('payment_terminals', 1);
+        $this->get($this->base)->assertOk()->assertViewHas('terminals', fn ($rows) => $rows->isEmpty());
+        $this->delete($this->base.'/accounts/'.$account->id, ['confirm' => '1'])->assertRedirect();
+        $this->assertSame($account->id, $this->connected());
+        $this->assertNull(app(PaymentProviderAccounts::class)->account($account->id)->archived_at);
+    }
+
+    public function test_removal_rejects_a_terminal_configuration_in_progress(): void
+    {
+        $this->ready();
+        $account = app(PaymentProviderAccounts::class)->active();
+        $terminal = DB::table('payment_terminals')->first();
+        DB::table('payment_terminals')->where('id', $terminal->id)->update(['configuring' => true]);
+        $this->actingAs($this->admin, 'web')->deleteJson($this->base.'/accounts/'.$account->id, ['confirm' => '1'])->assertUnprocessable();
+        $this->deleteJson($this->base.'/terminals/'.$terminal->id, ['confirm' => '1'])->assertUnprocessable();
+        $this->assertNull(DB::table('payment_provider_accounts')->find($account->id)->archived_at);
+    }
+
+    public function test_archive_migration_preserves_existing_account_data_on_rollback_and_reapply(): void
+    {
+        $id = $this->connected();
+        $before = app(PaymentProviderAccounts::class)->account($id);
+        $migration = require database_path('migrations/2027_01_12_000003_add_payment_integration_archives.php');
+        $migration->down();
+        $this->assertFalse(\Illuminate\Support\Facades\Schema::hasColumn('payment_provider_accounts', 'archived_at'));
+        $this->assertFalse(\Illuminate\Support\Facades\Schema::hasColumn('payment_terminals', 'archived_at'));
+        $this->assertDatabaseHas('payment_provider_accounts', ['id' => $id, 'access_token' => $before->access_token]);
+        $migration->up();
+        $this->assertNull(app(PaymentProviderAccounts::class)->account($id)->archived_at);
+        $this->assertTrue(\Illuminate\Support\Facades\Schema::hasColumn('payment_terminals', 'archived_at'));
+    }
+
+    public function test_removed_terminal_can_be_restored_without_automatically_reassigning_or_enabling_it(): void
+    {
+        $this->ready();
+        $terminal = DB::table('payment_terminals')->first();
+        $this->actingAs($this->admin, 'web')->delete($this->base.'/terminals/'.$terminal->id, ['confirm' => '1'])->assertRedirect();
+        $this->get($this->base)->assertOk()->assertViewHas('archivedTerminals', fn ($rows) => $rows->contains('id', $terminal->id));
+        $this->postJson($this->base.'/terminals/'.$terminal->id.'/restore')->assertUnprocessable();
+        config(['mercadopago.organization_key' => 'other-fixture']);
+        $this->postJson($this->base.'/terminals/'.$terminal->id.'/restore', ['confirm' => '1'])->assertNotFound();
+        config(['mercadopago.organization_key' => 'fixture-one']);
+        $requests = count(Http::recorded());
+        $this->post($this->base.'/terminals/'.$terminal->id.'/restore', ['confirm' => '1'])->assertRedirect();
+        $restored = DB::table('payment_terminals')->find($terminal->id);
+        $this->assertNull($restored->archived_at);
+        $this->assertNull($restored->register_id);
+        $this->assertFalse((bool) $restored->active);
+        $this->assertFalse((bool) $restored->available);
+        $this->assertSame($requests, count(Http::recorded()));
+        $this->get($this->base)->assertOk()->assertViewHas('terminals', fn ($rows) => $rows->contains('id', $terminal->id));
+    }
 }
