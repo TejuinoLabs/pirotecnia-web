@@ -59,7 +59,7 @@ final class PosPaymentController extends Controller
             }
         }
 
-        return ['data' => ['enabled' => $enabled, 'point_enabled' => true, 'terminal' => $terminal]];
+        return ['data' => ['enabled' => true, 'point_enabled' => true, 'terminal' => $terminal]];
     }
 
     public function show(Request $r, string $uuid, PosPaymentService $payments): array
