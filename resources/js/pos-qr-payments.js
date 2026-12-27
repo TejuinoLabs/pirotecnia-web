@@ -15,7 +15,7 @@ export function posQrPayments(user) {
         qrEnabled: false,
         qrPayments: {},
         qrSelected: null,
-        qrBusy: false,
+        qrBusy: true,
         qrError: "",
         qrImageError: "",
         qrImageLoading: false,

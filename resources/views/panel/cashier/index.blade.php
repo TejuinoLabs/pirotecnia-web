@@ -954,13 +954,14 @@
             </div>
             <p role="alert" class="error" x-text="paymentError||error"></p>
             <p :hidden="!pending">La solicitud está protegida: reintenta para recuperar el mismo comprobante.</p>
-            <div class="actions"><button @click="closePayment()" :disabled="busy || !!pending">Volver al
-                    carrito</button><button x-show="['qr','decoration_qr','point'].includes(paymentMethod)"
-                    class="primary" @click="generateQrPayment()"
+            <div class="actions">
+                <button @click="closePayment()" :disabled="busy || !!pending">Volver al carrito</button>
+                <button x-show="['qr','decoration_qr','point'].includes(paymentMethod)" class="primary"
+                    @click="generateQrPayment()"
                     :disabled="qrBusy || (paymentMethod==='point' && (pointStateLoading || !pointTerminal || pointTerminal.busy ||
                     Number(pointTerminal.location_id) !== Number(form.warehouse_location_id)))"
-                    x-text="qrBusy?'Preparando…':paymentMethod==='point'?'Enviar a terminal':'Generar QR'"></button><button
-                    x-show="!['qr','decoration_qr','point'].includes(paymentMethod)" class="primary"
+                    x-text="qrBusy?'Preparando…':paymentMethod==='point'?'Enviar a terminal':'Generar QR'"></button>
+                <button x-show="!['qr','decoration_qr','point'].includes(paymentMethod)" class="primary"
                     @click="confirmPayment()" :disabled="busy || (!pending && cashShortage > 0n)"
                     x-text="consignmentMode?'Entregar a consignación':(pending?'Recuperar comprobante':'Confirmar cobro')"></button>
             </div>
