@@ -349,3 +349,4 @@ body.pos-workspace{overflow:hidden}body.pos-workspace>header,body.pos-workspace 
 .pos .point-payment-notice strong{display:block}
 .pos .point-payment-notice p{margin:.25rem 0 0;line-height:1.45}
 .pos .point-payment-ready{padding:.75rem 0;font-weight:700}
+.pos .point-payment-status{margin:1rem 0;padding:1rem;border:1px solid var(--pos-border);border-radius:.85rem;background:var(--pos-panel);color:var(--pos-ink)}

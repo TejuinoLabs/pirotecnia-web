@@ -938,20 +938,6 @@
             </div>
             <p x-show="!['qr','decoration_qr','point'].includes(paymentMethod)" class="payment-change" role="status"
                 x-text="cashShortage>0n?'Faltan '+money(cashShortage):'Cambio a entregar: '+money(change)"></p>
-            <div x-show="paymentMethod==='point'" id="point-payment-status" role="status" aria-live="polite" aria-atomic="true">
-                <p class="break-all" x-show="pointTerminal && !pointStateLoading && !pointStateError"
-                    x-text="'Terminal: '+(pointTerminal?.external_id || '')"></p>
-                <ul class="point-payment-notices" x-show="pointPaymentNotices().length">
-                    <template x-for="notice in pointPaymentNotices()" :key="notice.code">
-                        <li class="point-payment-notice" :class="'point-payment-notice--'+notice.tone">
-                            <span aria-hidden="true" x-text="notice.tone==='info'?'ⓘ':'⚠'"></span>
-                            <div><strong x-text="notice.title"></strong><p x-text="notice.message"></p></div>
-                        </li>
-                    </template>
-                </ul>
-                <p class="point-payment-ready" x-show="!pointPaymentNotices().length">✓ Terminal lista para enviar el cobro.</p>
-                <button type="button" x-show="!qrBusy && !pointStateLoading" @click="loadDecorationState()">Volver a consultar terminal</button>
-            </div>
             <div x-show="['qr','decoration_qr','point'].includes(paymentMethod)" class="qr-plan">
                 <p>El cliente pagará con Mercado Pago. Para combinar métodos, indica cuánto se cobrará por separado; se
                     confirmará después de verificar el pago electrónico.</p><label>Efectivo por cobrar (MXN)<input
@@ -962,6 +948,35 @@
             </div>
             <p role="alert" class="error" x-text="paymentError||error"></p>
             <p :hidden="!pending">La solicitud está protegida: reintenta para recuperar el mismo comprobante.</p>
+            <section :hidden="!(paymentMethod==='point')" id="point-payment-status" class="point-payment-status"
+                aria-label="Estado de la terminal" aria-live="polite" aria-atomic="true">
+                <strong>Estado de la terminal</strong>
+                <p :hidden="!(!pointStateLoading && typeof pointStateError !== 'undefined' && pointStateError)"
+                    x-text="typeof pointStateError !== 'undefined' ? pointStateError : ''"></p>
+                <ul class="point-payment-notices">
+                    <li class="point-payment-notice point-payment-notice--info" :hidden="!(qrBusy)">
+                        <div><strong>Preparando el cobro</strong><p>Espera a que termine la operación en curso.</p></div>
+                    </li>
+                    <li class="point-payment-notice point-payment-notice--info" :hidden="!(pointStateLoading)">
+                        <div><strong>Consultando terminal</strong><p>Estamos verificando la terminal de tu caja.</p></div>
+                    </li>
+                    <li class="point-payment-notice" :hidden="!(!pointStateLoading && !pointTerminal)">
+                        <div><strong>No hay una terminal disponible</strong><p>No se encontró una terminal PDV activa y disponible para la caja de tu turno abierto, o no se pudo consultar su estado.</p></div>
+                    </li>
+                    <li class="point-payment-notice" :hidden="!(!pointStateLoading && pointTerminal?.busy)">
+                        <div><strong>Terminal ocupada</strong><p>Tiene otro cobro pendiente. Consulta su estado antes de enviar uno nuevo.</p></div>
+                    </li>
+                    <li class="point-payment-notice" :hidden="!(!pointStateLoading && pointTerminal && Number(pointTerminal.location_id) !== Number(form.warehouse_location_id))">
+                        <div><strong>La ubicación no coincide</strong><p>La terminal del turno pertenece a una ubicación distinta de la seleccionada en esta venta.</p></div>
+                    </li>
+                    <li class="point-payment-notice" :hidden="!(!pointStateLoading && (!decorationPaymentsEnabled || !pointPaymentsEnabled))">
+                        <div><strong>Cobro por terminal no disponible</strong><p>La consulta de disponibilidad no habilitó este medio de pago para tu sesión.</p></div>
+                    </li>
+                </ul>
+                <p class="point-payment-ready"
+                    :hidden="!(!qrBusy && !pointStateLoading && pointTerminal && !pointTerminal.busy && Number(pointTerminal.location_id) === Number(form.warehouse_location_id) && decorationPaymentsEnabled && pointPaymentsEnabled)">✓ Terminal lista para enviar el cobro.</p>
+                <button type="button" :disabled="qrBusy || pointStateLoading" @click="loadDecorationState()">Volver a consultar terminal</button>
+            </section>
             <div class="actions">
                 <button @click="closePayment()" :disabled="busy || !!pending">Volver al carrito</button>
                 <button x-show="['qr','decoration_qr','point'].includes(paymentMethod)" class="primary"
