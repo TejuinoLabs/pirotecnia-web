@@ -1,126 +1,142 @@
 @extends('templates.adminlte')
 @section('main-content')
-    <div class="mx-auto mt-16 max-w-6xl space-y-6 px-4 py-8 text-on-primary">
-        <header class="space-y-2"><a class="text-secondary underline" href="{{ route('settings.index') }}">Configuración</a>
-            <p>Integraciones</p>
-            <h1 class="text-3xl font-bold">Mercado Pago</h1>
-            <p>Ambiente: <strong>{{ $environment === 'test' ? 'Pruebas' : 'Producción' }}</strong> · pirotécnica</p>
-        </header>
-        @if (session('integration_status'))
-            <p role="status" class="rounded-xl bg-primary-700 p-4">{{ session('integration_status') }}</p>
-        @endif
-        @if (session('integration_error'))
-            <p role="alert" class="rounded-xl border border-red-400 p-4">{{ session('integration_error') }}</p>
-        @endif
-        @if ($errors->any())
-            <div role="alert">
-                @foreach ($errors->all() as $error)
-                    <p>{{ $error }}</p>
-                @endforeach
+    @php
+        $masked = fn ($value) => '•••• ' . substr((string) $value, -4);
+        $accountRows = $accounts->keyBy('id');
+        $registerRows = $registers->keyBy('id');
+        $accountStates = ['legacy' => 'Configuración anterior', 'connected' => 'Conectada', 'pending' => 'Por confirmar', 'disconnected' => 'Desvinculada', 'refresh_unknown' => 'Requiere reconexión', 'reconnect_required' => 'Requiere reconexión'];
+    @endphp
+    <div class="mp-workspace" x-data="paymentIntegrationUi(@js(auth()->id()), @js($environment))">
+        <header class="mp-topbar">
+            <div><a class="mp-breadcrumb" href="{{ route('settings.index') }}">Configuración</a>
+                <div class="mp-brand"><span class="mp-brand-mark" aria-hidden="true">MP</span><div><p class="mp-muted">Integraciones</p><h1>Mercado Pago</h1></div></div>
             </div>
-        @endif
-        <section class="space-y-4 rounded-xl bg-primary-800 p-6">
-            <h2 class="text-xl font-bold">Cuenta del proveedor</h2>
-            <p>{{ $active ? 'Cuenta activa: ' . $active->external_user_id : 'Sin cuenta activa para la integración nueva.' }}
-            </p>
-            @if ($manualConfigured)
-                <p>Configuración manual existente. Los cobros históricos conservan su acceso.</p>
-                @if (in_array('payments.accounts.link', $permissions, true))
-                    <form method="POST" action="{{ route('integrations.mercadopago.manual') }}">@csrf<button
-                            class="rounded-lg border px-4 py-3">Identificar configuración manual</button></form>
-                @endif
-            @endif
             @if (in_array('payments.accounts.link', $permissions, true))
-                <form method="POST" action="{{ route('integrations.mercadopago.connect') }}">@csrf<button
-                        class="rounded-lg bg-secondary px-4 py-3 font-bold text-on-secondary">Vincular o reconectar cuenta
-                        con OAuth</button></form>
+                <form method="POST" action="{{ route('integrations.mercadopago.connect') }}">@csrf
+                    <button class="mp-primary">Vincular cuenta</button>
+                </form>
             @endif
-            @foreach ($accounts as $account)
-                <article class="space-y-3 rounded-xl border border-primary-600 p-4">
-                    <h3 class="font-bold">Cuenta {{ $account->external_user_id }}</h3>
-                    <p>{{ $account->auth_type === 'manual' ? 'Configuración manual' : 'OAuth' }} ·
-                        {{ ['legacy' => 'Solo integración manual anterior', 'connected' => 'Conectada', 'pending' => 'Por confirmar', 'disconnected' => 'Desvinculada localmente', 'refresh_unknown' => 'Reconexión requerida', 'reconnect_required' => 'Reconexión requerida'][$account->status] ?? 'Revisar conexión' }}
-                        · {{ $account->environment }}</p>
-                    @if ($account->last_error)
-                        <p role="status">Requiere reconexión: {{ $account->last_error }}</p>
-                    @endif
-                    <p>Última sincronización: {{ $account->last_synced_at ?? 'Sin sincronizar' }}</p>
-                    @if ($account->auth_type === 'oauth' && in_array('payments.accounts.switch', $permissions, true))
-                        <form method="POST" action="{{ route('integrations.mercadopago.activate', $account->id) }}"
-                            class="space-y-2">@csrf<input type="hidden" name="expected_active_id"
-                                value="{{ $activeId }}"><label class="flex min-h-12 items-center gap-3"><input
-                                    type="checkbox" name="confirm" value="1" required>Confirmo usar la cuenta
-                                {{ $account->external_user_id }} para nuevos cobros elegibles</label><button
-                                class="rounded-lg border px-4 py-3">Activar esta cuenta</button></form>
-                    @endif
-                    @if ($account->auth_type === 'oauth' && in_array('payments.terminals.manage', $permissions, true))
-                        <form method="POST" action="{{ route('integrations.mercadopago.synchronize', $account->id) }}">
-                            @csrf<button class="rounded-lg border px-4 py-3">Sincronizar terminales</button></form>
-                    @endif
-                    @if ($account->auth_type === 'oauth' && in_array('payments.accounts.disconnect', $permissions, true))
-                        <form method="POST" action="{{ route('integrations.mercadopago.disconnect', $account->id) }}"
-                            class="space-y-2">@csrf<label class="flex min-h-12 items-center gap-3"><input type="checkbox"
-                                    name="confirm" value="1" required>Detener nuevos cobros OAuth/Point con esta
-                                cuenta, conservando su historial</label><button
-                                class="rounded-lg border px-4 py-3">Desvincular localmente</button></form>
-                    @endif
-                    @if (in_array('payments.reconcile', $permissions, true))
-                        <form method="POST" action="{{ route('integrations.mercadopago.reconcile', $account->id) }}">
-                            @csrf<button class="rounded-lg border px-4 py-3">Consultar conciliación</button></form>
-                    @endif
-                </article>
-            @endforeach
+        </header>
+        @if (session('integration_status'))<p role="status" class="mp-notice">{{ session('integration_status') }}</p>@endif
+        @if (session('integration_error'))<p role="alert" class="mp-notice">{{ session('integration_error') }}</p>@endif
+        @if ($errors->any())<div role="alert" class="mp-notice">@foreach ($errors->all() as $error)<p>{{ $error }}</p>@endforeach</div>@endif
+        <p role="status" x-text="notice" :hidden="!notice"></p>
+        <dl class="mp-overview" aria-label="Resumen de la integración">
+            <div><dt>Conexión</dt><dd>{{ $active ? 'Cuenta conectada' : 'Sin cuenta activa' }}</dd></div>
+            <div><dt>Ambiente</dt><dd>{{ $environment === 'test' ? 'Pruebas' : 'Producción' }}</dd></div>
+            <div><dt>Cuenta activa</dt><dd>@if ($active)<span x-text="alias('account', {{ $active->id }}, @js('Cuenta '.$masked($active->external_user_id)))">Cuenta {{ $masked($active->external_user_id) }}</span>@else Sin seleccionar @endif</dd></div>
+            <div><dt>Terminales registradas</dt><dd>{{ $terminals->count() }} <small>· {{ $terminals->whereNotNull('register_id')->count() }} con caja asignada</small></dd></div>
+        </dl>
+        @if (!$active)<p class="mp-notice">No hay una cuenta activa para nuevos cobros. Revisa las cuentas vinculadas.</p>@endif
+
+        <section class="mp-section" aria-labelledby="mp-accounts-title">
+            <div class="mp-section-head"><div><h2 id="mp-accounts-title">Cuentas vinculadas</h2><p class="mp-muted">Identifica cada cuenta y administra sus acciones desde el menú.</p></div><span class="mp-badge">{{ $accounts->count() }} cuentas</span></div>
+            <div class="mp-account-grid">
+                @forelse ($accounts as $account)
+                    @php
+                        $isActive = $active && (int) $active->id === (int) $account->id;
+                    @endphp
+                    <article class="mp-card {{ $isActive ? 'mp-card--active' : '' }}">
+                        <div class="mp-card-head"><div>
+                            <h3 x-text="alias('account', {{ $account->id }}, @js('Cuenta '.$masked($account->external_user_id)))">Cuenta {{ $masked($account->external_user_id) }}</h3>
+                            <p class="mp-muted">{{ $accountStates[$account->status] ?? 'Revisar conexión' }}</p>
+                        </div>
+                        <details class="mp-menu" @click.outside="$el.open=false" @keydown.escape.stop="$el.open=false;$el.querySelector('summary').focus()"><summary aria-label="Acciones de la cuenta {{ $masked($account->external_user_id) }}">Acciones</summary><div class="mp-menu-body">
+                            @if (!$isActive && $account->auth_type === 'oauth' && in_array('payments.accounts.switch', $permissions, true))
+                                <form method="POST" action="{{ route('integrations.mercadopago.activate', $account->id) }}" @submit="confirmAction($event, 'Cambiar cuenta activa', 'Los nuevos cobros elegibles usarán esta cuenta. Las operaciones anteriores conservarán su cuenta original.', 'Activar cuenta')">@csrf
+                                    <input type="hidden" name="expected_active_id" value="{{ $activeId }}"><input type="hidden" name="confirm" value="1"><button disabled :disabled="false">Activar cuenta</button>
+                                </form>
+                            @endif
+                            @if ($account->auth_type === 'oauth' && in_array('payments.accounts.link', $permissions, true))
+                                <form method="POST" action="{{ route('integrations.mercadopago.connect') }}">@csrf<button>Reconectar con OAuth</button></form>
+                            @endif
+                            @if ($account->auth_type === 'oauth' && in_array('payments.terminals.manage', $permissions, true))
+                                <form method="POST" action="{{ route('integrations.mercadopago.synchronize', $account->id) }}">@csrf<button>Sincronizar terminales</button></form>
+                            @endif
+                            @if (in_array('payments.reconcile', $permissions, true))
+                                <form method="POST" action="{{ route('integrations.mercadopago.reconcile', $account->id) }}">@csrf<button>Consultar conciliación</button></form>
+                            @endif
+                            @if ($account->auth_type === 'oauth' && in_array('payments.accounts.disconnect', $permissions, true))
+                                <form method="POST" action="{{ route('integrations.mercadopago.disconnect', $account->id) }}" @submit="confirmAction($event, 'Desvincular cuenta localmente', 'Se detendrán los nuevos cobros con esta cuenta. Se conservarán el historial y la conciliación. Esta acción no revoca el permiso en Mercado Pago.', 'Desvincular cuenta')">@csrf
+                                    <input type="hidden" name="confirm" value="1"><button class="mp-danger" disabled :disabled="false">Desvincular localmente</button>
+                                </form>
+                            @endif
+                        </div></details></div>
+                        <div class="mp-meta"><span>{{ $account->auth_type === 'manual' ? 'Configuración manual' : 'OAuth' }}</span><span>{{ $terminals->where('account_id', $account->id)->count() }} terminales</span></div>
+                        @if ($isActive)<span class="mp-badge mp-badge--active">Activa para nuevos cobros</span>@endif
+                        @if ($account->last_error)<p class="mp-notice">La conexión requiere atención. Revisa los detalles de la cuenta.</p>@endif
+                        <p><small>Sincronización: @if ($account->last_synced_at)<time datetime="{{ \Carbon\Carbon::parse($account->last_synced_at)->toIso8601String() }}">{{ \Carbon\Carbon::parse($account->last_synced_at)->locale('es')->diffForHumans() }}</time>@else Sin sincronizar @endif</small></p>
+                        <details class="mp-details"><summary>Nombre y detalles</summary><div class="mp-stack">
+                            <label>Nombre en este navegador<input maxlength="80" :value="alias('account', {{ $account->id }}, '')" @change="saveAlias('account', {{ $account->id }}, $event.target.value)" placeholder="Ej. Cuenta principal"></label>
+                            <dl><dt>Identificador</dt><dd>{{ $account->external_user_id }}</dd><dt>Ambiente</dt><dd>{{ $account->environment === 'test' ? 'Pruebas' : 'Producción' }}</dd>
+                                @if ($account->last_error)<dt>Detalle de conexión</dt><dd>{{ $account->last_error }}</dd>@endif
+                            </dl>
+                        </div></details>
+                    </article>
+                @empty <p class="mp-empty">Aún no hay cuentas vinculadas.</p> @endforelse
+            </div>
+            <p><small>Los nombres personalizados se guardan únicamente en este navegador y usuario.</small></p>
         </section>
-        <section class="space-y-4 rounded-xl bg-primary-800 p-6">
-            <h2 class="text-xl font-bold">Terminales Point</h2>
-            @forelse($terminals as $terminal)
-                <article class="space-y-3 rounded-xl border border-primary-600 p-4">
-                    <h3 class="font-bold">{{ $terminal->model }}</h3>
-                    <p class="break-all">{{ $terminal->external_id }}</p>
-                    <p>Sucursal MP: {{ $terminal->store_id ?? 'Sin sucursal' }} · Caja MP:
-                        {{ $terminal->pos_id ?? 'Sin caja' }} · {{ $terminal->operating_mode }} ·
-                        {{ $terminal->available ? 'Disponible en la cuenta' : 'No encontrada en la última sincronización' }}
-                    </p>
-                    @if (in_array('payments.terminals.assign', $permissions, true))
-                        <form method="POST" action="{{ route('integrations.mercadopago.assign', $terminal->id) }}"
-                            class="flex flex-wrap items-center gap-4">@csrf @method('PUT')<label>Caja del sistema<select
-                                    name="register_id" class="block rounded-lg bg-primary-900 p-3">
-                                    <option value="">Sin asignar</option>
-                                    @foreach ($registers as $register)
-                                        <option value="{{ $register->id }}" @selected($terminal->register_id == $register->id)>
-                                            {{ $register->name }}</option>
-                                    @endforeach
-                                </select>
-                            </label><input type="hidden" name="active" value="0"><label
-                                class="flex min-h-12 items-center gap-3"><input type="checkbox" name="active"
-                                    value="1" @checked($terminal->active)>Terminal activa</label><button
-                                class="rounded-lg border px-4 py-3">Guardar asignación</button></form>
-                    @endif
-                    @if (in_array('payments.terminals.manage', $permissions, true))
-                        <form method="POST" action="{{ route('integrations.mercadopago.pdv', $terminal->id) }}"
-                            class="space-y-2">@csrf<label class="flex min-h-12 items-center gap-3"><input type="checkbox"
-                                    name="confirm" value="1" required>Confirmo configurar esta terminal en modo
-                                PDV</label><button class="rounded-lg border px-4 py-3">Configurar PDV</button></form>
-                    @endif
-            </article>@empty<p>Sin terminales sincronizadas.</p>
-            @endforelse
+
+        @if ($manualConfigured)
+            <details class="mp-section"><summary><h2>Configuración manual anterior</h2></summary>
+                <p>El acceso a los cobros históricos se conserva. Puedes identificar la configuración existente para revisarla.</p>
+                @if (in_array('payments.accounts.link', $permissions, true))
+                    <form method="POST" action="{{ route('integrations.mercadopago.manual') }}">@csrf<button>Revisar configuración anterior</button></form>
+                @endif
+            </details>
+        @endif
+
+        <section class="mp-section" aria-labelledby="mp-terminals-title">
+            <div class="mp-section-head"><div><h2 id="mp-terminals-title">Terminales Point</h2><p class="mp-muted">Configuración registrada; no indica conectividad en tiempo real.</p></div>
+                <label>Cuenta<select x-model="accountFilter"><option value="">Todas las cuentas</option>@foreach ($accounts as $account)<option value="{{ $account->id }}" x-text="alias('account', {{ $account->id }}, @js('Cuenta '.$masked($account->external_user_id)))">Cuenta {{ $masked($account->external_user_id) }}</option>@endforeach</select></label>
+            </div>
+            <div class="mp-terminal-grid">
+                @forelse ($terminals as $terminal)
+                    @php
+                        $owner = $accountRows->get($terminal->account_id);
+                        $registerName = $registerRows->get($terminal->register_id)?->name;
+                        $terminalName = $registerName ? 'Terminal · '.$registerName : 'Terminal '.$loop->iteration;
+                        $terminalState = match (true) {
+                            !$owner || $owner->status !== 'connected' => 'Cuenta sin conexión',
+                            !$terminal->active => 'Deshabilitada localmente',
+                            (bool) $terminal->configuring => 'Configuración en curso',
+                            !$terminal->available => 'No disponible en la última sincronización',
+                            !$terminal->register_id => 'Sin caja asignada',
+                            $terminal->operating_mode === 'STANDALONE' => 'Modo independiente',
+                            $terminal->operating_mode !== 'PDV' => 'Revisar modo de operación',
+                            default => 'Configurada en PDV',
+                        };
+                    @endphp
+                    <article class="mp-card" :hidden="accountFilter !== '' && accountFilter !== @js((string) $terminal->account_id)">
+                        <div class="mp-card-head"><div><h3 x-text="alias('terminal', {{ $terminal->id }}, @js($terminalName))">{{ $terminalName }}</h3><p class="mp-muted">{{ $masked($terminal->external_id) }}</p></div><span class="mp-badge {{ $terminalState === 'Configurada en PDV' ? '' : 'mp-badge--attention' }}">{{ $terminalState }}</span></div>
+                        <div class="mp-meta"><span x-text="alias('account', {{ $terminal->account_id }}, @js('Cuenta '.$masked($owner?->external_user_id)))">Cuenta {{ $masked($owner?->external_user_id) }}</span><span>Caja: {{ $registerName ?? 'Sin asignar' }}</span></div>
+                        @if (in_array('payments.terminals.assign', $permissions, true))
+                            <form method="POST" action="{{ route('integrations.mercadopago.assign', $terminal->id) }}" class="mp-assignment">@csrf @method('PUT')
+                                <label>Caja del sistema<select name="register_id"><option value="">Sin asignar</option>@foreach ($registers as $register)<option value="{{ $register->id }}" @selected($terminal->register_id == $register->id)>{{ $register->name }}</option>@endforeach</select></label>
+                                <button>Guardar asignación</button><input type="hidden" name="active" value="0"><label class="mp-toggle"><input type="checkbox" name="active" value="1" @checked($terminal->active)>Habilitada en el sistema</label>
+                            </form>
+                        @endif
+                        <details class="mp-details"><summary>Nombre y detalles técnicos</summary>
+                            <label>Nombre en este navegador<input maxlength="80" :value="alias('terminal', {{ $terminal->id }}, '')" @change="saveAlias('terminal', {{ $terminal->id }}, $event.target.value)" placeholder="Ej. Mostrador principal"></label>
+                            <dl><dt>Modelo</dt><dd>{{ $terminal->model }}</dd><dt>Identificador</dt><dd>{{ $terminal->external_id }}</dd><dt>Sucursal MP</dt><dd>{{ $terminal->store_id ?? 'Sin sucursal' }}</dd><dt>Caja MP</dt><dd>{{ $terminal->pos_id ?? 'Sin caja' }}</dd><dt>Modo registrado</dt><dd>{{ $terminal->operating_mode }}</dd></dl>
+                            @if ($terminal->operating_mode !== 'PDV' && in_array('payments.terminals.manage', $permissions, true))
+                                <form method="POST" action="{{ route('integrations.mercadopago.pdv', $terminal->id) }}" @submit="confirmAction($event, 'Cambiar modo de la terminal', 'Se solicitará a Mercado Pago el modo PDV para recibir órdenes desde el sistema. El resultado deberá confirmarse mediante la sincronización.', 'Solicitar modo PDV')">@csrf<input type="hidden" name="confirm" value="1"><button disabled :disabled="false">Configurar modo PDV</button></form>
+                            @endif
+                        </details>
+                    </article>
+                @empty <p class="mp-empty">Sin terminales sincronizadas. La sincronización está en el menú de cada cuenta.</p> @endforelse
+            </div>
         </section>
-        <section class="space-y-4 rounded-xl bg-primary-800 p-6">
-            <h2 class="text-xl font-bold">Últimas 50 operaciones</h2>
-            @forelse($transactions as $transaction)
-                <article class="rounded-lg border border-primary-600 p-4 space-y-2">
-                    <p>{{ $transaction->payment_channel === 'point' ? 'Point' : 'Mercado Pago OAuth' }} ·
-                        ${{ \App\Services\Commercial\Fixed::money($transaction->amount_cents) }} MXN</p>
-                    <p>Estado:
-                        {{ \App\Services\Payments\PosPaymentService::LABELS[$transaction->status] ?? 'Revisión requerida' }}
-                        · Caja: {{ $transaction->register_id ?? 'Sin caja' }} · Venta:
-                        {{ $transaction->sale_id ?? 'Pendiente' }}</p>
-                    <p class="break-all">{{ $transaction->uuid }}</p>
-                    @if ($transaction->reconciliation_reason)
-                        <p>Requiere revisión de conciliación.</p>
-                    @endif
-            </article>@empty<p>Sin operaciones registradas con las cuentas de esta integración.</p>
-            @endforelse
-        </section>
+        <details class="mp-section"><summary><h2>Operaciones recientes <small>· últimas 50</small></h2></summary>
+            <div class="mp-table-scroll"><table class="mp-operations"><thead><tr><th scope="col">Método e importe</th><th scope="col">Estado</th><th scope="col">Venta y caja</th></tr></thead><tbody>
+                @forelse ($transactions as $transaction)<tr><td>{{ $transaction->payment_channel === 'point' ? 'Terminal Point' : 'Mercado Pago OAuth' }}<br><strong>${{ \App\Services\Commercial\Fixed::money($transaction->amount_cents) }} MXN</strong></td><td>{{ \App\Services\Payments\PosPaymentService::LABELS[$transaction->status] ?? 'Revisión requerida' }}@if ($transaction->reconciliation_reason)<p>Requiere conciliación</p>@endif<details><summary>Referencia</summary>{{ $transaction->uuid }}</details></td><td>Venta {{ $transaction->sale_id ?? 'pendiente' }}<br>{{ $registerRows->get($transaction->register_id)?->name ?? 'Sin caja' }}</td></tr>
+                @empty <tr><td colspan="3">Sin operaciones registradas.</td></tr> @endforelse
+            </tbody></table></div>
+        </details>
+        <dialog x-ref="confirmation" class="mp-confirmation" aria-labelledby="mp-confirm-title" aria-describedby="mp-confirm-description" @cancel.prevent="cancelConfirmation()">
+            <h2 id="mp-confirm-title" x-text="confirmation.title"></h2><p id="mp-confirm-description" x-text="confirmation.description"></p>
+            <div class="mp-dialog-actions"><button type="button" autofocus @click="cancelConfirmation()">Cancelar</button><button type="button" class="mp-primary" @click="submitConfirmation()" x-text="confirmation.action"></button></div>
+        </dialog>
     </div>
 @endsection

@@ -444,6 +444,6 @@ class PaymentIntegrationTest extends TestCase
     {
         $this->ready();
         DB::table('payment_provider_accounts')->insert(app(PaymentProviderAccounts::class)->scope() + ['external_user_id' => '300', 'auth_type' => 'manual', 'status' => 'legacy', 'created_at' => now(), 'updated_at' => now()]);
-        $this->actingAs($this->admin, 'web')->get($this->base)->assertOk()->assertSee('Configurar PDV');
+        $this->actingAs($this->admin, 'web')->get($this->base)->assertOk()->assertSee('Guardar asignación')->assertDontSee('Configurar modo PDV');
     }
 }

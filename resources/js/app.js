@@ -1,3 +1,5 @@
+import './payment-integration-ui.js';
+import '../css/payment-integration.css';
 import './modal-accessibility.js';
 import './consignment-admin.js';
 import {installAccessRefresh} from './access-context.js';
