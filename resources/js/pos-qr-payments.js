@@ -8,6 +8,33 @@ export function posQrPayments(user) {
         pointPaymentsEnabled: true,
         pointTerminal: null,
         pointStateLoading: false,
+        pointStateError: "",
+        pointPaymentNotices() {
+            const notices = [];
+            const add = (code, title, message, tone = "warning") =>
+                notices.push({ code, title, message, tone });
+            if (this.qrBusy)
+                add("sending", "Preparando el cobro", "Espera a que termine la operación en curso.", "info");
+            if (this.pointStateLoading) {
+                add("loading", "Consultando terminal", "Estamos verificando la terminal de tu caja.", "info");
+                return notices;
+            }
+            if (this.pointStateError) {
+                add("connection", "No se pudo consultar la terminal", this.pointStateError);
+                return notices;
+            }
+            if (!this.decorationPaymentsEnabled || !this.pointPaymentsEnabled)
+                add("disabled", "Cobro por terminal no disponible", "La consulta de disponibilidad no habilitó este medio de pago para tu sesión.");
+            if (!this.pointTerminal) {
+                add("missing", "No hay una terminal disponible", "No se encontró una terminal PDV activa y disponible para la caja de tu turno abierto.");
+                return notices;
+            }
+            if (this.pointTerminal.busy)
+                add("busy", "Terminal ocupada", "Tiene otro cobro pendiente. Consulta su estado antes de enviar uno nuevo.");
+            if (Number(this.pointTerminal.location_id) !== Number(this.form.warehouse_location_id))
+                add("location", "La ubicación no coincide", "La terminal del turno pertenece a una ubicación distinta de la seleccionada en esta venta.");
+            return notices;
+        },
         qrImageUrl: null,
         qrImageKey: null,
         qrImageController: null,
@@ -72,6 +99,7 @@ export function posQrPayments(user) {
         },
         async loadDecorationState() {
             this.pointStateLoading = true;
+            this.pointStateError = "";
             try {
                 const state = (await this.api("/decoration-payments/state"))
                     .data;
@@ -79,7 +107,8 @@ export function posQrPayments(user) {
                 this.pointPaymentsEnabled = state.point_enabled;
                 this.pointTerminal = state.terminal || null;
             } catch {
-                this.decorationPaymentsEnabled = false;
+                this.pointStateError = "No pudimos obtener el estado. Vuelve a consultar; si persiste, revisa tu conexión o sesión.";
+                this.decorationPaymentsEnabled = true;
                 this.pointPaymentsEnabled = false;
                 this.pointTerminal = null;
             } finally {

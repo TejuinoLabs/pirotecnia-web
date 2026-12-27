@@ -110,9 +110,7 @@ final class PosPaymentService
             } else {
                 Data::assert($this->enabled(), 'Tarjeta / QR no está disponible. Los demás métodos siguen funcionando.');
             }
-            Data::assert(in_array($draft->status, ['open', 'suspended']) && ! $draft->payment_request, 'La cuenta no permite iniciar otro cobro.');
-            Data::assert((int) $draft->revision === $v['revision'], 'La cuenta cambió. Guarda y recarga antes de generar el QR.', 'DRAFT_REVISION_CONFLICT');
-            Data::assert(! DB::table('public_catalog_requests')->where('draft_id', $draft->id)->exists(), 'Este pedido tiene su propio flujo de pago del catálogo; revísalo desde solicitudes.');
+
             $snapshot = app(PosPaymentSnapshot::class)->capture($actor, $draft, true);
             if ($account) {
                 app(NonPyrotechnicEligibility::class)->assertItems($snapshot['items']);

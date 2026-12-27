@@ -938,11 +938,19 @@
             </div>
             <p x-show="!['qr','decoration_qr','point'].includes(paymentMethod)" class="payment-change" role="status"
                 x-text="cashShortage>0n?'Faltan '+money(cashShortage):'Cambio a entregar: '+money(change)"></p>
-            <div x-show="paymentMethod==='point'" role="status">
-                <p x-show="pointStateLoading">Consultando terminal…</p>
-                <p class="break-all" x-show="!pointStateLoading"
-                    x-text="pointTerminal && Number(pointTerminal.location_id)===Number(form.warehouse_location_id) ? 'Terminal: '+pointTerminal.external_id+(pointTerminal.busy?' · Atendiendo otro cobro':'') : 'Abre el turno de una caja con terminal Point asignada.'">
-                </p>
+            <div x-show="paymentMethod==='point'" id="point-payment-status" role="status" aria-live="polite" aria-atomic="true">
+                <p class="break-all" x-show="pointTerminal && !pointStateLoading && !pointStateError"
+                    x-text="'Terminal: '+(pointTerminal?.external_id || '')"></p>
+                <ul class="point-payment-notices" x-show="pointPaymentNotices().length">
+                    <template x-for="notice in pointPaymentNotices()" :key="notice.code">
+                        <li class="point-payment-notice" :class="'point-payment-notice--'+notice.tone">
+                            <span aria-hidden="true" x-text="notice.tone==='info'?'ⓘ':'⚠'"></span>
+                            <div><strong x-text="notice.title"></strong><p x-text="notice.message"></p></div>
+                        </li>
+                    </template>
+                </ul>
+                <p class="point-payment-ready" x-show="!pointPaymentNotices().length">✓ Terminal lista para enviar el cobro.</p>
+                <button type="button" x-show="!qrBusy && !pointStateLoading" @click="loadDecorationState()">Volver a consultar terminal</button>
             </div>
             <div x-show="['qr','decoration_qr','point'].includes(paymentMethod)" class="qr-plan">
                 <p>El cliente pagará con Mercado Pago. Para combinar métodos, indica cuánto se cobrará por separado; se
@@ -958,6 +966,7 @@
                 <button @click="closePayment()" :disabled="busy || !!pending">Volver al carrito</button>
                 <button x-show="['qr','decoration_qr','point'].includes(paymentMethod)" class="primary"
                     @click="generateQrPayment()"
+                    :aria-describedby="paymentMethod==='point' ? 'point-payment-status' : null"
                     :disabled="qrBusy || (paymentMethod==='point' && (pointStateLoading || !pointTerminal || pointTerminal.busy ||
                     Number(pointTerminal.location_id) !== Number(form.warehouse_location_id)))"
                     x-text="qrBusy?'Preparando…':paymentMethod==='point'?'Enviar a terminal':'Generar QR'"></button>
