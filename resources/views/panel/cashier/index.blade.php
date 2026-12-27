@@ -917,7 +917,7 @@
                     </option>
                     <option value="decoration_qr" :disabled="!decorationPaymentsEnabled || form.sale_mode!=='cash'">
                         Mercado Pago OAuth</option>
-                    <option value="point" :disabled="!pointPaymentsEnabled || form.sale_mode!=='cash'">Terminal Point
+                    <option value="point" :disabled="form.sale_mode !== 'cash'">Terminal Point
                     </option>
                     <option value="cash">Efectivo</option>
                     <option value="transfer">Transferencia</option>
