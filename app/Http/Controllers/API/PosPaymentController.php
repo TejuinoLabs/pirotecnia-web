@@ -60,7 +60,7 @@ final class PosPaymentController extends Controller
             }
         }
 
-        return ['data' => ['enabled' => $enabled, 'point_enabled' => $enabled && (bool) config('mercadopago.point_enabled'), 'terminal' => $terminal]];
+        return ['data' => ['enabled' => $enabled, 'point_enabled' => true, 'terminal' => $terminal]];
     }
 
     public function show(Request $r, string $uuid, PosPaymentService $payments): array
