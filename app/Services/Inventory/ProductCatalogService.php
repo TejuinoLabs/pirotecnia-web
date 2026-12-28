@@ -71,7 +71,7 @@ class ProductCatalogService
                 InventoryData::assert(! DB::table('operational_sale_items')->where('product_id', $id)->where('opens_package', true)->exists() && ! DB::table('pos_open_stock')->where('product_id', $id)->where('quantity', '>', 0)->exists(), 'El producto ya tiene historial de paquetes abiertos. Conserva su unidad y contenido; crea otra referencia para una presentación diferente.');
             }
 
-            if ((array_key_exists('requires_document_review', $data) && ! (bool) $data['requires_document_review'] && (! $id || $product->requires_document_review)) || ($id && isset($data['product_role_id']) && (int) $data['product_role_id'] !== (int) $product->product_role_id)) {
+            if ((! $id) || ($id && isset($data['product_role_id']) && (int) $data['product_role_id'] !== (int) $product->product_role_id)) {
                 app(InventoryAccess::class)->authorize(\App\Models\User::findOrFail($actor), 'inventory.capture.regulated');
             }
             if ($id && array_key_exists('tracks_individual_assets', $data) && (bool) $data['tracks_individual_assets'] !== (bool) $product->tracks_individual_assets) {
