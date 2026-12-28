@@ -214,6 +214,7 @@ Route::middleware('auth')->group(function () {
     Route::get('panel/inventory/{id}', [InventoryController::class, 'show'])->name('inventory.show');
 
     // Purchases
+    Route::get('panel/purchases/quick-capture', [\App\Http\Controllers\Panel\PurchaseCaptureController::class, 'page'])->name('purchases.quick-capture');
     Route::get('panel/purchases/create', [PurchaseController::class, 'create'])->name('purchases.create');
     Route::post('panel/purchases', [PurchaseController::class, 'store'])->name('purchases.store');
     Route::get('panel/purchases/{id}/edit', [PurchaseController::class, 'edit'])->name('purchases.edit');

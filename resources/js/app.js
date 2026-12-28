@@ -37,3 +37,6 @@ import './product-csv.js';
 
 import './price-matrix.js';
 import './price-workbook.js';
+
+import './purchase-quick-capture.js';
+import '../css/purchase-quick-capture.css';
