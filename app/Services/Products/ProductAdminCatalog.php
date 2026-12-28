@@ -121,7 +121,7 @@ class ProductAdminCatalog
     public function bulk(User $actor, array $input): array
     {
         app(InventoryAccess::class)->authorize($actor, 'products.manage');
-        $v = Validator::make($input, ['request_id' => ['required', 'uuid'], 'action' => ['required', 'in:family,family_remove,category,sales_group,activate,deactivate,publish,unpublish'], 'product_ids' => ['required', 'array', 'min:1', 'max:200'], 'product_ids.*' => ['integer', 'distinct', 'exists:products,id'], 'versions' => ['required', 'array'], 'versions.*' => ['required', 'string', 'size:64'], 'family_ids' => ['required_if:action,family,family_remove', 'array', 'min:1', 'max:100'], 'family_ids.*' => ['integer', 'distinct', 'exists:product_families,id'], 'sales_group' => ['required_if:action,sales_group', 'in:toy,event,unclassified'], 'publication_confirmed' => ['required_if:action,publish,unpublish', 'accepted_if:action,publish,unpublish'], 'authorization_reference' => ['required_if:action,publish,unpublish', 'string', 'min:5', 'max:500'], 'category_id' => ['present_if:action,category', 'nullable', 'integer', 'exists:categories,id']])->validate();
+        $v = Validator::make($input, ['request_id' => ['required', 'uuid'], 'action' => ['required', 'in:family,family_remove,category,sales_group,activate,deactivate,publish,unpublish'], 'product_ids' => ['required', 'array', 'min:1', 'max:200'], 'product_ids.*' => ['integer', 'distinct', 'exists:products,id'], 'versions' => ['required', 'array'], 'versions.*' => ['required', 'string', 'size:64'], 'family_ids' => ['required_if:action,family,family_remove', 'array', 'min:1', 'max:100'], 'family_ids.*' => ['integer', 'distinct', 'exists:product_families,id'], 'sales_group' => ['required_if:action,sales_group', 'in:toy,event,unclassified'], 'publication_confirmed' => ['required_if:action,publish,unpublish', 'accepted_if:action,publish,unpublish'], 'category_id' => ['present_if:action,category', 'nullable', 'integer', 'exists:categories,id']])->validate();
 
         if (in_array($v['action'], ['publish', 'unpublish'], true)) {
             app(InventoryAccess::class)->authorize($actor, 'settings.manage');
@@ -137,7 +137,7 @@ class ProductAdminCatalog
             }
             if (in_array($v['action'], ['publish', 'unpublish'], true)) {
                 foreach ($products as $product) {
-                    app(\App\Services\PublicCatalog\PublicCatalogService::class)->setPublicationState($actor, $product->id, ['publication_state' => $v['action'] === 'publish' ? 'published' : 'unpublished', 'authorization_reference' => $v['authorization_reference'], 'publication_confirmed' => $v['publication_confirmed']]);
+                    app(\App\Services\PublicCatalog\PublicCatalogService::class)->setPublicationState($actor, $product->id, ['publication_state' => $v['action'] === 'publish' ? 'published' : 'unpublished', 'publication_confirmed' => $v['publication_confirmed']]);
                 }
             } elseif (in_array($v['action'], ['family', 'family_remove'], true)) {
                 foreach ($v['family_ids'] as $family) {

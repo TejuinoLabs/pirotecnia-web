@@ -125,7 +125,7 @@ return new class extends Migration
                 throw new RuntimeException('Conserva y archiva el historial del portal antes de revertir este incremento.');
             }
         }
-        if (\Illuminate\Support\Facades\DB::table('public_catalog_entries')->where('publication_state', '!=', 'draft')->orWhere('non_regulated_offering', true)->orWhereNotNull('public_description')->orWhereNotNull('visible_from')->orWhereNotNull('visible_until')->exists()) {
+        if (\Illuminate\Support\Facades\DB::table('public_catalog_entries')->where('publication_state', '!=', 'draft')->orWhereNotNull('public_description')->orWhereNotNull('visible_from')->orWhereNotNull('visible_until')->exists()) {
             throw new RuntimeException('Archiva las autorizaciones y vigencias públicas antes de revertir.');
         }
         Schema::table('public_catalog_entries', fn (Blueprint $t) => $t->dropColumn(['publication_state', 'non_regulated_offering', 'visible_from', 'visible_until', 'public_description']));

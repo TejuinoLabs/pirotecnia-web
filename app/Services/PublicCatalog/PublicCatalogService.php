@@ -45,7 +45,6 @@ class PublicCatalogService
         app(InventoryAccess::class)->authorize($actor, 'settings.manage');
         $data = Validator::make($input, [
             'revision' => ['required', 'integer', 'min:0'], 'enabled' => ['required', 'boolean'], 'delivery_enabled' => ['required', 'boolean'],
-            'authorization_reference' => ['required', 'string', 'min:5', 'max:500'],
             'origin_latitude' => ['required_if:delivery_enabled,true', 'nullable', 'numeric', 'between:-90,90'],
             'origin_longitude' => ['required_if:delivery_enabled,true', 'nullable', 'numeric', 'between:-180,180'],
             'max_km' => ['required_if:delivery_enabled,true', 'nullable', 'numeric', 'gt:0', 'max:1000'],
@@ -89,8 +88,8 @@ class PublicCatalogService
     public function approveProduct(User $actor, int $product, array $input): array
     {
         app(InventoryAccess::class)->authorize($actor, 'settings.manage');
-        $data = Validator::make($input, ['active' => ['required', 'boolean'], 'image_approved' => ['required', 'boolean'], 'authorization_reference' => ['required', 'string', 'min:5', 'max:500'], 'publication_state' => ['sometimes', 'in:draft,published,unpublished'], 'non_regulated_offering' => ['sometimes', 'boolean'], 'non_regulated_confirmed' => ['exclude_unless:non_regulated_offering,1', 'required', 'accepted'], 'public_description' => ['nullable', 'string', 'max:3000'], 'visible_from' => ['nullable', 'date'], 'visible_until' => ['nullable', 'date', 'after:visible_from']])->setCustomMessages(\App\Support\SpanishValidation::messages())->setAttributeNames(\App\Support\SpanishValidation::attributes())->validate();
-        $data += ['publication_state' => 'draft', 'non_regulated_offering' => false, 'public_description' => null, 'visible_from' => null, 'visible_until' => null];
+        $data = Validator::make($input, ['active' => ['required', 'boolean'], 'image_approved' => ['required', 'boolean'], 'publication_state' => ['sometimes', 'in:draft,published,unpublished'], 'public_description' => ['nullable', 'string', 'max:3000'], 'visible_from' => ['nullable', 'date'], 'visible_until' => ['nullable', 'date', 'after:visible_from']])->setCustomMessages(\App\Support\SpanishValidation::messages())->setAttributeNames(\App\Support\SpanishValidation::attributes())->validate();
+        $data += ['publication_state' => 'draft', 'public_description' => null, 'visible_from' => null, 'visible_until' => null];
         unset($data['non_regulated_confirmed']);
         foreach (['visible_from', 'visible_until'] as $field) {
             if (! empty($data[$field])) {
@@ -111,7 +110,7 @@ class PublicCatalogService
     public function setPublicationState(User $actor, int $product, array $input): void
     {
         app(InventoryAccess::class)->authorize($actor, 'settings.manage');
-        $data = Validator::make($input, ['publication_state' => ['required', 'in:published,unpublished'], 'authorization_reference' => ['required', 'string', 'min:5', 'max:500'], 'publication_confirmed' => ['required', 'accepted']])->validate();
+        $data = Validator::make($input, ['publication_state' => ['required', 'in:published,unpublished'], 'publication_confirmed' => ['required', 'accepted']])->validate();
         DB::transaction(function () use ($actor, $product, $data) {
             $p = Product::whereKey($product)->lockForUpdate()->firstOrFail();
             Data::assert($p->catalog_parent_id === null, 'Selecciona productos principales del catálogo.');
@@ -121,9 +120,7 @@ class PublicCatalogService
             $old = DB::table('public_catalog_entries')->where('product_id', $product)->lockForUpdate()->first();
             $values = [
                 'publication_state' => $data['publication_state'],
-                'authorization_reference' => $data['authorization_reference'],
                 'approved_by' => $actor->id,
-                'non_regulated_offering' => true,
                 'updated_at' => now()];
             if ($data['publication_state'] === 'published') {
                 $values['active'] = true;
@@ -131,7 +128,7 @@ class PublicCatalogService
             if ($old) {
                 DB::table('public_catalog_entries')->where('product_id', $product)->update($values);
             } else {
-                DB::table('public_catalog_entries')->insert($values + ['product_id' => $product, 'active' => false, 'image_approved' => false, 'approved_image_url' => null, 'non_regulated_offering' => true, 'created_at' => now()]);
+                DB::table('public_catalog_entries')->insert($values + ['product_id' => $product, 'active' => false, 'image_approved' => false, 'approved_image_url' => null, 'created_at' => now()]);
             }
             app(AuditService::class)->record($actor->id, 'public_product_publication_changed', 'product', $product, $values, (array) $old);
         });
@@ -258,7 +255,7 @@ class PublicCatalogService
         $images = $this->publishedEntries()->whereIn('product_id', $page->pluck('id'))->where('image_approved', true)->pluck('approved_image_url', 'product_id');
         $page->setCollection($page->getCollection()->map(fn ($p) => ['id' => $p->id, 'name' => $p->catalog_name ?: $p->display_name, 'description' => $entries[$p->id]->public_description ?? '', 'can_request' => in_array($p->id, $requestableRoots), 'image_url' => isset($images[$p->id]) && $images[$p->id] === $p->image_url ? '/catalogo/productos/'.$p->id.'/imagen' : null, 'families' => ($families[$p->id] ?? collect())->pluck('name'), 'presentations' => $presentations->where('product_id', $p->id)->map(fn ($v) => ['id' => $v->id, 'name' => $v->name, 'unit' => $v->unit, 'price' => isset($prices[$v->id]) && $prices[$v->id]->price !== null ? \App\Services\Commercial\Fixed::money((int) $prices[$v->id]->price) : null])->values()]));
 
-        return ['pricing' => ['personalized' => $catalogRequest ? (bool) ($catalogRequest->catalog_client_id ?? null) : (bool) app(CustomerCatalogAccess::class)->forUser(request()->user()), 'label' => DB::table('client_types')->where('id', $type)->value('name')], 'requestable_presentations' => $this->requestablePresentations($catalogRequest)->pluck('p.id')->map(fn ($id) => (int) $id)->all(), 'requests_enabled' => $catalogRequest ? true : $this->publishedEntries()->where('non_regulated_offering', true)->whereIn('product_id', Product::where('active', true)->where('is_sellable', true)->where('tracks_individual_assets', false)->select('id'))->exists(), 'products' => $page, 'filters' => ['types' => $types], 'delivery_enabled' => $this->settings()['delivery_enabled']];
+        return ['pricing' => ['personalized' => $catalogRequest ? (bool) ($catalogRequest->catalog_client_id ?? null) : (bool) app(CustomerCatalogAccess::class)->forUser(request()->user()), 'label' => DB::table('client_types')->where('id', $type)->value('name')], 'requestable_presentations' => $this->requestablePresentations($catalogRequest)->pluck('p.id')->map(fn ($id) => (int) $id)->all(), 'requests_enabled' => $catalogRequest ? true : $this->publishedEntries()->whereIn('product_id', Product::where('active', true)->where('is_sellable', true)->where('tracks_individual_assets', false)->select('id'))->exists(), 'products' => $page, 'filters' => ['types' => $types], 'delivery_enabled' => $this->settings()['delivery_enabled']];
     }
 
     public function receive(array $input): array
@@ -349,7 +346,7 @@ class PublicCatalogService
             ->whereNull('root.catalog_parent_id')->where('root.active', true)->where('root.is_sellable', true)->where('root.tracks_individual_assets', false)
             ->where('p.is_active', true)->where('stock.active', true)->where('stock.is_sellable', true)->where('stock.tracks_individual_assets', false)
             ->where(function ($query) use ($catalogRequest) {
-                $query->whereIn('p.product_id', $this->publishedEntries()->where('non_regulated_offering', true)->select('product_id'));
+                $query->whereIn('p.product_id', $this->publishedEntries()->select('product_id'));
                 if ($catalogRequest) {
                     $query->orWhereIn('p.id', app(RequestCatalogAccess::class)->privatePresentations($catalogRequest)->select('grant_p.id'));
                 }
