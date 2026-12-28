@@ -1,0 +1,35 @@
+[
+  {
+    "viewport": "escritorio",
+    "no_overflow": true,
+    "header_does_not_cover_content": true
+  },
+  {
+    "viewport": "ipad",
+    "no_overflow": true,
+    "header_does_not_cover_content": true
+  },
+  {
+    "viewport": "iphone",
+    "no_overflow": true,
+    "header_does_not_cover_content": true
+  },
+  {
+    "viewport": "android",
+    "no_overflow": true,
+    "header_does_not_cover_content": true
+  },
+  {
+    "viewport": "texto-ampliado",
+    "no_overflow": true,
+    "header_does_not_cover_content": true
+  },
+  {
+    "customer_delivery_question_keeps_context": true,
+    "no_internal_notes_exposed": true,
+    "no_transaction_side_effects": true,
+    "closed_proposal_hidden": true,
+    "large_catalog_no_overflow": true,
+    "staff_updates_inline": true
+  }
+]
