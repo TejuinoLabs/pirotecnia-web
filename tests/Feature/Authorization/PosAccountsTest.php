@@ -424,6 +424,39 @@ class PosAccountsTest extends TestCase
         $this->get('/cashier/products/'.$p->id.'/image')->assertRedirect('/login');
     }
 
+    public function test_catalog_editor_and_pos_share_the_same_product_photo_source(): void
+    {
+        \Illuminate\Support\Facades\Storage::fake('local');
+        $root = $this->products[0];
+        $inactive = $root->replicate();
+        $inactive->forceFill(['sku' => 'PHOTO-INACTIVE', 'catalog_parent_id' => $root->id, 'active' => false, 'image_url' => 'https://example.test/inactive.png'])->save();
+        $media = app(\App\Services\Admin\AdminMediaService::class)->upload(\Illuminate\Http\UploadedFile::fake()->image('reference.png', 10, 10), 'image', $this->seller->id);
+        $child = $root->replicate();
+        $child->forceFill(['sku' => 'PHOTO-CHILD', 'catalog_parent_id' => $root->id, 'image_url' => $media['url']])->save();
+        $later = $root->replicate();
+        $later->forceFill(['sku' => 'PHOTO-LATER', 'catalog_parent_id' => $root->id, 'image_url' => 'https://example.test/later.png'])->save();
+
+        $catalog = $this->getJson('/api/products/admin-table')->assertOk()->json('data');
+        $card = collect($catalog)->firstWhere('id', $root->id);
+        $this->assertSame('/admin/media/'.$media['id'], parse_url($card['image_url'], PHP_URL_PATH));
+        $editor = app(\App\Services\Products\ProductAuthoringService::class)->project($this->seller, $root->id);
+        $this->assertSame('/admin/media/'.$media['id'], parse_url($editor['preview_url'], PHP_URL_PATH));
+        $this->assertNull($editor['sections']['general']['image_url']);
+        $pos = $this->getJson('/api/cashier/context?location_id='.$this->location)->assertOk()->json('data.products.data');
+        $this->assertSame(url('/cashier/products/'.$root->id.'/image'), collect($pos)->firstWhere('id', $root->id)['image_url']);
+        $this->actingAs($this->seller, 'web');
+        $download = $this->get('/cashier/products/'.$root->id.'/image')->assertOk();
+        $this->assertSame(\Illuminate\Support\Facades\Storage::disk('local')->path(DB::table('admin_media')->where('id', $media['id'])->value('path')), $download->baseResponse->getFile()->getPathname());
+
+        $root->forceFill(['image_url' => 'https://example.test/principal.png'])->save();
+        $this->actingAs($this->seller, 'api');
+        $catalog = $this->getJson('/api/products/admin-table')->assertOk()->json('data');
+        $pos = $this->getJson('/api/cashier/context?location_id='.$this->location)->assertOk()->json('data.products.data');
+        $this->assertSame($root->image_url, collect($catalog)->firstWhere('id', $root->id)['image_url']);
+        $this->assertSame($root->image_url, collect($pos)->firstWhere('id', $root->id)['image_url']);
+        $this->assertSame($root->image_url, app(\App\Services\Products\ProductAuthoringService::class)->project($this->seller, $root->id)['preview_url']);
+    }
+
     public function test_pos_photo_is_compressed_cached_and_keeps_the_private_original(): void
     {
         [$url, $path, $bytes] = $this->largeProductPhoto();

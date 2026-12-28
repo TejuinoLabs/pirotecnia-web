@@ -24,7 +24,7 @@ class AdminMediaController extends Controller
         $access->authorize($actor, 'prices.view');
         abort_unless($access->allows($actor, 'sales.view_own') || $access->allows($actor, 'sales.record_own'), 403);
         $root = \App\Models\Product::whereKey($product)->where('active', true)->where('is_sellable', true)->where('tracks_individual_assets', false)->firstOrFail();
-        $photo = $root->image_url ?: \App\Models\Product::where('catalog_parent_id', $root->id)->where('active', true)->whereNotNull('image_url')->where('image_url', '!=', '')->orderBy('id')->value('image_url');
+        $photo = app(AdminMediaService::class)->productPhotoSources([$root])[$root->id] ?? null;
         abort_unless(preg_match('~/admin/media/([a-f0-9-]{36})(?:\?|$)~i', $photo ?? '', $match), 404);
         $row = DB::table('admin_media')->where('id', $match[1])->where('kind', 'image')->first();
         abort_unless($row && in_array($row->mime_type, ['image/jpeg', 'image/png', 'image/webp'], true) && Storage::disk('local')->exists($row->path), 404);

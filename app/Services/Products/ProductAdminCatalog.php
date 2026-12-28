@@ -76,7 +76,8 @@ class ProductAdminCatalog
         $families = $this->families($ids);
         $presentations = DB::table('product_presentations')->whereIn('product_id', $ids)->orderBy('id')->get(['id', 'product_id', 'inventory_product_id', 'name', 'sku', 'is_active'])->groupBy('product_id');
         $members = Product::whereIn('id', $ids)->orWhereIn('catalog_parent_id', $ids)->get()->groupBy(fn ($p) => $p->catalog_parent_id ?: $p->id);
-        $photos = app(\App\Services\Admin\AdminMediaService::class)->presentMany($roots->pluck('image_url'));
+        $photoSources = app(\App\Services\Admin\AdminMediaService::class)->productPhotoSources($roots);
+        $photos = app(\App\Services\Admin\AdminMediaService::class)->presentMany($photoSources);
         $priceCounts = $canPrices ? DB::table('product_presentations as v')->join('products as s', 's.id', '=', 'v.inventory_product_id')->crossJoin('client_types as t')->leftJoin('price_list_items as i', fn ($j) => $j->on('i.product_presentetion_id', '=', 'v.id')->on('i.client_type_id', '=', 't.id'))->whereIn('v.product_id', $ids)->where('v.is_active', true)->where('s.is_sellable', true)->groupBy('v.product_id')->selectRaw('v.product_id, COUNT(*) as expected, SUM(CASE WHEN i.price=0 THEN 1 ELSE 0 END) as zeros')->get()->keyBy('product_id') : collect();
         $canStock = app(InventoryAccess::class)->allows($actor, 'inventory.view');
         $all = $members->flatten();
@@ -86,10 +87,10 @@ class ProductAdminCatalog
             $context = app(InventoryAvailabilityService::class)->context(productIds: $all->pluck('id'));
         }
 
-        return $page->through(function ($p) use ($families, $presentations, $members, $canStock, $context, $photos, $priceCounts, $publications, $publicVisible) {
+        return $page->through(function ($p) use ($families, $presentations, $members, $canStock, $context, $photos, $photoSources, $priceCounts, $publications, $publicVisible) {
             $fs = $families[$p->id] ?? collect();
 
-            return ['id' => $p->id, 'name' => $p->admin_name, 'sku' => $p->sku, 'image_url' => $photos[$p->image_url] ?? null, 'sales_group' => $p->sales_group, 'category_id' => $p->category_id, 'category_name' => $p->category_name, 'families' => $fs->values(), 'presentations' => ($presentations[$p->id] ?? collect())->values(), 'presentation_count' => (int) $p->presentation_count, 'price_state' => $p->price_state ?? 'restricted', 'zero_prices' => (int) ($priceCounts[$p->id]->zeros ?? 0), 'price_applicable' => (bool) $p->is_sellable || isset($priceCounts[$p->id]), 'active' => (bool) $p->active, 'publication_state' => $publications[$p->id]->publication_state ?? 'draft', 'public_visible' => in_array($p->id, $publicVisible), 'version' => $this->version($p, $fs, $publications[$p->id] ?? null),
+            return ['id' => $p->id, 'name' => $p->admin_name, 'sku' => $p->sku, 'image_url' => $photos[$photoSources[$p->id] ?? ''] ?? null, 'sales_group' => $p->sales_group, 'category_id' => $p->category_id, 'category_name' => $p->category_name, 'families' => $fs->values(), 'presentations' => ($presentations[$p->id] ?? collect())->values(), 'presentation_count' => (int) $p->presentation_count, 'price_state' => $p->price_state ?? 'restricted', 'zero_prices' => (int) ($priceCounts[$p->id]->zeros ?? 0), 'price_applicable' => (bool) $p->is_sellable || isset($priceCounts[$p->id]), 'active' => (bool) $p->active, 'publication_state' => $publications[$p->id]->publication_state ?? 'draft', 'public_visible' => in_array($p->id, $publicVisible), 'version' => $this->version($p, $fs, $publications[$p->id] ?? null),
                 'inventory' => $canStock ? ($members[$p->id] ?? collect())->map(function ($s) use ($context) {
                     $stock = app(InventoryAvailabilityService::class)->stock($s, demandProjection: [], context: $context);
 

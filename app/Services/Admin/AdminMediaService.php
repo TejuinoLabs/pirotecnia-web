@@ -56,6 +56,27 @@ class AdminMediaService
         return hash('sha256', json_encode([app(\App\Services\Authorization\AuthorizationService::class)->effective($user), DB::table('authorization_scopes')->where('user_id', $user->id)->orderBy('id')->get(['kind', 'resource_id'])->all()], JSON_THROW_ON_ERROR));
     }
 
+    /** Shared source selection for catalog, editor and POS; resolve fallbacks in one query. */
+    public function productPhotoSources(iterable $products): array
+    {
+        $products = collect($products);
+        $sources = $products->pluck('image_url', 'id')->all();
+        $missing = $products->filter(fn ($product) => ! $product->image_url)->pluck('id');
+        if ($missing->isEmpty()) {
+            return $sources;
+        }
+        $fallbacks = DB::table('products')->whereIn('catalog_parent_id', $missing)
+            ->where('active', true)->whereNotNull('image_url')->where('image_url', '!=', '')
+            ->orderBy('id')->get(['catalog_parent_id', 'image_url']);
+        foreach ($fallbacks as $fallback) {
+            if (empty($sources[$fallback->catalog_parent_id])) {
+                $sources[$fallback->catalog_parent_id] = $fallback->image_url;
+            }
+        }
+
+        return $sources;
+    }
+
     /** Session-authorized product photos must not expire while the POS stays open. */
     public function presentForPos(?string $url, int $product): ?string
     {

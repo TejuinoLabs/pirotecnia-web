@@ -19,3 +19,9 @@ Una imagen ya pequeña, un resultado que no reduzca peso, una falta de GD/WebP, 
 Capturas: [móvil](evidencia/390-fotos.png), [tablet](evidencia/1024-fotos.png), [escritorio](evidencia/1366-fotos.png).
 
 Se aplicaron AGENTS.md, los estándares centrales de TejuinoLabs de Laravel para UI, pruebas y datos/seguridad, y la skill laravel-expert. Se reutilizaron AdminMediaService, el endpoint autenticado del POS y la infraestructura de pruebas existente.
+
+## Misma fotografía en catálogo, editor y POS
+
+El listado administrativo, la vista previa del editor, las tarjetas del POS y su endpoint de imagen comparten `AdminMediaService::productPhotoSources`. La foto del producto principal tiene prioridad; cuando está vacía, se usa la primera referencia física activa con fotografía, ordenada por ID. Las referencias inactivas se excluyen. El listado resuelve las alternativas por lote, sin consultas por producto.
+
+La fotografía heredada del editor es solo una vista previa: no se copia al campo de imagen del producto principal al guardar otros datos. Cambiar la foto principal se refleja en las siguientes consultas de catálogo y POS. El POS conserva la miniatura optimizada del mismo archivo y su acceso autenticado; el catálogo conserva la descarga firmada del original. No se modifican archivos, imágenes guardadas ni clasificaciones.

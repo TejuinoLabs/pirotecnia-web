@@ -264,15 +264,14 @@ class ProductPresentationCatalog
         $loose = $location && \Illuminate\Support\Facades\Schema::hasTable('pos_open_stock') ? DB::table('pos_open_stock')->where('location_id', $location)->whereIn('product_id', $members->pluck('id'))->pluck('quantity', 'product_id') : collect();
         $barcodes = DB::table('product_csv_variants')->whereIn('product_id', $members->pluck('id'))->pluck('barcode', 'product_id');
         $references = DB::table('product_csv_variants')->whereIn('product_id', $members->pluck('id'))->pluck('reference', 'product_id');
-        $rows = $page->getCollection()->map(function ($root) use ($members, $presentations, $stock, $location, $registered, $loose, $barcodes, $references) {
+        $photos = app(\App\Services\Admin\AdminMediaService::class)->productPhotoSources($page->getCollection());
+        $rows = $page->getCollection()->map(function ($root) use ($photos, $members, $presentations, $stock, $location, $registered, $loose, $barcodes, $references) {
             $options = [];
-            $photo = $root->image_url;
+            $photo = $photos[$root->id] ?? null;
             foreach ($members->filter(fn ($p) => $p->id === $root->id || (int) $p->catalog_parent_id === $root->id) as $p) {
                 $presentation = $presentations[$p->id] ?? null;
                 if ($presentation && ! $presentation->is_active) {
                     continue;
-                }if (! $photo && $p->image_url) {
-                    $photo = $p->image_url;
                 }$reasons = $this->blockers($p, $location);
                 $s = $stock[$p->id] ?? null;
                 $isRegistered = in_array($p->id, $registered) || isset($loose[$p->id]);
