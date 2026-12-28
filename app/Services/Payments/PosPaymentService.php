@@ -256,17 +256,8 @@ final class PosPaymentService
             return $this->present($intent);
         }
         DB::table('pos_payment_intents')->where('id', $intent->id)->whereNull('cancel_requested_at')->update(['cancel_requested_at' => now(), 'updated_at' => now()]);
-        $intent = $this->createAtProvider($intent);
-        if (! $intent->provider_order_id) {
-            return $this->present($intent);
-        }
         try {
             app(PosPaymentSynchronizer::class)->refresh($intent);
-            $current = DB::table('pos_payment_intents')->find($intent->id);
-            if (in_array($current->status, ['created', 'action_required', 'processing'])) {
-                app(PaymentGateways::class)->forAccount($current->provider_account_id ?? null)->cancel($current->provider_order_id, $current->cancel_key, $current->provider_account_id ?? null);
-                app(PosPaymentSynchronizer::class)->refresh($current);
-            }
         } catch (\Throwable) {
             DB::table('pos_payment_intents')->where('id', $intent->id)->whereNotIn('status', ['approved', 'cancelled', 'expired', 'refunded', 'partially_refunded', 'charged_back'])->update(['status' => 'cancel_requested', 'reconciliation_reason' => 'cancellation_unconfirmed', 'updated_at' => now()]);
         }

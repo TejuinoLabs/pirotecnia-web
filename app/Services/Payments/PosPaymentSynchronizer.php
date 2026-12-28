@@ -15,7 +15,15 @@ final class PosPaymentSynchronizer
         if (! $intent->provider_order_id) {
             return;
         }
-        $this->accept($intent->provider_order_id, app(PaymentGateways::class)->forAccount($intent->provider_account_id ?? null)->order($intent->provider_order_id, $intent->provider_account_id ?? null));
+        $gateway = app(PaymentGateways::class)->forAccount($intent->provider_account_id ?? null);
+        $this->accept($intent->provider_order_id, $gateway->order($intent->provider_order_id, $intent->provider_account_id ?? null));
+        $current = DB::table('pos_payment_intents')->find($intent->id);
+        // A queued recovery must also finish a cancellation requested before creation was recovered.
+        if ($current->cancel_requested_at && ! $current->applied_at && ! $current->paid_at
+            && in_array($current->status, ['created', 'action_required', 'processing'], true)) {
+            $gateway->cancel($current->provider_order_id, $current->cancel_key, $current->provider_account_id ?? null);
+            $this->accept($current->provider_order_id, $gateway->order($current->provider_order_id, $current->provider_account_id ?? null));
+        }
     }
 
     public function accept(string $order, array $data): void

@@ -150,6 +150,77 @@ class PosQrPaymentTest extends TestCase
         $this->assertDatabaseCount('sales', 0);
     }
 
+    public function test_reconciliation_resumes_cancellation_after_recovering_a_lost_creation_response(): void
+    {
+        $qr = $this->start($this->account());
+        $intent = DB::table('pos_payment_intents')->where('uuid', $qr['uuid'])->first();
+        // The provider accepted creation, but the local response was lost before cancellation.
+        DB::table('pos_payment_intents')->where('id', $intent->id)->update([
+            'provider_order_id' => null, 'checkout_url' => null, 'status' => 'unknown',
+            'cancel_requested_at' => now(), 'reconciliation_reason' => 'creation_response_unknown',
+        ]);
+
+        $job = new \App\Jobs\ReconcilePosPayment($qr['uuid']);
+        $job->handle(app(PosPaymentSynchronizer::class));
+        $current = DB::table('pos_payment_intents')->find($intent->id);
+        $this->assertSame('cancelled', $current->status);
+        $this->assertNull($current->active_draft_id);
+        $this->assertSame($intent->provider_order_id, $current->provider_order_id);
+        $this->assertDatabaseCount('pos_payment_intents', 1);
+        $this->assertDatabaseCount('sales', 0);
+        Http::assertSent(fn ($request) => str_ends_with($request->url(), '/cancel') && ($request->header('X-Idempotency-Key')[0] ?? null) === $intent->cancel_key);
+        $job->handle(app(PosPaymentSynchronizer::class));
+        $this->assertSame('cancelled', DB::table('pos_payment_intents')->value('status'));
+    }
+
+    public function test_reconciliation_keeps_account_locked_until_pending_cancellation_is_confirmed(): void
+    {
+        $qr = $this->start($this->account());
+        $intent = DB::table('pos_payment_intents')->where('uuid', $qr['uuid'])->first();
+        DB::table('pos_payment_intents')->where('id', $intent->id)->update(['cancel_requested_at' => now()]);
+        $client = new \App\Services\Payments\MercadoPagoClient;
+        $mock = \Mockery::mock(\App\Services\Payments\Contracts\PaymentGateway::class);
+        $mock->shouldReceive('order')->andReturnUsing(fn ($id, $account) => $client->order($id, $account));
+        $calls = [];
+        $mock->shouldReceive('cancel')->twice()->andReturnUsing(function ($id, $key, $account) use (&$calls, $client) {
+            $calls[] = [$id, $key, $account];
+            if (count($calls) === 1) {
+                throw new \Illuminate\Http\Client\ConnectionException('Synthetic cancellation timeout');
+            }
+
+            return $client->cancel($id, $key, $account);
+        });
+        config(['payment_gateways.mercadopago' => \App\Services\Payments\Contracts\PaymentGateway::class]);
+        $this->app->instance(\App\Services\Payments\Contracts\PaymentGateway::class, $mock);
+        $job = new \App\Jobs\ReconcilePosPayment($qr['uuid']);
+        try {
+            $job->handle(app(PosPaymentSynchronizer::class));
+            $this->fail('An unconfirmed cancellation must remain pending for retry.');
+        } catch (\RuntimeException $error) {
+            $this->assertSame('La consulta de Mercado Pago no se confirmó; el estado financiero previo se conserva.', $error->getMessage());
+        }
+        $this->assertNotNull(DB::table('pos_payment_intents')->value('active_draft_id'));
+        $this->assertDatabaseCount('sales', 0);
+        $job->handle(app(PosPaymentSynchronizer::class));
+        $this->assertSame($calls[0], $calls[1]);
+        $this->assertSame('cancelled', DB::table('pos_payment_intents')->value('status'));
+        $this->assertNull(DB::table('pos_payment_intents')->value('active_draft_id'));
+    }
+
+    public function test_reconciliation_preserves_accredited_payment_when_cancellation_is_pending(): void
+    {
+        \Illuminate\Support\Facades\Queue::fake([\App\Jobs\FinalizePosPayment::class]);
+        $qr = $this->start($this->account());
+        $intent = DB::table('pos_payment_intents')->where('uuid', $qr['uuid'])->first();
+        DB::table('pos_payment_intents')->where('id', $intent->id)->update(['cancel_requested_at' => now()]);
+        $this->states[$intent->provider_order_id] = 'processed';
+
+        (new \App\Jobs\ReconcilePosPayment($qr['uuid']))->handle(app(PosPaymentSynchronizer::class));
+        $this->assertSame('approved', DB::table('pos_payment_intents')->value('status'));
+        $this->assertNotNull(DB::table('pos_payment_intents')->value('active_draft_id'));
+        Http::assertNotSent(fn ($request) => str_ends_with($request->url(), '/cancel'));
+    }
+
     public function test_accreditation_wins_cancel_race_and_creation_flags_do_not_disable_recovery(): void
     {
         $qr = $this->start($this->account());
