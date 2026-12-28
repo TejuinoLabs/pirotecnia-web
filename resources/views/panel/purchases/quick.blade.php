@@ -42,9 +42,9 @@
             </template>
         </section>
         <nav class="quick-tabs" aria-label="Método de captura"><button type="button" :aria-pressed="mode === 'manual'"
-                @click="mode='manual'">Capturar renglones</button><button type="button" :aria-pressed="mode === 'paste'"
-                @click="mode='paste'">Pegar datos</button><button type="button" :aria-pressed="mode === 'scan'"
-                @click="mode='scan'">Escanear documento</button></nav>
+                @click="mode='manual'">Capturar renglones</button><button type="button" disabled aria-pressed="false"
+                class="cursor-not-allowed opacity-50">Pegar datos</button><button type="button" disabled aria-pressed="false"
+                class="cursor-not-allowed opacity-50">Escanear documento</button></nav>
         <template x-if="productCreate">
             <section class="admin-section" aria-labelledby="quick-product-title">
                 <h2 id="quick-product-title">Crear producto sin salir de la captura</h2>
