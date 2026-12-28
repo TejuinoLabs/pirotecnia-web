@@ -112,6 +112,7 @@ Route::get('eventDetails/{id}', [EventController::class, 'showByWhatsapp'])->mid
 // Preserve shared links without exposing unreviewed legacy PDFs or operational data.
 Route::get('/cashier/solicitudes/{id}/colaborar', [\App\Http\Controllers\PublicCatalog\CollaborationController::class, 'staffPage'])->middleware('auth')->whereNumber('id');
 Route::post('/pedido/{token}/collaboration/read', [\App\Http\Controllers\PublicCatalog\CollaborationController::class, 'customerRead'])->middleware('throttle:60,1');
+Route::get('/pedido/{token}/shipments', [\App\Http\Controllers\PublicCatalog\ShipmentController::class, 'customer'])->middleware('throttle:60,1');
 Route::get('/pedido/{token}/events', [\App\Http\Controllers\PublicCatalog\CollaborationController::class, 'customerEvents'])->middleware('throttle:60,1');
 Route::post('/pedido/{token}/challenge', [\App\Http\Controllers\PublicCatalog\CollaborationController::class, 'challenge'])->middleware('throttle:6,1');
 Route::post('/pedido/{token}/verify', [\App\Http\Controllers\PublicCatalog\CollaborationController::class, 'verify'])->middleware('throttle:12,1');
@@ -402,10 +403,10 @@ Route::get('/cashier/products/{product}/image', [\App\Http\Controllers\API\Admin
 Route::post('/payments/mercadopago/webhook', [\App\Http\Controllers\Website\PublicPaymentController::class, 'webhook'])->middleware('throttle:120,1');
 Route::post('/pedido/{token}/pago', [\App\Http\Controllers\Website\PublicPaymentController::class, 'start'])->middleware('throttle:20,1');
 
-Route::get('/cashier/qr-payments/{uuid}/qr', [\App\Http\Controllers\API\PosPaymentController::class,'qr'])->whereUuid('uuid')->middleware(['auth','throttle:120,1'])->name('pos.payments.qr');
-Route::get('/cashier/qr-payments/{uuid}/qr.svg', [\App\Http\Controllers\API\PosPaymentController::class,'qr'])->whereUuid('uuid')->middleware(['auth','throttle:120,1']);
-Route::get('/pago/{token}', [\App\Http\Controllers\Website\PosPaymentResultController::class,'show'])->where('token','[A-Za-z0-9_-]+')->middleware('throttle:60,1');
-Route::get('/pago/{token}/estado', [\App\Http\Controllers\Website\PosPaymentResultController::class,'state'])->where('token','[A-Za-z0-9_-]+')->middleware('throttle:30,1');
+Route::get('/cashier/qr-payments/{uuid}/qr', [\App\Http\Controllers\API\PosPaymentController::class, 'qr'])->whereUuid('uuid')->middleware(['auth', 'throttle:120,1'])->name('pos.payments.qr');
+Route::get('/cashier/qr-payments/{uuid}/qr.svg', [\App\Http\Controllers\API\PosPaymentController::class, 'qr'])->whereUuid('uuid')->middleware(['auth', 'throttle:120,1']);
+Route::get('/pago/{token}', [\App\Http\Controllers\Website\PosPaymentResultController::class, 'show'])->where('token', '[A-Za-z0-9_-]+')->middleware('throttle:60,1');
+Route::get('/pago/{token}/estado', [\App\Http\Controllers\Website\PosPaymentResultController::class, 'state'])->where('token', '[A-Za-z0-9_-]+')->middleware('throttle:30,1');
 
 Route::middleware(['auth:web', 'throttle:60,1'])->prefix('settings/integrations/mercadopago')->name('integrations.mercadopago')->controller(\App\Http\Controllers\Panel\PaymentIntegrationController::class)->group(function () {
     Route::get('/', 'index');

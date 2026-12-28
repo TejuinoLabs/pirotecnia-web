@@ -77,7 +77,7 @@ class RequestCollaboration
         $this->initialize($request);
         $hub = DB::table('public_request_collaborations')->where('request_id', $id)->first();
         $decode = fn ($payload) => json_decode(Crypt::decryptString($payload), true, flags: JSON_THROW_ON_ERROR);
-        $history = DB::table('public_request_activities as a')->leftJoin('users as u', 'u.id', '=', 'a.actor_id')->where('a.request_id', $id)->when($before !== null, fn ($q) => $q->where('a.revision', '<', $before))->orderByDesc('a.revision')->limit(100)->get(['a.*', 'u.name as author_name'])->map(fn ($a) => ['revision' => (int) $a->revision, 'action' => $a->action, 'author' => $a->actor_kind === 'customer' ? 'Cliente' : ($a->author_name ?: 'Equipo San Rafael'), 'kind' => $a->actor_kind, 'created_at' => \Carbon\Carbon::parse($a->created_at, config('app.timezone'))->toIso8601String(), ...$decode($a->payload)])->all();
+        $history = DB::table('public_request_activities as a')->leftJoin('users as u', 'u.id', '=', 'a.actor_id')->where('a.request_id', $id)->when($before !== null, fn ($q) => $q->where('a.revision', '<', $before))->orderByDesc('a.revision')->limit(100)->get(['a.*', 'u.name as author_name'])->map(fn ($a) => ['revision' => (int) $a->revision, 'action' => $a->action, 'author' => $a->actor_kind === 'customer' ? 'Cliente' : ($actor ? ($a->author_name ?: 'Equipo San Rafael') : 'Equipo San Rafael'), 'kind' => $a->actor_kind, 'created_at' => \Carbon\Carbon::parse($a->created_at, config('app.timezone'))->toIso8601String(), ...$decode($a->payload)])->all();
 
         $proposal = $hub->proposal_revision ? DB::table('public_request_activities')->where('request_id', $id)->where('revision', $hub->proposal_revision)->first() : null;
         $proposalData = $proposal ? $decode($proposal->payload) : [];
@@ -87,7 +87,18 @@ class RequestCollaboration
         $staffMessage = DB::table('public_request_activities')->where('request_id', $id)->where('actor_kind', 'staff')->whereIn('action', ['propose', 'comment', 'information'])->where('revision', '>=', $hub->proposal_revision ?? 0)->orderByDesc('revision')->first();
         $staffPayload = $staffMessage ? $decode($staffMessage->payload) : [];
 
-        return ['proposal_author' => $proposal?->actor_kind, 'administrator_action' => $staffMessage?->action, 'administrator_message' => $staffPayload['message'] ?? null, 'change_summary' => $proposal?->actor_kind === 'staff' ? $this->summarize($prior, $proposalData['snapshot'] ?? []) : [], 'customer' => json_decode(Crypt::decryptString($request->customer), true, flags: JSON_THROW_ON_ERROR), 'reference' => $request->reference, 'status' => PublicRequestWorkspace::LABELS[$request->status] ?? 'Solicitud de asistencia', 'revision' => (int) $hub->revision, 'original' => $decode($hub->original_snapshot), 'draft' => $decode($hub->snapshot), 'phase' => $hub->phase, 'proposal_revision' => $hub->proposal_revision === null ? null : (int) $hub->proposal_revision, 'accepted_revision' => $hub->accepted_revision === null ? null : (int) $hub->accepted_revision, 'accepted_at' => $hub->accepted_at ? \Carbon\Carbon::parse($hub->accepted_at, config('app.timezone'))->toIso8601String() : null, 'customer_unread' => max(0, $hub->revision - $hub->customer_read_revision), 'attention' => $hub->attention, 'history' => $history, 'history_before' => count($history) === 100 ? min(array_column($history, 'revision')) : null, 'read_only' => $paymentLocked || (bool) $request->draft_id || in_array($request->status, ['completed', 'cancelled', 'rejected'])];
+        $readOnly = $paymentLocked || (bool) $request->draft_id || in_array($request->status, ['completed', 'cancelled', 'rejected']);
+        $presentation = app(RequestTrackingPresentation::class);
+        $original = $decode($hub->original_snapshot);
+        $draft = $decode($hub->snapshot);
+        $original['items'] = $presentation->items($original['items']);
+        $draft['items'] = $presentation->items($draft['items']);
+        $canWrite = ! $actor || $request->assigned_to === null || (int) $request->assigned_to === (int) $actor->id;
+        $actions = ['can_comment' => $canWrite, 'can_edit' => ! $readOnly && $canWrite, 'can_accept' => ! $actor && ! $readOnly && $proposal?->actor_kind === 'staff' && $hub->proposal_revision && (int) $hub->proposal_revision !== (int) $hub->accepted_revision, 'can_request_changes' => ! $actor && ! $readOnly && $proposal?->actor_kind === 'staff', 'can_submit' => ! $actor && ! $readOnly && $hub->phase === 'draft'];
+        $delivery = app(PublicRequestShipments::class)->view($request, $actor);
+        $unreadMessages = DB::table('public_request_activities')->where('request_id', $id)->where('actor_kind', 'staff')->where('revision', '>', $hub->customer_read_revision)->whereIn('action', ['comment', 'information', 'propose'])->count();
+
+        return ['proposal_author' => $proposal?->actor_kind, 'administrator_action' => $staffMessage?->action, 'administrator_message' => $staffPayload['message'] ?? null, 'change_summary' => $proposal?->actor_kind === 'staff' ? $this->summarize($prior, $proposalData['snapshot'] ?? []) : [], 'customer' => json_decode(Crypt::decryptString($request->customer), true, flags: JSON_THROW_ON_ERROR), 'reference' => $request->reference, 'status' => PublicRequestWorkspace::LABELS[$request->status] ?? 'Solicitud de asistencia', 'revision' => (int) $hub->revision, 'original' => $original, 'draft' => $draft, 'phase' => $hub->phase, 'proposal_revision' => $hub->proposal_revision === null ? null : (int) $hub->proposal_revision, 'accepted_revision' => $hub->accepted_revision === null ? null : (int) $hub->accepted_revision, 'accepted_at' => $hub->accepted_at ? \Carbon\Carbon::parse($hub->accepted_at, config('app.timezone'))->toIso8601String() : null, 'customer_unread' => max(0, $hub->revision - $hub->customer_read_revision), 'attention' => $hub->attention, 'history' => $history, 'history_before' => count($history) === 100 ? min(array_column($history, 'revision')) : null, 'read_only' => $readOnly, 'actions' => $actions, 'presentation' => $presentation->status($request->status), 'request_status' => $request->status, 'created_at' => \Carbon\Carbon::parse($request->created_at, config('app.timezone'))->toIso8601String(), 'updated_at' => \Carbon\Carbon::parse(max($request->updated_at, $hub->updated_at), config('app.timezone'))->toIso8601String(), 'delivery_tracking' => $delivery, 'unread_messages' => $unreadMessages, 'timezone' => 'America/Mexico_City'];
     }
 
     public function mutate(int $id, array $input, ?User $actor = null): array
@@ -98,6 +109,7 @@ class RequestCollaboration
             'action' => ['required', 'in:propose,comment,information,accept,request_changes,submit,resubmit'],
             'message' => ['required_unless:action,accept,submit,resubmit', 'nullable', 'string', 'min:3', 'max:2000'],
             'proposal_revision' => ['required_if:action,accept', 'nullable', 'integer', 'min:1'],
+            'shipment_uuid' => ['nullable', 'uuid'],
             'draft_token' => ['required_if:action,resubmit', 'string', 'size:64'], 'selection' => ['required_if:action,resubmit', 'array'], 'draft_version' => ['required_if:action,resubmit', 'integer', 'min:0'],
             'items' => ['required_if:action,propose', 'array', 'min:1', 'max:50'],
             'items.*.presentation_id' => ['required', 'integer', 'distinct'], 'items.*.quantity' => ['required', 'integer', 'min:1', 'max:999999'],
@@ -118,7 +130,14 @@ class RequestCollaboration
 
                 return $this->state($id, $actor);
             }
-            abort_if($request->draft_id || in_array($request->status, ['completed', 'cancelled', 'rejected']), 409, 'La solicitud ya no admite cambios colaborativos.');
+            $commentOnly = $data['action'] === 'comment';
+            abort_if(! $commentOnly && ($request->draft_id || in_array($request->status, ['completed', 'cancelled', 'rejected'])), 409, 'La solicitud ya no admite cambios de contenido. Puedes conversar sin modificar lo enviado.');
+            $shipmentContext = null;
+            if (! empty($data['shipment_uuid'])) {
+                abort_unless($commentOnly && app(PublicRequestShipments::class)->available(), 422, 'El contexto de entrega solo puede asociarse a un mensaje.');
+                $linkedShipment = DB::table('public_request_shipments')->where('request_id', $id)->where('uuid', $data['shipment_uuid'])->firstOrFail();
+                $shipmentContext = ['uuid' => $linkedShipment->uuid, 'number' => $linkedShipment->number, 'mode' => $linkedShipment->mode];
+            }
             abort_unless((int) $hub->revision === $data['revision'], 409, 'Otra persona guardó cambios. Tu captura se conserva; compara antes de reenviarla.');
             $action = $data['action'];
             abort_if($actor && in_array($action, ['accept', 'request_changes', 'submit', 'resubmit']), 403, 'Esta respuesta corresponde al cliente.');
@@ -165,7 +184,7 @@ class RequestCollaboration
                 $update += ['phase' => 'submitted'];
             }
             DB::table('public_request_collaborations')->where('id', $hub->id)->update($update);
-            DB::table('public_request_activities')->insert(['request_id' => $id, 'revision' => $revision, 'operation_id' => $data['operation_id'], 'payload_hash' => $hash, 'actor_kind' => $actor ? 'staff' : 'customer', 'actor_id' => $actor?->id, 'action' => $action, 'payload' => Crypt::encryptString(json_encode(['message' => $action === 'resubmit' ? 'El cliente actualizó su solicitud' : ($data['message'] ?? ''), 'before' => $before, 'snapshot' => $snapshot, 'proposal_revision' => $data['proposal_revision'] ?? null], JSON_THROW_ON_ERROR)), 'created_at' => now(), 'updated_at' => now()]);
+            DB::table('public_request_activities')->insert(['request_id' => $id, 'revision' => $revision, 'operation_id' => $data['operation_id'], 'payload_hash' => $hash, 'actor_kind' => $actor ? 'staff' : 'customer', 'actor_id' => $actor?->id, 'action' => $action, 'payload' => Crypt::encryptString(json_encode(['message' => $action === 'resubmit' ? 'El cliente actualizó su solicitud' : ($data['message'] ?? ''), 'before' => $before, 'snapshot' => $snapshot, 'proposal_revision' => $data['proposal_revision'] ?? null, 'shipment' => $shipmentContext], JSON_THROW_ON_ERROR)), 'created_at' => now(), 'updated_at' => now()]);
             if ($actor) {
                 $this->notifyCustomer($request);
             }
@@ -237,10 +256,18 @@ class RequestCollaboration
         foreach ($old->keys()->merge($new->keys())->unique() as $id) {
             $a = $old->get($id);
             $b = $new->get($id);
-            if (($a['quantity'] ?? '0') !== ($b['quantity'] ?? '0')) {
-                $summary[] = ($b['name'] ?? $a['name']).' · '.($b['presentation_label'] ?? $a['presentation_label']).': '.($a['quantity'] ?? '0').' → '.($b['quantity'] ?? '0');
-            } elseif (($a['unit_price'] ?? null) !== ($b['unit_price'] ?? null)) {
-                $summary[] = ($b['name'] ?? $a['name']).': precio actualizado';
+            $name = ($b['name'] ?? $a['name']).' · '.($b['presentation_label'] ?? $a['presentation_label']);
+            if ($a === null) {
+                $summary[] = 'Agregado: '.$name.' · Cantidad: '.$b['quantity'];
+            } elseif ($b === null) {
+                $summary[] = 'Retirado: '.$name.' · Cantidad anterior: '.$a['quantity'];
+            } else {
+                if ((string) $a['quantity'] !== (string) $b['quantity']) {
+                    $summary[] = 'Cantidad de '.$name.': '.$a['quantity'].' → '.$b['quantity'];
+                }
+                if (($a['unit_price'] ?? null) !== ($b['unit_price'] ?? null)) {
+                    $summary[] = 'Precio estimado de '.$name.': '.($a['unit_price'] ?? 'pendiente').' → '.($b['unit_price'] ?? 'pendiente').' MXN';
+                }
             }
         }
         if (($before['delivery'] ?? null) !== ($after['delivery'] ?? null)) {

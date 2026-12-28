@@ -227,4 +227,19 @@ class PublicRequestCollaborationTest extends TestCase
         $this->postJson('/catalogo/solicitudes', $body)->assertCreated();
         $this->assertDatabaseCount('public_request_collaborations', 1);
     }
+
+    public function test_customer_history_hides_employee_names_without_changing_internal_attribution(): void
+    {
+        $this->admin->update(['name' => 'Encargado Nombre Privado']);
+        app(RequestCollaboration::class)->mutate($this->id, $this->operation('comment', 0, ['message' => 'Actualización para el cliente.']), $this->admin);
+        $public = app(RequestCollaboration::class)->state($this->id);
+        $internal = app(RequestCollaboration::class)->state($this->id, $this->admin);
+        $this->assertSame('Equipo San Rafael', $public['history'][0]['author']);
+        $this->assertSame('Encargado Nombre Privado', $internal['history'][0]['author']);
+        $this->assertStringNotContainsString('Encargado Nombre Privado', json_encode($public, JSON_THROW_ON_ERROR));
+        $this->assertDatabaseHas('public_request_activities', ['request_id' => $this->id, 'actor_id' => $this->admin->id, 'actor_kind' => 'staff']);
+        foreach (['sales', 'inventory_movements', 'pos_drafts'] as $table) {
+            $this->assertDatabaseCount($table, 0);
+        }
+    }
 }

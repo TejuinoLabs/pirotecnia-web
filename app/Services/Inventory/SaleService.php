@@ -43,6 +43,7 @@ class SaleService
                 if (! $administrativeCorrection && DB::table('cashier_receipts')->where('sale_id', $id)->exists()) {
                     return app(\App\Services\Cashier\CashierCustomerService::class)->update(\App\Models\User::findOrFail($actor), $id, $data);
                 }
+                app(\App\Services\PublicCatalog\PublicRequestShipments::class)->assertSaleMutable($id);
                 InventoryData::assert($old->uses_operational_inventory && in_array($old->status, ['draft', 'completed'], true), 'Esta venta no admite edición.');
                 InventoryData::assert($old->status !== 'completed' || $data['status'] === 'completed', 'Una venta finalizada se cancela; no vuelve a borrador.');
             }
@@ -172,6 +173,7 @@ class SaleService
     {
         return app(InventoryTransaction::class)->run(function () use ($id, $actor, $cancellationRequest) {
             $sale = InventoryData::get('sales', $id, true);
+            app(\App\Services\PublicCatalog\PublicRequestShipments::class)->assertSaleMutable($id);
             if (DB::table('cashier_receipts')->where('sale_id', $id)->exists()) {
                 $approval = $cancellationRequest ? DB::table('sale_cancellation_requests')->where('id', $cancellationRequest)->where('sale_id', $id)->lockForUpdate()->first() : null;
                 InventoryData::assert($approval && $approval->status === 'approved' && $approval->reviewed_by === $actor && $approval->requested_by !== $actor && $sale->created_by !== $actor, 'La venta de caja requiere una solicitud y autorización independiente.');

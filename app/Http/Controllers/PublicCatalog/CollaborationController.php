@@ -103,7 +103,8 @@ class CollaborationController extends Controller
     private function events(Request $r, object $request)
     {
         $revision = DB::table('public_request_collaborations')->where('request_id', $request->id)->value('revision') ?? 0;
-        $version = $request->revision.'-'.$revision;
+        $deliveryVersion = \Illuminate\Support\Facades\Schema::hasTable('public_request_shipment_events') ? (int) DB::table('public_request_shipment_events')->where('request_id', $request->id)->max('id') : 0;
+        $version = $request->revision.'-'.$revision.($deliveryVersion ? '-d'.$deliveryVersion : '');
         $changed = ! hash_equals((string) $r->header('Last-Event-ID', ''), $version);
 
         return response()->stream(function () use ($version, $changed) {

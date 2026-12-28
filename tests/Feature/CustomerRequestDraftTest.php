@@ -225,7 +225,9 @@ class CustomerRequestDraftTest extends TestCase
     {
         DB::table('public_catalog_requests')->where('id', $this->id)->update(['status' => 'completed']);
         $this->getJson($this->customerUrl())->assertOk()->assertJsonPath('data.read_only', true);
-        $this->postJson($this->customerUrl(), $this->operation('comment', 0))->assertConflict();
+        $this->postJson($this->customerUrl(), $this->operation('comment', 0))->assertOk();
+        $this->assertDatabaseHas('public_catalog_requests', ['id' => $this->id, 'status' => 'completed']);
+        $this->postJson($this->customerUrl(), $this->operation('propose', 1, ['items' => [['presentation_id' => $this->presentation, 'quantity' => 2]]]))->assertConflict();
         $this->get('/catalogo?'.http_build_query(['solicitud' => $this->token]))->assertConflict();
         $this->assertDatabaseCount('public_request_customer_drafts', 0);
     }

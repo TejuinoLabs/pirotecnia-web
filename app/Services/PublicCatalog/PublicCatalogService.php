@@ -452,7 +452,7 @@ class PublicCatalogService
         $transferSelected = ! $saleAlreadyPaid && ($payment['status'] ?? null) !== 'approved' && ($customer['payment_method'] ?? null) === 'transfer' && ! in_array($r->status, ['completed', 'cancelled', 'rejected']);
         $transfer = $transferSelected ? $this->bankTransferInstructions() : null;
 
-        return ['closed' => in_array($r->status, ['completed', 'cancelled', 'rejected']), 'payment_cancellation_notice' => in_array($r->status, ['cancelled', 'rejected']) && $payment && ! in_array($payment['status'], ['cancelled', 'refunded']) ? 'El pedido fue cancelado. Su pago o intento de pago se conserva para conciliación; esta cancelación no realiza un reembolso.' : null, 'transfer_selected' => $transferSelected, 'bank_transfer' => $transfer, 'payment' => $payment, 'reference' => $r->reference, 'status_label' => PublicRequestWorkspace::LABELS[$r->status], 'updated' => app(PublicRequestWorkspace::class)->date($r->updated_at)];
+        return ['presentation' => app(RequestTrackingPresentation::class)->status($r->status), 'created' => app(PublicRequestWorkspace::class)->date($r->created_at), 'closed' => in_array($r->status, ['completed', 'cancelled', 'rejected']), 'payment_cancellation_notice' => in_array($r->status, ['cancelled', 'rejected']) && $payment && ! in_array($payment['status'], ['cancelled', 'refunded']) ? 'El pedido fue cancelado. Su pago o intento de pago se conserva para conciliación; esta cancelación no realiza un reembolso.' : null, 'transfer_selected' => $transferSelected, 'bank_transfer' => $transfer, 'payment' => $payment, 'reference' => $r->reference, 'status_label' => PublicRequestWorkspace::LABELS[$r->status], 'updated' => app(PublicRequestWorkspace::class)->date($r->updated_at)];
     }
 
     public function saleConfirmed(User $actor, int $draftId): void
@@ -485,6 +485,7 @@ class PublicCatalogService
         $result['payment'] = $payment ? ['label' => app(MercadoPagoCheckout::class)->label($payment->status), 'status' => $payment->status, 'amount_cents' => (int) $payment->amount_cents] : null;
         $result['payment_cancellation_notice'] = in_array($r->status, ['cancelled', 'rejected']) && $payment && ! in_array($payment->status, ['cancelled', 'refunded']) ? 'Pedido cancelado: el pago o intento de pago se conserva para conciliación. No se ha emitido un reembolso automático.' : null;
         $result['tracking_url'] = $this->trackingUrl($r);
+        $result['delivery_tracking'] = app(PublicRequestShipments::class)->view($r, $actor);
 
         return app(PublicRequestWorkspace::class)->decorate($actor, $result);
     }
