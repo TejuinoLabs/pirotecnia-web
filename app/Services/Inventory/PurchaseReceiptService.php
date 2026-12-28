@@ -60,6 +60,7 @@ class PurchaseReceiptService
     public function show(int $id): array
     {
         $purchase = InventoryData::get('purchases', $id);
+        $purchase->has_capture_document = \Illuminate\Support\Facades\Schema::hasTable('purchase_capture_drafts') && DB::table('purchase_capture_drafts')->where('purchase_id', $id)->where('organization', config('purchase_capture.organization'))->whereNotNull('file_path')->exists();
 
         $legacyItems = [];
         if (! $purchase->uses_operational_inventory) {

@@ -17,7 +17,7 @@ return function (string $auth, string $prefix = '') {
         Route::get('sales/{id}/editor', [\App\Http\Controllers\API\SaleController::class, 'editor'])->whereNumber('id');
         Route::put('sales/{id}/correction', [\App\Http\Controllers\API\SaleController::class, 'correct'])->whereNumber('id');
         Route::put('sales/{id}/customer', [\App\Http\Controllers\API\SaleController::class, 'customer'])->whereNumber('id');
-        
+
         foreach ([['get', 'sales', 'index'], ['post', 'sales', 'store'], ['get', 'sales/{id}', 'show'], ['put', 'sales/{id}', 'update'], ['delete', 'sales/{id}', 'destroy']] as [$method, $uri, $action]) {
             Route::$method($uri, [\App\Http\Controllers\API\SaleController::class, $action]);
         }
@@ -99,6 +99,16 @@ return function (string $auth, string $prefix = '') {
         ] as [$verb,$uri,$method]) {
             Route::$verb($uri, [$ops, $method]);
         }
+        $capture = \App\Http\Controllers\Panel\PurchaseCaptureController::class;
+        Route::get('purchase-capture/purchases/{purchase}/document', [$capture, 'purchaseDocument'])->whereNumber('purchase');
+        Route::post('purchase-capture/catalog/match', [$capture, 'matches'])->middleware('throttle:30,1');
+        Route::post('purchase-capture/catalog', [$capture, 'createProduct']);
+        Route::get('purchase-capture/catalog', [$capture, 'catalog'])->middleware('throttle:90,1');
+        Route::get('purchase-capture/suppliers', [$capture, 'suppliers'])->middleware('throttle:90,1');
+        Route::get('purchase-capture/drafts', [$capture, 'handle']);
+        Route::match(['GET', 'PUT'], 'purchase-capture/drafts/{draft}', [$capture, 'handle'])->whereUuid('draft');
+        Route::get('purchase-capture/drafts/{draft}/document', [$capture, 'document'])->whereUuid('draft');
+        Route::post('purchase-capture/drafts/{draft}/{action}', [$capture, 'handle'])->whereUuid('draft')->whereIn('action', ['confirm', 'attach', 'extract'])->middleware('throttle:12,1');
         $routes = [
             ['get', 'inventory/dashboard', 'dashboard', 'inventory.view'], ['get', 'inventory/audit', 'audits', 'audit.view'],
             ['get', 'products', 'products', 'products.view'], ['post', 'products', 'saveProduct', 'products.manage'],
