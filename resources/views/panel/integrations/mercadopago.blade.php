@@ -18,7 +18,26 @@
             @endif
         </header>
         @if (session('integration_status'))<p role="status" class="mp-notice">{{ session('integration_status') }}</p>@endif
-        @if (session('integration_error'))<p role="alert" class="mp-notice">{{ session('integration_error') }}</p>@endif
+        @if (session('integration_error'))
+            <div role="alert" class="mp-notice">
+                <strong>{{ session('integration_error') }}</strong>
+                @if (session('integration_diagnostic'))
+                    @php
+                        $diagnostic = session('integration_diagnostic');
+                    @endphp
+                    <dl class="mp-error-details">
+                        <dt>Etapa</dt><dd>{{ $diagnostic['operation'] ?? 'Administración de terminales' }}</dd>
+                        @if (isset($diagnostic['http_status']))<dt>Respuesta HTTP</dt><dd>{{ $diagnostic['http_status'] }}</dd>@endif
+                        @if (!empty($diagnostic['provider_code']))<dt>Código de Mercado Pago</dt><dd>{{ $diagnostic['provider_code'] }}</dd>@endif
+                        <dt>Detalle del proveedor</dt><dd>{{ ($diagnostic['provider_message'] ?? '') ?: 'El proveedor no incluyó una explicación adicional.' }}</dd>
+                        @foreach ($diagnostic['causes'] ?? [] as $cause)<dt>Causa adicional</dt><dd>{{ $cause }}</dd>@endforeach
+                        @if (!empty($diagnostic['request_id']))<dt>Referencia para soporte</dt><dd>{{ $diagnostic['request_id'] }}</dd>@endif
+                    </dl>
+                    @if (!empty($diagnostic['setup_accepted']))<p>La solicitud de cambio recibió respuesta, pero no se confirmó el modo PDV en la verificación posterior.</p>@endif
+                    <p><small>Este diagnóstico no confirma que la terminal esté lista para cobrar.</small></p>
+                @endif
+            </div>
+        @endif
         @if ($errors->any())<div role="alert" class="mp-notice">@foreach ($errors->all() as $error)<p>{{ $error }}</p>@endforeach</div>@endif
         <p role="status" x-text="notice" :hidden="!notice"></p>
         <dl class="mp-overview" aria-label="Resumen de la integración">

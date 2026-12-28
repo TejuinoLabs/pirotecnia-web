@@ -67,6 +67,10 @@ test('payment UX shows one status, an opt-in split and responsive account admini
     Livewire.start();await Alpine.nextTick();await new Promise(r=>setTimeout(r,80));
     try{
         if(document.documentElement.scrollWidth>innerWidth+1)throw Error('Horizontal overflow');
+        if(location.pathname==='/admin-error'){
+            const alert=document.querySelector('[role=alert]');
+            if(!alert?.textContent.includes('403')||!alert.textContent.includes('operation_denied')||!alert.textContent.includes('mp-request-fixture'))throw Error('Missing provider error details');
+        }
         const root=document.querySelector('.mp-workspace');
         const state=Alpine.$data(root);
         const input=document.querySelector('.mp-account-grid .mp-details input');
@@ -94,9 +98,10 @@ test('payment UX shows one status, an opt-in split and responsive account admini
         document.querySelector('#result').textContent='PASS: admin aliases, filter and confirmation';
     }catch(e){document.querySelector('#result').textContent='FAIL: '+e.message;}
     </script></html>`;
+    const adminError = admin.replace(adminHtml, await readFile('/private/tmp/psr-mp-error-render.html', 'utf8'));
     const server=createServer(async(req,res)=>{
         try{
-            if(req.url==='/fixture'||req.url==='/admin'){res.setHeader('Content-Type','text/html');res.end(req.url==='/admin'?admin:html);return;}
+            if(['/fixture','/admin','/admin-error'].includes(req.url)){res.setHeader('Content-Type','text/html');res.end(req.url==='/admin-error'?adminError:req.url==='/admin'?admin:html);return;}
             if(!/^\/(resources\/(js|css)\/|vendor\/livewire\/livewire\/dist\/)/.test(req.url)){res.writeHead(404).end();return;}
             const path=resolve('.'+req.url);
             if(!path.startsWith(process.cwd()+'/')){res.writeHead(404).end();return;}
@@ -125,7 +130,7 @@ test('payment UX shows one status, an opt-in split and responsive account admini
         await command('Page.enable');
         for(const [label,width,height] of [['desktop',1440,1000],['ipad',820,1180],['mobile',390,844]]){
             await command('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false});
-            for(const page of ['fixture','admin']){
+            for(const page of ['fixture','admin','admin-error']){
                 await command('Page.navigate',{url:`http://127.0.0.1:${server.address().port}/${page}`});
                 let result;
                 for(let i=0;i<100;i++){

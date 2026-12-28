@@ -4,6 +4,7 @@ namespace App\Services\Payments;
 
 use App\Models\User;
 use App\Services\Inventory\InventoryData as Data;
+use App\Services\Inventory\InventoryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 
@@ -19,11 +20,15 @@ final class PointTerminals
         $offset = 0;
         do {
             try {
-                $response = $client->httpForAccount($account)->get('https://api.mercadopago.com/terminals/v1/list', ['limit' => 50, 'offset' => $offset]);
+                $http = $client->httpForAccount($account);
+                $response = $http->get('https://api.mercadopago.com/terminals/v1/list', ['limit' => 50, 'offset' => $offset]);
             } catch (\Illuminate\Http\Client\ConnectionException) {
-                throw new \App\Services\Inventory\InventoryException('No se confirmó la consulta de terminales. Conservamos la configuración anterior.', 'MP_TERMINALS_UNAVAILABLE', [], 503);
+                throw PointTerminalFailure::connection('Consultar terminales');
             }
-            Data::assert($response->successful() && is_array($response->json('data.terminals')), 'No se confirmó la lista de terminales. Conservamos la configuración anterior.');
+            if (! $response->successful()) {
+                throw PointTerminalFailure::response($response, 'Consultar terminales', $http);
+            }
+            Data::assert(is_array($response->json('data.terminals')), 'Mercado Pago respondió HTTP '.$response->status().', pero la lista de terminales no tiene el formato esperado. Se conserva la configuración anterior.', 'MP_TERMINALS_INVALID_RESPONSE');
             $rows = $response->json('data.terminals');
             foreach ($rows as $row) {
                 Data::assert(is_string($row['id'] ?? null) && strlen($row['id']) <= 150 && in_array($row['operating_mode'] ?? null, ['PDV', 'SELF_SERVICE', 'STANDALONE', 'UNDEFINED'], true), 'La lista de terminales no tiene el formato esperado.');
@@ -70,20 +75,41 @@ final class PointTerminals
     {
         $terminal = DB::table('payment_terminals')->where('id', $id)->firstOrFail();
         $identity = app(PaymentProviderAccounts::class)->account($terminal->account_id);
-        Data::assert(! $identity->archived_at && $identity->auth_type === 'oauth' && $identity->status === 'connected', 'Reconecta y verifica la cuenta antes de configurar terminales.');
+        Data::assert(! $identity->archived_at, 'No se puede configurar la terminal porque su cuenta fue retirada del sistema.');
+        Data::assert($identity->auth_type === 'oauth', 'La cuenta de esta terminal no tiene autorización OAuth.');
+        Data::assert($identity->status === 'connected', 'La cuenta de esta terminal no está conectada. No se envió la solicitud de modo PDV.');
         DB::transaction(function () use ($id, $terminal) {
             app(PaymentProviderAccounts::class)->query()->where('id', $terminal->account_id)->whereNull('archived_at')->lockForUpdate()->firstOrFail();
             $row = DB::table('payment_terminals')->where('id', $id)->lockForUpdate()->firstOrFail();
             Data::assert(! $row->archived_at, 'Esta terminal fue retirada del sistema.');
-            Data::assert(! $row->configuring && ! DB::table('pos_payment_intents')->where('active_terminal_id', $id)->exists(), 'La terminal tiene una operación pendiente.');
+            Data::assert(! $row->configuring, 'Ya hay una solicitud de configuración en curso para esta terminal.');
+            Data::assert(! DB::table('pos_payment_intents')->where('active_terminal_id', $id)->exists(), 'La terminal tiene un cobro pendiente. No se envió la solicitud de modo PDV.');
             DB::table('payment_terminals')->where('id', $id)->update(['configuring' => true, 'available' => false]);
         });
         try {
-            $response = app(MercadoPagoClient::class)->httpForAccount($terminal->account_id)->patch('https://api.mercadopago.com/terminals/v1/setup', ['terminals' => [['id' => $terminal->external_id, 'operating_mode' => 'PDV']]]);
-            Data::assert($response->successful(), 'No se confirmó el modo PDV. Sincroniza para consultar su estado.');
-            $this->synchronize($terminal->account_id);
-        } catch (\Illuminate\Http\Client\ConnectionException) {
-            throw new \App\Services\Inventory\InventoryException('No se confirmó la configuración de la terminal. Sincroniza antes de cobrar.', 'MP_TERMINAL_SETUP_UNKNOWN', [], 503);
+            try {
+                $http = app(MercadoPagoClient::class)->httpForAccount($terminal->account_id);
+            } catch (InventoryException $error) {
+                throw new PointTerminalFailure('No se pudo preparar la autorización de la cuenta. '.$error->getMessage(), $error->errorCode, ['provider' => ['operation' => 'Autorizar solicitud', 'provider_message' => $error->getMessage()]], $error->status);
+            }
+            try {
+                $response = $http->patch('https://api.mercadopago.com/terminals/v1/setup', ['terminals' => [['id' => $terminal->external_id, 'operating_mode' => 'PDV']]]);
+            } catch (\Illuminate\Http\Client\ConnectionException) {
+                throw PointTerminalFailure::connection('Solicitar modo PDV');
+            }
+            if (! $response->successful()) {
+                throw PointTerminalFailure::response($response, 'Solicitar modo PDV', $http);
+            }
+            try {
+                $this->synchronize($terminal->account_id);
+            } catch (InventoryException $error) {
+                throw PointTerminalFailure::verification($error);
+            }
+            $confirmed = DB::table('payment_terminals')->where('id', $id)->firstOrFail();
+            if (! $confirmed->available || $confirmed->operating_mode !== 'PDV') {
+                $detail = $confirmed->available ? 'Modo informado por la última consulta: '.$confirmed->operating_mode.'.' : 'La terminal no aparece en la última lista recibida.';
+                throw new PointTerminalFailure('La solicitud recibió una respuesta HTTP exitosa, pero el modo PDV todavía no está confirmado. '.$detail, 'MP_TERMINAL_MODE_UNCONFIRMED', ['provider' => ['operation' => 'Verificar modo PDV', 'provider_message' => $detail, 'setup_accepted' => true]], 409);
+            }
         } finally {
             DB::table('payment_terminals')->where('id', $id)->update(['configuring' => false]);
         }

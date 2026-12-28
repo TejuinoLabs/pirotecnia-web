@@ -32,6 +32,20 @@ class PaymentIntegrationTest extends TestCase
 
     private string $base = '/settings/integrations/mercadopago';
 
+    private int $setupHttpStatus = 200;
+
+    private array|string $setupResponse = [];
+
+    private bool $setupConnectionFailure = false;
+
+    private bool $setupWasSent = false;
+
+    private bool $listFailureAfterSetup = false;
+
+    private bool $listConnectionFailure = false;
+
+    private string $terminalMode = 'PDV';
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -49,8 +63,23 @@ class PaymentIntegrationTest extends TestCase
             if ($request->url() === 'https://api.mercadopago.com/oauth/token') {
                 return Http::response(['access_token' => 'synthetic-access-'.$this->seller, 'refresh_token' => 'synthetic-refresh-'.$this->seller, 'user_id' => (int) $this->seller, 'expires_in' => 3600, 'live_mode' => false]);
             }
+            if (str_contains($request->url(), '/terminals/v1/setup')) {
+                $this->setupWasSent = true;
+                if ($this->setupConnectionFailure) {
+                    throw new \Illuminate\Http\Client\ConnectionException('Synthetic transport failure; this raw exception must never be exposed.');
+                }
+
+                return Http::response($this->setupResponse, $this->setupHttpStatus, ['X-Request-Id' => 'mp-request-fixture']);
+            }
             if (str_contains($request->url(), '/terminals/v1/list')) {
-                return Http::response(['data' => ['terminals' => [['id' => 'NEWLAND_N950__SYNTHETIC', 'pos_id' => '22', 'store_id' => '11', 'operating_mode' => 'PDV']]], 'paging' => ['total' => 1]]);
+                if ($this->listConnectionFailure) {
+                    throw new \Illuminate\Http\Client\ConnectionException('Synthetic list transport failure');
+                }
+                if ($this->setupWasSent && $this->listFailureAfterSetup) {
+                    return Http::response(['error' => 'forbidden', 'message' => 'Terminal list denied.'], 403, ['X-Request-Id' => 'mp-list-fixture']);
+                }
+
+                return Http::response(['data' => ['terminals' => [['id' => 'NEWLAND_N950__SYNTHETIC', 'pos_id' => '22', 'store_id' => '11', 'operating_mode' => $this->terminalMode]]], 'paging' => ['total' => 1]]);
             }
             if ($request->url() === 'https://api.mercadopago.com/v1/orders' && $request->method() === 'POST') {
                 $id = 'ORD-'.str_replace('-', '', $request->header('X-Idempotency-Key')[0]);
@@ -584,5 +613,91 @@ class PaymentIntegrationTest extends TestCase
         $this->assertFalse((bool) $restored->available);
         $this->assertSame($requests, count(Http::recorded()));
         $this->get($this->base)->assertOk()->assertViewHas('terminals', fn ($rows) => $rows->contains('id', $terminal->id));
+    }
+
+    public function test_pdv_provider_rejection_exposes_http_code_detail_and_safe_support_reference(): void
+    {
+        $this->ready();
+        $terminal = DB::table('payment_terminals')->first();
+        $this->setupHttpStatus = 403;
+        $this->setupResponse = ['error' => 'operation_denied', 'message' => 'Provider denied this operation.', 'cause' => [['code' => 'terminal_denied', 'description' => 'Additional explanation from provider.']]];
+        $path = $this->base.'/terminals/'.$terminal->id.'/pdv';
+        $this->actingAs($this->admin, 'web')->postJson($path, ['confirm' => '1'])->assertUnprocessable()
+            ->assertJsonPath('code', 'MP_TERMINAL_PROVIDER_REJECTED')
+            ->assertJsonPath('errors.provider.http_status', 403)
+            ->assertJsonPath('errors.provider.provider_code', 'operation_denied')
+            ->assertJsonPath('errors.provider.provider_message', 'Provider denied this operation.')
+            ->assertJsonPath('errors.provider.request_id', 'mp-request-fixture');
+        $this->assertFalse((bool) DB::table('payment_terminals')->find($terminal->id)->configuring);
+        $this->from($this->base)->post($path, ['confirm' => '1'])->assertRedirect($this->base)
+            ->assertSessionHas('integration_diagnostic.http_status', 403);
+        $this->get($this->base)->assertOk()->assertSee('Respuesta HTTP')->assertSee('operation_denied')->assertSee('Provider denied this operation.')->assertSee('mp-request-fixture');
+    }
+
+    public function test_pdv_error_diagnostics_never_expose_secrets_or_unstructured_response_bodies(): void
+    {
+        $this->ready();
+        $terminal = DB::table('payment_terminals')->first();
+        $this->setupHttpStatus = 400;
+        $this->setupResponse = ['code' => 'bad_request', 'message' => 'Authorization: Bearer synthetic-access-201 client_secret=synthetic-secret refresh_token="private-refresh-fixture" <img src=x onerror=alert(1)>', 'access_token' => 'unlisted-private-field'];
+        $this->actingAs($this->admin, 'web')->postJson($this->base.'/terminals/'.$terminal->id.'/pdv', ['confirm' => '1'])->assertUnprocessable()
+            ->assertDontSee('synthetic-access-201')->assertDontSee('synthetic-secret')->assertDontSee('private-refresh-fixture')->assertDontSee('unlisted-private-field')->assertDontSee('<img', false);
+        $this->setupHttpStatus = 502;
+        $this->setupResponse = '<html>private-response-body-fixture</html>';
+        $this->postJson($this->base.'/terminals/'.$terminal->id.'/pdv', ['confirm' => '1'])->assertStatus(503)
+            ->assertJsonPath('errors.provider.http_status', 502)->assertJsonPath('errors.provider.provider_message', '')->assertDontSee('private-response-body-fixture');
+    }
+
+    public function test_pdv_connection_failure_is_unknown_and_does_not_expose_the_transport_exception(): void
+    {
+        $this->ready();
+        $terminal = DB::table('payment_terminals')->first();
+        $this->setupConnectionFailure = true;
+        $this->actingAs($this->admin, 'web')->postJson($this->base.'/terminals/'.$terminal->id.'/pdv', ['confirm' => '1'])->assertStatus(503)
+            ->assertJsonPath('code', 'MP_TERMINAL_CONNECTION_UNKNOWN')->assertJsonPath('errors.provider.http_status', null)
+            ->assertSee('resultado no est')->assertDontSee('Synthetic transport failure');
+        $current = DB::table('payment_terminals')->find($terminal->id);
+        $this->assertFalse((bool) $current->configuring);
+        $this->assertFalse((bool) $current->available);
+    }
+
+    public function test_pdv_success_followed_by_sync_failure_is_distinguished_from_setup_rejection(): void
+    {
+        $this->ready();
+        $terminal = DB::table('payment_terminals')->first();
+        $this->listFailureAfterSetup = true;
+        $this->actingAs($this->admin, 'web')->postJson($this->base.'/terminals/'.$terminal->id.'/pdv', ['confirm' => '1'])->assertUnprocessable()
+            ->assertJsonPath('code', 'MP_TERMINAL_VERIFICATION_FAILED')->assertJsonPath('errors.provider.setup_accepted', true)
+            ->assertJsonPath('errors.provider.operation', 'Consultar terminales')->assertJsonPath('errors.provider.http_status', 403);
+        $this->assertFalse((bool) DB::table('payment_terminals')->find($terminal->id)->configuring);
+    }
+
+    public function test_pdv_http_success_does_not_claim_mode_confirmed_when_list_still_reports_standalone(): void
+    {
+        $this->ready();
+        $terminal = DB::table('payment_terminals')->first();
+        $this->terminalMode = 'STANDALONE';
+        $this->actingAs($this->admin, 'web')->postJson($this->base.'/terminals/'.$terminal->id.'/pdv', ['confirm' => '1'])->assertStatus(409)
+            ->assertJsonPath('code', 'MP_TERMINAL_MODE_UNCONFIRMED')->assertJsonPath('errors.provider.setup_accepted', true)
+            ->assertJsonPath('errors.provider.provider_message', 'Modo informado por la última consulta: STANDALONE.');
+        $this->assertDatabaseHas('payment_terminals', ['id' => $terminal->id, 'operating_mode' => 'STANDALONE', 'configuring' => false]);
+    }
+
+    public function test_terminal_list_connection_failure_preserves_previous_configuration(): void
+    {
+        $this->ready();
+        $terminal = DB::table('payment_terminals')->first();
+        $this->listConnectionFailure = true;
+        $this->actingAs($this->admin, 'web')->postJson($this->base.'/accounts/'.$terminal->account_id.'/synchronize')->assertStatus(503)
+            ->assertJsonPath('code', 'MP_TERMINAL_CONNECTION_UNKNOWN')->assertJsonPath('errors.provider.operation', 'Consultar terminales');
+        $this->assertDatabaseHas('payment_terminals', ['id' => $terminal->id, 'available' => true, 'register_id' => $terminal->register_id]);
+    }
+
+    public function test_pdv_success_is_reported_only_after_list_confirms_the_mode(): void
+    {
+        $this->ready();
+        $terminal = DB::table('payment_terminals')->first();
+        $this->actingAs($this->admin, 'web')->post($this->base.'/terminals/'.$terminal->id.'/pdv', ['confirm' => '1'])->assertRedirect()->assertSessionHas('integration_status');
+        $this->assertDatabaseHas('payment_terminals', ['id' => $terminal->id, 'operating_mode' => 'PDV', 'available' => true, 'configuring' => false]);
     }
 }
