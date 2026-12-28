@@ -1,7 +1,7 @@
 @extends('templates.adminlte')
 @section('main-content')
     <section class="catalog-page request-workspace" x-data="publicRequestWorkspace(@js(auth()->id()))" data-workflow-csrf="{{ csrf_token() }}"
-        :data-accessible="accessible" :aria-busy="busy" @beforeunload.window="guardLeave($event)">
+        :data-accessible="accessible" :aria-busy="busy" @beforeunload.window="guardLeave($event)" @delivery-dirty="deliveryDirty=$event.detail" @collaboration-dirty="collaborationDirty=$event.detail">
         <x-panel.page-header title="Solicitudes del catálogo"
             context="Atiende las solicitudes; la recepción todavía no confirma una venta."><x-slot:breadcrumb>COMERCIAL /
                 SOLICITUDES</x-slot:breadcrumb><x-slot:actions><button class="pc-button" type="button"
@@ -80,6 +80,8 @@
                         <p x-text="'Responsable: '+detail.employee_name"></p>
                     </div>
                 </header>
+                @include('panel.public-requests.partials.deliveries')
+                @include('panel.public-requests.partials.conversation')
                 <div class="rq-detail-grid">
                     <div>
                         <section class="admin-section">

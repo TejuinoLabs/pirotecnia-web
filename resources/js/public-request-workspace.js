@@ -2,6 +2,8 @@ import { posDeviceId } from "./pos-device.js";
 const base = "/inventory/operations/cashier";
 window.publicRequestWorkspace = (user) => ({
     busy: false,
+    deliveryDirty: false,
+    collaborationDirty: false,
     error: "",
     message: "",
     inbox: null,
@@ -210,6 +212,7 @@ window.publicRequestWorkspace = (user) => ({
         await this.load(1);
     },
     resetCapture() {
+        this.deliveryDirty=false;this.collaborationDirty=false;
         this.transferApproval={request_id:crypto.randomUUID(),amount:this.detail?.transfer_total_cents == null?"":(this.detail.transfer_total_cents/100).toFixed(2),reference:"",verified:false};
         this.familyAccess = null;
         this.familySelection = [];
@@ -611,6 +614,7 @@ window.publicRequestWorkspace = (user) => ({
     },
     dirty() {
         return (
+            this.deliveryDirty || this.collaborationDirty ||
             this.familyAccessDirty() ||
             this.editingItems ||
             this.busy ||

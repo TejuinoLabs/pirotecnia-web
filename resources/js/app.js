@@ -1,3 +1,5 @@
+import '../css/request-delivery.css';
+import './request-delivery-workspace.js';
 import './payment-integration-ui.js';
 import '../css/payment-integration.css';
 import './modal-accessibility.js';
