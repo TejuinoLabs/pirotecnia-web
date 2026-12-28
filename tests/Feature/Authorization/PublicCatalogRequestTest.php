@@ -204,7 +204,7 @@ class PublicCatalogRequestTest extends TestCase
         $before = (array) DB::table('public_request_payments')->where('request_id', $id)->first();
         $this->postJson($url.'/review', ['revision' => 1, 'status' => 'cancelled'])->assertOk()->assertJsonPath('data.status', 'cancelled')->assertJsonPath('data.payment.status', 'approved');
         $this->assertSame($before, (array) DB::table('public_request_payments')->where('request_id', $id)->first());
-        $this->get($order['tracking_url'])->assertOk()->assertSee('Cancelada')->assertSee('no realiza un reembolso')->assertDontSee('Continuar en Mercado Pago')->assertDontSee('Enviar comprobante por WhatsApp');
+        $this->get($order['tracking_url'])->assertOk()->assertSee('Solicitud cancelada')->assertSee('no realiza un reembolso')->assertDontSee('Continuar en Mercado Pago')->assertDontSee('Enviar comprobante por WhatsApp');
         $this->assertDatabaseCount('sales', 0);
         $this->assertDatabaseCount('cashier_receipts', 0);
         $this->assertDatabaseCount('inventory_movements', 0);
@@ -225,7 +225,7 @@ class PublicCatalogRequestTest extends TestCase
             $before = (array) DB::table('public_request_payments')->where('request_id', $id)->first();
             $this->actingAs($this->admin, 'api')->postJson('/api/cashier/public-requests/'.$id.'/review', ['revision' => 0, 'status' => 'cancelled'])->assertOk();
             $this->assertSame($before, (array) DB::table('public_request_payments')->where('request_id', $id)->first());
-            $this->get($order['tracking_url'])->assertOk()->assertSee('Cancelada')->assertDontSee('Continuar en Mercado Pago');
+            $this->get($order['tracking_url'])->assertOk()->assertSee('Solicitud cancelada')->assertDontSee('Continuar en Mercado Pago');
         }
         $this->assertDatabaseCount('sales', 0);
         \Illuminate\Support\Facades\Http::assertNothingSent();
@@ -651,12 +651,12 @@ class PublicCatalogRequestTest extends TestCase
         $this->configure();
         $result = $this->postJson('/catalogo/solicitudes', $this->body())->assertCreated()->json('data');
         $id = DB::table('public_catalog_requests')->value('id');
-        $page = $this->get($result['tracking_url'])->assertOk()->assertSee($result['reference'])->assertSee('Recibida')->assertHeader('Referrer-Policy', 'no-referrer');
+        $page = $this->get($result['tracking_url'])->assertOk()->assertSee($result['reference'])->assertSee('Recibimos tu solicitud')->assertHeader('Referrer-Policy', 'no-referrer');
         foreach (['solicitud@example.test', '3125551234', 'Dirección de prueba', 'origin_latitude', 'assigned_to'] as $private) {
             $page->assertDontSee($private);
         }
         app(PublicCatalogService::class)->review($this->admin, $id, ['revision' => 0, 'status' => 'under_review']);
-        $this->get($result['tracking_url'])->assertOk()->assertSee('En revisión');
+        $this->get($result['tracking_url'])->assertOk()->assertSee('Estamos revisando tu solicitud');
         $this->get(substr($result['tracking_url'], 0, -4).'AAAA')->assertNotFound();
         $this->get('/pedido/'.$id)->assertNotFound();
         $wrong = rtrim(strtr(base64_encode(\Illuminate\Support\Facades\Crypt::encryptString(json_encode(['purpose' => 'otro', 'id' => $id]))), '+/', '-_'), '=');
