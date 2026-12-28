@@ -37,7 +37,7 @@ class PublicRequestShipmentsTest extends TestCase
         $this->seed(\Database\Seeders\AuthorizationSeeder::class);
         DB::table('product_roles')->insert(['id' => 1, 'name' => 'Decoración']);
         $this->product = new Product;
-        $this->product->forceFill(['name' => 'Cinta decorativa', 'description' => 'Fixture no pirotécnico', 'sku' => 'SHIP-001', 'unit' => 'paquete', 'product_role_id' => 1, 'sale_price' => '10.00', 'is_sellable' => true, 'is_decoration' => true, 'requires_document_review' => false])->save();
+        $this->product->forceFill(['name' => 'Cinta decorativa', 'description' => 'Fixture', 'sku' => 'SHIP-001', 'unit' => 'paquete', 'product_role_id' => 1, 'sale_price' => '10.00', 'is_sellable' => true, 'is_decoration' => true, 'requires_document_review' => false])->save();
         $this->presentation = app(\App\Services\Cashier\PosPriceService::class)->presentation($this->product);
         $service = app(PublicCatalogService::class);
         $service->configure($this->admin, ['revision' => 0, 'enabled' => true, 'delivery_enabled' => false, 'authorization_reference' => 'Prueba autorizada', 'distance_method' => 'radius', 'minimum_fee' => '0.00', 'ranges' => []]);
