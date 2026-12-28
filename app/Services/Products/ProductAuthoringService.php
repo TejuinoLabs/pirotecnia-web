@@ -319,7 +319,7 @@ class ProductAuthoringService
 
                 return $references[$field][$value] ?? '#'.$value;
             }
-            if (in_array($field, ['active', 'is_active', 'is_decoration', 'is_sellable', 'is_event_usable', 'tracks_inventory', 'tracks_individual_assets', 'requires_document_review', 'is_consumable', 'is_returnable'], true)) {
+            if (in_array($field, ['active', 'is_active', 'is_sellable', 'is_event_usable', 'tracks_inventory', 'tracks_individual_assets', 'is_consumable', 'is_returnable'], true)) {
                 return $value ? 'Sí' : 'No';
             }
             if ($field === 'image_url') {
