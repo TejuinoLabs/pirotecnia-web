@@ -4,7 +4,7 @@ globalThis.window ??= {};
 await import('../../resources/js/purchases-workspace.js');
 const state = items => {
     const vm=window.purchaseWorkspace();
-    vm.mode='import';vm.step=2;vm.form.items=items;vm.form.supplier_name='Proveedor de prueba';
+    vm.mode='import';vm.step=2;vm.form.items=items;vm.form.supplier_name='Proveedor de prueba';vm.form.warehouse_location_id='1';
     return vm;
 };
 test('unlinked PDF concepts are missing mappings, never duplicate products',()=>{
@@ -53,4 +53,19 @@ test('editing shared-stock purchase lines preserves separate costs and original 
     vm.mode='edit';vm.recordId=12;vm.form.purchase_date='2026-12-21';vm.form.tax='0';let body;
     vm.sendPending=async()=>{body=vm.pending.body;};await vm.saveDocument();
     assert.equal(body.items.length,2);assert.equal(body.items[1].source_description,'CAÑON HULK');assert.equal(body.items[1].unit_cost,'150');assert.equal(vm.error,'');
+});
+
+test('new purchase registration includes destination and received state without a separate receipt request',async()=>{
+    const vm=state([{product_id:7,quantity:'2',unit_cost:'5'}]);vm.mode='create';vm.form.purchase_date='2026-12-28';vm.form.tax='0';let pending;
+    vm.sendPending=async()=>{pending=vm.pending;};await vm.saveDocument();
+    assert.equal(pending.body.status,'received');assert.equal(pending.body.administrative_only,false);assert.equal(pending.body.warehouse_location_id,1);assert.equal(pending.path,'purchases');
+});
+test('registration cannot proceed without a destination and keeps captured lines',async()=>{
+    const vm=state([{product_id:7,quantity:'2',unit_cost:'5'}]);vm.mode='create';vm.form.purchase_date='2026-12-28';vm.form.tax='0';vm.form.warehouse_location_id='';
+    await vm.saveDocument();assert.equal(vm.pending,null);assert.match(vm.error,/ubicación destino/);assert.equal(vm.form.items[0].quantity,'2');
+});
+test('PDF registration submits received status at the reviewed destination',async()=>{
+    const vm=state([{product_id:7,quantity:'2',unit_cost:'5'}]);vm.step=3;vm.taxReviewed=true;vm.document={token:'synthetic-document'};let pending;
+    vm.sendPending=async()=>{pending=vm.pending;};await vm.nextStep();
+    assert.equal(pending.body.status,'received');assert.equal(pending.body.warehouse_location_id,1);assert.equal(pending.body.tax_reviewed,true);assert.equal(pending.body.administrative_only,undefined);
 });

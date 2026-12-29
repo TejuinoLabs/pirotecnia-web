@@ -5,7 +5,7 @@
         data-record="{{ $recordId }}" data-base="{{ url('/inventory/operations') }}" data-csrf="{{ csrf_token() }}"
         x-data="purchaseWorkspace()">
         <script type="application/json" data-purchase-config>{!! json_encode(['permissions'=>$permissions,'catalogs'=>$catalogs,'today'=>now('America/Mexico_City')->toDateString()], JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT) !!}</script>
-        <x-panel.page-header context="Registro administrativo; la recepción física se confirma por separado."><x-slot:title><span x-text="pageTitle"></span></x-slot:title><x-slot:breadcrumb>INVENTARIO / <a
+        <x-panel.page-header context="Al registrar una compra se confirma la revisión física y se ingresa el inventario en la ubicación destino."><x-slot:title><span x-text="pageTitle"></span></x-slot:title><x-slot:breadcrumb>INVENTARIO / <a
                     href="{{ route('purchases.index') }}" @click.prevent="leave('/panel/purchases')">COMPRAS</a></x-slot:breadcrumb><x-slot:actions><a class="pc-button" href="{{ route('purchases.index') }}"
                     @click.prevent="leave('/panel/purchases')">Volver al listado</a><a class="pc-button"
                     :hidden="!editableExisting" :href="'/panel/purchases/' + recordId + '/edit'">Editar documento</a><button
@@ -32,7 +32,7 @@
             disponibles. No se recalcula ni corrige automáticamente.</p>
         <template x-if="mode==='import'">
             <div>
-                <x-panel.form-wizard :steps="['Documento', 'Revisión de información', 'Inconsistencias', 'Confirmación administrativa']" />
+                <x-panel.form-wizard :steps="['Documento', 'Revisión de información', 'Inconsistencias', 'Confirmación de compra']" />
                 <section :hidden="step !== 0" class="admin-section">
                     <h2>1. Seleccionar documento</h2>
                     <p>Presupuesto o nota de venta con texto seleccionable, máximo 5 MB. Otros formatos, escaneos o
@@ -56,8 +56,7 @@
                     <p :hidden="documentIssues.length > 0">Los datos obligatorios y las asociaciones de catálogo están
                         completos.</p>
                     <p>Varios conceptos pueden vincularse al mismo producto si comparten existencias. Se conservan por
-                        separado sus descripciones, cantidades y costos; el inventario se suma al confirmar la recepción
-                        física.</p>
+                        separado sus descripciones, cantidades y costos; el inventario se ingresa al registrar la compra.</p>
                     <ul><template x-for="group in sharedDocumentProducts" :key="group.productId">
                             <li
                                 x-text="group.name+': comparte existencias entre los conceptos '+group.concepts.map(c=>c.index+1).join(', ')+'.'">
@@ -89,12 +88,12 @@
                                 placeholder="Sin identificar"></label>
                         <label class="pc-filter"><span>Fecha esperada (opcional)</span><input type="date"
                                 x-model="form.expected_date" :readonly="readOnly || mode === 'import'"></label>
-                        <label class="pc-filter" :hidden="readOnly || hasReceipts"><span>Estado administrativo al
+                        <label class="pc-filter" :hidden="readOnly || hasReceipts || mode === 'create' || mode === 'import'"><span>Estado administrativo al
                                 guardar</span><select x-model="form.status">
                                 <option value="draft">Borrador</option>
                                 <option value="ordered">Pendiente de recepción</option>
                             </select></label>
-                        <label class="pc-filter"><span>Destino de recepción (opcional en captura)</span><select
+                        <label class="pc-filter"><span>Ubicación destino *</span><select
                                 x-model="form.warehouse_location_id" :disabled="readOnly || hasReceipts">
                                 <option value="">Sin destino asignado</option><template x-for="l in locations"
                                     :key="l.id">
@@ -204,7 +203,7 @@
                         :hidden="mode !== 'import' || step === 0" @click="wizardGo(step-1)"
                         :disabled="busy || !!pending">Atrás</button><button type="submit" class="pc-button pc-primary"
                         :disabled="busy || (mode === 'import' && !!document?.purchase_id)"
-                        x-text="pending?'Reintentar misma operación':mode==='import'?['Leer documento','Validar información','Continuar a confirmación','Registrar documento'][step]:'Guardar documento'"></button>
+                        x-text="pending?'Reintentar misma operación':mode==='import'?['Leer documento','Validar información','Continuar a confirmación','Registrar compra e ingresar inventario'][step]:(mode==='create'?'Registrar compra e ingresar inventario':'Guardar documento')"></button>
                 </div>
             </footer>
         </form>

@@ -2,7 +2,7 @@
 @section('main-content')
 <div class="catalog-page purchase-workspace" data-purchase-workspace data-mode="list" data-base="{{ url('/inventory/operations') }}" data-csrf="{{ csrf_token() }}" x-data="purchaseWorkspace()">
 <script type="application/json" data-purchase-config>{!! json_encode(['permissions'=>$permissions,'catalogs'=>$catalogs,'today'=>now('America/Mexico_City')->toDateString()], JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT) !!}</script>
-<x-panel.page-header title="Compras y recepciones" context="Documentos administrativos y recepción física"><x-slot:breadcrumb>INVENTARIO / COMPRAS</x-slot:breadcrumb><x-slot:actions>
+<x-panel.page-header title="Compras y recepciones" context="Las compras registradas ingresan al inventario en su ubicación destino"><x-slot:breadcrumb>INVENTARIO / COMPRAS</x-slot:breadcrumb><x-slot:actions>
 @if(in_array('purchases.create',$permissions,true))<a href="{{ route('purchases.quick-capture') }}" class="pc-button pc-primary">Captura rápida no pirotécnica</a><a href="{{ route('purchases.create',['import'=>'pdf']) }}" class="pc-button">Importar PDF</a><a href="{{ route('purchases.create') }}" class="pc-button pc-primary">Nueva compra</a>@endif
 </x-slot:actions></x-panel.page-header>
 <x-panel.metric-strip><template x-for="m in metricLabels" :key="m[0]"><div><span x-text="m[1]"></span><strong x-text="metrics?metrics[m[0]]:'—'"></strong></div></template></x-panel.metric-strip>
