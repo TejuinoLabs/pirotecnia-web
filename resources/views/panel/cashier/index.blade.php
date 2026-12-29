@@ -909,9 +909,11 @@
             aria-labelledby="payment-title">
             <p role="status" x-show="draftOnlinePayment?.status==='approved'">Este pedido ya tiene un pago confirmado.
                 Confirma la entrega sin recibir otro pago.</p>
-            <h2 id="payment-title">Cobrar venta</h2>
+            <h2 id="payment-title" x-text="form.sale_mode==='credit' ? 'Confirmar venta a crédito' : (dueNow===0n ? 'Confirmar venta' : 'Cobrar venta')"></h2>
+            <p class="payment-credit-summary" x-show="form.sale_mode==='credit'" x-text="'Importe a crédito: '+money(total-dueNow)+' MXN. Este importe queda pendiente en la cuenta del cliente.'"></p>
+            <p x-show="dueNow===0n">No se requiere recibir dinero para finalizar esta operación.</p>
             <p>Total por cobrar</p><strong class="payment-total" x-text="money(dueNow)+' MXN'"></strong>
-            <fieldset class="payment-methods" :disabled="!!pending || busy || qrBusy">
+            <fieldset class="payment-methods" :hidden="dueNow===0n" :disabled="!!pending || busy || qrBusy">
                 <legend>Método de pago</legend>
                 <label class="payment-method" :class="{ 'is-selected': paymentMethod==='cash' }"><input type="radio"
                         name="pos-payment-method" value="cash" x-model="paymentMethod"
@@ -942,21 +944,21 @@
                         :disabled="!decorationPaymentsEnabled || form.sale_mode!=='cash'"><span
                         aria-hidden="true">↗</span><span><strong>Mercado Pago en línea</strong><small>Cuenta
                             OAuth</small></span></label>
-            </fieldset><label x-show="['transfer','mixed'].includes(paymentMethod)">Transferencia recibida
+            </fieldset><label x-show="dueNow>0n && ['transfer','mixed'].includes(paymentMethod)">Transferencia recibida
                 (MXN)<input inputmode="decimal" x-model="transferReceived" :readonly="!!pending || busy"></label><label
-                x-show="['transfer','mixed'].includes(paymentMethod)">Referencia opcional<input
+                x-show="dueNow>0n && ['transfer','mixed'].includes(paymentMethod)">Referencia opcional<input
                     x-model="transferReference" :readonly="!!pending || busy" maxlength="255"></label><label
-                x-show="!['qr','decoration_qr','point'].includes(paymentMethod)">Efectivo recibido (MXN)<input
+                x-show="dueNow>0n && !['qr','decoration_qr','point'].includes(paymentMethod)">Efectivo recibido (MXN)<input
                     x-ref="cashInput" type="text" inputmode="decimal" x-model="cashReceived"
                     :readonly="!!pending || busy || paymentMethod === 'transfer'" autocomplete="off"
                     @keydown.enter.prevent="confirmPayment()"></label>
             <div class="cash-suggestions"
-                :hidden="!!pending || paymentMethod === 'transfer' || ['qr', 'decoration_qr', 'point'].includes(paymentMethod)">
+                :hidden="dueNow===0n || !!pending || paymentMethod === 'transfer' || ['qr', 'decoration_qr', 'point'].includes(paymentMethod)">
                 <template x-for="value in cashSuggestions" :key="value"><button
                         @click="cashReceived=money(value).slice(1)" :disabled="busy"
                         x-text="BigInt(value)===total?'Pago exacto':money(value)"></button></template>
             </div>
-            <p x-show="!['qr','decoration_qr','point'].includes(paymentMethod)" class="payment-change" role="status"
+            <p x-show="dueNow>0n && !['qr','decoration_qr','point'].includes(paymentMethod)" class="payment-change" role="status"
                 x-text="cashShortage>0n?'Faltan '+money(cashShortage):'Cambio a entregar: '+money(change)"></p>
             <div :hidden="!['qr', 'decoration_qr', 'point'].includes(paymentMethod)" class="qr-combined-choice">
                 <label><input type="checkbox" :checked="qrCombined" @change="setQrCombined($event.target.checked)"
@@ -995,7 +997,7 @@
                     x-text="qrBusy?'Preparando…':paymentMethod==='point'?'Cobrar '+pointElectronicAmountLabel():'Generar QR'"></button>
                 <button x-show="!['qr','decoration_qr','point'].includes(paymentMethod)" class="primary"
                     @click="confirmPayment()" :disabled="busy || (!pending && cashShortage > 0n)"
-                    x-text="consignmentMode?'Entregar a consignación':(pending?'Recuperar comprobante':'Confirmar cobro')"></button>
+                    x-text="consignmentMode?'Entregar a consignación':(pending?'Recuperar comprobante':(form.sale_mode==='credit'?'Confirmar venta a crédito':(dueNow===0n?'Confirmar venta':'Confirmar cobro')))"></button>
             </div>
         </dialog>
         <dialog x-ref="priceDialog" @close="onPriceDialogClosed()" @cancel.prevent="cancelPrice()" class="price-dialog"

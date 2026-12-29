@@ -1,0 +1,53 @@
+<!doctype html><html lang="es" class="dark"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Confirmación de venta a crédito</title>
+<style>body{background:#101a34;color:white;font-family:system-ui}#result{font-size:11px;white-space:pre-wrap}</style>
+<pre id="result">RUNNING</pre><main id="fixture"></main>
+<script type="module">
+import Alpine from '../../node_modules/alpinejs/dist/module.esm.js';
+import '../../resources/js/cashier-pos.js';
+const manifest=await(await fetch('../../public/build/manifest.json')).json();
+for(const entry of ['resources/css/app.css','resources/css/cashier-pos.css']){
+    const link=document.createElement('link');link.rel='stylesheet';link.href='../../public/build/'+manifest[entry].file;document.head.append(link);
+}
+const view=await(await fetch('../../resources/views/panel/cashier/index.blade.php')).text();
+const start=view.indexOf('        <dialog x-ref="paymentDialog"');
+const fragment=view.slice(start,view.indexOf('        </dialog>',start)+'</dialog>'.length+8);
+document.querySelector('#fixture').innerHTML='<div class="pos" x-data="creditCheckoutFixture"><button id="fixture-open" @click="openPayment()">Finalizar venta</button>'+fragment+'</div>';
+const errors=[];window.addEventListener('error',e=>errors.push(e.message));
+let assertions=0,payments=[];
+const assert=(value,message)=>{if(!value)throw Error(message);assertions++;};
+const tick=async()=>{await Alpine.nextTick();await new Promise(r=>setTimeout(r,60));};
+const visible=e=>!!e&&!e.closest('[hidden]')&&getComputedStyle(e).display!=='none'&&e.getBoundingClientRect().height>0;
+Alpine.data('creditCheckoutFixture',()=>{
+    const m=window.cashierPOS(1,false,true,true);m.init=()=>{};m.accountsEnabled=false;m.draftReady=true;m.draftUuid=crypto.randomUUID();
+    Object.defineProperty(m,'locked',{get:()=>false});
+    Object.assign(m.form,{sale_mode:'credit',shipping_cost:'0.00',warehouse_location_id:1,client_name:'Cliente de prueba',season_id:1,
+        items:[{line_uuid:'credit-line',product_id:7,count:2,unit_price:'25.00',price_state:'registered'}]});
+    m.save=async()=>{payments.push({mode:m.form.sale_mode,cash:m.cashCents,transfer:m.transferCents,due:m.dueNow});};
+    return m;
+});
+Alpine.start();await tick();const m=Alpine.$data(document.querySelector('.pos'));
+try{
+    document.querySelector('#fixture-open').click();await tick();
+    const dialog=document.querySelector('dialog'),button=dialog.querySelector('.actions button:last-child');
+    assert(dialog.open,'Abre la confirmación');
+    assert(document.querySelector('#payment-title').textContent==='Confirmar venta a crédito','Título de crédito');
+    assert(button.textContent==='Confirmar venta a crédito','Acción de crédito');
+    assert(!visible(dialog.querySelector('.payment-methods')),'No pide medio de pago sin importe exigible');
+    assert(!visible(m.$refs.cashInput),'No pide efectivo');
+    assert(!visible(dialog.querySelector('.cash-suggestions')),'No ofrece importes de efectivo');
+    assert(!visible(dialog.querySelector('.payment-change')),'No muestra cambio ficticio');
+    assert(dialog.querySelector('.payment-credit-summary').textContent.includes('$50.00'),'Muestra el importe a crédito');
+    button.click();await tick();
+    assert(payments.length===1&&payments[0].mode==='credit'&&payments[0].cash===0n&&payments[0].transfer===0n,'Confirma la modalidad sin dinero recibido');
+    document.querySelector('dialog .actions button').click();m.form.shipping_cost='7.00';document.querySelector('#fixture-open').click();await tick();
+    assert(m.dueNow===700n&&m.cashCents===700n,'El envío conserva el cobro de contado');
+    assert(visible(dialog.querySelector('.payment-methods'))&&visible(m.$refs.cashInput),'Muestra cobro para el envío');
+    assert(dialog.querySelector('.payment-credit-summary').textContent.includes('$50.00'),'El envío no aumenta la deuda de mercancía');
+    document.querySelector('dialog .actions button').click();m.form.sale_mode='cash';m.form.shipping_cost='0.00';document.querySelector('#fixture-open').click();await tick();
+    assert(document.querySelector('#payment-title').textContent==='Cobrar venta'&&button.textContent==='Confirmar cobro','Conserva el cobro de contado');
+    document.querySelector('dialog .actions button').click();m.form.sale_mode='credit';document.querySelector('#fixture-open').click();await tick();
+    assert(document.documentElement.scrollWidth<=innerWidth+1,'Sin desbordamiento horizontal');
+    assert(errors.length===0,'Sin errores de Alpine: '+errors.join(';'));
+    document.querySelector('#result').textContent='PASS '+assertions+' assertions: crédito sin cobro, deuda, envío y contado';
+}catch(error){document.querySelector('#result').textContent='FAIL '+error.stack+' '+JSON.stringify(errors);}
+</script></html>

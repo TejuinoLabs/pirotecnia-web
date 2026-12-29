@@ -380,7 +380,7 @@ window.cashierPOS = (user, review, own, record) => ({
         this.cashReceived = this.money(this.dueNow).slice(1);
         this.paymentError = "";
         this.paymentOpen = true;
-        this.showDialog("paymentDialog", "cashInput");
+        this.showDialog("paymentDialog", this.dueNow > 0n ? "cashInput" : null);
     },
     closePayment() {
         if(this.accountsEnabled){this.captureAccount();this.paymentOpen=false;this.closeDialog("paymentDialog");return;}
