@@ -1,5 +1,7 @@
 # Captura rápida de compras no pirotécnicas
 
+> Actualización del flujo de recepción: al confirmar una compra desde captura rápida se registra la recepción completa y se ingresa el inventario en la ubicación destino obligatoria. Guardar un borrador no mueve existencias. Las descripciones de recepción independiente de esta implementación inicial quedan sustituidas por [Registro de compra con entrada de inventario](registro-compras-con-entrada-inventario.md).
+
 Implementación local, 28 de diciembre de 2026. Alcance confirmado por el usuario: exclusivamente productos no pirotécnicos. Sin commits, despliegues ni migraciones sobre la base operativa durante esta implementación.
 
 ## Auditoría y decisión
