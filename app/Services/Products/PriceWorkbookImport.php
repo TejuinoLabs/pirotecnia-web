@@ -24,10 +24,10 @@ class PriceWorkbookImport
         app(InventoryAccess::class)->authorize($actor, 'prices.view');
     }
 
-    public function preview(User $actor, string $path): array
+    public function preview(User $actor, string $path, ?string $costColumn = null): array
     {
         $this->permit($actor);
-        $parsed = app(PriceWorkbookReader::class)->read($path);
+        $parsed = app(PriceWorkbookReader::class)->read($path, $costColumn);
         $presentations = $this->presentations()->orderBy('root.name')->orderBy('p.id')->limit(5001)->get($this->columns());
         abort_if($presentations->count() > 5000, 422, 'El catálogo supera las 5,000 presentaciones permitidas por este importador. Utiliza la matriz o su importación CSV.');
         $names = [];
@@ -68,9 +68,11 @@ class PriceWorkbookImport
         }, $parsed['rows']);
         usort($rows, fn ($a, $b) => ((int) (! empty($a['presentation_id']) && empty($a['create'])) <=> (int) (! empty($b['presentation_id']) && empty($b['create']))) ?: $a['row'] <=> $b['row']);
 
-        return $parsed + ['token' => $this->seal($actor, 'source', ['rows' => $parsed['rows'], 'errors' => $parsed['errors']]),
+        return $parsed + ['token' => $this->seal($actor, 'source', ['rows' => $parsed['rows'], 'errors' => $parsed['errors'], 'format' => $parsed['format'] ?? 'prices']),
             'matches' => $rows, 'presentations' => $presentations, 'types' => DB::table('client_types')->orderBy('name')->get(['id', 'name']),
             'roles' => DB::table('product_roles')->orderBy('name')->get(['id', 'name']), 'labels' => self::LABELS,
+            'locations' => app(\App\Services\Inventory\CatalogStockBatch::class)->locations($actor),
+            'can_import_stock' => app(InventoryAccess::class)->allows($actor, 'inventory.adjust'),
             'draft' => ['revision' => (int) ($draft->revision ?? 0), 'state' => $state, 'updated_at' => $draft->updated_at ?? null]];
     }
 
@@ -79,7 +81,9 @@ class PriceWorkbookImport
         $this->permit($actor);
         $data = Validator::make($input, [
             'token' => ['required', 'string', 'max:1000000'], 'revision' => ['required', 'integer', 'min:0'],
-            'state' => ['required', 'array:matches,types,new_product,page'],
+            'state' => ['required', 'array:matches,types,new_product,page,stock'],
+            'state.stock' => ['sometimes', 'array:apply,location_id'], 'state.stock.apply' => ['required_with:state.stock', 'boolean'],
+            'state.stock.location_id' => ['nullable', 'integer'],
             'state.page' => ['required', 'integer', 'min:1', 'max:50'],
             'state.types' => ['required', 'array:public,medium,credit,wholesale'],
             'state.types.*' => ['nullable', 'integer', 'exists:client_types,id'],
@@ -151,6 +155,8 @@ class PriceWorkbookImport
             'matches.*.product_role_id' => ['nullable', 'integer', 'exists:product_roles,id'], 'matches.*.unit' => ['nullable', 'string', 'max:100'],
             'new_product' => ['sometimes', 'array:product_role_id,unit,active'], 'new_product.product_role_id' => ['nullable', 'integer', 'exists:product_roles,id'],
             'new_product.unit' => ['nullable', 'string', 'max:100'], 'new_product.active' => ['sometimes', 'boolean'],
+            'stock' => ['sometimes', 'array:apply,location_id'], 'stock.apply' => ['required_with:stock', 'boolean'],
+            'stock.location_id' => ['nullable', 'integer', 'exists:inventory_locations,id'],
         ])->setCustomMessages(\App\Support\SpanishValidation::messages())->setAttributeNames([
             'token' => 'archivo revisado', 'types' => 'tipos de cliente', 'types.public' => 'tipo de público',
             'types.medium' => 'tipo de medio mayoreo', 'types.credit' => 'tipo de mayoreo crédito', 'types.wholesale' => 'tipo de mayoreo',
@@ -160,6 +166,13 @@ class PriceWorkbookImport
         $source = $this->open($actor, 'source', $data['token'], true);
         abort_if(count($source['errors']) > 0, 422, 'Corrige las filas con errores en el archivo y vuelve a cargarlo.');
         $sourceRows = collect($source['rows'])->keyBy('row');
+        $stockLocation = null;
+        if (! empty($data['stock']['apply'])) {
+            abort_unless(($source['format'] ?? '') === 'polvorin', 422, 'Este formato no contiene existencias de polvorín.');
+            abort_unless(! empty($data['stock']['location_id']), 422, 'Selecciona el polvorín o almacén de destino.');
+            $stockLocation = (int) $data['stock']['location_id'];
+            app(WorkbookStockImport::class)->authorize($actor, $stockLocation);
+        }
         $identities = $this->presentations()->whereIn('p.id', array_column($data['matches'], 'presentation_id'))->get($this->columns())->keyBy('id');
         $duplicates = collect($data['matches'])->filter(fn ($match) => empty($match['create']) && ! empty($match['presentation_id']))->groupBy('presentation_id')->filter(fn ($matches) => $matches->count() > 1);
         $errors = [];
@@ -237,11 +250,21 @@ class PriceWorkbookImport
                 'presentation_id' => $p->id, 'product_id' => $p->product_id, 'stock_product_id' => $p->stock_product_id,
                 'cost' => $row['cost'], 'expected_cost' => $this->cost($p->purchase_cost), 'expected_presentation_cost' => $this->cost($p->cost), 'prices' => $tariffs];
         }
+        foreach ($entries as &$entry) {
+            $quantity = $sourceRows[$entry['row']]['stock'] ?? null;
+            if ($stockLocation !== null && $quantity !== null) {
+                $snapshot = app(WorkbookStockImport::class)->snapshot($entry['stock_product_id'], $stockLocation);
+                $entry['stock'] = ['quantity' => $quantity, 'previous_quantity' => $snapshot['quantity'], 'version' => $snapshot['version']];
+            }
+        }
+        unset($entry);
         $typeNames = DB::table('client_types')->whereIn('id', $data['types'])->pluck('name', 'id');
 
-        return ['plan' => $this->seal($actor, 'plan', ['entries' => $entries, 'types' => $data['types'], 'type_names' => $typeNames->all(),
+        return ['plan' => $this->seal($actor, 'plan', ['entries' => $entries, 'types' => $data['types'], 'type_names' => $typeNames->all(), 'stock_location_id' => $stockLocation,
             'source_hash' => $this->sourceHash($source['rows']), 'draft_revision' => (int) (DB::table('price_workbook_drafts')->where('user_id', $actor->id)->where('source_hash', $this->sourceHash($source['rows']))->value('revision') ?? 0)]),
             'entries' => $entries, 'types' => $typeNames, 'price_count' => collect($entries)->sum(fn ($entry) => count($entry['prices'])),
+            'stock_count' => collect($entries)->filter(fn ($entry) => isset($entry['stock']))->count(),
+            'stock_location' => $stockLocation ? DB::table('inventory_locations')->where('id', $stockLocation)->value('name') : null,
             'create_count' => collect($entries)->filter(fn ($entry) => isset($entry['new_product']))->count(), 'omitted_rows' => count($source['rows']) - count($entries)];
     }
 
@@ -264,6 +287,10 @@ class PriceWorkbookImport
                 abort_unless(isset($types[$id]) && $types[$id]->name === $name, 409, 'Los tipos de cliente cambiaron. Repite la revisión.');
             }
             $entries = collect($plan['entries'])->sortBy('stock_product_id');
+            $stockLocation = $plan['stock_location_id'] ?? null;
+            if ($stockLocation !== null) {
+                app(WorkbookStockImport::class)->authorize($actor, $stockLocation);
+            }
             $rows = [];
             $created = 0;
             $resolved = [];
@@ -285,6 +312,9 @@ class PriceWorkbookImport
                     $existingNames[$key] = true;
                     $created++;
                     $resolved[$entry['row']] = $presentationId;
+                    if (isset($entry['stock'])) {
+                        app(WorkbookStockImport::class)->apply($actor, $product['id'], $stockLocation, $entry);
+                    }
 
                     continue;
                 }
@@ -296,7 +326,12 @@ class PriceWorkbookImport
                     'product_name' => $root->catalog_name ?: $root->name, 'is_active' => $p->is_active, 'root_active' => $root->active, 'stock_active' => $stock->active];
                 abort_unless(hash_equals($entry['expected_identity'], $this->identity($identity)), 409, 'La identificación, unidad o estado de una presentación cambió. Repite la revisión.');
                 abort_unless($this->cost($stock->purchase_cost) === $entry['expected_cost'] && $this->cost($p->cost) === $entry['expected_presentation_cost'], 409, 'El costo de compra cambió desde la revisión. No se aplicó la importación.');
-                app(ProductCatalogService::class)->save(['purchase_cost' => $entry['cost']], $actor->id, $entry['stock_product_id']);
+                if (isset($entry['stock'])) {
+                    app(WorkbookStockImport::class)->apply($actor, $entry['stock_product_id'], $stockLocation, $entry);
+                }
+                if ($entry['cost'] !== null) {
+                    app(ProductCatalogService::class)->save(['purchase_cost' => $entry['cost']], $actor->id, $entry['stock_product_id']);
+                }
                 array_push($rows, ...$entry['prices']);
                 $resolved[$entry['row']] = $entry['presentation_id'];
             }
@@ -306,7 +341,7 @@ class PriceWorkbookImport
             $this->rememberImportedLinks($actor, $plan, $resolved);
             app(AuditService::class)->record($actor->id, 'price_workbook_imported', 'price_workbook', 0, ['products' => $entries->count(), 'created' => $created, 'prices' => count($rows)]);
 
-            return ['products' => $entries->count(), 'created' => $created, 'prices' => count($rows), 'message' => 'Costos y tarifas importados.'];
+            return ['products' => $entries->count(), 'created' => $created, 'prices' => count($rows), 'stock_count' => $entries->filter(fn ($entry) => isset($entry['stock']))->count(), 'message' => 'Productos, costos, tarifas y existencias seleccionadas importados.'];
         });
     }
 

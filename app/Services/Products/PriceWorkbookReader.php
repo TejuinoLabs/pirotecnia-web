@@ -16,7 +16,7 @@ class PriceWorkbookReader
 {
     public const COLUMNS = ['wholesale' => 'E', 'credit' => 'F', 'medium' => 'G', 'public' => 'H'];
 
-    public function read(string $path): array
+    public function read(string $path, ?string $costColumn = null): array
     {
         $zip = new ZipArchive;
         $this->require($zip->open($path) === true, 'El archivo debe ser un Excel .xlsx válido.');
@@ -38,7 +38,7 @@ class PriceWorkbookReader
         {
             public function readCell($columnAddress, $row, $worksheetName = ''): bool
             {
-                return $row <= 2001 && in_array($columnAddress, ['A', 'C', 'E', 'F', 'G', 'H'], true);
+                return $row <= 2001 && in_array($columnAddress, ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I'], true);
             }
         });
         try {
@@ -55,6 +55,9 @@ class PriceWorkbookReader
         }
         try {
             $sheet = $book->getSheet(0);
+            if (Str::upper(trim((string) $sheet->getCell('D1')->getValue())) === 'EXISTENCIA') {
+                return app(PolvorinWorkbookReader::class)->read($sheet, $info[0]['totalRows'], $costColumn);
+            }
             foreach (['C' => ['precio por pieza', 'precio nosotros', 'costo de compra'], 'E' => ['precio mayorista', 'precio mayoreo'], 'F' => ['precio mayoreo credito', 'precio mayorista credito'], 'G' => ['precio medio mayoreo', 'precio medio mayorista'], 'H' => ['precio publico']] as $column => $headers) {
                 $header = Str::ascii(mb_strtolower(preg_replace('/\s+/u', ' ', trim((string) $sheet->getCell($column.'1')->getValue()))));
                 $this->require(in_array($header, $headers, true), 'Revisa el encabezado de la columna '.$column.'. Usa el formato de Lista de Precios y Existencias.');

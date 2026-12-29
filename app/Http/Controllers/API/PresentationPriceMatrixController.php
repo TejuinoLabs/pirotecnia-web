@@ -46,9 +46,9 @@ class PresentationPriceMatrixController extends Controller
     public function workbookPreview(Request $r, PriceWorkbookImport $import)
     {
         $import->permit($r->user());
-        $r->validate(['file' => ['required', 'file', 'extensions:xlsx', 'max:2048']]);
+        $r->validate(['file' => ['required', 'file', 'extensions:xlsx', 'max:2048'], 'cost_column' => ['nullable', 'in:B,C']]);
 
-        return response()->json(['data' => $import->preview($r->user(), $r->file('file')->getRealPath())])->header('Cache-Control', 'private, no-store');
+        return response()->json(['data' => $import->preview($r->user(), $r->file('file')->getRealPath(), $r->input('cost_column'))])->header('Cache-Control', 'private, no-store');
     }
 
     public function workbookReview(Request $r, PriceWorkbookImport $import)

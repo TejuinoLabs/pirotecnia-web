@@ -53,9 +53,9 @@ class PriceWorkbookImportTest extends TestCase
     }
 
     /** Minimal OOXML fixture with deliberately wrong cached formula values. */
-    private function workbook(array $rows): UploadedFile
+    private function workbook(array $rows, bool $polvorin = false): UploadedFile
     {
-        $rows = [1 => ['A' => 'Productos', 'C' => 'PRECIO POR PIEZA', 'E' => 'Precio Mayorista', 'F' => 'Precio Mayoreo Credito', 'G' => 'Precio Medio Mayoreo', 'H' => 'Precio publico']] + $rows;
+        $rows = [1 => $polvorin ? ['A' => 'PRODUCTO', 'B' => 'Nvos precios distrinuidor', 'C' => 'PRECIO', 'D' => 'EXISTENCIA', 'E' => 'TOTAL', 'F' => 'MENUDEO', 'G' => 'M MAYOEREO', 'H' => 'Precios Mayoreo', 'I' => 'Precio ESPECIAL'] : ['A' => 'Productos', 'C' => 'PRECIO POR PIEZA', 'E' => 'Precio Mayorista', 'F' => 'Precio Mayoreo Credito', 'G' => 'Precio Medio Mayoreo', 'H' => 'Precio publico']] + $rows;
         $xml = '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>';
         $escape = fn ($text) => htmlspecialchars((string) $text, ENT_XML1 | ENT_QUOTES, 'UTF-8');
         foreach ($rows as $number => $cells) {
@@ -486,5 +486,193 @@ class PriceWorkbookImportTest extends TestCase
             'matches' => [['row' => 9, 'create' => true, 'name' => 'Nombre ya registrado']],
         ])->assertUnprocessable()->assertJsonValidationErrors(['matches.0.name']);
         $this->assertDatabaseCount('price_list_items', 0);
+    }
+
+    private function polvorinSource(array $changes = [], string $costColumn = 'B'): array
+    {
+        return $this->post($this->base.'preview', ['file' => $this->workbook([
+            3 => array_replace(['A' => 'ALIEN', 'B' => 840, 'C' => 1150, 'D' => 17, 'F' => 3335, 'G' => 2300, 'H' => 1900, 'I' => 1428], $changes),
+            4 => ['E' => 14280], // A total is never a product.
+        ], true), 'cost_column' => $costColumn], ['Accept' => 'application/json'])->assertOk()->json('data');
+    }
+
+    private function polvorinReview(array $source, ?int $location = null): array
+    {
+        return $this->postJson($this->base.'review', ['token' => $source['token'], 'types' => $this->types,
+            'matches' => array_map(fn ($r) => ['row' => $r['row'], 'presentation_id' => $r['presentation_id'], 'create' => ! $r['presentation_id']], $source['matches']),
+            'new_product' => ['product_role_id' => 7, 'unit' => 'pz', 'active' => false],
+            'stock' => ['apply' => $location !== null, 'location_id' => $location],
+        ])->assertOk()->json('data');
+    }
+
+    private function polvorinLocation(): int
+    {
+        return \App\Services\Inventory\InventoryData::insert('inventory_locations', ['name' => 'Polvorín 1', 'code' => 'POL-1', 'type' => 'warehouse']);
+    }
+
+    public function test_polvorin_requires_explicit_cost_column_and_keeps_special_distinct_from_credit(): void
+    {
+        $this->post($this->base.'preview', ['file' => $this->workbook([3 => ['A' => 'ALIEN', 'B' => 840]], true)], ['Accept' => 'application/json'])->assertUnprocessable();
+        $source = $this->polvorinSource();
+        $this->assertSame('polvorin', $source['format']);
+        $this->assertSame('Especial (I)', $source['labels']['credit']);
+        $this->assertCount(1, $source['matches']);
+        $this->assertSame('840.00', $source['matches'][0]['cost']);
+        $this->assertSame('17.000', $source['matches'][0]['stock']);
+        $this->assertSame('1150.00', $this->polvorinSource([], 'C')['matches'][0]['cost']);
+        $this->assertDatabaseCount('products', 0);
+        $this->assertDatabaseCount('inventory_balances', 0);
+    }
+
+    public function test_polvorin_creates_products_prices_and_final_stock_atomically_and_idempotently(): void
+    {
+        $location = $this->polvorinLocation();
+        $review = $this->polvorinReview($this->polvorinSource(), $location);
+        $this->assertSame(1, $review['stock_count']);
+        $this->assertSame('Polvorín 1', $review['stock_location']);
+        $this->assertSame('0', $review['entries'][0]['stock']['previous_quantity']);
+        $this->assertDatabaseCount('products', 0);
+        $body = ['request_id' => (string) Str::uuid(), 'plan' => $review['plan']];
+        $this->postJson($this->base.'confirm', $body)->assertOk()->assertJsonPath('data.stock_count', 1);
+        $this->postJson($this->base.'confirm', $body)->assertOk();
+        $this->assertDatabaseCount('products', 1);
+        $this->assertDatabaseCount('inventory_movements', 1);
+        $this->assertDatabaseHas('inventory_balances', ['location_id' => $location, 'quantity' => 17, 'initial_balance_pending' => false]);
+        $this->assertDatabaseHas('price_list_items', ['client_type_id' => 33, 'price' => 142800]);
+        $this->assertDatabaseHas('price_list_items', ['client_type_id' => 11, 'price' => 333500]);
+        $this->assertDatabaseHas('products', ['name' => 'ALIEN', 'purchase_cost' => 840, 'requires_document_review' => true]);
+        $again = $this->polvorinReview($this->polvorinSource(), $location);
+        $this->postJson($this->base.'confirm', ['request_id' => (string) Str::uuid(), 'plan' => $again['plan']])->assertOk()->assertJsonPath('data.created', 0);
+        $this->assertDatabaseCount('products', 1);
+        $this->assertDatabaseCount('inventory_movements', 1);
+        $this->assertDatabaseCount('sales', 0);
+    }
+
+    public function test_polvorin_catalog_only_does_not_apply_stock_and_blank_cost_is_preserved(): void
+    {
+        [$id] = $this->product('ALIEN');
+        $review = $this->polvorinReview($this->polvorinSource(['B' => null]));
+        $this->postJson($this->base.'confirm', ['request_id' => (string) Str::uuid(), 'plan' => $review['plan']])->assertOk()->assertJsonPath('data.stock_count', 0);
+        $this->assertDatabaseHas('products', ['id' => $id, 'purchase_cost' => 5]);
+        $this->assertDatabaseCount('inventory_movements', 0);
+        $this->assertDatabaseCount('inventory_balances', 0);
+    }
+
+    public function test_polvorin_blank_stock_preserves_balance_but_zero_replaces_it(): void
+    {
+        [$id] = $this->product('ALIEN');
+        $location = $this->polvorinLocation();
+        \App\Services\Inventory\InventoryData::insert('inventory_balances', ['product_id' => $id, 'location_id' => $location, 'quantity' => 9]);
+        $review = $this->polvorinReview($this->polvorinSource(['D' => null]), $location);
+        $this->assertSame(0, $review['stock_count']);
+        $this->postJson($this->base.'confirm', ['request_id' => (string) Str::uuid(), 'plan' => $review['plan']])->assertOk();
+        $this->assertDatabaseHas('inventory_balances', ['product_id' => $id, 'quantity' => 9]);
+        $review = $this->polvorinReview($this->polvorinSource(['D' => 0]), $location);
+        $this->postJson($this->base.'confirm', ['request_id' => (string) Str::uuid(), 'plan' => $review['plan']])->assertOk();
+        $this->assertDatabaseHas('inventory_balances', ['product_id' => $id, 'quantity' => 0]);
+        $this->assertDatabaseCount('inventory_movements', 1);
+    }
+
+    public function test_polvorin_stock_conflict_rolls_back_costs_and_tariffs(): void
+    {
+        [$id] = $this->product('ALIEN');
+        $location = $this->polvorinLocation();
+        $review = $this->polvorinReview($this->polvorinSource(), $location);
+        app(\App\Services\Inventory\InventoryMovementService::class)->record($id, 2, null, $location, 'adjustment_in', $this->admin->id, 'Otra recepción');
+        $this->postJson($this->base.'confirm', ['request_id' => (string) Str::uuid(), 'plan' => $review['plan']])->assertConflict();
+        $this->assertDatabaseHas('products', ['id' => $id, 'purchase_cost' => 5]);
+        $this->assertDatabaseHas('inventory_balances', ['product_id' => $id, 'quantity' => 2]);
+        $this->assertDatabaseCount('price_list_items', 0);
+    }
+
+    public function test_polvorin_rechecks_stock_permission_at_confirmation(): void
+    {
+        $location = $this->polvorinLocation();
+        $source = $this->polvorinSource();
+        $review = $this->polvorinReview($source, $location);
+        DB::table('user_permission_denials')->insert(['user_id' => $this->admin->id, 'permission' => 'inventory.adjust']);
+        $this->postJson($this->base.'confirm', ['request_id' => (string) Str::uuid(), 'plan' => $review['plan']])->assertForbidden();
+        $this->postJson($this->base.'review', ['token' => $source['token'], 'types' => $this->types,
+            'matches' => [['row' => 3, 'create' => true]], 'new_product' => ['product_role_id' => 7, 'unit' => 'pz'],
+            'stock' => ['apply' => true, 'location_id' => $location],
+        ])->assertForbidden();
+        $this->assertDatabaseCount('products', 0);
+        $this->assertDatabaseCount('inventory_movements', 0);
+    }
+
+    public function test_polvorin_saved_formula_results_are_snapshots_and_negative_quantities_are_rejected(): void
+    {
+        $source = $this->polvorinSource(['D' => "='ENTRADAS POLVORIN 1'!T3-'SALIDAS POLVORIN 1'!T3"]);
+        $this->assertSame('9999.000', $source['matches'][0]['stock']); // Fixture cached result, no evaluation.
+        $bad = $this->polvorinSource(['D' => -1]);
+        $this->assertNotEmpty($bad['errors']);
+        $this->postJson($this->base.'review', ['token' => $bad['token'], 'types' => $this->types, 'matches' => [['row' => 3, 'create' => true]]])->assertUnprocessable();
+        $this->assertDatabaseCount('products', 0);
+    }
+
+    public function test_polvorin_formula_without_saved_result_requires_recalculation_in_excel(): void
+    {
+        $file = $this->workbook([3 => ['A' => 'ALIEN', 'B' => 840, 'D' => '=T3-T4']], true);
+        $zip = new ZipArchive;
+        $zip->open($file->getPathname());
+        $xml = $zip->getFromName('xl/worksheets/sheet1.xml');
+        $zip->addFromString('xl/worksheets/sheet1.xml', str_replace('<v>9999</v>', '', $xml));
+        $zip->close();
+        $source = $this->post($this->base.'preview', ['file' => $file, 'cost_column' => 'B'], ['Accept' => 'application/json'])->assertOk()->json('data');
+        $this->assertStringContainsString('Recalcula y guarda', $source['errors'][0]['message']);
+        $this->assertDatabaseCount('products', 0);
+    }
+
+    public function test_polvorin_blank_cost_can_create_an_article_without_inventing_a_cost(): void
+    {
+        $review = $this->polvorinReview($this->polvorinSource(['B' => null]));
+        $this->postJson($this->base.'confirm', ['request_id' => (string) Str::uuid(), 'plan' => $review['plan']])->assertOk();
+        $this->assertDatabaseHas('products', ['name' => 'ALIEN', 'purchase_cost' => null]);
+    }
+
+    public function test_polvorin_tariff_conflict_rolls_back_a_stock_count_and_cost_change(): void
+    {
+        [$id, $presentation] = $this->product('ALIEN');
+        $location = $this->polvorinLocation();
+        $review = $this->polvorinReview($this->polvorinSource(), $location);
+        app(\App\Services\Products\PresentationPriceMatrix::class)->save($this->admin, ['request_id' => (string) Str::uuid(), 'rows' => [
+            ['presentation_id' => $presentation, 'client_type_id' => 11, 'price' => '55.00', 'expected_price' => null],
+        ]]);
+        $this->postJson($this->base.'confirm', ['request_id' => (string) Str::uuid(), 'plan' => $review['plan']])->assertUnprocessable();
+        $this->assertDatabaseHas('products', ['id' => $id, 'purchase_cost' => 5]);
+        $this->assertDatabaseCount('inventory_balances', 0);
+        $this->assertDatabaseCount('inventory_movements', 0);
+        $this->assertDatabaseCount('price_list_items', 1);
+        $this->assertDatabaseHas('price_list_items', ['client_type_id' => 11, 'price' => 5500]);
+    }
+
+    public function test_polvorin_requires_a_destination_and_rejects_identified_inventory(): void
+    {
+        [$id, $presentation] = $this->product('ALIEN');
+        $source = $this->polvorinSource();
+        $body = ['token' => $source['token'], 'types' => $this->types, 'matches' => [['row' => 3, 'presentation_id' => $presentation]],
+            'stock' => ['apply' => true, 'location_id' => null]];
+        $this->postJson($this->base.'review', $body)->assertUnprocessable();
+        DB::table('products')->where('id', $id)->update(['tracks_individual_assets' => true]);
+        $body['stock']['location_id'] = $this->polvorinLocation();
+        $this->postJson($this->base.'review', $body)->assertUnprocessable();
+        $this->assertDatabaseCount('inventory_movements', 0);
+        $this->assertDatabaseCount('price_list_items', 0);
+    }
+
+    public function test_polvorin_draft_restores_stock_options_and_does_not_write_stock(): void
+    {
+        [$id, $presentation] = $this->product('ALIEN');
+        $source = $this->polvorinSource();
+        $stock = ['apply' => true, 'location_id' => $this->polvorinLocation()];
+        $this->postJson($this->base.'progress', ['token' => $source['token'], 'revision' => 0, 'state' => [
+            'types' => $this->types, 'new_product' => ['product_role_id' => 7, 'unit' => 'pz', 'active' => false], 'page' => 1, 'stock' => $stock,
+            'matches' => [['row' => 3, 'selected' => true, 'create' => false, 'presentation_id' => $presentation, 'newName' => 'ALIEN', 'newRole' => null, 'newUnit' => '', 'search' => '']],
+        ]])->assertOk();
+        $again = $this->polvorinSource();
+        $this->assertSame($stock, $again['draft']['state']['stock']);
+        $this->assertSame($presentation, $again['matches'][0]['presentation_id']);
+        $this->assertDatabaseCount('inventory_balances', 0);
+        $this->assertDatabaseHas('products', ['id' => $id, 'purchase_cost' => 5]);
     }
 }
