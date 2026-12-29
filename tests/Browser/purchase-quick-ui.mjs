@@ -48,7 +48,7 @@ try {
  }
  const keyboardMs=Math.round(performance.now()-keyboardStart);
  await key('Enter');await key('Enter');assert.equal(await page.evaluate(`${model}.payload.items.length`),11,'Enter repetido no duplica renglones vacíos');
- await page.evaluate(`${model}.payload.purchase_date='2026-12-28';${model}.payload.tax='0.00';${model}.payload.supplier_name='Proveedor sintético';${model}.changed()`);
+ await page.evaluate(`${model}.payload.purchase_date='2026-12-28';${model}.payload.tax='0.00';${model}.payload.warehouse_location_id=${model}.config.locations[0].id;${model}.payload.supplier_name='Proveedor sintético';${model}.changed()`);
  await page.wait(`!${model}.saving`);await page.evaluate(`${model}.saveDraft()`);await page.wait(`!${model}.saving&&!${model}.pending`);
  assert.equal(await page.evaluate(`${model}.error`),'',await page.evaluate(`${model}.error`));
  await page.command('Page.reload');await page.wait(`window.Alpine&&document.querySelector('.purchase-quick')&&${model}.recovery`);
@@ -70,9 +70,9 @@ try {
  assert.equal((await(await fetch(origin+'/inventory/operations/purchases')).json()).total,purchasesBefore,'Capturar y recuperar no crea compras');
  await page.evaluate(`${model}.reviewConfirmed=true;${model}.confirmPurchase()`);await page.wait(`location.pathname.startsWith('/panel/purchases/')&&Number(location.pathname.split('/').at(-1))>0`);
  await page.wait(`window.Alpine&&document.querySelector('[data-purchase-workspace]')&&Alpine.$data(document.querySelector('[data-purchase-workspace]')).purchase`);
- assert.equal(await page.evaluate(`Alpine.$data(document.querySelector('[data-purchase-workspace]')).purchase.status`),'ordered');await shot('documento-registrado-sin-recepcion');
+ assert.equal(await page.evaluate(`Alpine.$data(document.querySelector('[data-purchase-workspace]')).purchase.status`),'received');await shot('compra-registrada-con-ingreso');
  assert.equal((await(await fetch(origin+'/inventory/operations/purchases')).json()).total,purchasesBefore+1);
  assert.deepEqual(runtimeErrors,[],'Sin errores JavaScript ni Alpine');
- results.push({keyboard_lines:10,keyboard_events:keyboardEvents,typing_events:30,pointer_selections_during_quick_capture:0,keyboard_elapsed_ms:keyboardMs,baseline_pointer_clicks:baselineClicks,baseline_elapsed_ms:baselineMs,baseline_note:'Recorrido automatizado con 10 conceptos sintéticos; no mide tiempo humano ni lectura de papel',draft_recovery:true,review_before_paste:true,no_inventory_side_effects:true,receipt_independent:true});
+ results.push({keyboard_lines:10,keyboard_events:keyboardEvents,typing_events:30,pointer_selections_during_quick_capture:0,keyboard_elapsed_ms:keyboardMs,baseline_pointer_clicks:baselineClicks,baseline_elapsed_ms:baselineMs,baseline_note:'Recorrido automatizado con 10 conceptos sintéticos; no mide tiempo humano ni lectura de papel',draft_recovery:true,review_before_paste:true,draft_without_inventory_side_effects:true,receipt_at_registration:true});
  await writeFile(join(output,'resultados.json'),JSON.stringify(results,null,2));console.log(JSON.stringify(results));
 } finally {connections.forEach(s=>s.close());browser.kill('SIGTERM');await delay(400);await rm(profile,{recursive:true,force:true});}

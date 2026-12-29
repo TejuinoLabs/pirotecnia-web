@@ -781,6 +781,10 @@ window.purchaseQuickCapture = () => ({
             !this.reviewConfirmed
         )
             return;
+        if (!this.confirmPending && !this.payload.warehouse_location_id) {
+            this.error = 'Selecciona la ubicación destino para ingresar la compra al inventario.';
+            return;
+        }
         if (!this.confirmPending) {
             this.payload.items = this.payload.items.filter(
                 (row) =>

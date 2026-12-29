@@ -44,3 +44,8 @@ test('validation errors keep the product form editable and cancellation preserve
  const m=model();m.config.can_create_product=true;m.$nextTick=()=>{};const original=structuredClone(m.payload.items[0]);m.openProductCreate(m.payload.items[0]);
  m.api=async()=>{const error=Error('SKU duplicado');error.status=422;throw error;};await m.createProduct();assert.equal(m.productPending,null);assert.equal(m.productError,'SKU duplicado');m.closeProductCreate();assert.equal(m.productCreate,null);assert.equal(m.payload.items[0].quantity,original.quantity);
 });
+
+test('quick registration requires destination without discarding captured values',async()=>{
+ const m=model();m.reviewConfirmed=true;let requests=0;m.api=async()=>{requests++;};
+ await m.confirmPurchase();assert.equal(requests,0);assert.equal(m.confirmPending,false);assert.match(m.error,/ubicación destino/);assert.equal(m.payload.items[0].quantity,'2');
+});

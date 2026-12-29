@@ -3,7 +3,7 @@
     <section class="catalog-page purchase-quick" x-data="purchaseQuickCapture()" x-cloak>
         <script type="application/json" data-capture-config>{!! json_encode($captureConfig, JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT) !!}</script>
         <x-panel.page-header title="Captura rápida de compras"
-            context="Productos · El documento administrativo y la recepción física son independientes."><x-slot:breadcrumb>INVENTARIO / COMPRAS</x-slot:breadcrumb><x-slot:actions><a class="pc-button"
+            context="Al registrar la compra se confirma la revisión física y se ingresa el inventario en la ubicación destino."><x-slot:breadcrumb>INVENTARIO / COMPRAS</x-slot:breadcrumb><x-slot:actions><a class="pc-button"
                     href="{{ route('purchases.index') }}">Volver a compras</a><button type="button" class="pc-button"
                     @click="newDraft()" :disabled="locked">Nueva captura</button></x-slot:actions></x-panel.page-header>
         <p role="alert" x-show="error" x-text="error"></p>
@@ -89,7 +89,7 @@
                         placeholder="Sin identificar"><datalist id="quick-suppliers"><template
                             x-for="name in supplierOptions" :key="name">
                             <option :value="name"></option>
-                        </template></datalist></label><label>Destino de recepción<select class="admin-input"
+                        </template></datalist></label><label>Ubicación destino *<select class="admin-input"
                         x-model="payload.warehouse_location_id" @change="changed()">
                         <option value="">Sin destino asignado</option><template x-for="place in config.locations"
                             :key="place.id">
@@ -278,8 +278,7 @@
                         <dd x-text="summary.total===null?'Faltan datos':money(summary.total)"></dd>
                     </div>
                 </dl><label class="quick-check"><input type="checkbox" x-model="reviewConfirmed">Revisé datos,
-                    presentaciones, cantidades e importes. Registrar el documento no confirma pago ni recepción
-                    física.</label>
+                    presentaciones, cantidades e importes. Al registrar la compra confirmo la revisión física y su entrada en la ubicación destino. El pago se registra por separado.</label>
             </section>
         </fieldset>
         <footer class="quick-save-bar"><span role="status"
@@ -288,6 +287,6 @@
                 x-text="pending?'Reintentar guardado pendiente':'Guardar borrador'"></button><button type="button"
                 class="pc-button pc-primary" @click="confirmPurchase()"
                 :disabled="saving || busy || conflict || !!productCreate || !reviewConfirmed"
-                x-text="confirmPending?'Recuperar mismo registro':'Registrar documento administrativo'"></button></footer>
+                x-text="confirmPending?'Recuperar mismo registro':'Registrar compra e ingresar inventario'"></button></footer>
     </section>
 @endsection
