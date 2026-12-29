@@ -96,6 +96,49 @@ class InventorySupplyTest extends TestCase
         $this->assertEquals(20, $this->supply($soon)['reserved']);
     }
 
+    public function test_restock_scores_only_the_changed_reference_and_keeps_event_reservations(): void
+    {
+        $others = [];
+        for ($i = 0; $i < 15; $i++) {
+            $other = new Product;
+            $other->forceFill(['name' => 'Otra referencia '.$i, 'description' => '', 'sku' => 'OTHER-'.$i, 'unit' => 'pz', 'product_role_id' => 1,
+                'active' => true, 'tracks_inventory' => true, 'is_event_usable' => true])->save();
+            $others[] = $other->id;
+        }
+        $event = $this->event(5);
+        foreach ($others as $id) {
+            Data::insert('event_requirements', ['event_id' => $event->id, 'requirement_type' => 'specific_product', 'product_id' => $id,
+                'quantity_required' => 5, 'allow_substitution' => false, 'snapshot' => []]);
+        }
+        $scoring = new class extends \App\Services\Inventory\ProductAllocationScoringService
+        {
+            public array $scored = [];
+
+            public function score(Product $product, object $requirement, array $stock, array $constraints, bool $valueCompatible, array $context = []): array
+            {
+                $this->scored[] = $product->id;
+
+                return parent::score($product, $requirement, $stock, $constraints, $valueCompatible, $context);
+            }
+        };
+        $this->instance(\App\Services\Inventory\ProductAllocationScoringService::class, $scoring);
+        DB::enableQueryLog();
+        DB::flushQueryLog();
+        try {
+            $this->add(3);
+            $catalogReads = collect(DB::getQueryLog())->filter(fn ($q) => str_contains($q['query'], '"products" where "active"') && str_contains($q['query'], '"is_event_usable"'))->count();
+        } finally {
+            DB::disableQueryLog();
+        }
+
+        $this->assertNotEmpty($scoring->scored);
+        $this->assertLessThanOrEqual(2, $catalogReads, 'Unrelated specific requirements must not reload the catalog.');
+        $this->assertSame([$this->product->id], array_values(array_unique($scoring->scored)), 'A receipt must not score the whole catalog for every pending requirement.');
+        $this->assertEquals(3, $this->supply($event)['reserved']);
+        $this->assertEquals(2 + 5 * count($others), $this->supply($event)['missing']);
+        $this->assertDatabaseHas('requirement_allocations', ['product_id' => $this->product->id, 'quantity' => 3, 'status' => 'reserved']);
+    }
+
     public function test_physical_count_can_reduce_reserved_goods_and_reports_affected_events(): void
     {
         $this->add(150);
@@ -109,6 +152,47 @@ class InventorySupplyTest extends TestCase
         $this->assertEquals(27, $this->stock()['shortage_stock']);
         $this->assertDatabaseHas('inventory_movements', ['movement_type' => 'adjustment_out', 'quantity' => 27, 'source_type' => 'inventory_count']);
         $this->assertGreaterThan(0, DB::table('notifications')->where('type', 'inventory_supply')->count());
+    }
+
+    public function test_restock_preserves_category_substitution_and_generic_requirements(): void
+    {
+        $category = Data::insert('categories', ['name' => 'Familia compatible', 'code' => 'MATCH', 'active' => true]);
+        $otherCategory = Data::insert('categories', ['name' => 'Otra familia', 'code' => 'OTHER', 'active' => true]);
+        DB::table('products')->where('id', $this->product->id)->update(['category_id' => $category]);
+        $other = new Product;
+        $other->forceFill(['name' => 'Alternativa compatible', 'description' => '', 'sku' => 'ALTERNATIVE', 'unit' => 'pz', 'product_role_id' => 1,
+            'active' => true, 'tracks_inventory' => true, 'is_event_usable' => true, 'category_id' => $category])->save();
+        $cases = [
+            ['product_id' => $other->id, 'category_id' => $category, 'allow_substitution' => false],
+            ['product_id' => $other->id, 'category_id' => $category, 'allow_substitution' => true],
+            ['product_id' => null, 'category_id' => $category, 'allow_substitution' => false],
+            ['product_id' => null, 'category_id' => $otherCategory, 'allow_substitution' => true],
+            ['product_id' => null, 'category_id' => null, 'allow_substitution' => true],
+            ['product_id' => $other->id, 'category_id' => null, 'allow_substitution' => true],
+        ];
+        $events = [];
+        foreach ($cases as $i => $case) {
+            $event = $this->event(2, $i + 1);
+            DB::table('event_requirements')->where('event_id', $event->id)->update($case);
+            $events[] = $event;
+        }
+        $this->add(7);
+        foreach ([0 => 0, 1 => 2, 2 => 2, 3 => 0, 4 => 2, 5 => 0] as $index => $reserved) {
+            $this->assertEquals($reserved, $this->supply($events[$index])['reserved'], 'Requirement case '.$index.' must retain the existing compatibility rules.');
+        }
+        $this->assertEquals(1, $this->stock()['available_stock']);
+    }
+
+    public function test_inactive_restock_does_not_reload_the_candidate_catalog(): void
+    {
+        $event = $this->event(5);
+        DB::table('products')->where('id', $this->product->id)->update(['active' => false]);
+        $this->partialMock(\App\Services\Inventory\ProductMatcherService::class, function ($mock) {
+            $mock->shouldNotReceive('candidateContext');
+        });
+        $this->add(3);
+        $this->assertEquals(0, $this->supply($event)['reserved']);
+        $this->assertDatabaseHas('inventory_balances', ['product_id' => $this->product->id, 'location_id' => $this->warehouse, 'quantity' => 3]);
     }
 
     public function test_changes_release_only_the_delta_and_keep_kardex_unchanged(): void

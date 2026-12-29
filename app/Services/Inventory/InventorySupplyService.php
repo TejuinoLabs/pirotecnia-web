@@ -3,6 +3,7 @@
 namespace App\Services\Inventory;
 
 use App\Models\Event;
+use App\Models\Product;
 use Illuminate\Support\Facades\DB;
 
 /** Actual reservations; expected purchases are never used to claim physical coverage. */
@@ -83,14 +84,23 @@ class InventorySupplyService
             foreach ($this->rebalance($change['product_id'], $location->id, $change['actor_id']) as $id) {
                 $events[$id] = true;
             }
+            $product = Product::findOrFail($change['product_id']);
             $requirements = DB::table('event_requirements')->join('events', 'events.id', '=', 'event_id')
                 ->where('events.inventory_automation', true)->whereNotIn('events.status', ['draft', 'quote', 'quotation', 'cancelled', 'closed'])->where('events.logistics_status', '!=', 'closed')
                 ->where('events.event_date', '>=', now(config('mobile.event_timezone'))->startOfDay()->toDateTimeString())
                 ->whereNotIn('event_requirements.status', ['cancelled', 'closed', 'dispatched'])
+                ->where(fn ($q) => $q->where('event_requirements.product_id', $change['product_id'])
+                    ->orWhereNull('event_requirements.product_id')
+                    ->orWhere(fn ($q) => $q->where('event_requirements.allow_substitution', true)->whereNotNull('event_requirements.category_id')))
+                ->where(fn ($q) => $q->whereNull('event_requirements.category_id')
+                    ->when($product->category_id !== null, fn ($q) => $q->orWhere('event_requirements.category_id', $product->category_id)))
                 ->where(fn ($q) => $q->where('events.inventory_location_id', $location->id)->when($location->type === 'warehouse', fn ($q) => $q->orWhereNull('events.inventory_location_id')));
-            foreach ($this->ordered($requirements)->select('event_requirements.*')->get() as $requirement) {
-                if ($this->fillRequirement($requirement, $location->id, $change['actor_id'], $change['product_id'])) {
-                    $events[$requirement->event_id] = true;
+            if ($product->active && $product->is_event_usable && $product->tracks_inventory) {
+                $candidateContext = null;
+                foreach ($this->ordered($requirements)->select('event_requirements.*')->get() as $requirement) {
+                    if ($this->fillRequirement($requirement, $location->id, $change['actor_id'], $change['product_id'], $candidateContext)) {
+                        $events[$requirement->event_id] = true;
+                    }
                 }
             }
             app(InventoryAlertService::class)->stock($change['product_id'], $location->id, $change['actor_id']);
@@ -114,7 +124,7 @@ class InventorySupplyService
         app(InventoryAlertService::class)->event($event);
     }
 
-    private function fillRequirement(object $requirement, int $location, int $actor, ?int $onlyProduct = null): bool
+    private function fillRequirement(object $requirement, int $location, int $actor, ?int $onlyProduct = null, ?array &$context = null): bool
     {
         $event = InventoryData::get('events', $requirement->event_id);
         $allocated = (float) DB::table('requirement_allocations')->where('event_requirement_id', $requirement->id)->whereIn('status', ['reserved', 'picked', 'dispatched', 'returned', 'consumed'])->sum('quantity');
@@ -124,7 +134,10 @@ class InventorySupplyService
         }
         $matcher = app(ProductMatcherService::class);
         // Internal allocation is scoped by its authorized physical location, not a UI auth cache.
-        $context = $matcher->candidateContext($location, null, false);
+        $context ??= $matcher->candidateContext($location, null, false);
+        if ($onlyProduct !== null) {
+            $context['products'] = $context['products']->where('id', $onlyProduct);
+        }
         $changed = false;
         foreach ($matcher->candidates($event, $requirement, $location, true, null, [], $context) as $candidate) {
             if (! $candidate['compatible'] || ($onlyProduct && $candidate['product_id'] !== $onlyProduct)) {
@@ -146,6 +159,7 @@ class InventorySupplyService
         }
         if ($changed) {
             InventoryData::update('event_requirements', $requirement->id, ['quantity_allocated' => $allocated, 'status' => $remaining > 0 ? 'partially_covered' : 'allocated']);
+            $context = null; // Rebuild stock and allocations after every successful reservation.
         }
 
         return $changed;
