@@ -7,7 +7,7 @@ const searchKey = value => String(value).normalize('NFD').replace(/\p{M}/gu, '')
 export const priceWorkbookImport = () => ({
     file: null, source: null, review: null, busy: false, error: '', status: '', pending: null, page: 1,
     savingDraft: false, draftPending: null, draftConflict: false, draftError: '', savedAt: null, savedSignature: '', saveTimer: null,
-    serverIssues: [], rowErrorContext: null,
+    serverIssues: [], rowErrorContext: null, costColumn: '', stock: {apply: false, location_id: ''},
     types: {public: '', medium: '', credit: '', wholesale: ''},
     newProduct: {product_role_id: '', unit: 'pz', active: false},
     get step() { return this.review ? 3 : this.source ? 2 : 1; },
@@ -79,7 +79,7 @@ export const priceWorkbookImport = () => ({
     get reviewEntries() { return (this.review?.entries || []).slice((this.page - 1) * 10, this.page * 10); },
     get reviewPages() { return Math.max(1, Math.ceil((this.review?.entries.length || 0) / 10)); },
     progressState() {
-        return {types: {...this.types}, new_product: {...this.newProduct}, page: this.review ? this.matchPage || 1 : this.page,
+        return {types: {...this.types}, new_product: {...this.newProduct}, ...(this.source?.format === 'polvorin' ? {stock: {...this.stock, location_id: this.stock.location_id || null}} : {}), page: this.review ? this.matchPage || 1 : this.page,
             matches: (this.source?.matches || []).map(row => ({row: row.row, selected: !!row.selected, create: !!row.create,
                 presentation_id: row.create || !row.presentation_id ? null : Number(row.presentation_id),
                 newName: row.newName || row.name, newRole: row.newRole || null, newUnit: row.newUnit || '', search: row.search || ''}))};
@@ -200,6 +200,7 @@ export const priceWorkbookImport = () => ({
         if (this.file.size > 2097152) { this.error = 'El Excel excede 2 MB.'; this.focusFeedback(); return; }
         await this.run(async () => {
             const body = new FormData(); body.append('file', this.file);
+            if (this.costColumn) body.append('cost_column', this.costColumn);
             if (this.source && !recover && !(await this.persistProgress())) return;
             const source = await this.api('preview', body);
             source.matches.forEach(row => {
@@ -210,6 +211,7 @@ export const priceWorkbookImport = () => ({
             });
             this.source = source; this.review = null;
             const state = source.draft?.state;
+            this.stock = state?.stock ? {apply: !!state.stock.apply, location_id: state.stock.location_id || ''} : {apply: false, location_id: ''};
             this.types = Object.fromEntries(Object.keys(this.types).map(key => [key, (source.types || []).some(type => String(type.id) === String(state?.types?.[key])) ? state.types[key] : '']));
             this.newProduct = state?.new_product ? {...state.new_product} : {product_role_id: '', unit: 'pz', active: false};
             if (this.newProduct.product_role_id && !(source.roles || []).some(role => String(role.id) === String(this.newProduct.product_role_id))) this.newProduct.product_role_id = '';
@@ -230,7 +232,8 @@ export const priceWorkbookImport = () => ({
             const matches = this.selected.map(row => ({row: row.row, create: !!row.create, presentation_id: row.create ? null : Number(row.presentation_id),
                 ...(row.create ? {name: row.newName, product_role_id: row.newRole || null, unit: row.newUnit || null} : {})}));
             try {
-                this.review = await this.api('review', {token: this.source.token, types: this.types, new_product: this.newProduct, matches});
+                this.review = await this.api('review', {token: this.source.token, types: this.types, new_product: this.newProduct, matches,
+                    ...(this.source.format === 'polvorin' ? {stock: {...this.stock, location_id: this.stock.location_id || null}} : {})});
             } catch (error) { this.captureRowIssues(error, matches); throw error; }
             this.page = 1;
         });
@@ -242,7 +245,7 @@ export const priceWorkbookImport = () => ({
             try {
                 const result = await this.api('confirm', this.pending);
                 this.pending = null; this.review = null; this.source = null; this.savedSignature = ''; this.draftPending = null; this.draftError = '';
-                this.status = `${result.products} costos de compra y ${result.prices} tarifas importados. ${result.created || 0} productos nuevos.`;
+                this.status = `${result.products} artículos y ${result.prices} tarifas importados. ${result.created || 0} productos nuevos. ${result.stock_count || 0} saldos de inventario aplicados.`;
             } catch (error) {
                 if ([400, 403, 404, 409, 413, 422].includes(error.status)) this.pending = null;
                 throw error;
@@ -251,7 +254,7 @@ export const priceWorkbookImport = () => ({
     },
     init() {
         this.$watch?.('source?.matches', () => this.scheduleProgress());
-        for (const key of ['types', 'newProduct', 'page']) this.$watch?.(key, () => this.scheduleProgress());
+        for (const key of ['types', 'newProduct', 'page', 'stock']) this.$watch?.(key, () => this.scheduleProgress());
         this.beforeUnload = event => { if (this.draftDirty || this.draftPending || this.pending) {event.preventDefault(); event.returnValue = ''; } };
         window.addEventListener('beforeunload', this.beforeUnload);
     },

@@ -8,6 +8,7 @@
         <p class="mt-3 text-lg text-primary-200">Formato de 21 columnas: Handle, REF, variantes, precios y datos de inventario de Pirotecnia San Rafael.</p>
         <a href="{{ route('settings.products.index', ['catalog_section' => 'transfer']) }}" class="mt-4 inline-flex min-h-16 items-center text-lg text-secondary underline">Volver a importar y exportar</a>
     </header>
+    <a href="{{ route('settings.products.price-import') }}" class="block rounded-2xl border border-primary-600 bg-primary-800 p-6 text-lg text-secondary underline">Importar Excel de control de polvorín: productos, costos, tarifas y existencias</a>
     <input id="product-csv-csrf" type="hidden" value="{{ csrf_token() }}">
     <div class="rounded-2xl bg-primary-800 p-6">
         <h2 class="text-2xl font-bold">1. Selecciona el archivo y revisa los cambios</h2>

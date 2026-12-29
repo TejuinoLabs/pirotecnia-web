@@ -1,0 +1,59 @@
+<!doctype html><html lang="es" class="dark"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Importación de control de polvorín</title>
+<style>[x-cloak]{display:none!important}body{background:#101b35;color:#fff}#result{font-size:12px;white-space:pre-wrap;overflow-wrap:anywhere}</style>
+<pre id="result">RUNNING</pre><main id="fixture"></main>
+<script type="module">
+import Alpine from '../../node_modules/alpinejs/dist/module.esm.js';
+import {priceWorkbookImport} from '../../resources/js/price-workbook.js';
+const originalFetch = window.fetch.bind(window);
+const manifest = await (await originalFetch('../../public/build/manifest.json')).json();
+const css = document.createElement('link');css.rel='stylesheet';css.href='../../public/build/'+manifest['resources/css/app.css'].file;document.head.append(css);
+const template = await (await originalFetch('../../resources/views/panel/products/price-workbook.blade.php')).text();
+document.querySelector('#fixture').innerHTML=template.replace(/@extends\([^\n]+\)|@section\('content'\)|@endsection/g,'').replace(/\{\{.*?\}\}/g,'test');
+let assertions=0, saved=null, revision=0, model;
+const errors=[];window.addEventListener('error',e=>errors.push(e.message));
+const assert=(value,message)=>{if(!value)throw Error(message);assertions++;};
+const tick=()=>new Promise(resolve=>setTimeout(resolve,30));
+const wait=async check=>{for(let i=0;i<150;i++){if(check())return;await tick();}throw Error('Tiempo agotado');};
+const respond=data=>new Response(JSON.stringify({data}),{headers:{'Content-Type':'application/json'}});
+const presentation={id:1,product_name:'ALIEN',name:'Unidad',sku:'ALIEN-01'};
+window.fetch=async(url,options)=>{
+    const action=String(url).split('workbook-').at(-1);
+    if(action==='preview'){
+        assert(options.body.get('cost_column')==='B','Envía la elección explícita de costo');
+        return respond({format:'polvorin',cost_column:'B',token:'source',errors:[],skipped:2,
+            matches:[{row:3,name:'ALIEN',presentation_id:1,cost:'840.00',stock:'17.000',prices:{public:'3335.00',medium:'2300.00',credit:'1428.00',wholesale:'1900.00'}}],
+            presentations:[presentation],roles:[{id:7,name:'Mercancía'}],types:[11,22,33,44].map(id=>({id,name:'Tarifa '+id})),
+            labels:{public:'Menudeo (F)',medium:'Medio mayoreo (G)',credit:'Especial (I)',wholesale:'Mayoreo (H)'},
+            can_import_stock:true,locations:[{id:5,name:'Polvorín 1'}],draft:{revision,state:saved,updated_at:saved?'saved':null}});
+    }
+    const body=JSON.parse(options.body);
+    if(action==='progress'){saved=body.state;revision++;return respond({revision,updated_at:'saved'});}
+    if(action==='review'){
+        assert(body.stock.apply===true&&String(body.stock.location_id)==='5','Revisión incluye saldo y destino elegidos');
+        return respond({plan:'signed',entries:[{row:3,name:'ALIEN',presentation:'ALIEN · Unidad · ALIEN-01',cost:'840.00',expected_cost:'800.00',
+            stock:{previous_quantity:'8.000',quantity:'17.000'},prices:[{client_type_id:11,price:'3335.00',expected_price:'3000.00'}]}],
+            types:{11:'Público'},stock_count:1,stock_location:'Polvorín 1',price_count:4,create_count:0,omitted_rows:0});
+    }
+    throw Error('Solicitud inesperada: '+action);
+};
+try{
+    Alpine.data('priceWorkbookImport',priceWorkbookImport);window.Alpine=Alpine;Alpine.start();await tick();
+    model=Alpine.$data(document.querySelector('.price-workbook'));
+    model.costColumn='B';model.file=new File(['xlsx'],'Control Polvorin 1.xlsx');await model.upload();await tick();
+    assert(model.stock.apply===false,'Las existencias comienzan desactivadas');
+    assert(document.querySelector('#polvorin-stock-title')?.textContent==='Existencias del polvorín','Muestra controles específicos');
+    assert(document.body.textContent.includes('Especial (I)'),'Muestra tarifa especial sin etiquetarla crédito');
+    const checkbox=document.querySelector('input[x-model="stock.apply"]');checkbox.click();await tick();
+    const location=document.querySelector('select[x-model="stock.location_id"]');location.value='5';location.dispatchEvent(new Event('change',{bubbles:true}));await tick();
+    model.types={public:11,medium:22,credit:33,wholesale:44};await model.persistProgress();await tick();
+    assert(saved.stock.apply&&String(saved.stock.location_id)==='5','Guarda la elección de inventario');
+    await model.upload();await tick();
+    assert(model.stock.apply&&String(model.stock.location_id)==='5','Recupera destino e importación de saldos');
+    await model.prepare();await tick();
+    assert(document.body.textContent.includes('8.000 → 17.000 en Polvorín 1'),'Compara existencia anterior y final con ubicación');
+    assert(document.body.textContent.includes('1 saldos finales se aplicarán en Polvorín 1'),'Revisión identifica alcance de saldos');
+    assert(document.documentElement.scrollWidth<=innerWidth+1,'La pantalla no desborda el ancho disponible');
+    assert(errors.length===0,'Sin errores de Alpine');
+    document.querySelector('#result').textContent=`PASS ${assertions} assertions: control de polvorín, costo, tarifa especial, saldo opcional, ubicación, borrador y revisión`;
+}catch(error){document.querySelector('#result').textContent='FAIL '+error.stack+' '+JSON.stringify(errors);}finally{model?.destroy();}
+</script></html>

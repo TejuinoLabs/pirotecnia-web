@@ -37,7 +37,7 @@ test('a lost confirmation response retries exactly the signed plan and operation
     m.review.plan='other local value';
     await m.confirm();
     assert.equal(m.pending,null);assert.equal(m.review,null);assert.equal(m.source,null);
-    assert.match(m.status,/2 costos de compra y 8 tarifas/);
+    assert.match(m.status,/2 artículos y 8 tarifas/);
 });
 
 test('a confirmed conflict unlocks review and preserves the selected rows', async () => {
@@ -194,4 +194,21 @@ test('omitting one of the duplicate rows removes the conflict without deleting t
  const m=priceWorkbookImport();m.source={matches:[{row:2,name:'A',selected:true,presentation_id:7},{row:3,name:'B',selected:true,presentation_id:7}]};
  assert.equal(m.rowIssues.length,2);m.source.matches[1].selected=false;
  assert.equal(m.rowIssues.length,0);assert.equal(m.source.matches[1].presentation_id,7);
+});
+
+
+test('polvorin stock options are included in review and durable progress only for that format', async () => {
+    const m = priceWorkbookImport();
+    m.source = {format:'polvorin', token:'source', matches:[{row:3, selected:true, presentation_id:7}]};
+    m.stock = {apply:true, location_id:'5'};
+    assert.deepEqual(m.progressState().stock, {apply:true, location_id:'5'});
+    m.api = async (action, body) => {
+        assert.equal(action, 'review');
+        assert.deepEqual(body.stock, {apply:true, location_id:'5'});
+        return {plan:'signed-stock'};
+    };
+    await m.prepare();
+    assert.equal(m.review.plan, 'signed-stock');
+    m.source.format = 'prices';
+    assert.equal(m.progressState().stock, undefined);
 });

@@ -132,7 +132,7 @@ class PriceWorkbookImportTest extends TestCase
         $this->assertDatabaseCount('sales', 0);
         $this->assertDatabaseCount('inventory_movements', 0);
         $this->assertDatabaseCount('inventory_balances', 0);
-        $this->actingAs($this->admin)->get('/settings/product-price-matrix/import')->assertOk()->assertSee('Importar lista de precios Excel');
+        $this->actingAs($this->admin)->get('/settings/product-price-matrix/import')->assertOk()->assertSee('Importar productos, precios y existencias Excel');
     }
 
     public function test_ambiguous_names_require_explicit_presentation_and_unknown_names_can_be_mapped(): void
