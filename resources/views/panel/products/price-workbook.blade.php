@@ -16,7 +16,7 @@
         </li></template></ul>
     </div>
     <div role="status" class="pw-notice" x-show="status" x-cloak x-text="status"></div>
-    <p role="status" class="pw-notice" x-show="busy" x-cloak>Procesando la solicitud…</p>
+    <p role="status" class="pw-notice" x-show="busy" x-cloak x-text="pending ? 'Importando productos, precios y existencias… El proceso puede tardar unos minutos. Mantén esta pantalla abierta.' : 'Procesando la solicitud…'"></p>
     <p role="status" class="pw-notice pw-notice--warning" x-show="pending" x-cloak>El guardado está pendiente de confirmación. Usa “Recuperar mismo guardado” para consultar el resultado.</p>
 
     <details class="pw-card pw-upload" open :open="!source">

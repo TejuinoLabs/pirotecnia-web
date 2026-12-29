@@ -41,3 +41,25 @@ Los conteos usan las conciliaciones, auditoría y redistribución de inventario 
 Pruebas en `PriceWorkbookImportTest`: formato anterior, selección B/C, tarifa especial, altas y reimportación sin duplicados, conteos finales y cero, vacíos, permisos, destino requerido, activos identificados, conflictos de stock y precios con rollback, fórmulas sin caché y recuperación del borrador. Pruebas de estado de interfaz en `tests/Browser/price-workbook.test.mjs`.
 
 Estándares aplicados: TejuinoLabs core (integridad, transacciones, seguridad y testing), Laravel datos/seguridad y UI/testing, y workflow de nueva funcionalidad.
+
+## Corrección del tiempo de confirmación local (2026-12-29)
+
+Se reprodujo el error de 30 segundos con una copia temporal de MySQL local: catálogo de 335 productos, 334 presentaciones y 495 eventos; borrador de 79 artículos, 32 altas, 316 tarifas y 73 saldos. No se confirmó la importación en la base original. Las copias temporales se eliminaron después de medir.
+
+El costo dominante era la redistribución de inventario: se reconstruía el catálogo y la disponibilidad para cada requerimiento pendiente, incluso si no podía aceptar la referencia modificada. La confirmación conserva las mismas reservas y prioridades, con estas optimizaciones:
+
+- Filtra requerimientos por referencia, sustitución permitida y categoría, usando las condiciones necesarias de `ProductMatcherService::compatible`.
+- Omite la búsqueda de nuevas asignaciones para productos inactivos o que no participan en inventario de eventos; conserva la conciliación y las alertas.
+- Evalúa solamente la referencia modificada, conservando el contexto completo de efectos para la puntuación.
+- Reutiliza el contexto de cálculo dentro de una referencia y ubicación mientras no cambian las reservas. Lo invalida después de cada asignación y lo reconstruye en la siguiente iteración. No se almacena entre solicitudes ni se cachean permisos.
+- La confirmación HTTP autorizada tiene un presupuesto de 180 segundos si PHP establece un límite inferior positivo. No modifica `php.ini` ni reduce límites mayores o ilimitados. La pantalla informa que está procesando la importación.
+
+Medición con PHP 8.5.10 y Xdebug en modo develop, usando las mismas selecciones sobre copias independientes de MySQL: la versión inicial seguía ejecutándose tras 168,9 segundos y 20.000 consultas, y se interrumpió sin obtener un tiempo final. La versión corregida completó la confirmación en **15,218 segundos**, 13.992 consultas y 8.616,65 ms acumulados de consultas. Es una medición CLI de ese volumen y equipo, no una garantía universal de latencia HTTP.
+
+Verificación dirigida: 33 pruebas del importador y 39 de inventario/concurrencia; nuevas regresiones para evitar evaluar referencias y requerimientos ajenos, mantener sustituciones por categoría, requisitos genéricos, prioridades y actualización del contexto después de reservar. Pint, `git diff --check` y 12 aserciones de navegador del flujo de polvorín.
+
+Limitación de la regresión ampliada: `InventorySupplyTest::test_web_inventory_needs_transfers_and_event_supply_render_with_original_shell` falla porque espera el texto “Preparación del evento” en una pantalla que ya cambió. Se reprodujo el mismo fallo cargando la versión original de `InventorySupplyService` desde HEAD. Esa prueba ajena al cambio se excluyó de las 39 aprobadas; no se modificó su expectativa.
+
+Recuperación: si la pantalla mantiene un guardado pendiente, usar **Recuperar mismo guardado**, conservando el UUID y el plan revisado. Si la revisión venció o hay un conflicto de datos, recuperar el borrador y revisar de nuevo. Los reintentos mantienen la transacción y la idempotencia existentes.
+
+Estándares adicionales aplicados: `workflows/PERFORMANCE_REVIEW.md` y `core/OPERATIONS.md` de TejuinoLabs; medición con volumen representativo, invalidación del contexto al escribir y pruebas de integridad.

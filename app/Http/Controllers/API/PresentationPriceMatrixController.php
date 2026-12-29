@@ -63,6 +63,13 @@ class PresentationPriceMatrixController extends Controller
 
     public function workbookConfirm(Request $r, PriceWorkbookImport $import)
     {
+        $import->permit($r->user());
+        // A bounded bulk operation includes inventory reallocation and audited tariffs.
+        $limit = (int) ini_get('max_execution_time');
+        if ($limit > 0 && $limit < 180) {
+            set_time_limit(180);
+        }
+
         return response()->json(['data' => $import->confirm($r->user(), $r->all())])->header('Cache-Control', 'private, no-store');
     }
 }
