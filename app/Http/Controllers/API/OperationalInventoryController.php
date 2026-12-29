@@ -175,9 +175,6 @@ class OperationalInventoryController extends Controller
     public function createPurchase(Request $request)
     {
         $data = app(PurchaseReceiptService::class)->validate($request->all());
-        if (($data['status'] ?? null) === 'received') {
-            app(\App\Services\Inventory\InventoryAccess::class)->authorize($request->user(), 'purchases.receive');
-        }
         $result = $this->idempotent($request, 'purchase:create', $data, fn () => app(PurchaseReceiptService::class)->create($data, $request->user()->id));
 
         return response()->json($result, 201);

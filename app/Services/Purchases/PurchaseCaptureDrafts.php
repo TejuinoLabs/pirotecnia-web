@@ -121,7 +121,7 @@ final class PurchaseCaptureDrafts
                     $sum += Fixed::line(Fixed::parse($item['quantity'], 3), Fixed::parse($item['unit_cost']));
                 }
                 Data::assert($sum <= 99999999999999 && $sum + Fixed::parse((string) ($payload['tax'] ?? '0')) <= 99999999999999, 'El total excede la capacidad del documento. Divide la captura.');
-                $result = app(PurchaseReceiptService::class)->create(['administrative_only' => true, 'status' => 'ordered', 'purchase_date' => $payload['purchase_date'] ?? null, 'supplier_name' => $payload['supplier_name'] ?? null, 'warehouse_location_id' => $payload['warehouse_location_id'] ?? null, 'expected_date' => $payload['expected_date'] ?? null, 'tax' => $payload['tax'] ?? null, 'notes' => $payload['notes'] ?? null, 'items' => $items], $user->id);
+                $result = app(PurchaseReceiptService::class)->create(['status' => 'received', 'purchase_date' => $payload['purchase_date'] ?? null, 'supplier_name' => $payload['supplier_name'] ?? null, 'warehouse_location_id' => $payload['warehouse_location_id'] ?? null, 'expected_date' => $payload['expected_date'] ?? null, 'tax' => $payload['tax'] ?? null, 'notes' => $payload['notes'] ?? null, 'items' => $items], $user->id);
                 $stored = DB::table('operational_purchase_items')->where('purchase_id', $result['purchase']['id'])->orderBy('id')->get();
                 foreach ($stored as $i => $item) {
                     DB::table('operational_purchase_items')->where('id', $item->id)->update(['presentation_id' => $snapshots[$i]['id'], 'presentation_label' => $snapshots[$i]['presentation']]);

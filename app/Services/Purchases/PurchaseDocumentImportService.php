@@ -3,7 +3,6 @@
 namespace App\Services\Purchases;
 
 use App\Models\Product;
-use App\Services\Inventory\InventoryAccess;
 use App\Services\Inventory\ProductCatalogService;
 use App\Services\Inventory\PurchaseReceiptService;
 use Illuminate\Http\UploadedFile;
@@ -95,7 +94,7 @@ class PurchaseDocumentImportService
             $data = Validator::make($payload, [
                 'supplier_name' => ['required', 'string', 'max:255'],
                 'status' => ['required', 'in:draft,ordered,received'],
-                'warehouse_location_id' => ['nullable', 'integer'],
+                'warehouse_location_id' => ['required_if:status,received', 'nullable', 'integer', 'exists:inventory_locations,id'],
                 'notes' => ['nullable', 'string', 'max:1500'],
                 'items' => ['required', 'array', 'list', 'size:'.count($extracted['items'])],
                 'items.*.product_id' => ['required', 'integer', 'exists:products,id'],
@@ -107,9 +106,6 @@ class PurchaseDocumentImportService
                 $item = ['product_id' => $item['product_id'], 'quantity' => $extracted['items'][$i]['quantity'], 'unit_cost' => $extracted['items'][$i]['unit_cost'], 'source_description' => $extracted['items'][$i]['description']];
             }
             unset($item);
-            if ($data['status'] === 'received') {
-                app(InventoryAccess::class)->authorize($user, 'purchases.receive');
-            }
             $data['purchase_date'] = $extracted['purchase_date'];
             $data['tax'] = $extracted['tax'];
             $source = ($extracted['document_type'] ?? '') === 'Nota de venta'

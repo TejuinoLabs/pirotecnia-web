@@ -31,6 +31,11 @@ class PurchaseReceiptService
         InventoryData::assert(empty($data['administrative_only']) || in_array($data['status'] ?? 'ordered', ['draft', 'ordered'], true), 'Un documento administrativo no confirma una recepción física.');
 
         return app(InventoryTransaction::class)->run(function () use ($data, $actor) {
+            if (($data['status'] ?? null) === 'received') {
+                $user = \App\Models\User::findOrFail($actor);
+                app(InventoryAccess::class)->authorizeOperation($user, 'inventory.entries.record', 'purchases.receive', (int) $data['warehouse_location_id']);
+                app(\App\Services\AuthorizationScopes\WarehouseScope::class)->assert($user, (int) $data['warehouse_location_id']);
+            }
             if (! empty($data['warehouse_location_id'])) {
                 app(InventoryLocationService::class)->assertStorage(InventoryData::get('inventory_locations', $data['warehouse_location_id']));
             }
