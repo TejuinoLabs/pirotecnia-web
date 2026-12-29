@@ -57,6 +57,39 @@ class PosMixedCheckoutTest extends TestCase
         return ['revision' => $d['revision'], 'date' => '2026-12-06', 'expected_total_cents' => $d['totals']['known_total_cents'], 'cash_received_cents' => 1500, 'transfer_received_cents' => 500, 'method' => 'mixed', 'physical_stock_confirmed' => true];
     }
 
+    public function test_credit_checkout_without_shipping_records_debt_and_no_payment_idempotently(): void
+    {
+        $draft = $this->draft(['credit']);
+        $body = array_replace($this->payment($draft), ['cash_received_cents' => 0, 'transfer_received_cents' => 0, 'method' => 'cash']);
+        $url = '/api/cashier/drafts/'.$draft['uuid'].'/confirm';
+        for ($i = 0; $i < 2; $i++) {
+            $this->postJson($url, $body)->assertOk()->assertJsonPath('data.receipt.sale_mode', 'credit')
+                ->assertJsonPath('data.receipt.amount_cents', 0)->assertJsonPath('data.receipt.totals_by_mode.credit', 3000)
+                ->assertJsonPath('data.receipt.cash_received_cents', 0)->assertJsonPath('data.receipt.transfer_received_cents', 0);
+        }
+        $this->assertDatabaseCount('pos_checkouts', 1);
+        $this->assertDatabaseCount('commercial_operations', 1);
+        $this->assertDatabaseCount('cashier_receipts', 0);
+        $this->assertSame(0, DB::table('commercial_operations')->where('type', 'payment')->count());
+        $this->assertSame(3000, (int) DB::table('commercial_ledger')->sum('amount_cents'));
+        $this->assertDatabaseHas('inventory_balances', ['location_id' => $this->location, 'product_id' => $this->product->id, 'quantity' => 12]);
+    }
+
+    public function test_credit_reports_the_untracked_article_before_checkout_and_preserves_inventory(): void
+    {
+        $draft = $this->draft(['credit']);
+        DB::table('products')->where('id', $this->product->id)->update(['tracks_inventory' => false]);
+        $view = $this->getJson('/api/cashier/drafts/'.$draft['uuid'])->assertOk()->assertJsonPath('data.can_confirm', false)->json('data');
+        $this->assertStringContainsString('Artículo', implode(' ', $view['blockers']));
+        $this->assertStringContainsString('control de inventario por cantidad', implode(' ', $view['items'][0]['blockers']));
+        $body = array_replace($this->payment($draft), ['cash_received_cents' => 0, 'transfer_received_cents' => 0, 'method' => 'cash']);
+        $this->postJson('/api/cashier/drafts/'.$draft['uuid'].'/confirm', $body)->assertUnprocessable()->assertJsonPath('code', 'DRAFT_BLOCKED');
+        $this->assertDatabaseCount('pos_checkouts', 0);
+        $this->assertDatabaseCount('commercial_operations', 0);
+        $this->assertDatabaseCount('commercial_ledger', 0);
+        $this->assertDatabaseHas('inventory_balances', ['location_id' => $this->location, 'product_id' => $this->product->id, 'quantity' => 15]);
+    }
+
     public function test_mixed_checkout_is_atomic_recoverable_and_counts_only_cash_lines_as_received(): void
     {
         $d = $this->draft();

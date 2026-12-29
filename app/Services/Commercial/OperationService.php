@@ -183,7 +183,9 @@ class OperationService
                 $line['delivery_mode'] = $original->delivery_mode;
             }
             Data::assert($line['unit'] === $product->unit, 'La unidad no coincide; no se convierten cajas en piezas automáticamente.');
-            Data::assert($product->active && $product->tracks_inventory && ! $product->tracks_individual_assets, 'Selecciona mercancía activa controlada por cantidad.');
+            Data::assert($product->active, 'El artículo «'.$product->display_name.'» está inactivo. Revisa su configuración en Productos.');
+            Data::assert($product->tracks_inventory, 'El artículo «'.$product->display_name.'» no tiene control de inventario por cantidad, requerido para crédito y consignación. Revisa su configuración en Productos.');
+            Data::assert(! $product->tracks_individual_assets, 'El artículo «'.$product->display_name.'» requiere identificación individual y no admite esta entrega por cantidad.');
             $line['quantity'] = Fixed::quantity($milli);
             $line['quantity_milli'] = $milli;
             $line['unit_price'] = $price === null ? null : Fixed::money($price);
