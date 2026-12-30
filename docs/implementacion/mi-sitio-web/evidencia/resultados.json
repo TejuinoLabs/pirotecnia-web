@@ -1,0 +1,503 @@
+{
+  "browser": "Chrome headless",
+  "fixture": "Real Blade/Alpine and landing; isolated SQLite; synthetic media. Browser persistence responses simulated; database contracts tested in PHPUnit.",
+  "checks": [
+    {
+      "scenario": "overview",
+      "scrollWidth": 360,
+      "width": 360,
+      "mainCount": 1,
+      "navigationOpen": false,
+      "actionPosition": null,
+      "overflow": []
+    },
+    {
+      "scenario": "hero",
+      "scrollWidth": 360,
+      "width": 360,
+      "mainCount": 1,
+      "navigationOpen": false,
+      "actionPosition": "static",
+      "overflow": []
+    },
+    {
+      "scenario": "general",
+      "scrollWidth": 360,
+      "width": 360,
+      "mainCount": 1,
+      "navigationOpen": false,
+      "actionPosition": "static",
+      "overflow": []
+    },
+    {
+      "scenario": "services",
+      "scrollWidth": 360,
+      "width": 360,
+      "mainCount": 1,
+      "navigationOpen": false,
+      "actionPosition": null,
+      "overflow": []
+    },
+    {
+      "scenario": "gallery",
+      "scrollWidth": 360,
+      "width": 360,
+      "mainCount": 1,
+      "navigationOpen": false,
+      "actionPosition": null,
+      "overflow": []
+    },
+    {
+      "scenario": "library",
+      "scrollWidth": 360,
+      "width": 360,
+      "mainCount": 1,
+      "navigationOpen": false,
+      "actionPosition": null,
+      "overflow": []
+    },
+    {
+      "scenario": "hours",
+      "scrollWidth": 360,
+      "width": 360,
+      "mainCount": 1,
+      "navigationOpen": false,
+      "actionPosition": null,
+      "overflow": []
+    },
+    {
+      "scenario": "hours-editor",
+      "scrollWidth": 360,
+      "width": 360,
+      "mainCount": 1,
+      "navigationOpen": false,
+      "actionPosition": "static",
+      "overflow": []
+    },
+    {
+      "scenario": "approved",
+      "scrollWidth": 360,
+      "width": 360,
+      "mainCount": 1,
+      "navigationOpen": false,
+      "actionPosition": "static",
+      "overflow": []
+    },
+    {
+      "scenario": "overview",
+      "scrollWidth": 390,
+      "width": 390,
+      "mainCount": 1,
+      "navigationOpen": false,
+      "actionPosition": null,
+      "overflow": []
+    },
+    {
+      "scenario": "hero",
+      "scrollWidth": 390,
+      "width": 390,
+      "mainCount": 1,
+      "navigationOpen": false,
+      "actionPosition": "static",
+      "overflow": []
+    },
+    {
+      "scenario": "general",
+      "scrollWidth": 390,
+      "width": 390,
+      "mainCount": 1,
+      "navigationOpen": false,
+      "actionPosition": "static",
+      "overflow": []
+    },
+    {
+      "scenario": "services",
+      "scrollWidth": 390,
+      "width": 390,
+      "mainCount": 1,
+      "navigationOpen": false,
+      "actionPosition": null,
+      "overflow": []
+    },
+    {
+      "scenario": "gallery",
+      "scrollWidth": 390,
+      "width": 390,
+      "mainCount": 1,
+      "navigationOpen": false,
+      "actionPosition": null,
+      "overflow": []
+    },
+    {
+      "scenario": "library",
+      "scrollWidth": 390,
+      "width": 390,
+      "mainCount": 1,
+      "navigationOpen": false,
+      "actionPosition": null,
+      "overflow": []
+    },
+    {
+      "scenario": "hours",
+      "scrollWidth": 390,
+      "width": 390,
+      "mainCount": 1,
+      "navigationOpen": false,
+      "actionPosition": null,
+      "overflow": []
+    },
+    {
+      "scenario": "hours-editor",
+      "scrollWidth": 390,
+      "width": 390,
+      "mainCount": 1,
+      "navigationOpen": false,
+      "actionPosition": "static",
+      "overflow": []
+    },
+    {
+      "scenario": "approved",
+      "scrollWidth": 390,
+      "width": 390,
+      "mainCount": 1,
+      "navigationOpen": false,
+      "actionPosition": "static",
+      "overflow": []
+    },
+    {
+      "scenario": "overview",
+      "scrollWidth": 768,
+      "width": 768,
+      "mainCount": 1,
+      "navigationOpen": false,
+      "actionPosition": null,
+      "overflow": []
+    },
+    {
+      "scenario": "hero",
+      "scrollWidth": 768,
+      "width": 768,
+      "mainCount": 1,
+      "navigationOpen": false,
+      "actionPosition": "static",
+      "overflow": []
+    },
+    {
+      "scenario": "general",
+      "scrollWidth": 768,
+      "width": 768,
+      "mainCount": 1,
+      "navigationOpen": false,
+      "actionPosition": "static",
+      "overflow": []
+    },
+    {
+      "scenario": "services",
+      "scrollWidth": 768,
+      "width": 768,
+      "mainCount": 1,
+      "navigationOpen": false,
+      "actionPosition": null,
+      "overflow": []
+    },
+    {
+      "scenario": "gallery",
+      "scrollWidth": 768,
+      "width": 768,
+      "mainCount": 1,
+      "navigationOpen": false,
+      "actionPosition": null,
+      "overflow": []
+    },
+    {
+      "scenario": "library",
+      "scrollWidth": 768,
+      "width": 768,
+      "mainCount": 1,
+      "navigationOpen": false,
+      "actionPosition": null,
+      "overflow": []
+    },
+    {
+      "scenario": "hours",
+      "scrollWidth": 768,
+      "width": 768,
+      "mainCount": 1,
+      "navigationOpen": false,
+      "actionPosition": null,
+      "overflow": []
+    },
+    {
+      "scenario": "hours-editor",
+      "scrollWidth": 768,
+      "width": 768,
+      "mainCount": 1,
+      "navigationOpen": false,
+      "actionPosition": "static",
+      "overflow": []
+    },
+    {
+      "scenario": "approved",
+      "scrollWidth": 768,
+      "width": 768,
+      "mainCount": 1,
+      "navigationOpen": false,
+      "actionPosition": "static",
+      "overflow": []
+    },
+    {
+      "scenario": "overview",
+      "scrollWidth": 1024,
+      "width": 1024,
+      "mainCount": 1,
+      "navigationOpen": false,
+      "actionPosition": null,
+      "overflow": []
+    },
+    {
+      "scenario": "hero",
+      "scrollWidth": 1024,
+      "width": 1024,
+      "mainCount": 1,
+      "navigationOpen": false,
+      "actionPosition": "static",
+      "overflow": []
+    },
+    {
+      "scenario": "general",
+      "scrollWidth": 1024,
+      "width": 1024,
+      "mainCount": 1,
+      "navigationOpen": false,
+      "actionPosition": "static",
+      "overflow": []
+    },
+    {
+      "scenario": "services",
+      "scrollWidth": 1024,
+      "width": 1024,
+      "mainCount": 1,
+      "navigationOpen": false,
+      "actionPosition": null,
+      "overflow": []
+    },
+    {
+      "scenario": "gallery",
+      "scrollWidth": 1024,
+      "width": 1024,
+      "mainCount": 1,
+      "navigationOpen": false,
+      "actionPosition": null,
+      "overflow": []
+    },
+    {
+      "scenario": "library",
+      "scrollWidth": 1024,
+      "width": 1024,
+      "mainCount": 1,
+      "navigationOpen": false,
+      "actionPosition": null,
+      "overflow": []
+    },
+    {
+      "scenario": "hours",
+      "scrollWidth": 1024,
+      "width": 1024,
+      "mainCount": 1,
+      "navigationOpen": false,
+      "actionPosition": null,
+      "overflow": []
+    },
+    {
+      "scenario": "hours-editor",
+      "scrollWidth": 1024,
+      "width": 1024,
+      "mainCount": 1,
+      "navigationOpen": false,
+      "actionPosition": "static",
+      "overflow": []
+    },
+    {
+      "scenario": "approved",
+      "scrollWidth": 1024,
+      "width": 1024,
+      "mainCount": 1,
+      "navigationOpen": false,
+      "actionPosition": "static",
+      "overflow": []
+    },
+    {
+      "scenario": "overview",
+      "scrollWidth": 1440,
+      "width": 1440,
+      "mainCount": 1,
+      "navigationOpen": true,
+      "actionPosition": null,
+      "overflow": []
+    },
+    {
+      "scenario": "hero",
+      "scrollWidth": 1440,
+      "width": 1440,
+      "mainCount": 1,
+      "navigationOpen": true,
+      "actionPosition": "static",
+      "overflow": []
+    },
+    {
+      "scenario": "general",
+      "scrollWidth": 1440,
+      "width": 1440,
+      "mainCount": 1,
+      "navigationOpen": true,
+      "actionPosition": "static",
+      "overflow": []
+    },
+    {
+      "scenario": "services",
+      "scrollWidth": 1440,
+      "width": 1440,
+      "mainCount": 1,
+      "navigationOpen": true,
+      "actionPosition": null,
+      "overflow": []
+    },
+    {
+      "scenario": "gallery",
+      "scrollWidth": 1440,
+      "width": 1440,
+      "mainCount": 1,
+      "navigationOpen": true,
+      "actionPosition": null,
+      "overflow": []
+    },
+    {
+      "scenario": "library",
+      "scrollWidth": 1440,
+      "width": 1440,
+      "mainCount": 1,
+      "navigationOpen": true,
+      "actionPosition": null,
+      "overflow": []
+    },
+    {
+      "scenario": "hours",
+      "scrollWidth": 1440,
+      "width": 1440,
+      "mainCount": 1,
+      "navigationOpen": true,
+      "actionPosition": null,
+      "overflow": []
+    },
+    {
+      "scenario": "hours-editor",
+      "scrollWidth": 1440,
+      "width": 1440,
+      "mainCount": 1,
+      "navigationOpen": true,
+      "actionPosition": "static",
+      "overflow": []
+    },
+    {
+      "scenario": "approved",
+      "scrollWidth": 1440,
+      "width": 1440,
+      "mainCount": 1,
+      "navigationOpen": true,
+      "actionPosition": "static",
+      "overflow": []
+    },
+    {
+      "scenario": "overview",
+      "scrollWidth": 1920,
+      "width": 1920,
+      "mainCount": 1,
+      "navigationOpen": true,
+      "actionPosition": null,
+      "overflow": []
+    },
+    {
+      "scenario": "hero",
+      "scrollWidth": 1920,
+      "width": 1920,
+      "mainCount": 1,
+      "navigationOpen": true,
+      "actionPosition": "static",
+      "overflow": []
+    },
+    {
+      "scenario": "general",
+      "scrollWidth": 1920,
+      "width": 1920,
+      "mainCount": 1,
+      "navigationOpen": true,
+      "actionPosition": "static",
+      "overflow": []
+    },
+    {
+      "scenario": "services",
+      "scrollWidth": 1920,
+      "width": 1920,
+      "mainCount": 1,
+      "navigationOpen": true,
+      "actionPosition": null,
+      "overflow": []
+    },
+    {
+      "scenario": "gallery",
+      "scrollWidth": 1920,
+      "width": 1920,
+      "mainCount": 1,
+      "navigationOpen": true,
+      "actionPosition": null,
+      "overflow": []
+    },
+    {
+      "scenario": "library",
+      "scrollWidth": 1920,
+      "width": 1920,
+      "mainCount": 1,
+      "navigationOpen": true,
+      "actionPosition": null,
+      "overflow": []
+    },
+    {
+      "scenario": "hours",
+      "scrollWidth": 1920,
+      "width": 1920,
+      "mainCount": 1,
+      "navigationOpen": true,
+      "actionPosition": null,
+      "overflow": []
+    },
+    {
+      "scenario": "hours-editor",
+      "scrollWidth": 1920,
+      "width": 1920,
+      "mainCount": 1,
+      "navigationOpen": true,
+      "actionPosition": "static",
+      "overflow": []
+    },
+    {
+      "scenario": "approved",
+      "scrollWidth": 1920,
+      "width": 1920,
+      "mainCount": 1,
+      "navigationOpen": true,
+      "actionPosition": "static",
+      "overflow": []
+    }
+  ],
+  "interactions": [
+    "same-origin live preview without save",
+    "values reorder",
+    "weekly copy",
+    "dirty navigation modal + Escape/focus",
+    "same-key HTTP503 recovery",
+    "approved vs edited primary action",
+    "private library selection and explicit rights",
+    "individual upload error/retry with same key at 390/1440"
+  ],
+  "status": "passed"
+}
