@@ -679,4 +679,49 @@ class PosAccountsTest extends TestCase
             ->assertJsonPath('data.items.0.captured_name', $this->products[0]->name);
         $this->postJson('/api/cashier/drafts/'.$account['uuid'].'/confirm', $payment)->assertOk()->assertJsonPath('data.receipt', $receipt);
     }
+
+    public function test_total_sale_weight_survives_saving_recovery_and_checkout_without_multiplying_by_quantity(): void
+    {
+        $account = $this->account();
+        $body = $this->payload($account);
+        $body['total_weight_kg'] = '2.75';
+        $account = $this->saveAccount($account, $body);
+        $this->assertSame('2.750', $account['total_weight_kg']);
+        $this->getJson('/api/cashier/accounts/'.$account['uuid'])->assertOk()->assertJsonPath('data.total_weight_kg', '2.750');
+        $pending = app(\App\Services\Cashier\PosAccountService::class)->receipt($this->seller, $account['uuid']);
+        $this->assertSame('2.750', $pending['receipt']['total_weight_kg']);
+        $payment = ['revision' => $account['revision'], 'date' => now()->toDateString(), 'cash_received_cents' => 20000, 'expected_total_cents' => 20000, 'physical_stock_confirmed' => true];
+        $url = '/api/cashier/drafts/'.$account['uuid'].'/confirm';
+        $this->postJson($url, $payment)->assertOk()->assertJsonPath('data.receipt.total_weight_kg', '2.750');
+        $this->postJson($url, $payment)->assertOk()->assertJsonPath('data.receipt.total_weight_kg', '2.750');
+        $this->assertDatabaseCount('sales', 1);
+        $this->assertDatabaseCount('cashier_receipts', 1);
+    }
+
+    public function test_ready_account_accepts_a_decimal_total_weight_and_freezes_it_in_the_same_payment(): void
+    {
+        $account = $this->account();
+        $account = $this->saveAccount($account, $this->payload($account));
+        $account = $this->postJson('/api/cashier/accounts/'.$account['uuid'].'/ready', ['request_id' => (string) Str::uuid(), 'revision' => $account['revision']])->assertOk()->json('data');
+        $payment = ['revision' => $account['revision'], 'date' => now()->toDateString(), 'cash_received_cents' => 20000, 'expected_total_cents' => 20000, 'physical_stock_confirmed' => true, 'total_weight_kg' => '0.125'];
+        $url = '/api/cashier/drafts/'.$account['uuid'].'/confirm';
+        $this->postJson($url, $payment)->assertOk()->assertJsonPath('data.receipt.total_weight_kg', '0.125');
+        $this->postJson($url, $payment)->assertOk()->assertJsonPath('data.receipt.total_weight_kg', '0.125');
+        $this->postJson($url, array_replace($payment, ['total_weight_kg' => '9.999']))->assertConflict();
+        $this->assertDatabaseCount('sales', 1);
+    }
+
+    public function test_invalid_total_weights_do_not_modify_a_draft_or_create_a_sale(): void
+    {
+        $account = $this->account();
+        $account = $this->saveAccount($account, $this->payload($account));
+        foreach (['-1', '1.1234', 'NaN', '100000', '1e2'] as $weight) {
+            $body = $this->payload($account);
+            $body['total_weight_kg'] = $weight;
+            $this->putJson('/api/cashier/accounts/'.$account['uuid'], $body)->assertUnprocessable()->assertJsonValidationErrors('total_weight_kg');
+            $this->postJson('/api/cashier/drafts/'.$account['uuid'].'/confirm', ['revision' => $account['revision'], 'date' => now()->toDateString(), 'cash_received_cents' => 20000, 'expected_total_cents' => 20000, 'physical_stock_confirmed' => true, 'total_weight_kg' => $weight])->assertUnprocessable()->assertJsonValidationErrors('total_weight_kg');
+        }
+        $this->getJson('/api/cashier/accounts/'.$account['uuid'])->assertOk()->assertJsonPath('data.total_weight_kg', null);
+        $this->assertDatabaseCount('sales', 0);
+    }
 }

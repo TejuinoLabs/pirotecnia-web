@@ -25,7 +25,7 @@ final class PosPaymentSnapshot
         $total = (int) $projection['totals']['known_total_cents'];
         Data::assert($total > 0, 'El importe debe ser mayor que cero.');
 
-        return ['version' => 1, 'draft_uuid' => $draft->uuid, 'location_id' => (int) $draft->location_id, 'owner_id' => (int) $draft->owner_id,
+        return [...(($draft->total_weight_kg ?? null) !== null ? ['total_weight_kg' => Fixed::quantity(Fixed::parse((string) $draft->total_weight_kg, 3))] : []), 'version' => 1, 'draft_uuid' => $draft->uuid, 'location_id' => (int) $draft->location_id, 'owner_id' => (int) $draft->owner_id,
             'customer_id' => $draft->customer_id, 'client_name' => $draft->client_name, 'client_phone' => $draft->client_phone, 'client_address' => $draft->client_address, 'client_permit' => $draft->client_permit, 'client_type_id' => $draft->client_type_id, 'sale_mode' => $draft->sale_mode,
             'discounts' => Data::json($draft->discounts), 'promotion_code' => $draft->promotion_code ?? null,
             'items' => $items, 'shipping_cents' => (int) ($draft->shipping_cents ?? 0), 'total_cents' => $total];

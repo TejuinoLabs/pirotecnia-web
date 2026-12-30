@@ -199,6 +199,7 @@ class PosDraftPresenter
 
         return ['consignment_season_id' => $draft->consignment_season_id ?? null, 'required_authorizations' => $requiredAuthorizations, 'device_id' => $draft->device_id, 'created_at' => $draft->created_at, 'last_activity_at' => $draft->last_activity_at, 'uuid' => $draft->uuid, 'revision' => (int) $draft->revision, 'status' => $draft->status,
             'commercial_account_id' => $draft->season_id ? DB::table('commercial_seasons')->where('id', $draft->season_id)->value('account_id') : null,
+            'total_weight_kg' => ($draft->total_weight_kg ?? null) === null ? null : Fixed::quantity(Fixed::parse((string) $draft->total_weight_kg, 3)),
             'preserve_cart' => (bool) $draft->preserve_cart,
             'client_type_id' => $draft->client_type_id, 'customer_id' => $draft->customer_id, 'season_id' => $draft->season_id, 'checkout_uuid' => $draft->status === 'confirmed' && DB::table('pos_checkouts')->where('draft_id', $draft->id)->exists() ? $draft->uuid : null, 'location_id' => $allowed ? (int) $draft->location_id : null, 'sale_date' => $draft->sale_date,
             'client_name' => $draft->client_name, 'client_address' => $draft->client_address,

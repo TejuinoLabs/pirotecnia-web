@@ -68,11 +68,11 @@ class PosQrPaymentTest extends TestCase
         });
     }
 
-    private function account(): array
+    private function account(?string $totalWeight = null): array
     {
         $a = $this->postJson('/api/cashier/accounts', ['uuid' => (string) Str::uuid(), 'request_id' => (string) Str::uuid(), 'location_id' => $this->location])->assertOk()->json('data');
 
-        return $this->putJson('/api/cashier/accounts/'.$a['uuid'], ['revision' => $a['revision'], 'request_id' => (string) Str::uuid(), 'date' => now()->toDateString(), 'location_id' => $this->location, 'items' => [['line_uuid' => (string) Str::uuid(), 'product_id' => $this->product->id, 'price_tier' => 'unit', 'quantity' => '1', 'unit_price' => '1250.00', 'reference_price' => '1250.00', 'price_state' => 'registered', 'captured_name' => $this->product->name]]])->assertOk()->json('data');
+        return $this->putJson('/api/cashier/accounts/'.$a['uuid'], ['total_weight_kg' => $totalWeight, 'revision' => $a['revision'], 'request_id' => (string) Str::uuid(), 'date' => now()->toDateString(), 'location_id' => $this->location, 'items' => [['line_uuid' => (string) Str::uuid(), 'product_id' => $this->product->id, 'price_tier' => 'unit', 'quantity' => '1', 'unit_price' => '1250.00', 'reference_price' => '1250.00', 'price_state' => 'registered', 'captured_name' => $this->product->name]]])->assertOk()->json('data');
     }
 
     private function start(array $a, array $extra = []): array
@@ -82,7 +82,7 @@ class PosQrPaymentTest extends TestCase
 
     public function test_full_qr_payment_is_verified_and_finalized_once_without_fictitious_public_orders(): void
     {
-        $a = $this->account();
+        $a = $this->account('2.750');
         $qr = $this->start($a);
         $this->assertSame(125000, $qr['amount_cents']);
         $this->assertDatabaseCount('public_catalog_requests', 0);
@@ -97,6 +97,7 @@ class PosQrPaymentTest extends TestCase
         $this->assertSame(1, DB::table('pos_payment_events')->where('kind', 'applied')->count());
         $receipt = Data::json(DB::table('cashier_receipts')->value('receipt'));
         $this->assertSame('mercadopago', $receipt['method']);
+        $this->assertSame('2.750', $receipt['total_weight_kg']);
         $this->assertSame(125000, $receipt['other_cents']);
         $this->assertSame(0, $receipt['cash_received_cents']);
         $this->assertNotNull(DB::table('pos_payment_intents')->value('applied_at'));

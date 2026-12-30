@@ -284,6 +284,7 @@ class PosDraftService
                 'client_name' => $data['client_name'] ?? '',
                 'client_address' => $data['client_address'] ?? '',
                 'client_phone' => $data['client_phone'] ?? '', 'client_email' => $data['client_email'] ?? null,
+                'total_weight_kg' => array_key_exists('total_weight_kg', $data) ? ($data['total_weight_kg'] === null ? null : Fixed::quantity(Fixed::parse($data['total_weight_kg'], 3))) : $draft->total_weight_kg,
                 'client_permit' => $data['client_permit'] ?? '',
                 'last_activity_at' => now(), 'sale_date' => $data['date'] ?? $draft->sale_date,
             ]));
@@ -317,6 +318,7 @@ class PosDraftService
             'client_address' => ['nullable', 'string', 'max:255'],
             'client_email' => ['nullable', 'email', 'max:255'],
             'client_phone' => ['nullable', 'string', 'max:100'],
+            'total_weight_kg' => ['nullable', 'string', 'regex:/^\d{1,5}(?:\.\d{1,3})?$/D'],
             'client_permit' => ['nullable', 'string', 'max:100'],
             'items' => ['present', 'array', 'max:50'],
             'items.*.commercial_mode' => ['prohibited'],
@@ -515,6 +517,7 @@ class PosDraftService
                 'cash_received_cents' => ['required', 'integer', 'min:0', 'max:999999999999'],
                 'expected_total_cents' => ['required', 'integer', 'min:0'], 'method' => ['sometimes', 'in:cash,transfer,mixed'], 'transfer_received_cents' => ['sometimes', 'integer', 'min:0', 'max:999999999999'], 'transfer_reference' => ['nullable', 'string', 'max:255'],
                 'physical_stock_confirmed' => ['sometimes', 'boolean'],
+                'total_weight_kg' => ['nullable', 'string', 'regex:/^\d{1,5}(?:\.\d{1,3})?$/D'],
                 'customer_details' => ['sometimes', 'array:name,address,phone,email,permit'],
                 'customer_details.name' => ['required_with:customer_details', 'string', 'max:255'],
                 'customer_details.address' => ['nullable', 'string', 'max:255'],
@@ -535,6 +538,10 @@ class PosDraftService
                     $draft->{'client_'.$field} = $value ?? '';
                 }
                 InventoryData::update('pos_drafts', $draft->id, $details);
+            }
+            if (array_key_exists('total_weight_kg', $data)) {
+                $draft->total_weight_kg = $data['total_weight_kg'] === null ? null : Fixed::quantity(Fixed::parse($data['total_weight_kg'], 3));
+                InventoryData::update('pos_drafts', $draft->id, ['total_weight_kg' => $draft->total_weight_kg]);
             }
             $projection = $this->presenter->present($actor, $draft);
             if (! $projection['can_confirm']) {
@@ -580,6 +587,7 @@ class PosDraftService
                     'customer_id' => $draft->customer_id, 'client_type_id' => $draft->client_type_id, 'warehouse_location_id' => (int) $draft->location_id, 'method' => $onlinePayment ? (($onlinePayment->provider ?? 'mercadopago') === 'transfer' ? 'transfer' : 'mercadopago') : ($data['method'] ?? 'cash'), 'transfer_received_cents' => $onlinePayment && ($onlinePayment->provider ?? '') === 'transfer' ? (int) $onlinePayment->amount_cents : ($data['transfer_received_cents'] ?? 0), 'transfer_reference' => $onlinePayment && ($onlinePayment->provider ?? '') === 'transfer' ? $onlinePayment->transfer_reference : ($data['transfer_reference'] ?? null),
                     'expected_total_cents' => $data['expected_total_cents'], 'cash_received_cents' => $data['cash_received_cents'],
                     'physical_stock_confirmed' => $data['physical_stock_confirmed'] ?? false,
+                    'total_weight_kg' => $draft->total_weight_kg === null ? null : Fixed::quantity(Fixed::parse((string) $draft->total_weight_kg, 3)),
                     'shipping_cost' => Fixed::money($draft->shipping_cents ?? 0),
                     'items' => array_map(fn (array $item) => $this->saleLine($item), $projection['items']),
                 ];

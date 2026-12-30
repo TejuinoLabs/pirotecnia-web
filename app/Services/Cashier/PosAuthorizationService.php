@@ -32,6 +32,9 @@ class PosAuthorizationService
         foreach (['sale_mode', 'sale_date', 'client_name', 'client_address', 'client_phone', 'client_email', 'client_permit', 'promotion_code'] as $key) {
             $content[$key] = $draft->$key ?? null;
         }
+        if (($draft->total_weight_kg ?? null) !== null) {
+            $content['total_weight_kg'] = Fixed::quantity(Fixed::parse((string) $draft->total_weight_kg, 3));
+        }
         $content['discounts'] = \App\Services\Inventory\InventoryData::json($draft->discounts);
         $content['mode_amounts'] = \App\Services\Inventory\InventoryData::json($draft->mode_amounts);
         $content['items'] = DB::table('pos_draft_items')->where('draft_id', $draft->id)->orderBy('position')->orderBy('id')->get()->map(function ($line) {
@@ -172,8 +175,11 @@ class PosAuthorizationService
 
         return DB::transaction(function () use ($user, $uuid, $data) {
             $draft = DB::table('pos_drafts')->where('uuid', $uuid)->lockForUpdate()->first();
-            if ($draft && ! empty($draft->is_account)) app(PosAccountAccess::class)->authorize($user, $draft, 'checkout');
-            else abort_unless($draft && (int) $draft->owner_id === (int) $user->id, 404);
+            if ($draft && ! empty($draft->is_account)) {
+                app(PosAccountAccess::class)->authorize($user, $draft, 'checkout');
+            } else {
+                abort_unless($draft && (int) $draft->owner_id === (int) $user->id, 404);
+            }
             abort_unless($draft && $draft->location_id && in_array($draft->status, ['open', 'suspended']), 404);
             abort_unless(app(PosAccess::class)->at($user, 'sales.record_own', $draft->location_id), 403);
             if ($data['permission'] === 'sales.discounts.authorize') {

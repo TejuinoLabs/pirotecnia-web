@@ -44,12 +44,12 @@ class PosMixedCheckoutTest extends TestCase
         $this->season = $this->postJson('/api/commercial/accounts/'.$this->account.'/seasons', ['year' => 2026])->assertCreated()->json('data.id');
     }
 
-    private function draft(array $modes = ['cash', 'credit', 'consignment']): array
+    private function draft(array $modes = ['cash', 'credit', 'consignment'], ?string $totalWeight = null): array
     {
         $uuid = (string) Str::uuid();
         $d = $this->postJson('/api/cashier/drafts', ['uuid' => $uuid])->assertCreated()->json('data');
 
-        return $this->putJson('/api/cashier/drafts/'.$uuid, ['request_id' => (string) Str::uuid(), 'revision' => $d['revision'], 'date' => '2026-12-06', 'location_id' => $this->location, 'season_id' => $this->season, 'sale_mode' => count($modes) > 1 ? 'mixed' : $modes[0], 'mode_amounts' => count($modes) > 1 ? array_combine($modes, array_map(fn ($m) => ['cash' => '20.00', 'credit' => '30.00', 'consignment' => '40.00'][$m], $modes)) : [], 'items' => array_map(fn ($mode) => ['line_uuid' => (string) Str::uuid(), 'product_id' => $this->product->id, 'quantity' => ['cash' => '2', 'credit' => '3', 'consignment' => '4'][$mode], 'captured_name' => 'Artículo', 'price_state' => 'registered', 'unit_price' => '10.00', 'reference_price' => '10.00'], $modes)])->assertOk()->json('data');
+        return $this->putJson('/api/cashier/drafts/'.$uuid, ['total_weight_kg' => $totalWeight, 'request_id' => (string) Str::uuid(), 'revision' => $d['revision'], 'date' => '2026-12-06', 'location_id' => $this->location, 'season_id' => $this->season, 'sale_mode' => count($modes) > 1 ? 'mixed' : $modes[0], 'mode_amounts' => count($modes) > 1 ? array_combine($modes, array_map(fn ($m) => ['cash' => '20.00', 'credit' => '30.00', 'consignment' => '40.00'][$m], $modes)) : [], 'items' => array_map(fn ($mode) => ['line_uuid' => (string) Str::uuid(), 'product_id' => $this->product->id, 'quantity' => ['cash' => '2', 'credit' => '3', 'consignment' => '4'][$mode], 'captured_name' => 'Artículo', 'price_state' => 'registered', 'unit_price' => '10.00', 'reference_price' => '10.00'], $modes)])->assertOk()->json('data');
     }
 
     private function payment(array $d): array
@@ -410,5 +410,16 @@ class PosMixedCheckoutTest extends TestCase
         $this->assertSame(0, (int) DB::table('commercial_ledger')->sum('amount_cents'));
         $this->assertSame(7000, (int) DB::table('commercial_operations')->where('type', 'payment')->sum('amount_cents'));
         $this->assertDatabaseHas('inventory_balances', ['product_id' => $this->product->id, 'location_id' => $this->location, 'quantity' => 11]);
+    }
+
+    public function test_credit_receipt_preserves_the_decimal_weight_of_the_entire_sale(): void
+    {
+        $draft = $this->draft(['credit'], '3.125');
+        $this->assertSame('3.125', $draft['total_weight_kg']);
+        $payment = array_replace($this->payment($draft), ['cash_received_cents' => 0, 'transfer_received_cents' => 0, 'method' => 'cash']);
+        $url = '/api/cashier/drafts/'.$draft['uuid'].'/confirm';
+        $this->postJson($url, $payment)->assertOk()->assertJsonPath('data.receipt.total_weight_kg', '3.125');
+        $this->postJson($url, $payment)->assertOk()->assertJsonPath('data.receipt.total_weight_kg', '3.125');
+        $this->assertDatabaseCount('pos_checkouts', 1);
     }
 }
