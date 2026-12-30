@@ -24,7 +24,7 @@ class PublicWebsiteService
         $fields = match ($section) {
             'general' => ['about_title' => 'Título de Nosotros', 'about_body' => 'Historia y presentación verificada', 'history' => 'Historia institucional', 'mission' => 'Misión', 'vision' => 'Visión', 'values' => 'Valores (uno por línea)', 'founded' => 'Año de fundación', 'coverage' => 'Cobertura'],
             'departments' => ['phone' => 'Teléfono con código de país'],
-            'hours' => ['days' => 'Días (1 lunes a 7 domingo, separados por comas)', 'month' => 'Mes exclusivo (1 a 12; vacío para habitual)', 'start_date' => 'Inicio de vigencia opcional', 'end_date' => 'Fin de vigencia opcional', 'opens' => 'Apertura (HH:MM)', 'closes' => 'Cierre (HH:MM)', 'opens_second' => 'Segunda apertura opcional', 'closes_second' => 'Segundo cierre opcional'],
+            'hours' => ['week' => 'Horario semanal', 'closed' => 'Días cerrados', 'days' => 'Días (1 lunes a 7 domingo, separados por comas)', 'month' => 'Mes exclusivo (1 a 12; vacío para habitual)', 'start_date' => 'Inicio de vigencia opcional', 'end_date' => 'Fin de vigencia opcional', 'opens' => 'Apertura (HH:MM)', 'closes' => 'Cierre (HH:MM)', 'opens_second' => 'Segunda apertura opcional', 'closes_second' => 'Segundo cierre opcional'],
             'locations' => ['address' => 'Dirección', 'kind' => 'Tipo: matriz o temporal', 'parking' => 'Estacionamiento: si o no', 'start_date' => 'Inicio de temporada opcional', 'end_date' => 'Fin de temporada opcional'],
             'services' => ['alt' => 'Descripción del medio', 'proposal_kind' => 'Propuesta: personalizada o predeterminada'],
             'collaborators' => ['alt' => 'Descripción accesible', 'url' => 'Enlace oficial opcional'],
@@ -41,6 +41,10 @@ class PublicWebsiteService
             'seo' => ['seo_title' => 'Título para buscadores', 'seo_description' => 'Descripción', 'alt' => 'Descripción de imagen para compartir'],
             default => [],
         };
+
+        if (in_array($section, ['hero', 'gallery', 'events', 'services', 'testimonials', 'collaborators', 'directions'], true)) {
+            $fields += ['video_url' => 'Video demostrativo (YouTube, Vimeo o proveedor autorizado)', 'alt' => 'Descripción accesible'];
+        }
 
         return $fields + ['sort_order' => 'Orden de presentación', 'publish_at' => 'Publicar a partir de (hora de México)', 'publish_until' => 'Retirar al vencer (hora de México)'];
     }
@@ -70,6 +74,7 @@ class PublicWebsiteService
             $records = $records->reject(fn ($record) => $record->id === $preview->id)->push($preview);
         }
         $sorting = [];
+        $weeklyVersions = [];
         foreach ($records as $working) {
             $isPreview = $preview && $working->id === $preview->id;
             $record = $isPreview ? $preview : $this->publishedRecord($working);
@@ -79,6 +84,14 @@ class PublicWebsiteService
             $payload = $record->payload ?? [];
             if ($isPreview) {
                 $payload += array_fill_keys(array_keys(self::fields($record->section)), '');
+            }
+            $externalVideo = null;
+            try {
+                $externalVideo = ! empty($payload['video_url']) ? app(\App\Services\Website\Organizer\VideoUrl::class)->normalize($payload['video_url']) : null;
+            } catch (\Illuminate\Validation\ValidationException) {
+            }
+            if ($record->section === 'hours' && ! empty($payload['week'])) {
+                $weeklyVersions[$record->id] = $isPreview ? PHP_INT_MAX : ($working->published_version_id ?? 0);
             }
             $sorting[$record->id] = (int) ($payload['sort_order'] ?? 0);
             $media = $isPreview
@@ -93,6 +106,9 @@ class PublicWebsiteService
                     'seo' => ['seo_title', 'seo_description'],
                 };
                 $site['settings'] = array_merge($site['settings'], array_intersect_key($payload, array_flip($allowed)));
+                if ($record->section === 'hero' && $externalVideo) {
+                    $site['settings']['hero_external_video'] = $externalVideo;
+                }
                 if ($record->section === 'hero' && $media) {
                     $site['settings'] += ['hero_media_url' => $media, 'hero_media_type' => str_starts_with($record->media_mime, 'video/') ? 'video' : 'image', 'hero_alt' => $payload['alt'] ?? '', 'hero_media_srcset' => $srcset, 'hero_media_width' => $record->media_width, 'hero_media_height' => $record->media_height];
                 }
@@ -110,8 +126,8 @@ class PublicWebsiteService
             }
             $site['entries'][$record->section][] = [
                 'id' => $record->id, 'title' => $record->title, 'body' => $record->body,
-                'media_url' => $media, 'media_srcset' => $media ? $srcset : null, 'media_width' => $record->media_width, 'media_height' => $record->media_height, 'media_type' => $media ? (str_starts_with($record->media_mime, 'video/') ? 'video' : 'image') : null,
-                ...array_intersect_key($payload, array_flip(['alt', 'category', 'url', 'date', 'author', 'slug', 'phone', 'days', 'month', 'start_date', 'end_date', 'opens', 'closes', 'opens_second', 'closes_second', 'address', 'kind', 'parking', 'proposal_kind', 'location_name'])),
+                'external_video' => $externalVideo, 'media_url' => $media, 'media_srcset' => $media ? $srcset : null, 'media_width' => $record->media_width, 'media_height' => $record->media_height, 'media_type' => $media ? (str_starts_with($record->media_mime, 'video/') ? 'video' : 'image') : null,
+                ...array_intersect_key($payload, array_flip(['alt', 'category', 'url', 'date', 'author', 'slug', 'phone', 'days', 'month', 'start_date', 'end_date', 'opens', 'closes', 'opens_second', 'closes_second', 'address', 'kind', 'parking', 'closed', 'week', 'proposal_kind', 'location_name'])),
             ];
         }
 
@@ -119,6 +135,22 @@ class PublicWebsiteService
             usort($entries, fn ($a, $b) => ($sorting[$a['id']] <=> $sorting[$b['id']]) ?: ($a['id'] <=> $b['id']));
         }
         unset($entries);
+        $expanded = [];
+        foreach ($site['entries']['hours'] as $row) {
+            if (empty($row['week'])) {
+                $expanded[] = $row;
+
+                continue;
+            }
+            $week = json_decode($row['week'], true);
+            if (! is_array($week)) {
+                continue;
+            }
+            foreach ($week as $day => $hours) {
+                $expanded[] = array_replace($row, ['days' => (string) $day, 'closed' => ! empty($hours['closed']) ? '1' : '0', 'opens' => $hours['opens'] ?? '', 'closes' => $hours['closes'] ?? '', 'opens_second' => $hours['opens_second'] ?? '', 'closes_second' => $hours['closes_second'] ?? '']);
+            }
+        }
+        $site['entries']['hours'] = $expanded;
         $today = now(config('public-website.timezone'));
         $valid = fn ($row) => (empty($row['start_date']) || $row['start_date'] <= $today->toDateString())
             && (empty($row['end_date']) || $row['end_date'] >= $today->toDateString());
@@ -127,16 +159,25 @@ class PublicWebsiteService
         // Explicit special dates override a seasonal month; a seasonal month overrides regular hours per weekday.
         $priority = fn ($row) => ! empty($row['start_date']) || ! empty($row['end_date']) ? 2 : (! empty($row['month']) ? 1 : 0);
         $days = [];
+        $weeklyByDay = [];
         foreach ($hours as $row) {
             foreach (explode(',', $row['days']) as $day) {
+                if (isset($weeklyVersions[$row['id']])) {
+                    $p = $priority($row);
+                    $current = $weeklyByDay[$day][$p] ?? null;
+                    if (! $current || $weeklyVersions[$row['id']] > $weeklyVersions[$current]) {
+                        $weeklyByDay[$day][$p] = $row['id'];
+                    }
+                }
                 $days[$day] = max($days[$day] ?? 0, $priority($row));
             }
         }
         $site['entries']['hours'] = [];
         foreach ($hours as $row) {
-            $applicable = array_filter(explode(',', $row['days']), fn ($day) => $days[$day] === $priority($row));
+            $applicable = array_filter(explode(',', $row['days']), fn ($day) => $days[$day] === $priority($row) && (! isset($weeklyByDay[$day][$priority($row)]) || $weeklyByDay[$day][$priority($row)] === $row['id']));
             if ($applicable) {
                 $row['days'] = implode(',', $applicable);
+                unset($row['week']);
                 $site['entries']['hours'][] = $row;
             }
         }
@@ -173,7 +214,7 @@ class PublicWebsiteService
 
     public function mediaAvailable(WebsiteContent $record): bool
     {
-        return $record->media_path && preg_match('/^website-media\/[a-f0-9-]{36}\.(webp|mp4|webm)$/', $record->media_path) && in_array($record->media_mime, self::MIMES, true) && Storage::disk('local')->exists($record->media_path);
+        return $record->media_path && preg_match('/^(?:website-media|admin-media)\/[a-f0-9-]{36}\.(webp|mp4|webm|jpg|jpeg|png|avif)$/', $record->media_path) && in_array($record->media_mime, self::MIMES, true) && Storage::disk('local')->exists($record->media_path);
     }
 
     public function mediaUrl(WebsiteContent $record): ?string
