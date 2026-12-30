@@ -32,9 +32,14 @@ try{
  assert(document.activeElement===m.$refs.clientInput,'Foco en nombre');
  m.$refs.clientInput.value='Cliente de prueba';m.$refs.clientInput.dispatchEvent(new Event('input',{bubbles:true}));
  const phone=client.querySelector('input[type="tel"]');phone.value='3125551234';phone.dispatchEvent(new Event('input',{bubbles:true}));
+ const weight=client.querySelector('[x-model="form.total_weight_kg"]');
+ assert(!!weight&&!client.querySelector('[x-model="line.unit_weight_kg"]'),'Captura un solo peso de toda la venta');
+ weight.value='2,750';weight.dispatchEvent(new Event('input',{bubbles:true}));
+ assert(weight.checkValidity(),'Acepta peso decimal con coma');
  client.querySelector('form').requestSubmit();await tick();
  assert(!client.open&&payment.open,'Continúa al cobro conservando datos');
  assert(m.form.client_phone==='3125551234','Conserva teléfono');
+ assert(m.draftSnapshot().total_weight_kg==='2.750','Conserva peso total decimal normalizado');
  assert(document.activeElement===m.$refs.cashInput,'Foco en efectivo');
  m.$refs.cashInput.value='100.00';m.$refs.cashInput.dispatchEvent(new Event('input',{bubbles:true}));await tick();
  assert(payment.querySelector('.payment-change').textContent.includes('$50.00'),'Cambio visible antes de confirmar');
@@ -48,6 +53,7 @@ try{
  assert(link.href.includes('wa.me/523125551234?'),'Número mexicano con prefijo');
  assert(new URL(link.href).searchParams.get('text').includes('signature=test'),'Mensaje incluye enlace a nota');
  assert(share.getBoundingClientRect().left>=0&&share.getBoundingClientRect().right<=innerWidth+1,'Diálogo cabe en pantalla');
+ if(new URL(location.href).searchParams.get('stage')==='weight'){m.closeDialog('receiptShareDialog');m.openPayment();await tick();assert(client.open,'Peso visible para revisión');m.$refs.saleWeightInput.focus();m.$refs.saleWeightInput.scrollIntoView({block:'center'});assert(client.getBoundingClientRect().left>=0&&client.getBoundingClientRect().right<=innerWidth+1,'Captura de peso cabe en pantalla');}
  assert(errors.length===0,'Sin errores de Alpine: '+errors.join(';'));
  document.querySelector('#result').textContent='PASS '+assertions+' assertions: datos → cobro → cambio → nota digital → WhatsApp';
 }catch(error){document.querySelector('#result').textContent='FAIL '+error.stack+' '+JSON.stringify(errors);}

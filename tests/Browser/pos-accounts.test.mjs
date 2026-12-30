@@ -149,6 +149,7 @@ test("an out-of-order save belongs only to its captured account", async (t) => {
 test("customer, discount, payment and consignment state do not leak to another account", async (t) => {
     const { m } = await model(t);
     m.form.customer_id = 99;
+    m.form.total_weight_kg = "2.750";
     m.form.client_name = "Cliente 99";
     m.form.discounts = { total: [{ type: "percent", value: "10" }] };
     m.cashReceived = "200.00";
@@ -156,11 +157,13 @@ test("customer, discount, payment and consignment state do not leak to another a
     m.consignmentSelected = 8;
     await m.selectAccount(b);
     assert.equal(m.form.customer_id, null);
+    assert.equal(m.form.total_weight_kg, "");
     assert.equal(m.cashReceived, "");
     assert.equal(m.consignmentMode, false);
     assert.deepEqual(m.form.discounts, {});
     await m.selectAccount(a);
     assert.equal(m.form.customer_id, 99);
+    assert.equal(m.form.total_weight_kg, "2.750");
     assert.equal(m.cashReceived, "200.00");
     assert.equal(m.consignmentSelected, 8);
 });

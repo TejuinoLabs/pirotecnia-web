@@ -693,13 +693,10 @@
                         x-model="form.client_email" :readonly="!!form.customer_id" maxlength="255"
                         autocomplete="email"></label><label>Permiso General<input x-model="form.client_permit"
                         maxlength="100"></label>
-                <details x-show="!accountsEnabled || accountEditable">
-                    <summary>Pesos opcionales para la nota</summary><template x-for="line in form.items"
-                        :key="line.line_uuid || line.product_id + ':' + line.price_tier + ':' + (line.commercial_mode ||
-                            'cash')"><label><span
-                                x-text="'Kg por presentación · '+line.name"></span><input type="number" min="0"
-                                max="99999.999" step="0.001" x-model="line.unit_weight_kg"></label></template>
-                </details>
+                <label>Peso total de la venta (kg, opcional)<input x-ref="saleWeightInput" type="text" inputmode="decimal"
+                        x-model="form.total_weight_kg" maxlength="9" pattern="[0-9]{1,5}([.,][0-9]{1,3})?"
+                        placeholder="Ej. 2.750" :readonly="!!pending" aria-describedby="sale-weight-help"></label>
+                <p id="sale-weight-help">Captura el peso de toda la venta. Acepta hasta tres decimales, con punto o coma.</p>
                 <div class="actions"><button type="button" x-show="checkoutCustomerPending" @click="closeClient()">Volver al carrito</button><button type="submit" class="primary" :disabled="busy || !!customerRequest" x-text="checkoutCustomerPending ? 'Continuar al cobro' : 'Guardar cliente y volver'"></button></div>
             </form>
         </dialog>

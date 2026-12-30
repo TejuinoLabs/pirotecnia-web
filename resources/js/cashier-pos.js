@@ -112,6 +112,7 @@ window.cashierPOS = (user, review, own, record) => ({
     prefError: "",
     status: "",
     async init() {
+        this.form.total_weight_kg ??= '';
         this.setupPosContinuity();
         this.form.sale_mode = "cash";
         this.$watch("form.customer_id", () => this.refreshConsignments());
@@ -373,6 +374,12 @@ window.cashierPOS = (user, review, own, record) => ({
                 ? "Asigna los precios pendientes desde el carrito."
                 : "Selecciona tipo de cliente, punto de venta y agrega al menos un artículo.";
             this.mobilePane = "cart";
+            return;
+        }
+        if (customerConfirmed && !this.saleWeightValid()) {
+            this.error = 'Captura un peso total válido en kg, con hasta tres decimales.';
+            this.checkoutCustomerPending = true;
+            this.showDialog('clientDialog', 'saleWeightInput');
             return;
         }
         if (!customerConfirmed) {
@@ -1249,6 +1256,7 @@ window.cashierPOS = (user, review, own, record) => ({
                 this.form.client_address = "";
                 this.form.client_phone = "";
                 this.form.client_permit = "";
+                this.form.total_weight_kg = "";
                 this.status = "✓ Operación confirmada. Comprobante disponible.";
                 if (
                     (r.data.stock_reconciliation || []).some(

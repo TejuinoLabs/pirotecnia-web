@@ -9,6 +9,7 @@ function checkout() {
     pos.draftReady = true;
     pos.draftUuid = 'checkout-test';
     Object.defineProperty(pos, 'locked', {get: () => false});
+    pos.form.sale_mode = 'cash';
     pos.form.warehouse_location_id = 1;
     pos.form.items = [{line_uuid: 'line', product_id: 1, count: 2, unit_price: '25.00'}];
     pos.dialogs = [];
@@ -135,4 +136,30 @@ test('printing fetches the immutable checkout PDF and print failures preserve th
     assert.match(pos.pdfError, /venta está confirmada/);
     assert.equal(pos.selected.receipt.folio, 'POS-1');
     assert.equal(pos.pdfBusy, false);
+});
+
+test('one decimal weight describes the entire sale and accepts decimal comma without multiplying by units', () => {
+    const pos = checkout();
+    pos.form.total_weight_kg = ' 2,750 ';
+    assert.equal(pos.saleWeightValid(), true);
+    assert.equal(pos.draftSnapshot().total_weight_kg, '2.750');
+    pos.form.items[0].count = 5;
+    assert.equal(pos.draftSnapshot().total_weight_kg, '2.750');
+    pos.openPayment(); pos.submitClient();
+    assert.equal(pos.dialogs.at(-1), 'paymentDialog');
+    pos.form.total_weight_kg = '-1'; pos.openPayment(); pos.submitClient();
+    assert.equal(pos.dialogs.at(-1), 'clientDialog');
+    assert.match(pos.error, /peso total válido/);
+    pos.form.total_weight_kg = '1.1234'; assert.equal(pos.saleWeightValid(), false);
+    pos.form.total_weight_kg = ''; assert.equal(pos.draftSnapshot().total_weight_kg, null);
+    pos.form.total_weight_kg = '0'; assert.equal(pos.draftSnapshot().total_weight_kg, '0');
+});
+
+test('recovering a draft restores its total sale weight instead of any historical line weight', async () => {
+    const pos = checkout();
+    await pos.applyDraft({uuid:'recovered-weight',revision:2,status:'open',location_id:1,client_name:'Cliente',total_weight_kg:'1.375',items:[]});
+    assert.equal(pos.form.total_weight_kg, '1.375');
+    assert.equal(pos.draftSnapshot().total_weight_kg, '1.375');
+    await pos.applyDraft({uuid:'other-weight',revision:0,status:'open',location_id:1,client_name:'Otro',items:[]});
+    assert.equal(pos.form.total_weight_kg, '');
 });

@@ -61,6 +61,7 @@ const fields = [
 ];
 const blankForm = (current) => ({
     date: posToday(),
+    total_weight_kg: "",
     shipping_cost: "0.00",
     client_name: "",
     client_address: "",
@@ -1597,6 +1598,7 @@ export function posAccounts(
                 physical_stock_confirmed: this.physicalConfirmed,
                 method: this.paymentMethod,
                 transfer_received_cents: Number(this.transferCents),
+                total_weight_kg: this.saleWeight(),
                 transfer_reference: this.transferReference || null,
                 ...(frame.meta?.state === 'READY_FOR_CHECKOUT' && !this.form.customer_id ? {customer_details: {
                     name: this.form.client_name.trim() || 'Venta al público',
