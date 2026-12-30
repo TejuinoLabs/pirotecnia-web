@@ -724,4 +724,24 @@ class PosAccountsTest extends TestCase
         $this->getJson('/api/cashier/accounts/'.$account['uuid'])->assertOk()->assertJsonPath('data.total_weight_kg', null);
         $this->assertDatabaseCount('sales', 0);
     }
+
+    public function test_reorganizing_accounts_clears_the_manual_total_weight_so_it_can_be_recaptured(): void
+    {
+        $source = $this->account();
+        $body = $this->payload($source);
+        $body['total_weight_kg'] = '3.750';
+        $source = $this->saveAccount($source, $body);
+        $target = $this->account();
+        $body = $this->payload($target);
+        $body['total_weight_kg'] = '1.250';
+        $target = $this->saveAccount($target, $body);
+        $operation = ['request_id' => (string) Str::uuid(), 'operation' => 'split', 'sources' => [['uuid' => $source['uuid'], 'revision' => $source['revision'], 'lines' => [$source['items'][0]['line_uuid'] => 1]]], 'target_uuid' => $target['uuid'], 'target_revision' => $target['revision'], 'new_target' => false, 'price_policy' => 'catalog', 'promotion_policy' => 'target', 'reason' => 'Separar y volver a pesar', 'preview' => true];
+        $preview = $this->postJson('/api/cashier/accounts/reorganize', $operation)->assertOk()->json('data');
+        $operation['preview'] = false;
+        $operation['preview_hash'] = $preview['preview_hash'];
+        $this->postJson('/api/cashier/accounts/reorganize', $operation)->assertOk();
+        $this->getJson('/api/cashier/accounts/'.$source['uuid'])->assertOk()->assertJsonPath('data.total_weight_kg', null);
+        $this->getJson('/api/cashier/accounts/'.$target['uuid'])->assertOk()->assertJsonPath('data.total_weight_kg', null);
+        $this->assertDatabaseCount('sales', 0);
+    }
 }

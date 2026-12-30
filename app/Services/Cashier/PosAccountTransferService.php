@@ -58,7 +58,7 @@ final class PosAccountTransferService
 
     private function body(User $actor, object $d): array
     {
-        $body = ['shipping_cost' => Fixed::money($d->shipping_cents ?? 0), 'preserve_cart' => true, 'revision' => (int) $d->revision, 'date' => substr($d->sale_date ?: now()->toDateString(), 0, 10), 'items' => []];
+        $body = ['total_weight_kg' => null, 'shipping_cost' => Fixed::money($d->shipping_cents ?? 0), 'preserve_cart' => true, 'revision' => (int) $d->revision, 'date' => substr($d->sale_date ?: now()->toDateString(), 0, 10), 'items' => []];
         foreach (['location_id', 'client_type_id', 'customer_id', 'season_id', 'client_name', 'client_address', 'client_phone', 'client_email', 'client_permit', 'sale_mode', 'promotion_code'] as $key) {
             $body[$key] = $d->$key;
         }
