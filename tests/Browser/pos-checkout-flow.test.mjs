@@ -93,6 +93,23 @@ test('customer can receive the note digitally without opening a print window', a
     assert.equal(pos.pdfError, '');
 });
 
+test('WhatsApp uses the completed receipt phone, MX prefix and signed link; invalid input never targets another phone', async () => {
+    const pos = checkout();
+    pos.selected = {sale: {id: 7}, receipt: {customer: {phone: '(312) 555-1234'}}};
+    pos.form.client_phone = '9999999999';
+    pos.api = async () => ({data: {folio: 'CAJ-7', url: 'https://example.test/nota?signature=test'}});
+    await pos.shareReceipt();
+    let url = new URL(pos.receiptWhatsapp());
+    assert.equal(url.pathname, '/523125551234');
+    assert.match(url.searchParams.get('text'), /CAJ-7.*signature=test/);
+    pos.receiptSharePhone = '+1 (312) 555-1234';
+    assert.equal(new URL(pos.receiptWhatsapp()).pathname, '/13125551234');
+    pos.receiptSharePhone = '+45 12 34 56 78';
+    assert.equal(new URL(pos.receiptWhatsapp()).pathname, '/4512345678');
+    pos.receiptSharePhone = 'ext. 123'; assert.equal(pos.receiptWhatsapp(), null);
+    pos.receiptSharePhone = ''; assert.equal(new URL(pos.receiptWhatsapp()).pathname, '/');
+});
+
 test('switching accounts while confirming never prints the next account receipt', async () => {
     const pos = checkout(); pos.cashReceived = '50.00'; let closed = 0, printed = 0;
     pos.openReceiptPrintWindow = () => ({close: () => closed++});

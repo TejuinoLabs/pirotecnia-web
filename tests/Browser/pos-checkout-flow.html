@@ -1,0 +1,54 @@
+<!doctype html><html lang="es" class="dark"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Datos de venta, cambio y WhatsApp</title>
+<style>body{background:#101a34;color:white;font-family:system-ui}#result{font-size:11px;white-space:pre-wrap}</style>
+<pre id="result">RUNNING</pre><main id="fixture"></main>
+<script type="module">
+import Alpine from '../../node_modules/alpinejs/dist/module.esm.js';
+import '../../resources/js/cashier-pos.js';
+const manifest=await(await fetch('../../public/build/manifest.json')).json();
+for(const entry of ['resources/css/app.css','resources/css/cashier-pos.css']){
+ const link=document.createElement('link');link.rel='stylesheet';link.href='../../public/build/'+manifest[entry].file;document.head.append(link);
+}
+const view=await(await fetch('../../resources/views/panel/cashier/index.blade.php')).text();
+const accounts=await(await fetch('../../resources/views/panel/cashier/partials/accounts.blade.php')).text();
+function dialog(source,name){const start=source.indexOf('<dialog x-ref="'+name+'"');return source.slice(start,source.indexOf('</dialog>',start)+9);}
+document.querySelector('#fixture').innerHTML='<div class="pos" x-data="checkoutFixture"><button id="charge" @click="openPayment()">Cobrar</button>'+dialog(view,'clientDialog')+dialog(view,'paymentDialog')+dialog(accounts,'receiptShareDialog')+'</div>';
+const errors=[];window.addEventListener('error',e=>errors.push(e.message));
+let assertions=0,saves=0;
+const assert=(value,message)=>{if(!value)throw Error(message);assertions++;};
+const tick=async()=>{await Alpine.nextTick();await new Promise(r=>setTimeout(r,80));};
+Alpine.data('checkoutFixture',()=>{
+ const m=window.cashierPOS(1,false,true,true);m.init=()=>{};m.accountsEnabled=false;m.draftReady=true;m.draftUuid=crypto.randomUUID();
+ Object.defineProperty(m,'locked',{get:()=>false});
+ Object.assign(m.form,{warehouse_location_id:1,items:[{line_uuid:'line',product_id:7,name:'Artículo de prueba',count:2,unit_price:'25.00',price_state:'registered'}]});
+ m.save=async()=>{saves++;m.selected={sale:{id:1},receipt:{folio:'CAJ-1',customer:{name:m.form.client_name,phone:m.form.client_phone}}};};
+ m.api=async()=>({data:{folio:'CAJ-1',url:'https://example.test/nota-publica/fixture?signature=test'}});
+ return m;
+});
+Alpine.start();await tick();const m=Alpine.$data(document.querySelector('.pos'));
+try{
+ document.querySelector('#charge').click();await tick();
+ const client=m.$refs.clientDialog,payment=m.$refs.paymentDialog;
+ assert(client.open&&!payment.open,'Cobrar primero pide datos');
+ assert(document.activeElement===m.$refs.clientInput,'Foco en nombre');
+ m.$refs.clientInput.value='Cliente de prueba';m.$refs.clientInput.dispatchEvent(new Event('input',{bubbles:true}));
+ const phone=client.querySelector('input[type="tel"]');phone.value='3125551234';phone.dispatchEvent(new Event('input',{bubbles:true}));
+ client.querySelector('form').requestSubmit();await tick();
+ assert(!client.open&&payment.open,'Continúa al cobro conservando datos');
+ assert(m.form.client_phone==='3125551234','Conserva teléfono');
+ assert(document.activeElement===m.$refs.cashInput,'Foco en efectivo');
+ m.$refs.cashInput.value='100.00';m.$refs.cashInput.dispatchEvent(new Event('input',{bubbles:true}));await tick();
+ assert(payment.querySelector('.payment-change').textContent.includes('$50.00'),'Cambio visible antes de confirmar');
+ const print=payment.querySelector('input[type="checkbox"][x-model="printReceiptOnConfirm"]');print.click();await tick();
+ assert(!m.printReceiptOnConfirm,'Permite elegir nota digital');
+ payment.querySelector('.actions button:last-child').click();await tick();
+ assert(saves===1&&!payment.open&&m.selected.receipt.folio==='CAJ-1','Confirma una venta');
+ await m.shareReceipt();await tick();
+ const share=m.$refs.receiptShareDialog,link=share.querySelector('a[href^="https://wa.me/"]');
+ assert(share.open&&m.receiptSharePhone==='3125551234','WhatsApp toma teléfono de la nota confirmada');
+ assert(link.href.includes('wa.me/523125551234?'),'Número mexicano con prefijo');
+ assert(new URL(link.href).searchParams.get('text').includes('signature=test'),'Mensaje incluye enlace a nota');
+ assert(share.getBoundingClientRect().left>=0&&share.getBoundingClientRect().right<=innerWidth+1,'Diálogo cabe en pantalla');
+ assert(errors.length===0,'Sin errores de Alpine: '+errors.join(';'));
+ document.querySelector('#result').textContent='PASS '+assertions+' assertions: datos → cobro → cambio → nota digital → WhatsApp';
+}catch(error){document.querySelector('#result').textContent='FAIL '+error.stack+' '+JSON.stringify(errors);}
+</script></html>

@@ -195,6 +195,7 @@ export function posAccounts(
         accountMoveRequest: null,
         accountMoveBusy: false,
         receiptShare: null,
+        receiptSharePhone: '',
         receiptShareBusy: false,
         receiptShareError: "",
         accountConflictServer: null,
@@ -1273,6 +1274,7 @@ export function posAccounts(
             const uuid=this.activeAccountUuid;
             if (!uuid || this.receiptShareBusy || this.accountLoading || this.busy) return;
             this.receiptShareBusy=true;this.receiptShareError='';this.accountError='';this.receiptShare=null;
+            this.receiptSharePhone = this.form.client_phone || '';
             try {
                 if (this.accountEditable) await this.flushDraft(true);
                 if (uuid!==this.activeAccountUuid) return;
@@ -1290,6 +1292,7 @@ export function posAccounts(
             this.receiptShareError = "";
             this.receiptShare = null;
             const selected = this.selected;
+            this.receiptSharePhone = selected.receipt.customer?.phone || selected.customer?.phone || selected.sale?.client_phone || '';
             try {
                 const type = selected.checkout ? "checkout" : "sale",
                     id = String(
@@ -1321,8 +1324,13 @@ export function posAccounts(
             }
         },
         receiptWhatsapp() {
+            const raw = this.receiptSharePhone.trim();
+            const international = /^(\+|00)/.test(raw);
+            let phone = raw.replace(/[\s()+.-]/g, '').replace(/^00/, '');
+            if (phone.length === 10 && !international) phone = '52' + phone;
+            if (raw && !(international ? /^[1-9]\d{7,14}$/ : /^[1-9]\d{10,14}$/).test(phone)) return null;
             return (
-                "https://wa.me/?text=" +
+                "https://wa.me/" + phone + "?text=" +
                 encodeURIComponent(
                     "Pirotecnia San Rafael · Tu nota de venta " +
                         (this.receiptShare?.folio || "") +

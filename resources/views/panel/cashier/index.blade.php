@@ -144,7 +144,7 @@
                         :href="'/panel/sales/' + selected.sale?.id + '/edit'">Editar venta</a><a class="action"
                         x-show="selected.valuation_summary?.pending_lines>0" href="/commercial">Asignar precios pendientes
                         en consignaciones</a><button @click="shareReceipt()" :disabled="receiptShareBusy">Compartir nota ·
-                        enlace público</button>
+                        enlace público</button><button @click="shareReceipt()" :disabled="receiptShareBusy">Enviar nota por WhatsApp</button>
                     <p role="alert" x-text="receiptShareError"></p><button @click="downloadReceipt(true)" :disabled="pdfBusy">Imprimir nota</button><button @click="downloadReceipt()"
                         :disabled="pdfBusy"><span
                             x-text="pdfBusy?'Generando nota PDF…':'Descargar nota PDF'"></span></button><button @click="newSale()"><span class="icon"
