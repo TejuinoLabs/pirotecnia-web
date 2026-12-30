@@ -52,6 +52,9 @@ class PanelNavigation
                     if (array_diff($definition['all'] ?? [], $permissions)) {
                         continue;
                     }
+                    if (isset($definition['any']) && ! array_intersect($definition['any'], $permissions)) {
+                        continue;
+                    }
                     $route = $definition['route'] ?? null;
                     if ($route && ! Route::has($route)) {
                         continue;

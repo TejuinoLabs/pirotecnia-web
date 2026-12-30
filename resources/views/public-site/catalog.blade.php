@@ -52,7 +52,7 @@
                     </div>
                     <div class="shop-product__body">
                         <div class="shop-product__families">@foreach($product['families'] as $family)<span>{{ $family }}</span>@endforeach</div>
-                        <h2>{{ $product['name'] }}</h2><p class="shop-product__description">{{ $product['description'] }}</p>
+                        <h2>{{ $product['name'] }}</h2>@if($product['commercial_url']??null)<p><a href="{{ $product['commercial_url'] }}">Ver detalles y multimedia</a></p>@endif<p class="shop-product__description">{{ $product['description'] }}</p>
                         <label>Presentación<select class="public-presentation">@foreach($product['presentations'] as $presentation)<option value="{{ $presentation['id'] }}" data-price="{{ $presentation['price'] }}" data-name="{{ $product['name'].' · '.$presentation['name'] }}">{{ $presentation['name'] }}</option>@endforeach</select></label>
                         <p class="shop-product__price" data-product-price>@if($product['presentations']->first()){{ $product['presentations']->first()['price'] === null ? 'Precio por confirmar' : '$'.$product['presentations']->first()['price'].' MXN' }}@else
                             Sin presentaciones disponibles

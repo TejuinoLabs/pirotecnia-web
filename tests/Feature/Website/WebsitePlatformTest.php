@@ -250,7 +250,7 @@ class WebsitePlatformTest extends TestCase
 
     public function test_public_and_admin_pages_render_and_cms_sections_are_available(): void
     {
-        $this->get('/eventos/solicitar')->assertOk()->assertSee('Enviar solicitud');
+        $this->get('/eventos/solicitar')->assertOk()->assertSee('Solicitar mi cotización');
         $this->actingAs($this->admin);
         foreach (['requests', 'availability', 'access', 'analytics'] as $tab) {
             $this->get('/panel/website?tab='.$tab)->assertOk();
@@ -278,9 +278,11 @@ class WebsitePlatformTest extends TestCase
             $expected ??= $links;
             $this->assertSame($expected, $links);
             $this->assertSame('/#nosotros', $links['Nosotros']);
-            $this->assertSame('/#galeria', $links['Galería']);
-            $this->assertSame('/eventos/solicitar', $links['Solicitar evento']);
-            $this->assertSame(1, $xpath->query('//nav[@id="public-navigation"]/a[@aria-current="page"]')->length);
+            $this->assertSame('/galeria', $links['Galería']);
+            $this->assertSame('/paquetes', $links['Experiencias']);
+            $this->assertSame(3, $xpath->query('//details[@data-public-account]//a')->length);
+            $this->assertSame('/organiza-tu-evento', $links['Organiza tu evento']);
+            $this->assertSame(1, $xpath->query('//nav[@id="public-navigation"]//a[@aria-current="page"]')->length);
         }
     }
 }

@@ -13,7 +13,7 @@ class PublicAvailability
     public function between(Carbon $from, Carbon $until): array
     {
         $settings = app(WebsiteSettings::class)->read()['configuration'];
-        $counts = DB::table('events')->where('status', 'confirmed')->whereBetween('event_date', [$from->copy()->startOfDay()->toDateTimeString(), $until->copy()->endOfDay()->toDateTimeString()])->selectRaw('DATE(event_date) as day, COUNT(*) as total')->groupByRaw('DATE(event_date)')->pluck('total', 'day');
+        $counts = DB::table('events')->where(fn ($q) => $q->whereNull('status')->orWhereNotIn('status', ['cancelled', 'rejected']))->whereBetween('event_date', [$from->copy()->startOfDay()->toDateTimeString(), $until->copy()->endOfDay()->toDateTimeString()])->selectRaw('DATE(event_date) as day, COUNT(*) as total')->groupByRaw('DATE(event_date)')->pluck('total', 'day');
         $overrides = DB::table('website_availability')->whereBetween('date', [$from->toDateString(), $until->toDateString()])->pluck('status', 'date');
         $today = now(config('public-website.timezone'))->toDateString();
         $days = [];
@@ -22,7 +22,11 @@ class PublicAvailability
             $count = (int) ($counts[$date] ?? 0);
             $state = $count >= $settings['consult_from'] ? 'red' : ($count >= $settings['limited_from'] ? 'yellow' : 'green');
             if (isset($overrides[$date])) {
-                $state = ['available' => 'green', 'limited' => 'yellow', 'unavailable' => 'red'][$overrides[$date]] ?? 'red';
+                $manual = ['available' => 'green', 'limited' => 'yellow', 'unavailable' => 'red'][$overrides[$date]] ?? 'red';
+                $severity = ['green' => 0, 'yellow' => 1, 'red' => 2];
+                if ($severity[$manual] > $severity[$state]) {
+                    $state = $manual;
+                }
             }
             if ($date < $today) {
                 $state = 'gray';

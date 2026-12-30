@@ -25,6 +25,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     @include('public-site.partials.seo')
     @vite(['resources/css/public-site.css', 'resources/js/public-site.js'])
+    @if(($commercialPackages??collect())->isNotEmpty()||($commercialPortfolio??collect())->isNotEmpty())@vite('resources/js/event-organizer.js')@endif
+    @if($managerPreview??false)@vite('resources/js/website-preview.js')@endif
     <x-public-favicon/>
 </head>
 <body class="public-site">
@@ -41,12 +43,14 @@
                     <h1 id="hero-heading">{{ $settings['hero_title'] ?? 'Hay momentos que merecen iluminar el cielo.' }}</h1>
                     <p class="web-hero__intro">{{ $settings['hero_subtitle'] ?? 'La emoción de una celebración, el encuentro de las personas y una noche para recordar. Hablemos de tu próximo evento.' }}</p>
                     <div class="web-actions">
-                        <a class="web-button" href="{{ route('website.event-request') }}">Hablemos de tu evento <span aria-hidden="true">↗</span></a>
+                        <a class="web-text-link" href="{{ route('organizer.packages') }}">Explora nuestros espectáculos</a>
+                        <a class="web-button" href="{{ route('website.event-request') }}">Organiza tu evento <span aria-hidden="true">↗</span></a>
                         @if($publicCatalogEnabled ?? false)<a class="web-text-link" href="/catalogo">Explorar catálogo <span aria-hidden="true">↗</span></a>@else<a class="web-text-link" href="{{ route('website.availability') }}">Consultar fechas <span aria-hidden="true">↗</span></a>@endif
                     </div>
                     @if($whatsapp)<p class="web-hero-contact"><span>También estamos en WhatsApp</span><a href="{{ $whatsapp }}" target="_blank" rel="noopener">{{ $phoneDisplay }} <span aria-hidden="true">↗</span></a></p>@endif
                 </div>
-                @if ($heroMedia)
+                @if(!empty($settings['hero_external_video']))<figure class="web-hero__media"><x-website-video :video="$settings['hero_external_video']" :title="$settings['hero_alt']??'Video de portada'"/></figure>
+                @elseif ($heroMedia)
                     <figure class="web-hero__media">
                         @if (($settings['hero_media_type'] ?? null) === 'video')
                             <video controls playsinline preload="none" aria-label="{{ $settings['hero_alt'] ?? 'Video de Pirotecnia San Rafael' }}" data-web-video>
@@ -80,22 +84,24 @@
             <a href="{{ route('website.portal') }}"><span>04 / Mi cuenta</span><strong>Sigue tu evento <span aria-hidden="true">↗</span></strong><small>Consulta tus solicitudes y eventos autorizados.</small></a>
         </nav>
 
-        <section class="web-section" id="servicios" aria-labelledby="services-heading"><div class="web-shell web-stack"><p class="web-eyebrow web-eyebrow--dark">Servicios profesionales</p><h2 id="services-heading">Una propuesta para tu celebración.</h2><p>Podemos evaluar solicitudes con tres a cuatro días de anticipación. Consulta tu fecha lo antes posible; la anticipación no garantiza disponibilidad. Ofrecemos propuestas preestablecidas y personalizadas sujetas a evaluación.</p><div class="web-service-grid">@foreach($site['entries']['services'] ?? [] as $service)<article class="web-surface"><h3>{{ $service['title'] }}</h3><p>{{ $service['body'] }}</p></article>@endforeach</div><a class="web-button" href="{{ route('website.event-request') }}">Solicitar propuesta profesional</a></div></section>
+        <section class="web-section" id="servicios" aria-labelledby="services-heading"><div class="web-shell web-stack"><p class="web-eyebrow web-eyebrow--dark">Servicios profesionales</p><h2 id="services-heading">Una propuesta para tu celebración.</h2><p>Podemos evaluar solicitudes con tres a cuatro días de anticipación. Consulta tu fecha lo antes posible; la anticipación no garantiza disponibilidad. Ofrecemos propuestas preestablecidas y personalizadas sujetas a evaluación.</p><div class="web-service-grid">@foreach($site['entries']['services'] ?? [] as $service)<article class="web-surface">@if(!empty($service['external_video']))<x-website-video :video="$service['external_video']" :title="$service['alt']??$service['title']"/>@elseif(!empty($service['media_url'])&&($service['media_type']??'')==='image')<img src="{{ $service['media_url'] }}" alt="{{ $service['alt']??$service['title'] }}" loading="lazy" width="480" height="300">@endif<h3>{{ $service['title'] }}</h3><p>{{ $service['body'] }}</p></article>@endforeach</div><a class="web-button" href="{{ route('website.event-request') }}">Solicitar propuesta profesional</a></div></section>
         <section class="web-section" aria-labelledby="availability-preview-heading"><div class="web-shell web-stack"><h2 id="availability-preview-heading">Planea tu fecha.</h2><p>Consulta la disponibilidad aproximada de la empresa. Puedes solicitar cualquier fecha futura; el calendario no crea reservas.</p><div class="web-availability-preview">@foreach($availabilityPreview ?? [] as $day)<a class="web-day web-day--{{ $day['state'] }}" href="{{ route('website.event-request',['date'=>$day['date']]) }}"><strong>{{ \Illuminate\Support\Carbon::parse($day['date'])->locale('es')->isoFormat('ddd D MMM') }}</strong><span>{{ $day['label'] }}</span></a>@endforeach</div><a class="web-button" href="{{ route('website.availability') }}">Ver calendario de disponibilidad</a><a class="web-text-link web-text-link--dark" href="{{ route('website.guest') }}">Consultar mi evento con verificación ↗</a></div></section>
         @include('public-site.partials.promotions',['placement'=>'banner'])
         <section class="web-section web-about" id="nosotros" aria-labelledby="about-heading">
             <div class="web-shell web-editorial-grid">
                 <div><p class="web-eyebrow web-eyebrow--dark">Nosotros</p><h2 id="about-heading">{{ $settings['about_title'] ?? 'Cada celebración tiene una historia. La tuya merece su propia luz.' }}</h2></div>
                 <div class="web-editorial-copy">
-                    <p class="web-lead web-prose-lines">{{ $settings['history'] ?? $settings['about_body'] ?? 'En Pirotecnia San Rafael, la conversación empieza por lo que quieres celebrar. Cuéntanos la ocasión, el lugar y la fecha para revisar tu idea.' }}</p>
-                    @foreach(['mission'=>'Misión','vision'=>'Visión','coverage'=>'Cobertura'] as $field=>$label)@if(!empty($settings[$field]))<h3>{{ $label }}</h3><p>{{ $settings[$field] }}</p>@endif @endforeach
-                    @if(!empty($settings['values']))<h3>Nuestros valores</h3><ul>@foreach(preg_split('/\R/u',$settings['values']) as $value)@if(trim($value)!=='')<li>{{ $value }}</li>@endif @endforeach</ul>@endif
+                    <p class="web-lead web-prose-lines" data-wm-history data-wm-about-body>{{ $settings['history'] ?? $settings['about_body'] ?? 'En Pirotecnia San Rafael, la conversación empieza por lo que quieres celebrar. Cuéntanos la ocasión, el lugar y la fecha para revisar tu idea.' }}</p>
+                    @foreach(['mission'=>'Misión','vision'=>'Visión','coverage'=>'Cobertura'] as $field=>$label)@if(!empty($settings[$field])||($managerPreview??false))<h3>{{ $label }}</h3><p data-wm-{{ $field }}>{{ $settings[$field]??'' }}</p>@endif @endforeach
+                    @if(!empty($settings['values'])||($managerPreview??false))<h3>Nuestros valores</h3><ul data-wm-values>@foreach(preg_split('/\R/u',$settings['values']??'') as $value)@if(trim($value)!=='')<li>{{ $value }}</li>@endif @endforeach</ul>@endif
                     <p>La elección de un espectáculo requiere conocer el espacio y las condiciones de cada evento. La propuesta se revisa de manera particular antes de confirmar su realización.</p>
                     <a class="web-text-link web-text-link--dark" href="#seguridad">Seguridad y responsabilidad <span aria-hidden="true">↗</span></a>
                 </div>
             </div>
         </section>
 
+        @if(($commercialPackages??collect())->isNotEmpty())<section class="web-section" id="paquetes" aria-labelledby="commercial-packages-heading"><div class="web-shell"><p class="web-eyebrow web-eyebrow--dark">Tu celebración</p><h2 id="commercial-packages-heading">Paquetes para tu evento</h2><div class="org-card-grid">@foreach($commercialPackages as $p)@include('public-site.organizer.package-card',['p'=>$p])@endforeach</div><a class="web-button" href="{{ route('organizer.packages') }}">Consultar y comparar todos los paquetes</a></div></section>@endif
+        @if(($commercialPortfolio??collect())->isNotEmpty())<section class="web-section" aria-labelledby="commercial-portfolio-heading"><div class="web-shell"><p class="web-eyebrow web-eyebrow--dark">Portafolio audiovisual</p><h2 id="commercial-portfolio-heading">Eventos realizados</h2><div class="org-card-grid">@foreach($commercialPortfolio as $entry)@include('public-site.organizer.portfolio-card',['entry'=>$entry])@endforeach</div><a class="web-button" href="{{ route('organizer.gallery') }}">Explorar el portafolio completo</a></div></section>@endif
         <section class="web-section web-events" id="eventos" aria-labelledby="events-heading">
             <div class="web-shell">
                 <div class="web-section-heading"><div><p class="web-eyebrow web-eyebrow--dark">Eventos</p><h2 id="events-heading">El momento es tuyo.</h2></div><p>Una fecha, un lugar y una idea.<br>Por ahí comienza la conversación.</p></div>
@@ -140,7 +146,8 @@
                     <div class="web-gallery-grid">
                         @foreach ($gallery as $item)
                             <figure class="web-gallery-item" data-gallery-item data-category="{{ $item['category'] ?? '' }}">
-                                @if (($item['media_type'] ?? null) === 'video')
+                                @if(!empty($item['external_video']))<x-website-video :video="$item['external_video']" :title="$item['alt']??$item['title']"/>
+                                @elseif (($item['media_type'] ?? null) === 'video')
                                     <video controls playsinline preload="none" aria-label="{{ $item['alt'] ?? $item['title'] }}" data-web-video><source src="{{ $item['media_url'] }}">Tu navegador no puede mostrar este video.</video>
                                 @elseif (!empty($item['media_url']))
                                     <a href="{{ $item['media_url'] }}" target="_blank" rel="noopener" aria-label="Ver imagen: {{ $item['title'] }} (abre otra pestaña)"><img src="{{ $item['media_url'] }}" @if (!empty($item['media_srcset'])) srcset="{{ $item['media_srcset'] }}" sizes="(min-width: 1440px) 626px, (min-width: 701px) 45vw, calc(100vw - 40px)" @endif alt="{{ $item['alt'] ?? '' }}" loading="lazy" decoding="async" width="{{ $item['media_width'] ?? 1200 }}" height="{{ $item['media_height'] ?? 800 }}"></a>
@@ -186,7 +193,9 @@
             @if (!empty($settings['contact_hours']) && empty($site['entries']['hours']))<div><h3>Horario de atención</h3><p>{{ $settings['contact_hours'] }}</p></div>@endif
             @if (!$phone && !$email && empty($settings['contact_address']) && empty($settings['contact_hours']))<p class="web-contact__pending">La información de contacto está en actualización.</p>@endif
             @foreach(($site['entries']['departments'] ?? []) as $department)<div><h3>{{ $department['title'] }}</h3><a href="tel:+{{ ltrim($department['phone'],'+') }}">{{ $department['phone'] }}</a><p><a href="https://wa.me/{{ ltrim($department['phone'],'+') }}" rel="noopener" target="_blank">WhatsApp de {{ $department['title'] }} ↗</a></p></div>@endforeach
-            @foreach(($site['entries']['hours'] ?? []) as $hours)<div><h3>{{ $hours['title'] }}</h3>@if(!empty($hours['month']))<p>{{ \Illuminate\Support\Carbon::create(2000,(int)$hours['month'],1)->locale('es')->translatedFormat('F') }}</p>@endif<p>{{ $hours['opens'] }}–{{ $hours['closes'] }}@if(!empty($hours['opens_second'])) y {{ $hours['opens_second'] }}–{{ $hours['closes_second'] }}@endif</p><p>@foreach(explode(',',$hours['days']) as $day){{ [1=>'Lunes',2=>'Martes',3=>'Miércoles',4=>'Jueves',5=>'Viernes',6=>'Sábado',7=>'Domingo'][(int)$day] }}{{ !$loop->last ? ', ' : '' }}@endforeach</p>@if(!empty($hours['start_date']))<p>Desde {{ $hours['start_date'] }}@if(!empty($hours['end_date'])) hasta {{ $hours['end_date'] }}@endif</p>@endif</div>@endforeach
+            @foreach(($site['entries']['hours'] ?? []) as $hours)<div><h3>{{ $hours['title'] }}</h3>@if(!empty($hours['month']))<p>{{ \Illuminate\Support\Carbon::create(2000,(int)$hours['month'],1)->locale('es')->translatedFormat('F') }}</p>@endif<p>@if(($hours['closed']??'0')==='1')Cerrado
+@else
+{{ $hours['opens'] }}–{{ $hours['closes'] }}@if(!empty($hours['opens_second'])) y {{ $hours['opens_second'] }}–{{ $hours['closes_second'] }}@endif @endif</p><p>@foreach(explode(',',$hours['days']) as $day){{ [1=>'Lunes',2=>'Martes',3=>'Miércoles',4=>'Jueves',5=>'Viernes',6=>'Sábado',7=>'Domingo'][(int)$day] }}{{ !$loop->last ? ', ' : '' }}@endforeach</p>@if(!empty($hours['start_date']))<p>Desde {{ $hours['start_date'] }}@if(!empty($hours['end_date'])) hasta {{ $hours['end_date'] }}@endif</p>@endif</div>@endforeach
             @foreach(($site['entries']['locations'] ?? []) as $location)<div><h3>{{ $location['title'] }}</h3><p>{{ $location['address'] }}</p>@if(($location['parking'] ?? '')==='si')<p>Estacionamiento para visitantes.</p>@endif @if(!empty($location['start_date']))<p>Del {{ $location['start_date'] }} al {{ $location['end_date'] ?? 'fin de vigencia publicado' }}</p>@endif</div>@endforeach
             @if (count($social))<div><h3>Redes sociales</h3><ul class="web-social">@foreach ($social as $network)<li><a href="{{ $network['url'] }}" target="_blank" rel="noopener">{{ $network['title'] }} <span aria-hidden="true">↗</span></a></li>@endforeach</ul></div>@endif
         </div></div></div></section>

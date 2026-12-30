@@ -17,7 +17,7 @@ use Illuminate\Validation\ValidationException;
 
 class WebsitePlatformService
 {
-    public const STATUSES = ['received' => 'Solicitud recibida', 'reviewing' => 'En revisión', 'linked' => 'Evento vinculado', 'closed' => 'Atención finalizada', 'pending_assignment' => 'Pendiente de asignación', 'assigned' => 'Asignada', 'quotation_in_progress' => 'Cotización en preparación', 'quotation_sent' => 'Cotización enviada', 'quotation_accepted' => 'Cotización aceptada', 'pending_confirmation' => 'Pendiente de confirmación', 'converted' => 'Convertida a evento', 'confirmed' => 'Evento confirmado', 'completed' => 'Servicio finalizado', 'cancelled' => 'Cancelada', 'rejected' => 'Rechazada', 'expired' => 'Solicitud vencida'];
+    public const STATUSES = ['received' => 'Solicitud recibida', 'reviewing' => 'En revisión', 'linked' => 'Evento vinculado', 'closed' => 'Atención finalizada', 'pending_assignment' => 'Pendiente de asignación', 'assigned' => 'Asignada', 'quotation_in_progress' => 'Cotización en preparación', 'quotation_sent' => 'Cotización enviada', 'quotation_accepted' => 'Cotización aceptada', 'pending_confirmation' => 'Pendiente de confirmación', 'converted' => 'Convertida a evento', 'confirmed' => 'Evento confirmado', 'completed' => 'Servicio finalizado', 'cancelled' => 'Cancelada', 'rejected' => 'Rechazada', 'expired' => 'Solicitud vencida', 'information_pending' => 'Información pendiente', 'negotiating' => 'En negociación'];
 
     public const EVENT_STATUSES = ['pending' => 'En revisión', 'confirmed' => 'Confirmado', 'cancelled' => 'Cancelado', 'closed' => 'Finalizado', 'completed' => 'Finalizado', 'draft' => 'Propuesta en preparación', 'quote' => 'Cotización en preparación', 'quotation' => 'Cotización en preparación'];
 
@@ -25,20 +25,66 @@ class WebsitePlatformService
 
     public function submit(Request $request): WebsiteEventRequest
     {
+        $request->validate(['organizer' => ['sometimes', 'array']]);
+        $request->validate(['request_id' => 'required|uuid']);
+        $flowV2 = (string) $request->input('organizer.flow_version') === '2';
+        $submissionHash = null;
+        if ($flowV2) {
+            $raw = $request->only(['request_id', 'organizer', 'name', 'phone', 'email', 'requested_date', 'estimated_time', 'state', 'municipality', 'venue_name', 'budget', 'notes', 'consent', 'venue_photos']);
+            $raw['request_id'] = strtolower($raw['request_id']);
+            $normalize = function ($value) use (&$normalize) {
+                if ($value instanceof \Illuminate\Http\UploadedFile) {
+                    return ['file_hash' => hash_file('sha256', $value->getRealPath()), 'name' => $value->getClientOriginalName()];
+                }if (is_array($value)) {
+                    if (! array_is_list($value)) {
+                        ksort($value);
+                    }
+
+                    return array_map($normalize, $value);
+                }
+
+                return $value === null ? '' : (is_bool($value) ? ($value ? '1' : '0') : (string) $value);
+            };
+            $submissionHash = hash_hmac('sha256', json_encode([$normalize($raw), $request->user()?->id], JSON_THROW_ON_ERROR), config('app.key'));
+            if ($existing = WebsiteEventRequest::where('uuid', $raw['request_id'])->first()) {
+                abort_unless(hash_equals($existing->request_hash, $submissionHash), 409, 'Esta clave ya corresponde a una solicitud diferente. Recupera el mismo envío.');
+
+                return $existing;
+            }
+        }
+
+        $organizer = $request->has('organizer') ? app(\App\Services\Website\Organizer\OrganizerInput::class)->validate($request->input('organizer', [])) : null;
+        if ($organizer) {
+            $request->merge(['occasion' => app(\App\Services\Website\Organizer\OrganizerInput::class)->occasion($organizer['event_type_id'])]);
+        }
+        if ($flowV2) {
+            $request->merge(app(\App\Services\Website\Organizer\OrganizerGeography::class)->resolve($organizer['state_id'], $organizer['municipality_id']));
+        }
+        $datePending = $flowV2 && $organizer && ! empty($organizer['date_pending']);
+        if ($datePending && $request->filled('requested_date')) {
+            throw ValidationException::withMessages(['requested_date' => 'Elige una fecha o indica que está por definir.']);
+        }
         $data = $request->validate([
             'request_id' => ['required', 'uuid'], 'name' => ['required', 'string', 'max:180'],
-            'phone' => ['required', 'string', 'regex:/^(?=(?:\D*\d){10,15}\D*$)[+0-9 ()-]{10,25}$/D'], 'email' => ['required', 'email:rfc', 'max:255'],
-            'requested_date' => ['required', 'date_format:Y-m-d', 'after_or_equal:'.now(config('public-website.timezone'))->toDateString()],
+            'phone' => ['required', 'string', 'regex:/^(?=(?:\D*\d){10,15}\D*$)[+0-9 ()-]{10,25}$/D'], 'email' => [$organizer ? 'nullable' : 'required', 'email:rfc', 'max:255'],
+            'requested_date' => [Rule::requiredIf(! $datePending), 'nullable', 'date_format:Y-m-d', 'after_or_equal:'.now(config('public-website.timezone'))->toDateString()],
             'state' => ['required', 'string', 'max:120'], 'alternative_date' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:'.now(config('public-website.timezone'))->toDateString(), 'different:requested_date'], 'estimated_time' => ['nullable', 'date_format:H:i'], 'venue_name' => ['nullable', 'string', 'max:255'], 'guests' => ['nullable', 'integer', 'between:1,1000000'], 'budget' => ['nullable', 'regex:/^\d{1,9}(?:\.\d{1,2})?$/D'], 'venue_photos' => ['nullable', 'array', 'max:5'], 'venue_photos.*' => ['file', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'], 'municipality' => ['required', 'string', 'max:120'], 'occasion' => ['required', 'string', 'max:180'],
             'notes' => ['nullable', 'string', 'max:3000'], 'consent' => ['required', 'accepted'], 'company_url' => ['prohibited'],
         ], ['required' => 'Completa :attribute.', 'accepted' => 'Autoriza el uso de tus datos para atender esta solicitud.', 'after_or_equal' => 'Selecciona una fecha actual o futura.', 'date_format' => 'Revisa la fecha solicitada.', 'regex' => 'Revisa el teléfono.', 'email' => 'Escribe un correo válido.', 'max' => ':attribute excede el tamaño permitido.'],
             ['name' => 'tu nombre', 'phone' => 'tu teléfono', 'requested_date' => 'la fecha', 'municipality' => 'el municipio', 'occasion' => 'la ocasión']);
+        if ($organizer) {
+            if ($organizer['preferred_contact'] === 'email' && empty($data['email'])) {
+                throw ValidationException::withMessages(['email' => 'Agrega un correo o elige teléfono/WhatsApp.']);
+            }
+            $data['budget'] = app(\App\Services\Website\Organizer\OrganizerInput::class)->budget($organizer, isset($data['budget']) ? (string) $data['budget'] : null);
+            $data['organizer'] = $organizer;
+        }
         $photos = $data['venue_photos'] ?? [];
         unset($data['venue_photos']);
         $photoHashes = array_map(fn ($photo) => hash_file('sha256', $photo->getRealPath()), $photos);
         $data['request_id'] = strtolower($data['request_id']);
         $user = $request->user()?->id;
-        $hash = hash_hmac('sha256', json_encode([$data, $user, $photoHashes], JSON_THROW_ON_ERROR), config('app.key'));
+        $hash = $submissionHash ?? hash_hmac('sha256', json_encode([$data, $user, $photoHashes], JSON_THROW_ON_ERROR), config('app.key'));
 
         try {
             return DB::transaction(function () use ($data, $user, $hash, $photos, $photoHashes) {
@@ -49,12 +95,31 @@ class WebsitePlatformService
 
                     return $existing;
                 }
+                $estimate = isset($data['organizer']) ? app(\App\Services\Website\Organizer\CommercialEstimate::class)->calculate($data['organizer'] + ['state' => $data['state'], 'municipality' => $data['municipality'], 'budget' => $data['budget'] ?? null]) : null;
+                $details = array_intersect_key($data, array_flip(['state', 'municipality', 'occasion', 'alternative_date', 'estimated_time', 'venue_name', 'guests', 'budget', 'notes']));
+                if ($estimate) {
+                    $details += ['organizer' => $data['organizer'], 'original_estimate' => $estimate];
+                    if (($data['organizer']['flow_version'] ?? null) == 2) {
+                        $details['selection_snapshot'] = app(\App\Services\Website\Organizer\OrganizerPresentation::class)->snapshot($data['organizer']);
+                    }
+                }
                 $request = WebsiteEventRequest::firstOrCreate(['uuid' => $data['request_id']], ['request_hash' => $hash, 'user_id' => $user,
-                    'requested_date' => $data['requested_date'], 'expires_at' => app(WebsiteRequestLifecycle::class)->expires($data['requested_date']), 'last_activity_at' => now(), 'contact' => array_intersect_key($data, array_flip(['name', 'phone', 'email'])),
-                    'details' => array_intersect_key($data, array_flip(['state', 'municipality', 'occasion', 'alternative_date', 'estimated_time', 'venue_name', 'guests', 'budget', 'notes'])),
+                    'requested_date' => $data['requested_date'] ?? null, 'expires_at' => app(WebsiteRequestLifecycle::class)->expires($data['requested_date'] ?? null), 'last_activity_at' => now(), 'contact' => array_intersect_key($data, array_flip(['name', 'phone', 'email'])),
+                    'details' => $details,
+                    ...($estimate ? ['event_type_id' => $data['organizer']['event_type_id'], 'package_id' => $data['organizer']['package_id'] ?? null, 'portfolio_id' => $data['organizer']['portfolio_id'] ?? null, 'municipality' => $data['municipality'], 'estimate_cents' => $estimate['known_total_cents'] > 0 ? $estimate['known_total_cents'] : null] : []),
                 ]);
                 abort_unless(hash_equals($request->request_hash, $hash), 409, 'La solicitud cambió. Recarga el formulario antes de enviarla.');
                 if ($request->wasRecentlyCreated) {
+                    if ($estimate) {
+                        app(\App\Services\Website\Organizer\RequestSearch::class)->index($request);
+                        foreach (app(\App\Services\Website\Organizer\OrganizerConfiguration::class)->read()['notification_user_ids'] as $recipient) {
+                            $recipient = User::find($recipient);
+                            if (! $recipient || ! app(AuthorizationService::class)->allows($recipient, 'website.requests.view')) {
+                                continue;
+                            }
+                            app(WebsiteNotifications::class)->send($recipient, 'organizer:'.$request->id, 'event_request', 'Nueva solicitud de cotización', '/panel/organizador?tab=requests&request='.$request->id);
+                        }
+                    }
                     $this->increment('event_requests');
                     foreach ($photos as $index => $photo) {
                         $path = 'website-request-media/'.$request->uuid.'/'.$index.'-'.$photoHashes[$index].'.'.$photo->guessExtension();
@@ -66,7 +131,7 @@ class WebsitePlatformService
                         DB::table('website_request_media')->insert(['request_id' => $request->id, 'path' => $path, 'mime' => $photo->getMimeType(), 'name' => basename($photo->getClientOriginalName()), 'created_at' => now()]);
                     }
                     app(WebsiteRequestLifecycle::class)->record($request, 'received');
-                    app(WebsiteNotifications::class)->administrators('request:'.$request->id, 'event_request', 'Nueva solicitud de evento', '/panel/website?tab=requests&edit='.$request->id);
+                    app(WebsiteNotifications::class)->administrators('request:'.$request->id, 'event_request', 'Nueva solicitud de evento', $estimate ? '/panel/organizador?request='.$request->id : '/panel/website?tab=requests&edit='.$request->id);
 
                 }
 
@@ -112,6 +177,8 @@ class WebsitePlatformService
         ])->validate();
         DB::transaction(function () use ($actor, $id, $data) {
             $request = WebsiteEventRequest::whereKey($id)->lockForUpdate()->firstOrFail();
+            app(\App\Services\Security\EncryptedRecordReader::class)->requireReadable($request, ['contact', 'details']);
+            abort_if(isset($request->details['organizer']), 422, 'Gestiona esta solicitud desde el Organizador comercial para conservar sus estados y cotizaciones.');
             abort_unless($request->revision === (int) $data['revision'], 409, 'La solicitud cambió. Recupera la versión actual.');
             if ($data['status'] === 'linked' && (empty($data['event_id']) || empty($data['client_id']))) {
                 throw ValidationException::withMessages(['event_id' => 'Selecciona el evento existente y su cliente antes de vincular.']);
@@ -121,7 +188,7 @@ class WebsitePlatformService
                 abort_unless(app(AuthorizationService::class)->allows($assignee, 'events.manage'), 422, 'Selecciona una cuenta activa autorizada para atender eventos.');
             }
             if ($request->status === 'expired') {
-                abort_unless($request->requested_date->endOfDay()->gte(now(config('public-website.timezone'))) && in_array($data['status'], ['received', 'pending_assignment', 'assigned', 'reviewing'], true), 422, 'Esta solicitud ya no admite reactivación.');
+                abort_unless(($request->requested_date?->endOfDay()->gte(now(config('public-website.timezone'))) ?? false) && in_array($data['status'], ['received', 'pending_assignment', 'assigned', 'reviewing'], true), 422, 'Esta solicitud ya no admite reactivación.');
             }
             $eventId = array_key_exists('event_id', $data) ? $data['event_id'] : $request->event_id;
             if (DB::table('website_quotation_publications')->where('request_id', $request->id)->exists()) {
@@ -139,7 +206,7 @@ class WebsitePlatformService
             $request->fill($data);
             $request->revision++;
             $request->last_activity_at = now();
-            $request->expires_at = app(WebsiteRequestLifecycle::class)->expires($request->requested_date->toDateString());
+            $request->expires_at = app(WebsiteRequestLifecycle::class)->expires($request->requested_date?->toDateString());
             $request->save();
             $notices = app(WebsiteNotifications::class);
             if ($request->user_id) {

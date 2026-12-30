@@ -5,8 +5,7 @@
     $links = [
         ['/', 'Inicio'], ['/#nosotros', 'Nosotros'], ['/#servicios', 'Servicios'],
         ...($catalogEnabled ? [['/catalogo', 'Catálogo']] : []),
-        ['/disponibilidad', 'Disponibilidad'], ['/#galeria', 'Galería'], ['/#contacto', 'Contacto'],
-        ['/consultar-evento', 'Mi evento'], ['/mi-cuenta', 'Mi cuenta'], ['/eventos/solicitar', 'Solicitar evento'],
+        ['/paquetes', 'Experiencias'], ['/galeria', 'Galería'], ['/#contacto', 'Contacto'],
     ];
 @endphp
 <header class="web-header web-public-header" data-public-header>
@@ -15,9 +14,11 @@
         <button class="web-public-nav-toggle" type="button" data-public-nav-toggle aria-expanded="false" aria-controls="public-navigation" hidden>Menú <span aria-hidden="true">☰</span></button>
         <nav id="public-navigation" class="web-public-nav" aria-label="Navegación principal" data-public-nav>
             @foreach($links as [$href, $label])
-                @php($active = $href === $path || ($href === '/mi-cuenta' && str_starts_with($path, '/mi-cuenta/')) || ($href === '/consultar-evento' && str_starts_with($path, '/consultar-evento/')))
-                <a href="{{ $href === '/catalogo' && $path === '/catalogo' ? '#catalogo' : $href }}" @if($active) aria-current="page" @endif @class(['web-public-nav__cta' => $href === '/eventos/solicitar'])>{{ $label }}</a>
+                @php($active = $href === $path || ($href === '/paquetes' && str_starts_with($path,'/paquetes/')) || ($href === '/organiza-tu-evento' && $path === '/eventos/solicitar') || ($href === '/mi-cuenta' && str_starts_with($path, '/mi-cuenta/')) || ($href === '/consultar-evento' && str_starts_with($path, '/consultar-evento/')))
+                <a href="{{ $href === '/catalogo' && $path === '/catalogo' ? '#catalogo' : $href }}" @if($active) aria-current="page" @endif @class(['web-public-nav__cta' => $href === '/organiza-tu-evento'])>{{ $label }}</a>
             @endforeach
+            <details class="web-public-account" data-public-account><summary><x-public-icon name="user"/><span>Tu evento</span><span aria-hidden="true">⌄</span></summary><div><a href="/disponibilidad" @if($path==='/disponibilidad') aria-current="page" @endif>Consultar disponibilidad</a><a href="/consultar-evento" @if(str_starts_with($path,'/consultar-evento')||str_starts_with($path,'/eventos/seguimiento/')) aria-current="page" @endif>Mi evento</a><a href="/mi-cuenta" @if(str_starts_with($path,'/mi-cuenta')) aria-current="page" @endif>Mi cuenta</a></div></details>
+            <a href="/organiza-tu-evento" class="web-public-nav__cta" @if(in_array($path,['/organiza-tu-evento','/eventos/solicitar'],true)) aria-current="page" @endif>Organiza tu evento</a>
         </nav>
         @if($cart)
             <a class="shop-cart-button web-public-cart" href="#carrito" data-open-cart aria-label="Ver carrito">

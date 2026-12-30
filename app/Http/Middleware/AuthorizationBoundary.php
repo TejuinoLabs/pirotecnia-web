@@ -80,11 +80,13 @@ class AuthorizationBoundary
         if (in_array($short, ['NotificationController', 'UserController']) && str_contains($class, '\\API\\')) {
             return $next($r);
         }
-        if (in_array($short, ['PublicPromotionController', 'PromotionAdminController', 'WebsitePageController', 'PublicWebsiteController', 'PublicCatalogController', 'WebsitePlatformController', 'WebsitePlatformAdminController', 'WebsiteIdentityController', 'GuestEventController', 'WebsiteCustomerController', 'WebsiteAnalyticsController'])) {
+        if (in_array($short, ['WebsiteMediaController', 'OrganizerController', 'OrganizerAdminController', 'PublicPromotionController', 'PromotionAdminController', 'WebsitePageController', 'PublicWebsiteController', 'PublicCatalogController', 'WebsitePlatformController', 'WebsitePlatformAdminController', 'WebsiteIdentityController', 'GuestEventController', 'WebsiteCustomerController', 'WebsiteAnalyticsController'])) {
             // These controllers project explicitly reviewed website content only.
             return $next($r);
         }
-        if (in_array($short, ['WebsiteAdminController', 'CustomerCatalogController'])) {
+        if ($short === 'WebsiteAdminController' && $action === 'products') {
+            $permission = 'website.products.manage';
+        } elseif (in_array($short, ['WebsiteAdminController', 'CustomerCatalogController'])) {
             $permission = 'settings.manage';
         } elseif ($short === 'PerformanceController') {
             $permission = 'platform.admin';

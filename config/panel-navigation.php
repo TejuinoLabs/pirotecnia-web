@@ -18,6 +18,7 @@ return [
         ]],
         'events' => ['label' => 'Eventos', 'icon' => 'event', 'items' => [
             ['id' => 'events', 'module' => 'events', 'label' => 'Listado de eventos'],
+            ['id' => 'organizer', 'label' => 'Organizador comercial', 'icon' => 'auto_awesome', 'route' => 'organizer.admin.index', 'any' => ['website.requests.view', 'website.portfolio.manage', 'website.packages.manage', 'website.organizer.configure']],
             ['id' => 'website-requests', 'label' => 'Solicitudes del sitio', 'icon' => 'contact_mail', 'route' => 'website.platform', 'query' => ['tab' => 'requests'], 'all' => ['events.manage']],
             ['id' => 'packages', 'module' => 'packages', 'label' => 'Paquetes de eventos', 'all' => ['packages.view']],
             ['id' => 'event-operations', 'module' => 'event-operations', 'label' => 'Salidas y mi equipo'],
@@ -58,7 +59,7 @@ return [
         'integrations' => ['label' => 'Integraciones', 'icon' => 'hub', 'items' => [['id' => 'mercadopago', 'label' => 'Mercado Pago', 'description' => 'Cuentas OAuth y terminales para pirotécnica.', 'icon' => 'payments', 'route' => 'integrations.mercadopago', 'all' => ['payments.transactions.view']]]],
         'general' => ['label' => 'General', 'icon' => 'settings', 'items' => [
             ['id' => 'user-access', 'label' => 'Usuarios y accesos', 'description' => 'Identidades, concesiones, invitaciones y sesiones.', 'icon' => 'manage_accounts', 'path' => '/authorization', 'all' => ['users.view']],
-            ['id' => 'website', 'label' => 'Sitio web público', 'description' => 'Contenido, medios autorizados y publicación del sitio institucional.', 'icon' => 'language', 'route' => 'settings.website.index', 'aliases' => ['/panel/website'], 'all' => ['settings.manage']],
+            ['id' => 'website', 'label' => 'Mi sitio web', 'description' => 'Contenido, medios autorizados y publicación del sitio institucional.', 'icon' => 'language', 'route' => 'settings.website.index', 'aliases' => ['/panel/website'], 'all' => ['settings.manage']],
             ['id' => 'setup', 'label' => 'Asistente de configuración inicial', 'description' => 'Asistente existente para preparar el sistema.', 'icon' => 'tune', 'route' => 'settings.setup', 'all' => ['settings.manage', 'system.setup']],
         ]],
         'commercial' => ['label' => 'Comercial', 'icon' => 'storefront', 'items' => [

@@ -25,6 +25,42 @@ Route::get('/sitemap.xml', [\App\Http\Controllers\Website\WebsitePageController:
 Route::get('/robots.txt', [\App\Http\Controllers\Website\WebsitePageController::class, 'robots'])->name('website.robots');
 Route::get('/sitio/medios/{content}', [\App\Http\Controllers\Website\PublicWebsiteController::class, 'media'])->whereNumber('content')->name('website.media');
 
+Route::get('/disponibilidad/datos', [\App\Http\Controllers\Website\WebsitePlatformController::class, 'availabilityData'])->middleware('throttle:120,1')->name('website.availability.data');
+Route::get('/organiza-tu-evento/resultado/{uuid}',[\App\Http\Controllers\Website\OrganizerController::class,'submissionResult'])->whereUuid('uuid')->middleware('throttle:60,1')->name('organizer.result');
+Route::get('/organiza-tu-evento/geografia',[\App\Http\Controllers\Website\OrganizerController::class,'geography'])->middleware('throttle:120,1')->name('organizer.geography');
+Route::get('/organiza-tu-evento/opciones',[\App\Http\Controllers\Website\OrganizerController::class,'options'])->middleware('throttle:120,1')->name('organizer.options');
+Route::get('/organiza-tu-evento', [\App\Http\Controllers\Website\OrganizerController::class, 'form'])->middleware('throttle:60,1')->name('organizer.form');
+Route::post('/organiza-tu-evento/estimacion', [\App\Http\Controllers\Website\OrganizerController::class, 'estimate'])->middleware('throttle:60,1')->name('organizer.estimate');
+Route::get('/paquetes', [\App\Http\Controllers\Website\OrganizerController::class, 'packages'])->name('organizer.packages');
+Route::get('/paquetes/{profile}/{slug}', [\App\Http\Controllers\Website\OrganizerController::class, 'package'])->whereNumber('profile')->name('organizer.package');
+Route::get('/catalogo/comercial/{profile}/{slug}', [\App\Http\Controllers\Website\OrganizerController::class, 'product'])->whereNumber('profile')->name('organizer.product');
+Route::get('/galeria', [\App\Http\Controllers\Website\OrganizerController::class, 'gallery'])->name('organizer.gallery');
+Route::get('/galeria/{portfolio}/{slug}', [\App\Http\Controllers\Website\OrganizerController::class, 'portfolio'])->whereNumber('portfolio')->name('organizer.portfolio');
+Route::get('/portafolio/medios/{media}', [\App\Http\Controllers\Website\OrganizerController::class, 'media'])->whereNumber('media')->name('organizer.media');
+Route::get('/propuesta-comercial/{version}', [\App\Http\Controllers\Website\OrganizerController::class, 'quote'])->whereUuid('version')->middleware('throttle:60,1')->name('organizer.quote');
+Route::post('/propuesta-comercial/{version}', [\App\Http\Controllers\Website\OrganizerController::class, 'answer'])->whereUuid('version')->middleware('throttle:10,1')->name('organizer.answer');
+Route::middleware(['auth:web', 'auth.session'])->prefix('panel/organizador')->name('organizer.admin.')->group(function () {
+    $c = \App\Http\Controllers\Website\OrganizerAdminController::class;
+    Route::get('/', [$c, 'index'])->name('index');
+    Route::get('/contenido/{kind}/{subject}', [$c, 'profile'])->where('kind', 'product|package')->whereNumber('subject')->name('profile');
+    Route::post('/contenido/{kind}/{subject}', [$c, 'saveProfile'])->where('kind', 'product|package')->whereNumber('subject')->name('profile.save');
+    Route::get('/vista-previa/ficha/{profile}', [$c, 'previewProfile'])->whereNumber('profile')->name('profile.preview');
+    Route::get('/portafolio/nuevo', [$c, 'portfolio'])->name('portfolio.create');
+    Route::post('/portafolio/nuevo', [$c, 'savePortfolio'])->name('portfolio.store');
+    Route::get('/portafolio/{id}', [$c, 'portfolio'])->whereNumber('id')->name('portfolio.edit');
+    Route::post('/portafolio/{id}', [$c, 'savePortfolio'])->whereNumber('id')->name('portfolio.update');
+    Route::get('/vista-previa/portafolio/{portfolio}', [$c, 'previewPortfolio'])->whereNumber('portfolio')->name('portfolio.preview');
+    Route::get('/medios/{media}', [$c, 'media'])->whereNumber('media')->name('media');
+    Route::post('/solicitudes/{id}/revision', [$c, 'review'])->whereNumber('id')->name('review');
+    Route::post('/solicitudes/{id}/cotizacion', [$c, 'quote'])->whereNumber('id')->name('quote');
+    Route::post('/solicitudes/{id}/convertir', [$c, 'convert'])->whereNumber('id')->name('convert');
+    Route::get('/cotizacion/{version}', [$c, 'viewQuote'])->whereUuid('version')->name('quote.view');
+    Route::post('/configuracion', [$c, 'configuration'])->name('configuration');
+    Route::post('/servicios', [$c, 'service'])->name('service');
+    Route::post('/tipos', [$c, 'eventType'])->name('event-type');
+    Route::post('/video-preview', [$c, 'videoPreview'])->name('video-preview');
+});
+
 Route::get('/eventos/solicitar', [\App\Http\Controllers\Website\WebsitePlatformController::class, 'requestForm'])->name('website.event-request');
 Route::post('/eventos/solicitar', [\App\Http\Controllers\Website\WebsitePlatformController::class, 'submit'])->middleware('throttle:6,1')->name('website.event-request.submit');
 Route::get('/eventos/seguimiento/{token}', [\App\Http\Controllers\Website\WebsitePlatformController::class, 'tracking'])->where('token', '[A-Za-z0-9_-]{80,2048}')->middleware('throttle:60,1')->name('website.event-tracking');

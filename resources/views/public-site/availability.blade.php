@@ -1,14 +1,15 @@
 @extends('public-site.platform-layout')
 @section('title','Disponibilidad de fechas')
+@push('scripts') @vite('resources/js/event-organizer.js') @endpush
 @section('content')
-<div class="web-platform-heading"><p class="web-eyebrow web-eyebrow--dark">Planea tu celebración</p><h1>Consulta una fecha.</h1><p>Disponibilidad aproximada para recibir solicitudes. La fecha se confirma después de evaluar las condiciones de tu evento.</p></div>
+<div class="web-platform-heading"><p class="web-eyebrow web-eyebrow--dark">Planea tu celebración</p><h1>Consulta una fecha.</h1><p>Disponibilidad actualizada con los eventos registrados en el sistema. Los eventos cancelados o rechazados liberan la fecha. La fecha se confirma después de evaluar las condiciones de tu evento.</p></div>
 @php
     $offset = $month->dayOfWeekIso - 1;
     $cells = (int) (ceil(($offset + $month->daysInMonth) / 7) * 7);
     $weekdays = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
     $states = ['green' => 'Abierto a solicitudes', 'yellow' => 'Disponibilidad limitada', 'red' => 'Consultar disponibilidad', 'gray' => 'Fecha pasada'];
 @endphp
-<section class="web-month" aria-labelledby="calendar-month">
+<section class="web-month" aria-labelledby="calendar-month" data-org-availability data-month="{{ $month->format('Y-m') }}" data-endpoint="{{ route('website.availability.data') }}">
     <header class="web-month-toolbar">
         <nav aria-label="Cambiar mes" class="web-month-nav">
             <a class="web-month-arrow" aria-label="Mes anterior" rel="prev" href="{{ route('website.availability',['month'=>$month->copy()->subMonth()->format('Y-m')]) }}">←</a>

@@ -127,7 +127,7 @@ class WebsiteCustomerPlatformTest extends TestCase
         $this->actingAs($user)->get('/panel/website')->assertForbidden();
     }
 
-    public function test_calendar_uses_confirmed_events_manual_overrides_and_no_private_records(): void
+    public function test_calendar_uses_all_registered_events_and_manual_closures_without_exposing_private_records(): void
     {
         $event = $this->event('confirmed');
         $date = \Illuminate\Support\Carbon::parse($event->event_date, 'America/Mexico_City');
@@ -138,7 +138,9 @@ class WebsiteCustomerPlatformTest extends TestCase
         $this->event('pending');
         $this->assertSame('yellow', $service->between($date->copy()->startOfDay(), $date->copy()->endOfDay())[$date->toDateString()]['state']);
         DB::table('website_availability')->insert(['date' => $date->toDateString(), 'status' => 'available', 'reviewed_by' => $this->admin->id, 'reviewed_at' => now()]);
-        $this->assertSame('green', $service->between($date->copy()->startOfDay(), $date->copy()->endOfDay())[$date->toDateString()]['state']);
+        $this->assertSame('yellow', $service->between($date->copy()->startOfDay(), $date->copy()->endOfDay())[$date->toDateString()]['state']);
+        $this->event('prepared');
+        $this->assertSame('red', $service->between($date->copy()->startOfDay(), $date->copy()->endOfDay())[$date->toDateString()]['state']);
         $this->get('/disponibilidad')->assertOk()->assertDontSee('Lugar privado')->assertDontSee('Persona solicitante');
     }
 
@@ -358,5 +360,24 @@ class WebsiteCustomerPlatformTest extends TestCase
             $this->assertFalse($service->quotation($record)['eligible']);
         }
         $this->assertDatabaseCount('website_customer_actions', 0);
+    }
+
+    public function test_availability_releases_cancelled_and_rejected_events_and_follows_rescheduling_without_manual_publication(): void
+    {
+        $event = $this->event('pending');
+        $date = \Illuminate\Support\Carbon::parse($event->event_date, config('public-website.timezone'));
+        $url = '/disponibilidad/datos?month='.$date->format('Y-m');
+        $path = 'data.'.$date->toDateString().'.state';
+        $this->getJson($url)->assertOk()->assertHeader('Cache-Control', 'no-store, private')->assertJsonPath($path, 'yellow')->assertJsonMissingPath('data.'.$date->toDateString().'.total')->assertDontSee($event->client_name)->assertDontSee($event->event_address);
+        $other = $date->copy()->addDay();
+        DB::table('events')->where('id', $event->id)->update(['event_date' => $other->toDateTimeString(), 'status' => 'prepared']);
+        $service = app(PublicAvailability::class);
+        $this->assertSame('green', $service->between($date, $date->copy()->endOfDay())[$date->toDateString()]['state']);
+        $this->assertSame('yellow', $service->between($other, $other->copy()->endOfDay())[$other->toDateString()]['state']);
+        foreach (['cancelled', 'rejected'] as $status) {
+            DB::table('events')->where('id', $event->id)->update(['status' => $status]);
+            $this->assertSame('green', $service->between($other, $other->copy()->endOfDay())[$other->toDateString()]['state']);
+        }
+        $this->assertDatabaseCount('inventory_reservations', 0);
     }
 }
