@@ -34,6 +34,7 @@ class WebsiteCustomerActions
             abort_unless(in_array($event->status, ['draft', 'quote', 'quotation', 'pending'], true), 422, 'El evento ya no es una propuesta elegible.');
             abort_if(DB::table('website_quotation_publications')->where('request_id', $requestId)->whereNotNull('accepted_at')->exists(), 422, 'Conserva la aceptación anterior; revisa cualquier modificación mediante el flujo del evento.');
             $previousPublication = DB::table('website_quotation_publications')->where('request_id', $requestId)->first();
+            abort_if(($previousPublication->current_version ?? 0) > 0, 422, 'Esta propuesta se versiona desde el Organizador comercial.');
             $snapshot = app(\App\Http\Controllers\Panel\EventController::class)->customerSummary($event->id) + ['description' => $data['description'], 'deposit_percent' => app(WebsiteSettings::class)->read()['configuration']['deposit_percent'], 'event_fingerprint' => $this->fingerprint($event->id)];
             $publicationFingerprint = hash('sha256', json_encode([$snapshot, (string) $data['valid_until'], $request->revision + 1], JSON_THROW_ON_ERROR));
             abort_if((float) $snapshot['total'] < 0, 422, 'Revisa el importe del contrato antes de publicar.');
@@ -41,7 +42,7 @@ class WebsiteCustomerActions
             if (! $previousPublication) {
                 app(WebsitePlatformService::class)->increment('quotation_publications');
             }
-            $request->forceFill(['status' => 'quotation_sent', 'revision' => $request->revision + 1, 'last_activity_at' => now(), 'expires_at' => app(WebsiteRequestLifecycle::class)->expires($request->requested_date->toDateString())])->save();
+            $request->forceFill(['status' => 'quotation_sent', 'revision' => $request->revision + 1, 'last_activity_at' => now(), 'expires_at' => app(WebsiteRequestLifecycle::class)->expires($request->requested_date?->toDateString())])->save();
             app(WebsiteRequestLifecycle::class)->record($request, 'quotation_published', ['event_id' => $event->id], $actor->id);
             if ($request->user_id) {
                 app(WebsiteNotifications::class)->send(User::findOrFail($request->user_id), 'quote:'.$requestId.':'.$request->revision, 'quotation', 'Tu cotización está disponible', '/mi-cuenta?section=quotations');
@@ -54,17 +55,33 @@ class WebsiteCustomerActions
 
     public function quotation(WebsiteEventRequest $request): ?array
     {
+        if (\Illuminate\Support\Facades\Schema::hasColumn('website_quotation_publications', 'current_version')) {
+            $modern = app(\App\Services\Website\Organizer\CommercialQuotation::class)->summary($request);
+            if ($modern) {
+                return $modern;
+            }
+        }
         $row = DB::table('website_quotation_publications')->where('request_id', $request->id)->first();
         if (! $row) {
             return null;
         }
         $snapshot = json_decode(Crypt::decryptString($row->snapshot), true, flags: JSON_THROW_ON_ERROR);
 
-        return $snapshot + ['fingerprint' => $row->fingerprint, 'valid_until' => $row->valid_until, 'accepted_at' => $row->accepted_at, 'eligible' => $request->fresh()->status === 'quotation_sent' && $request->requested_date->copy()->endOfDay()->gte(now(config('public-website.timezone'))) && ! $row->accepted_at && now()->lt($row->valid_until) && hash_equals($snapshot['event_fingerprint'] ?? $row->fingerprint, $this->fingerprint($row->event_id))];
+        return $snapshot + ['fingerprint' => $row->fingerprint, 'valid_until' => $row->valid_until, 'accepted_at' => $row->accepted_at, 'eligible' => $request->fresh()->status === 'quotation_sent' && (! $request->requested_date || $request->requested_date->copy()->endOfDay()->gte(now(config('public-website.timezone')))) && ! $row->accepted_at && now()->lt($row->valid_until) && hash_equals($snapshot['event_fingerprint'] ?? $row->fingerprint, $this->fingerprint($row->event_id))];
     }
 
     public function accept(WebsiteEventRequest $request, ?User $user, array $input): WebsiteCustomerAction
     {
+        if (\Illuminate\Support\Facades\Schema::hasColumn('website_quotation_publications', 'current_version')) {
+            $modern = app(\App\Services\Website\Organizer\CommercialQuotation::class)->summary($request);
+            if ($modern) {
+                Validator::make($input, ['uuid' => 'required|uuid', 'fingerprint' => 'required|string|size:64', 'accepted' => 'required|accepted'])->validate();
+                abort_unless(hash_equals($modern['fingerprint'], $input['fingerprint']), 409);
+
+                // This adapter is used only after the existing portal/guest verification boundary.
+                return app(\App\Services\Website\Organizer\CommercialQuotation::class)->respond($modern['version'], ['uuid' => $input['uuid'], 'decision' => 'accepted', 'consent' => $input['accepted']], $user, true);
+            }
+        }
         $data = Validator::make($input, ['uuid' => ['required', 'uuid'], 'fingerprint' => ['required', 'string', 'size:64'], 'accepted' => ['required', 'accepted']])->validate();
 
         return DB::transaction(function () use ($request, $user, $data) {
@@ -76,7 +93,7 @@ class WebsiteCustomerActions
 
                 return $old;
             }
-            abort_unless($request->status === 'quotation_sent' && $request->requested_date->copy()->endOfDay()->gte(now(config('public-website.timezone'))), 409, 'La solicitud ya no admite aceptación. Solicita revisión.');
+            abort_unless($request->status === 'quotation_sent' && (! $request->requested_date || $request->requested_date->copy()->endOfDay()->gte(now(config('public-website.timezone')))), 409, 'La solicitud ya no admite aceptación. Solicita revisión.');
             $row = DB::table('website_quotation_publications')->where('request_id', $request->id)->lockForUpdate()->first();
             if ($row) {
                 Event::whereKey($row->event_id)->lockForUpdate()->firstOrFail();

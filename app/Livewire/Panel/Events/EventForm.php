@@ -278,7 +278,7 @@ class EventForm extends Component
             $this->websiteRequestRevision = $source->revision;
             $this->client_name = $source->contact['name'] ?? '';
             $this->phone = $source->contact['phone'] ?? '';
-            $this->event_date = $source->requested_date->format('Y-m-d');
+            $this->event_date = $source->requested_date?->format('Y-m-d') ?? '';
             $this->event_time = $source->details['estimated_time'] ?? '';
             $this->event_address = $source->details['venue_name'] ?? '';
             $this->notes = $source->details['notes'] ?? '';

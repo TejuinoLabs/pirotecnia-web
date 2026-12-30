@@ -8,9 +8,11 @@ use Illuminate\Support\Facades\DB;
 
 class WebsiteRequestLifecycle
 {
-    public function expires(string $date): Carbon
+    public function expires(?string $date): Carbon
     {
-        return now(config('public-website.timezone'))->addDays(app(WebsiteSettings::class)->read()['configuration']['request_expiration_days'])->min(Carbon::parse($date, config('public-website.timezone'))->endOfDay())->utc();
+        $expires = now(config('public-website.timezone'))->addDays(app(WebsiteSettings::class)->read()['configuration']['request_expiration_days']);
+
+        return ($date ? $expires->min(Carbon::parse($date, config('public-website.timezone'))->endOfDay()) : $expires)->utc();
     }
 
     public function record(WebsiteEventRequest $request, string $action, array $details = [], ?int $actor = null): void
@@ -21,11 +23,11 @@ class WebsiteRequestLifecycle
     public function expire(): int
     {
         $count = 0;
-        WebsiteEventRequest::whereNotNull('expires_at')->where('expires_at', '<=', now())->whereIn('status', ['received', 'pending_assignment', 'assigned', 'reviewing', 'quotation_in_progress', 'quotation_sent'])->orderBy('id')->chunkById(100, function ($rows) use (&$count) {
+        WebsiteEventRequest::whereNotNull('expires_at')->where('expires_at', '<=', now())->whereIn('status', ['received', 'pending_assignment', 'assigned', 'reviewing', 'quotation_in_progress', 'quotation_sent', 'information_pending', 'negotiating'])->orderBy('id')->chunkById(100, function ($rows) use (&$count) {
             foreach ($rows as $row) {
                 DB::transaction(function () use ($row, &$count) {
                     $request = WebsiteEventRequest::whereKey($row->id)->lockForUpdate()->firstOrFail();
-                    if (! in_array($request->status, ['received', 'pending_assignment', 'assigned', 'reviewing', 'quotation_in_progress', 'quotation_sent'], true) || ! $request->expires_at || $request->expires_at->isFuture()) {
+                    if (! in_array($request->status, ['received', 'pending_assignment', 'assigned', 'reviewing', 'quotation_in_progress', 'quotation_sent', 'information_pending', 'negotiating'], true) || ! $request->expires_at || $request->expires_at->isFuture()) {
                         return;
                     }
                     if ($request->event_id && DB::table('events')->where('id', $request->event_id)->where('status', 'confirmed')->exists()) {

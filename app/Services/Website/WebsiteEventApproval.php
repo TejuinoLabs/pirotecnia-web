@@ -25,7 +25,11 @@ class WebsiteEventApproval
     {
         app(AuthorizationService::class)->authorize($actor, 'events.manage');
 
-        return $this->pending()->findOrFail($id);
+        $record = $this->pending()->findOrFail($id);
+        abort_unless($record->requested_date, 422, 'Confirma la fecha antes de preparar el evento.');
+        app(\App\Services\Security\EncryptedRecordReader::class)->requireReadable($record, ['contact', 'details']);
+
+        return $record;
     }
 
     public function approve(User $actor, int $id, int $revision, Closure $create): Event
@@ -35,6 +39,8 @@ class WebsiteEventApproval
         return DB::transaction(function () use ($actor, $id, $revision, $create) {
             $request = $this->pending()->whereKey($id)->lockForUpdate()->first();
             abort_unless($request && $request->revision === $revision, 409, 'La solicitud cambió o ya fue atendida. Recarga Eventos.');
+            app(\App\Services\Security\EncryptedRecordReader::class)->requireReadable($request, ['contact', 'details']);
+            abort_unless($request->requested_date, 422, 'Confirma la fecha antes de crear el evento.');
             $event = $create();
             abort_unless($event->status === 'confirmed', 422, 'El evento debe quedar confirmado antes de aprobar la solicitud.');
             app(WebsitePlatformService::class)->review($actor, $id, ['revision' => $revision, 'status' => 'confirmed', 'event_id' => $event->id]);
