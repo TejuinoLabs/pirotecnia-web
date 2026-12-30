@@ -1,6 +1,6 @@
 @php
 $analyticsId=app(\App\Services\Website\WebsiteSettings::class)->ga4();
-$analyticsPages=['/'=>'Inicio','/catalogo'=>'Catálogo','/disponibilidad'=>'Disponibilidad','/eventos/solicitar'=>'Solicitar evento'];
+$analyticsPages=['/'=>'Inicio','/catalogo'=>'Catálogo','/disponibilidad'=>'Disponibilidad','/eventos/solicitar'=>'Solicitar evento','/organiza-tu-evento'=>'Organiza tu evento'];
 $analyticsPath='/'.trim(request()->path(),'/');
 $analyticsPublic=isset($analyticsPages[$analyticsPath]);
 $analyticsPrivateSignals=request()->header('DNT')==='1'||request()->header('Sec-GPC')==='1';
