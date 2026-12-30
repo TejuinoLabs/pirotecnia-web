@@ -64,7 +64,9 @@ test('editing the price through its dialog retains the selected presentation and
     pos.$refs = {priceDialog: {showModal() {}, close() {}}, priceInput: {focus() {}}};
     pos.appendLine(product, offer, 2);
     const uuid = pos.form.items[0].line_uuid;
-    pos.editPrice(pos.form.items[0]);
+    pos.flushDraft = async () => {};
+    pos.api = async () => ({data: {items: [{line_uuid: uuid, product_id:12, presentation_id:123, price_tier:'unit', product:{price_options:[offer]}}]}});
+    await pos.editPrice(pos.form.items[0]);
     assert.ok(pos.priceDraft);
     pos.priceInput = '7.50';
     await pos.confirmPrice(false);
@@ -110,4 +112,72 @@ test('catalog price requests also send the canonical rate from a recovered price
     assert.equal(calls[0].body.price_tier, 'unit');
     assert.equal(calls[0].body.presentation_id, 123);
     assert.equal(pos.draftSnapshot().items[0].price_tier, 'unit');
+});
+
+test('cart price review uses the latest server reference and keeps the entered sale price separate', async () => {
+    const {pos, product, offer} = fixture();
+    pos.context = {can_override_prices: true};
+    pos.draftReady = true;
+    pos.form.warehouse_location_id = 1;
+    pos.form.client_type_id = 17;
+    pos.form.sale_mode = 'cash';
+    pos.queueDraftSave = () => {};
+    pos.$nextTick = fn => fn();
+    pos.$refs = {priceDialog: {showModal() {}, close() {}}, priceInput: {focus() {}}};
+    pos.appendLine(product, offer, 2);
+    const line = pos.form.items[0], calls = [];
+    pos.flushDraft = async () => calls.push('save');
+    pos.api = async path => {
+        calls.push(path);
+        return {data: {items: [{line_uuid: line.line_uuid, product_id:12, presentation_id:123, price_tier:'unit', product:{price_options:[{...offer, unit_price:'12.00'}]}}]}};
+    };
+    await pos.editPrice(line);
+    assert.equal(pos.priceDraft.offer.unit_price, '12.00');
+    assert.equal(line.unit_price, '10.00', 'opening the editor never changes the cart price');
+    pos.priceInput = '8.25'; await pos.confirmPrice(false);
+    let snapshot = pos.draftSnapshot().items[0];
+    assert.equal(snapshot.unit_price, '8.25');
+    assert.equal(snapshot.reference_price, '12.00');
+    assert.equal(pos.offer(line).unit_price, '12.00');
+    assert.equal(line.count, 2);
+    assert.deepEqual(calls, ['save', '/drafts/'+pos.draftUuid]);
+    await pos.editPrice(line); pos.priceInput = '8.00'; await pos.confirmPrice(false);
+    snapshot = pos.draftSnapshot().items[0];
+    assert.equal(snapshot.unit_price, '8.00'); assert.equal(snapshot.reference_price, '12.00');
+    assert.equal(product.price_options[0].unit_price, '10.00', 'catalog source is never mutated by the cart review');
+});
+
+test('a late reference response never opens the editor in another account', async () => {
+    const {pos, product, offer} = fixture();
+    pos.draftReady = true;
+    pos.form.warehouse_location_id = 1;
+    pos.context = {can_override_prices:true};
+    pos.appendLine(product, offer, 2);
+    pos.flushDraft = async () => {};
+    let release;
+    pos.api = async () => new Promise(resolve => {release = resolve;});
+    const pending = pos.editPrice(pos.form.items[0]);
+    await Promise.resolve(); await Promise.resolve();
+    pos.draftUuid = crypto.randomUUID();
+    release({data:{items:[]}});
+    await pending;
+    assert.equal(pos.priceDraft, null);
+    assert.equal(pos.form.items[0].unit_price, '10.00');
+    assert.equal(pos.busy, false);
+});
+
+test('an unavailable price reference preserves the cart and never starts a payment', async () => {
+    const {pos, product, offer} = fixture();
+    pos.draftReady = true;
+    pos.context = {can_override_prices:true};
+    pos.appendLine(product, offer, 2, {manual:true, price:'8.25'});
+    const before = structuredClone(pos.form.items);
+    pos.flushDraft = async () => {};
+    pos.api = async () => {throw Object.assign(Error('No se pudo consultar la tarifa vigente.'), {status:503});};
+    await pos.editPrice(pos.form.items[0]);
+    assert.deepEqual(pos.form.items, before);
+    assert.match(pos.error, /tarifa vigente/);
+    assert.equal(pos.priceDraft, null);
+    assert.equal(pos.pending, null);
+    assert.equal(pos.busy, false);
 });

@@ -1044,9 +1044,7 @@
                     target="_blank" rel="noopener">Regularizar inventario sin cerrar esta venta</a>
                 <details :hidden="!context?.can_request_stock || !priceDraft?.stock.warning || !priceDraft?.stock.tracks">
                     <summary>Solicitar regularización de inventario</summary><label><span
-                            x-text="'Conteo físico real en
-                        '+(priceDraft?.offer.inventory_unit||'
-                    unidades de inventario ')"></span><input
+                            x-text="'Conteo físico real en '+(priceDraft?.offer.inventory_unit||'unidades de inventario')"></span><input
                         type="text" inputmode="decimal" x-model="stockCount"
                         @keydown.enter.prevent="requestStockCount()" :readonly="!!priceDraft?.stockRequest"
                         :disabled="stockSaving"></label><label>Motivo del conteo<input x-model="stockReason"

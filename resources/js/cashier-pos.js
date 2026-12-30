@@ -984,8 +984,26 @@ window.cashierPOS = (user, review, own, record) => ({
             this.$refs.priceInput.focus();
         });
     },
-    editPrice(l) {
-        if (!this.locked) this.openResolution(l, this.offer(l), l.count, true);
+    async editPrice(l) {
+        if (this.locked) return;
+        const account = this.activeAccountUuid || this.draftUuid,
+            location = this.form.warehouse_location_id,
+            type = this.form.client_type_id;
+        const sameContext = () => (this.activeAccountUuid || this.draftUuid) === account &&
+            this.form.warehouse_location_id === location && this.form.client_type_id === type &&
+            this.form.items.includes(l);
+        await this.run(async () => {
+            await this.flushDraft(true);
+            if (!sameContext()) return;
+            const draft = (await this.api('/drafts/' + this.draftUuid)).data;
+            if (!sameContext()) return;
+            const saved = draft.items.find(row => row.line_uuid === l.line_uuid &&
+                String(row.product_id) === String(l.product_id) && String(row.presentation_id || '') === String(l.presentation_id || '') &&
+                posPriceTier(row) === posPriceTier(l));
+            const offer = saved?.product?.price_options?.[0];
+            if (!offer) throw Error('No se pudo recuperar la tarifa de esta partida. Revisa su presentación antes de ajustar el precio.');
+            this.openResolution({...l, price_options: [offer]}, offer, l.count, true);
+        });
     },
     appendLine(p, o, amount, options = {}) {
         o = {...o, price_tier: posPriceTier(o)};
@@ -1017,6 +1035,7 @@ window.cashierPOS = (user, review, own, record) => ({
             product_id: id,
             selection_key: o.key,
             price_tier: tier,
+            price_options: [o],
             ...(o.presentation_id
                 ? { presentation_id: o.presentation_id }
                 : {}),

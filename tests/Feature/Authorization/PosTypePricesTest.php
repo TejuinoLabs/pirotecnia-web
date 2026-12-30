@@ -247,4 +247,30 @@ class PosTypePricesTest extends TestCase
         }
         $this->assertDatabaseCount('price_list_items', 1);
     }
+
+    public function test_manual_cart_price_can_be_reviewed_against_a_new_reference_without_bypassing_price_change_checks(): void
+    {
+        $this->setupTypes();
+        $presentation = $this->postJson('/api/cashier/prices', $this->saveTyped(17, '10.00'))->assertOk()->json('data.presentation_id');
+        $draft = $this->postJson('/api/cashier/drafts', ['uuid' => (string) Str::uuid(), 'location_id' => $this->location])->assertCreated()->json('data');
+        $url = '/api/cashier/drafts/'.$draft['uuid'];
+        $body = ['request_id' => (string) Str::uuid(), 'revision' => $draft['revision'], 'date' => now()->toDateString(), 'location_id' => $this->location, 'client_type_id' => 17,
+            'items' => [['line_uuid' => (string) Str::uuid(), 'product_id' => $this->priced->id, 'presentation_id' => $presentation, 'price_tier' => 'unit', 'captured_name' => 'Precio revisado del carrito', 'quantity' => '2', 'unit_price' => '8.25', 'reference_price' => '10.00', 'price_state' => 'manual']]];
+        $draft = $this->putJson($url, $body)->assertOk()->assertJsonPath('data.can_confirm', true)->json('data');
+        DB::table('price_list_items')->where('client_type_id', 17)->where('product_presentetion_id', $presentation)->update(['price' => 1200]);
+        $payment = ['revision' => $draft['revision'], 'date' => now()->toDateString(), 'cash_received_cents' => 2000, 'expected_total_cents' => 1650, 'physical_stock_confirmed' => true];
+        $this->postJson($url.'/confirm', $payment)->assertUnprocessable();
+        $this->assertDatabaseCount('sales', 0);
+        $this->getJson($url)->assertOk()->assertJsonPath('data.can_confirm', false)->assertJsonPath('data.items.0.product.price_options.0.unit_price', '12.00')->assertJsonPath('data.items.0.unit_price', '8.25')->assertJsonPath('data.items.0.reference_price', '10.00');
+        $body['request_id'] = (string) Str::uuid();
+        $body['revision'] = $draft['revision'];
+        $body['items'][0]['reference_price'] = '12.00';
+        $draft = $this->putJson($url, $body)->assertOk()->assertJsonPath('data.can_confirm', true)->json('data');
+        $payment['revision'] = $draft['revision'];
+        $this->postJson($url.'/confirm', $payment)->assertOk()->assertJsonPath('data.receipt.amount_cents', 1650)->assertJsonPath('data.receipt.change_cents', 350);
+        $this->postJson($url.'/confirm', $payment)->assertOk();
+        $this->assertDatabaseCount('sales', 1);
+        $this->assertDatabaseCount('cashier_receipts', 1);
+        $this->assertDatabaseHas('price_list_items', ['client_type_id' => 17, 'product_presentetion_id' => $presentation, 'price' => 1200]);
+    }
 }

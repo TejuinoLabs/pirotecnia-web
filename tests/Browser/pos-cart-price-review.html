@@ -1,0 +1,48 @@
+<!doctype html><html lang="es" class="dark"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Precio temporal del carrito y cobro</title><style>body{background:#101a34;color:white;font-family:system-ui}#result{font-size:11px;white-space:pre-wrap}</style><pre id="result">RUNNING</pre><main id="fixture"></main>
+<script type="module">
+import Alpine from '../../node_modules/alpinejs/dist/module.esm.js';
+import '../../resources/js/cashier-pos.js';
+const manifest=await(await fetch('../../public/build/manifest.json')).json();
+for(const entry of ['resources/css/app.css','resources/css/cashier-pos.css']){const css=document.createElement('link');css.rel='stylesheet';css.href='../../public/build/'+manifest[entry].file;document.head.append(css);}
+const view=await(await fetch('../../resources/views/panel/cashier/index.blade.php')).text();
+const fragment=name=>{const start=view.indexOf('<dialog x-ref="'+name+'"');return view.slice(start,view.indexOf('</dialog>',start)+9);};
+document.querySelector('#fixture').innerHTML='<div class="pos" x-data="cartPriceFixture"><button id="edit" @click="editPrice(form.items[0])">Modificar precio</button><button id="charge" @click="openPayment()">Cobrar</button><p role="alert" x-text="error"></p>'+['priceDialog','clientDialog','paymentDialog'].map(fragment).join('')+'</div>';
+const errors=[];window.addEventListener('error',e=>errors.push(e.message));window.addEventListener('unhandledrejection',e=>errors.push(String(e.reason)));
+const oldOffer={key:'presentation:123:unit',price_tier:'unit',presentation_id:123,product_id:12,unit_price:'130.00',units:1,label:'Caja',tracks_inventory:false};
+const newOffer={...oldOffer,unit_price:'150.00'};
+let saved,payments=0,assertions=0;
+const assert=(v,msg)=>{if(!v)throw Error(msg);assertions++;};
+const tick=async()=>{await Alpine.nextTick();await new Promise(r=>setTimeout(r,90));};
+Alpine.data('cartPriceFixture',()=>{
+ const m=window.cashierPOS(1,false,true,true);m.init=()=>{};m.accountsEnabled=false;m.draftReady=true;m.draftUuid=crypto.randomUUID();m.context={can_override_prices:true};
+ Object.assign(m.form,{sale_mode:'cash',warehouse_location_id:1,client_type_id:17,client_name:'Cliente de prueba',client_phone:'3125551234',date:'2026-12-30',items:[]});
+ m.appendLine({id:12,name:'Luz de bengala 30 cm (No.12)',price_options:[oldOffer]},oldOffer,7);
+ m.queueDraftSave=()=>{};m.flushDraft=async()=>{saved=m.draftSnapshot();};
+ m.api=async()=>({data:{items:saved.items.map(row=>({...row,product:{price_options:[newOffer]}}))}});
+ m.save=async()=>{await m.flushDraft();const line=saved.items[0];if(line.reference_price!=='150.00')throw Error('Cambió el precio de referencia; revisa la partida.');payments++;m.selected={sale:{id:1},receipt:{folio:'CAJ-SINTETICA',amount_cents:81900,change_cents:0}};};
+ m.printReceiptOnConfirm=false;
+ return m;
+});
+Alpine.start();await tick();const m=Alpine.$data(document.querySelector('.pos'));
+try{
+ document.querySelector('#edit').click();await tick();
+ assert(m.$refs.priceDialog.open,'Abre revisión de precio');
+ assert(m.priceDraft.offer.unit_price==='150.00','Consulta referencia vigente en servidor');
+ assert(m.form.items[0].unit_price==='130.00','No cambia precio capturado al consultar');
+ m.$refs.priceInput.value='117.00';m.$refs.priceInput.dispatchEvent(new Event('input',{bubbles:true}));await tick();
+ m.$refs.priceDialog.querySelector('form').requestSubmit();await tick();
+ assert(m.priceDraft===null&&!m.$refs.priceDialog.open,'Confirma precio temporal');
+ assert(m.form.items.length===1&&m.form.items[0].count===7,'Conserva partida y cantidad');
+ assert(m.draftSnapshot().items[0].reference_price==='150.00'&&m.total===81900n,'Referencia vigente separada del total acordado de 819');
+ document.querySelector('#charge').click();await tick();m.$refs.clientDialog.querySelector('form').requestSubmit();await tick();
+ assert(m.$refs.paymentDialog.open&&m.cashReceived==='819.00','Puede cobrar el importe acordado');
+ assert(!m.paymentError,'Sin falso conflicto de referencia');
+ m.$refs.paymentDialog.querySelector('.actions button:last-child').click();await tick();
+ assert(payments===1&&m.selected.receipt.amount_cents===81900,'Finaliza un cobro con el precio editado');
+ assert(!m.$refs.paymentDialog.open,'Cierra cobro tras confirmación');
+ document.querySelector('#charge').click();await tick();m.$refs.clientDialog.querySelector('form').requestSubmit();await tick();
+ assert(m.$refs.paymentDialog.getBoundingClientRect().left>=0&&m.$refs.paymentDialog.getBoundingClientRect().right<=innerWidth+1,'Cabe en pantalla');
+ assert(errors.length===0,'Sin errores de Alpine: '+errors.join(';'));
+ document.querySelector('#result').textContent='PASS '+assertions+' assertions: revisión vigente, precio temporal, total $819 y cobro único';
+}catch(error){document.querySelector('#result').textContent='FAIL '+error.stack+' '+JSON.stringify(errors);}
+</script></html>
