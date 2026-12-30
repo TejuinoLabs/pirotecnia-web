@@ -83,6 +83,15 @@ class PublicCatalogController extends Controller
         return response()->view('public-site.request-tracking', ['tracking' => $service->tracking($token), 'collaborationToken' => $token, 'collaborationVerified' => $verified, 'collaborationLinkAccess' => true, 'collaborationCanVerify' => (bool) filter_var(app(\App\Services\PublicCatalog\RequestCollaboration::class)->verificationEmail($record), FILTER_VALIDATE_EMAIL), 'collaborationReadOnly' => (bool) $record->draft_id || in_array($record->status, ['completed', 'cancelled', 'rejected'])])->header('Cache-Control', 'private, no-store')->header('Referrer-Policy', 'no-referrer')->header('X-Robots-Tag', 'noindex, nofollow');
     }
 
+    public function receipt(string $token, \App\Services\Cashier\PublicReceiptService $receipts)
+    {
+        $record = app(\App\Services\PublicCatalog\RequestCollaboration::class)->requestFromToken($token);
+        $receipt = $receipts->forRequest($record);
+        abort_unless($receipt, 404, 'La nota estará disponible cuando se finalice la venta.');
+
+        return response()->view('public.receipt', $receipt)->withHeaders(['Cache-Control' => 'private, no-store', 'Referrer-Policy' => 'no-referrer', 'X-Robots-Tag' => 'noindex, nofollow, noarchive', 'X-Content-Type-Options' => 'nosniff']);
+    }
+
     public function image(int $product, PublicCatalogService $service)
     {
         abort_unless($service->settings()['enabled'], 404);

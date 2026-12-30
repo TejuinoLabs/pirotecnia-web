@@ -143,6 +143,33 @@ class PublicCatalogRequestTest extends TestCase
         $this->assertDatabaseCount('cashier_receipts', 1);
     }
 
+    public function test_tracking_exposes_only_the_confirmed_order_receipt_and_preserves_its_snapshot(): void
+    {
+        $this->configure();
+        $order = $this->postJson('/catalogo/solicitudes', $this->body())->assertCreated()->json('data');
+        $receiptUrl = $order['tracking_url'].'/nota';
+        $this->get($order['tracking_url'])->assertOk()->assertDontSee('Ver nota de venta');
+        $this->get($receiptUrl)->assertNotFound();
+        $id = DB::table('public_catalog_requests')->value('id');
+        $this->actingAs($this->admin, 'api')->withHeader('X-POS-Device', (string) Str::uuid());
+        $url = '/api/cashier/public-requests/'.$id;
+        $this->postJson($url.'/review', ['revision' => 0, 'status' => 'under_review'])->assertOk();
+        $this->postJson($url.'/review', ['revision' => 1, 'status' => 'confirmed', 'regulatory_reviewed' => true])->assertOk();
+        $uuid = $this->postJson($url.'/prepare', ['location_id' => $this->location])->assertOk()->json('data.draft_uuid');
+        $draft = $this->postJson('/api/cashier/drafts/'.$uuid.'/resume')->assertOk()->json('data');
+        $sale = $this->postJson('/api/cashier/drafts/'.$uuid.'/confirm', ['revision' => $draft['revision'], 'date' => now()->toDateString(), 'cash_received_cents' => 5000, 'expected_total_cents' => 2000, 'physical_stock_confirmed' => true])->assertOk()->json('data');
+        Product::whereKey($this->product)->update(['name' => 'Nombre nuevo después de vender']);
+        $this->app['auth']->forgetGuards();
+        $this->get($order['tracking_url'])->assertOk()->assertSee('Ver nota de venta')->assertSee($receiptUrl);
+        $this->get($receiptUrl.'?sale_id=99999')->assertOk()->assertHeader('Cache-Control', 'no-store, private')->assertSee($sale['receipt']['folio'])->assertSee('Artículo autorizado')->assertDontSee('Nombre nuevo después de vender')->assertDontSee('3125551234')->assertDontSee('received_by')->assertSee('Imprimir / Guardar PDF');
+        $this->get($receiptUrl)->assertOk();
+        $this->get('/pedido/'.str_repeat('x', 100).'/nota')->assertNotFound();
+        DB::table('sales')->where('id', $sale['sale']['id'])->update(['status' => 'cancelled']);
+        $this->get($receiptUrl)->assertOk()->assertSee('VENTA CANCELADA');
+        $this->assertDatabaseCount('sales', 1);
+        $this->assertDatabaseCount('cashier_receipts', 1);
+    }
+
     public function test_transfer_approval_rejects_wrong_amount_method_revision_and_permissions(): void
     {
         $this->configure();

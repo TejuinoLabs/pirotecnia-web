@@ -118,6 +118,7 @@ Route::post('/pedido/{token}/challenge', [\App\Http\Controllers\PublicCatalog\Co
 Route::post('/pedido/{token}/verify', [\App\Http\Controllers\PublicCatalog\CollaborationController::class, 'verify'])->middleware('throttle:12,1');
 Route::match(['GET', 'POST'], '/pedido/{token}/collaboration', [\App\Http\Controllers\PublicCatalog\CollaborationController::class, 'customer'])->middleware('throttle:60,1');
 Route::get('/pedido/{token}', [\App\Http\Controllers\Website\PublicCatalogController::class, 'tracking'])->where('token', '[A-Za-z0-9_-]{80,2048}')->middleware('throttle:60,1')->name('public-request.tracking');
+Route::get('/pedido/{token}/nota', [\App\Http\Controllers\Website\PublicCatalogController::class, 'receipt'])->where('token', '[A-Za-z0-9_-]{80,2048}')->middleware('throttle:60,1')->name('public-request.receipt');
 Route::get('/pedido/{token}/editar', fn (string $token) => redirect('/catalogo?'.http_build_query(['solicitud' => $token]).'#carrito')->header('Cache-Control', 'private, no-store'));
 Route::match(['GET', 'POST', 'DELETE'], '/pedido/{token}/borrador', [\App\Http\Controllers\PublicCatalog\CollaborationController::class, 'draft'])->middleware('throttle:90,1');
 Route::get('/catalogo', [\App\Http\Controllers\Website\PublicCatalogController::class, 'index']);

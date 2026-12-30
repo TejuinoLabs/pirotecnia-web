@@ -183,6 +183,33 @@ class CustomerCatalogAccessTest extends TestCase
         $this->assertDatabaseCount('inventory_movements', 0);
     }
 
+    public function test_personalized_order_note_requires_the_same_active_customer_access(): void
+    {
+        $client = $this->grant();
+        $result = $this->actingAs($this->customer)->postJson('/catalogo/solicitudes', $this->order())->assertCreated()->json('data');
+        $receiptUrl = $result['tracking_url'].'/nota';
+        $this->get($receiptUrl)->assertNotFound();
+        $location = Data::insert('inventory_locations', ['name' => 'Caja mayoreo', 'code' => 'NOTE-WHOLESALE', 'type' => 'warehouse']);
+        $id = DB::table('public_catalog_requests')->value('id');
+        $url = '/api/cashier/public-requests/'.$id;
+        $this->actingAs($this->admin, 'api')->withHeader('X-POS-Device', (string) Str::uuid());
+        $this->postJson($url.'/review', ['revision' => 0, 'status' => 'under_review'])->assertOk();
+        $this->postJson($url.'/review', ['revision' => 1, 'status' => 'confirmed', 'regulatory_reviewed' => true])->assertOk();
+        $uuid = $this->postJson($url.'/prepare', ['location_id' => $location])->assertOk()->json('data.draft_uuid');
+        $draft = $this->postJson('/api/cashier/drafts/'.$uuid.'/resume')->assertOk()->json('data');
+        $sale = $this->postJson('/api/cashier/drafts/'.$uuid.'/confirm', ['revision' => $draft['revision'], 'date' => now()->toDateString(), 'cash_received_cents' => 16000, 'expected_total_cents' => 16000, 'physical_stock_confirmed' => true])->assertOk()->json('data');
+        $this->actingAs($this->customer)->get($receiptUrl)->assertOk()->assertSee($sale['receipt']['folio'])->assertSee('80.00');
+        $this->get($result['tracking_url'])->assertOk()->assertSee('Ver nota de venta');
+        $other = User::factory()->create(['role_id' => $this->customer->role_id, 'email_verified_at' => now(), 'phone' => '3125556789']);
+        $this->actingAs($other)->get($receiptUrl)->assertForbidden();
+        $this->get($result['tracking_url'])->assertOk()->assertDontSee('Ver nota de venta');
+        $this->actingAs($this->customer);
+        DB::table('public_customer_catalog_access')->where('client_id', $client)->delete();
+        $this->get($receiptUrl)->assertForbidden();
+        $this->get($result['tracking_url'])->assertOk()->assertDontSee('Ver nota de venta');
+        $this->assertDatabaseCount('sales', 1);
+    }
+
     public function test_grant_does_not_publish_hidden_products_and_revocation_reprices_saved_cart(): void
     {
         $client = $this->grant();

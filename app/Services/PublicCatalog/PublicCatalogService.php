@@ -434,14 +434,16 @@ class PublicCatalogService
         abort_unless($r, 404);
 
         $customer = json_decode(Crypt::decryptString($r->customer), true, flags: JSON_THROW_ON_ERROR);
+        $grant = $r->catalog_client_id ? app(CustomerCatalogAccess::class)->forUser(request()->user()) : null;
+        $canSeeAmount = ! $r->catalog_client_id || ($grant && (int) $grant->client_id === (int) $r->catalog_client_id && (int) $grant->client_type_id === (int) $r->catalog_client_type_id);
+        $receipt = $canSeeAmount ? app(\App\Services\Cashier\PublicReceiptService::class)->forRequest($r) : null;
+        $receiptUrl = $receipt ? route('public-request.receipt', ['token' => $token]) : null;
         $payment = app(MercadoPagoCheckout::class)->summary($r, true);
         $saleAlreadyPaid = false;
         if (! $payment && $r->draft_id) {
             $recorded = DB::table('pos_drafts as d')->join('sales as s', 's.id', '=', 'd.sale_id')->join('cashier_receipts as c', 'c.sale_id', '=', 's.id')->where('d.id', $r->draft_id)->where('d.status', 'confirmed')->where('s.status', 'completed')->value('c.receipt');
             if ($recorded) {
                 $saleAlreadyPaid = true;
-                $grant = $r->catalog_client_id ? app(CustomerCatalogAccess::class)->forUser(request()->user()) : null;
-                $canSeeAmount = ! $r->catalog_client_id || ($grant && (int) $grant->client_id === (int) $r->catalog_client_id && (int) $grant->client_type_id === (int) $r->catalog_client_type_id);
                 $receipt = Data::json($recorded);
                 $payment = $canSeeAmount ? ['label' => 'Pago confirmado', 'status' => 'approved', 'provider' => $receipt['method'] ?? 'cash', 'amount_cents' => (int) $receipt['amount_cents']] : null;
             }
@@ -449,7 +451,7 @@ class PublicCatalogService
         $transferSelected = ! $saleAlreadyPaid && ($payment['status'] ?? null) !== 'approved' && ($customer['payment_method'] ?? null) === 'transfer' && ! in_array($r->status, ['completed', 'cancelled', 'rejected']);
         $transfer = $transferSelected ? $this->bankTransferInstructions() : null;
 
-        return ['presentation' => app(RequestTrackingPresentation::class)->status($r->status), 'created' => app(PublicRequestWorkspace::class)->date($r->created_at), 'closed' => in_array($r->status, ['completed', 'cancelled', 'rejected']), 'payment_cancellation_notice' => in_array($r->status, ['cancelled', 'rejected']) && $payment && ! in_array($payment['status'], ['cancelled', 'refunded']) ? 'El pedido fue cancelado. Su pago o intento de pago se conserva para conciliación; esta cancelación no realiza un reembolso.' : null, 'transfer_selected' => $transferSelected, 'bank_transfer' => $transfer, 'payment' => $payment, 'reference' => $r->reference, 'status_label' => PublicRequestWorkspace::LABELS[$r->status], 'updated' => app(PublicRequestWorkspace::class)->date($r->updated_at)];
+        return ['receipt_url' => $receiptUrl, 'presentation' => app(RequestTrackingPresentation::class)->status($r->status), 'created' => app(PublicRequestWorkspace::class)->date($r->created_at), 'closed' => in_array($r->status, ['completed', 'cancelled', 'rejected']), 'payment_cancellation_notice' => in_array($r->status, ['cancelled', 'rejected']) && $payment && ! in_array($payment['status'], ['cancelled', 'refunded']) ? 'El pedido fue cancelado. Su pago o intento de pago se conserva para conciliación; esta cancelación no realiza un reembolso.' : null, 'transfer_selected' => $transferSelected, 'bank_transfer' => $transfer, 'payment' => $payment, 'reference' => $r->reference, 'status_label' => PublicRequestWorkspace::LABELS[$r->status], 'updated' => app(PublicRequestWorkspace::class)->date($r->updated_at)];
     }
 
     public function saleConfirmed(User $actor, int $draftId): void

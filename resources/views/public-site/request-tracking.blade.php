@@ -14,6 +14,9 @@
         <div class="tracking-title-row"><h1>Detalle de solicitud</h1><span class="tracking-status" data-request-tracking-status role="status">{{ $tracking['presentation']['title'] ?? $tracking['status_label'] }}</span></div>
         <p class="tracking-meta"><strong>Folio {{ $tracking['reference'] }}</strong>@if(!empty($tracking['created']))<span>Creada {{ $tracking['created']['label'] }}</span>@endif<span data-request-tracking-updated title="{{ $tracking['updated']['label'] }}">Actualizada {{ $tracking['updated']['relative'] }}</span></p>
     </header>
+    @if(!empty($tracking['receipt_url']))
+        <section class="tracking-fallback" aria-labelledby="tracking-receipt-title"><h2 id="tracking-receipt-title">Tu nota de venta</h2><p>Consulta los productos, importes y datos registrados al finalizar tu compra.</p><a class="shop-button" href="{{ $tracking['receipt_url'] }}" target="_blank" rel="noopener noreferrer">Ver nota de venta</a><p>Desde la nota puedes imprimirla o guardarla como PDF.</p></section>
+    @endif
     @if(app(\App\Services\PublicCatalog\RequestCollaboration::class)->available())
         @include('components.request-collaboration', ['collaborationStaff'=>false,'collaborationLinkAccess'=>true,'collaborationVerified'=>$collaborationVerified??false,'collaborationCanVerify'=>$collaborationCanVerify??false,'collaborationReadOnly'=>$collaborationReadOnly??false,'collaborationEndpoint'=>url('/pedido/'.$collaborationToken.'/collaboration'),'collaborationEvents'=>url('/pedido/'.$collaborationToken.'/events')])
     @else

@@ -75,6 +75,31 @@ final class PublicReceiptService
 
             return $snapshot;
         }
+
+        return $this->readRecorded($v);
+    }
+
+    /** The tracking capability grants only the receipt attached to this request. */
+    public function forRequest(object $order): ?array
+    {
+        app(\App\Services\PublicCatalog\CustomerCatalogAccess::class)->assertViewer($order);
+        $draft = $order->draft_id ? DB::table('pos_drafts')->where('id', $order->draft_id)->whereIn('status', ['confirmed', 'consigned'])->first() : null;
+        if (! $draft) {
+            return null;
+        }
+        $checkout = DB::table('pos_checkouts')->where('draft_id', $draft->id)->value('uuid');
+        if ($checkout) {
+            return $this->readRecorded(['type' => 'checkout', 'id' => $checkout]);
+        }
+        if (! $draft->sale_id || ! DB::table('cashier_receipts')->where('sale_id', $draft->sale_id)->exists()) {
+            return null;
+        }
+
+        return $this->readRecorded(['type' => 'sale', 'id' => $draft->sale_id]);
+    }
+
+    private function readRecorded(array $v): array
+    {
         if (($v['type'] ?? '') === 'sale') {
             $row = DB::table('cashier_receipts')->where('sale_id', $v['id'])->first();
             abort_unless($row, 404);
