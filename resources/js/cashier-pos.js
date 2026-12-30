@@ -966,6 +966,7 @@ window.cashierPOS = (user, review, own, record) => ({
         const next = {
             ...p,
             ...(l || {}),
+            name: p.name || l?.name || '',
             line_uuid: l?.line_uuid || crypto.randomUUID(),
             commercial_mode: p.commercial_mode || "cash",
             id,

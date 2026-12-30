@@ -29,6 +29,7 @@ class PosDraftPresenter
         abort_if($draft->location_id !== null && ! $allowed, 404, 'El punto de venta ya no está autorizado.');
         $lines = DB::table('pos_draft_items')->where('draft_id', $draft->id)->orderBy('position')->orderBy('id')->get();
         $products = Product::whereIn('id', $lines->pluck('product_id')->filter())->get()->keyBy('id');
+        $catalogProducts = Product::whereIn('id', $products->map(fn ($p) => $p->catalog_parent_id ?: $p->id)->unique())->get()->keyBy('id');
         $availability = app(InventoryAvailabilityService::class);
         $context = $allowed ? $availability->context((int) $draft->location_id, null, null, $products->keys(), false) : null;
         $loose = $allowed ? DB::table('pos_open_stock')->where('location_id', $draft->location_id)->whereIn('product_id', $products->keys())->pluck('quantity', 'product_id') : collect();
@@ -107,13 +108,17 @@ class PosDraftPresenter
                 'tracks_inventory' => (bool) $product->tracks_inventory, 'available_units' => $units,
                 'physical_stock' => $stock['physical_stock'] ?? null, 'can_sell' => ! $identityIssues, 'sale_blockers' => $identityIssues]) : null;
             $item = (array) $line;
+            $catalogProduct = $product ? ($catalogProducts[$product->catalog_parent_id ?: $product->id] ?? $product) : null;
+            $item['display_name'] = in_array($draft->status, PosDraftService::EDITABLE, true) && $catalogProduct
+                ? ($catalogProduct->catalog_name ?: $catalogProduct->display_name)
+                : ($line->display_name ?: $line->captured_name);
             $item['quantity'] = Fixed::quantity(Fixed::parse((string) $line->quantity, 3));
             $item['unit_price'] = $price;
             $item['catalog_price'] = $catalog;
             $item['reference_price'] = $reference;
             $item['blockers'] = $issues;
             $item['product'] = ['id' => $line->product_id, 'product_id' => $line->product_id,
-                'name' => $product?->display_name ?? $line->captured_name, 'unit' => $product?->unit,
+                'name' => $item['display_name'], 'unit' => $product?->unit,
                 'price_options' => $option ? [$option] : [], 'can_sell' => ! $identityIssues, 'sale_blockers' => $identityIssues];
             if ($price !== null) {
                 $total += Fixed::line(Fixed::parse($item['quantity'], 3), Fixed::parse($price));

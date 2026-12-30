@@ -553,4 +553,56 @@ class PosAccountsTest extends TestCase
         $this->postJson('/api/cashier/accounts/reorganize', $operation)->assertOk();
         $this->getJson('/api/cashier/accounts/'.$b['uuid'])->assertOk()->assertJsonPath('data.shipping_cost', '190.00')->assertJsonPath('data.totals.known_total_cents', 79000);
     }
+
+    public function test_catalog_rename_is_used_in_cart_without_overwriting_original_captured_name(): void
+    {
+        $product = $this->products[0];
+        DB::table('products')->where('id', $product->id)->update(['catalog_handle' => 'renamed-cart-product']);
+        $account = $this->account();
+        $account = $this->saveAccount($account, $this->payload($account));
+        $editor = app(\App\Services\Products\ProductAuthoringService::class);
+        $context = $editor->project($this->seller, $product->id);
+        $data = $context['sections']['general'];
+        $data['name'] = 'Nombre vigente en catálogo';
+        $editor->saveSection($this->seller, $product->id, 'general', ['request_id' => (string) Str::uuid(), 'expected_version' => $context['versions']['general'], 'data' => $data]);
+        $this->getJson('/api/cashier/accounts/'.$account['uuid'])->assertOk()
+            ->assertJsonPath('data.items.0.product.name', 'Nombre vigente en catálogo')
+            ->assertJsonPath('data.items.0.display_name', 'Nombre vigente en catálogo')
+            ->assertJsonPath('data.items.0.captured_name', $product->name)
+            ->assertJsonPath('data.totals.known_total_cents', 20000);
+        $this->assertDatabaseHas('products', ['id' => $product->id, 'name' => $product->name, 'catalog_name' => 'Nombre vigente en catálogo']);
+        $this->assertDatabaseHas('pos_draft_items', ['draft_id' => DB::table('pos_drafts')->where('uuid', $account['uuid'])->value('id'), 'captured_name' => $product->name]);
+    }
+
+    public function test_variant_cart_uses_parent_catalog_name_and_keeps_the_physical_reference(): void
+    {
+        $root = $this->products[0];
+        $physical = $this->products[1];
+        DB::table('products')->where('id', $root->id)->update(['catalog_handle' => 'grouped-cart-product', 'catalog_name' => 'Nombre de familia actualizado']);
+        DB::table('products')->where('id', $physical->id)->update(['catalog_parent_id' => $root->id]);
+        $presentation = Data::insert('product_presentations', ['product_id' => $root->id, 'inventory_product_id' => $physical->id,
+            'name' => 'Caja', 'sku' => 'RENAMED-BOX', 'barcode' => '', 'price' => '200.00', 'multiplier_to_base' => 1, 'is_active' => true]);
+        $account = $this->account();
+        $body = $this->payload($account, 1);
+        $body['items'][0]['presentation_id'] = $presentation;
+        $saved = $this->saveAccount($account, $body);
+        $this->assertSame('Nombre de familia actualizado', $saved['items'][0]['product']['name']);
+        $this->assertSame($physical->id, $saved['items'][0]['product_id']);
+        $this->assertSame($presentation, $saved['items'][0]['presentation_id']);
+        $this->assertSame($physical->name, $saved['items'][0]['captured_name']);
+    }
+
+    public function test_renaming_the_catalog_does_not_rewrite_a_completed_cart_or_receipt(): void
+    {
+        $account = $this->account();
+        $account = $this->saveAccount($account, $this->payload($account));
+        $payment = ['revision' => $account['revision'], 'date' => now()->toDateString(), 'cash_received_cents' => 20000,
+            'expected_total_cents' => 20000, 'physical_stock_confirmed' => true];
+        $receipt = $this->postJson('/api/cashier/drafts/'.$account['uuid'].'/confirm', $payment)->assertOk()->json('data.receipt');
+        DB::table('products')->where('id', $this->products[0]->id)->update(['catalog_name' => 'Nombre posterior a la venta']);
+        $this->getJson('/api/cashier/accounts/'.$account['uuid'])->assertOk()
+            ->assertJsonPath('data.items.0.product.name', $this->products[0]->name)
+            ->assertJsonPath('data.items.0.captured_name', $this->products[0]->name);
+        $this->postJson('/api/cashier/drafts/'.$account['uuid'].'/confirm', $payment)->assertOk()->assertJsonPath('data.receipt', $receipt);
+    }
 }

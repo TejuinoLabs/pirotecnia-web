@@ -376,3 +376,17 @@ test('two devices can edit and save again after accepting the server discount ve
     assert.equal(remote.items[0].unit_price,'130.00');
     assert.equal(B.draftError,'');
 });
+
+test('adding a renamed catalog product refreshes its cart label without resetting negotiated values', async (t) => {
+    const {m} = await model(t);
+    m.form.items = [{...line(7, 2), name:'Nombre anterior', captured_name:'Texto original', unit_price:'80.00', entered_price:'80.00', notes:'Conservar nota'}];
+    const offer = {key:'unit', price_tier:'unit', product_id:7, unit_price:'100.00', units:1, label:'Pieza'};
+    m.appendLine({id:7,name:'Nombre actualizado',price_options:[offer]}, offer, 1);
+    assert.equal(m.form.items.length, 1);
+    assert.equal(m.form.items[0].name, 'Nombre actualizado');
+    assert.equal(m.form.items[0].captured_name, 'Texto original');
+    assert.equal(m.form.items[0].count, 3);
+    assert.equal(m.form.items[0].unit_price, '80.00');
+    assert.equal(m.form.items[0].entered_price, '80.00');
+    assert.equal(m.form.items[0].notes, 'Conservar nota');
+});
