@@ -1,3 +1,4 @@
+import {physicalCountEditor} from './physical-count.js';
 import {accessHeaders,requestAccessRefresh} from './access-context.js';
 import {preparationWorkspace} from './event-preparation.js';
 import {inventoryWorkspace, stockCell} from './inventory-workspace.js';
@@ -25,6 +26,7 @@ if (root) {
     let productsSearch = null;
     let catalogWorkspace = null;
     let stockWorkspace = null;
+    let countEditor = null;
     let dialogTrigger = null;
     const compactInventory = root.classList.contains('inventory-workspace');
     const isSettings = ['settings', 'commerce'].includes(root.dataset.area);
@@ -64,7 +66,7 @@ if (root) {
         const response = await fetch(`${base}/${path}`, { method, credentials: 'same-origin', headers: { ...accessHeaders(), Accept: 'application/json', ...(!multipart ? { 'Content-Type': 'application/json' } : {}), 'X-CSRF-TOKEN': document.getElementById('inventory-csrf').value, ...(key ? { 'Idempotency-Key': key } : {}) }, ...(payload === undefined ? {} : { body: multipart ? payload : JSON.stringify(payload) }) });
         requestAccessRefresh(response.status);
         const data = await response.json().catch(() => ({}));
-        if (!response.ok) { const error = new Error(['preparation','events'].includes(section) && response.status>=500 ? 'No se pudo completar la operación. Puedes reintentar.'+(data.correlation_id?' Referencia: '+data.correlation_id:'') : [data.message || 'No fue posible completar la operación.', ...Object.values(data.errors || {}).flat()].join(' ')); error.status = response.status; error.definiteValidation = data.code === 'INVENTORY_COUNT_CONFLICT'; throw error; }
+        if (!response.ok) { const error = new Error(['preparation','events'].includes(section) && response.status>=500 ? 'No se pudo completar la operación. Puedes reintentar.'+(data.correlation_id?' Referencia: '+data.correlation_id:'') : [data.message || 'No fue posible completar la operación.', ...Object.values(data.errors || {}).flat()].join(' ')); error.status = response.status; error.fields = data.errors || {}; error.code = data.code; error.definiteValidation = data.code === 'INVENTORY_COUNT_CONFLICT'; throw error; }
         return data;
     }
     function field(name, label, type = 'text', extra = {}) { return { name, label, type, ...extra }; }
@@ -279,11 +281,16 @@ if (root) {
     const warehouse = () => field('warehouse_location_id', 'Almacén', 'select', { options: (config.catalogs.inventory_locations || []).filter(x => x.type === 'warehouse').map(x => [x.id, x.name]) });
     const notes = () => field('notes', 'Notas', 'textarea', { optional: true });
     const productFields = () => [field('name', 'Nombre'), field('sku', 'SKU', 'text', { optional: true }), field('caliber', 'Calibre (pulgadas)', 'text', { optional: true }), select('product_role_id', 'Tipo de artículo', 'product_roles'), field('sales_group', 'Grupo de venta', 'select', {string:true,value:'unclassified',options:[['unclassified','Sin clasificar'],['toy','Juguetería pirotécnica'],['event','Eventos']]}), select('category_id', 'Categoría', 'categories', { optional: true }), field('unit', 'Unidad', 'text', { value: 'pz' }), field('reference_value', 'Valor de referencia', 'number', { optional: true }), field('purchase_cost', 'Costo', 'number', { optional: true }), field('sale_price', 'Precio Unidad', 'number', { optional: true }), ...[['package','Paquete'],['wholesale_package','Paquete mayoreo'],['distributor','Distribuidor']].flatMap(([key,label])=>[field('price_'+key,'Precio '+label,'number',{optional:true,min:0}),field('units_'+key,'Unidades sueltas por '+label,'number',{optional:true,min:1})]),field('inventory_pack_size','Unidades sueltas por paquete de inventario','number',{min:1,value:1}),field('open_unit_name','Nombre de la unidad suelta','text',{value:'unidad'}), field('minimum_stock', 'Mínimo', 'number', { value: 0 }), select('legacy_equipment_id', 'Equipo del catálogo anterior', 'equipments', { optional: true }), field('description', 'Descripción', 'textarea', { optional: true }), field('attributes', 'Atributos', 'attributes'), field('effects', 'Efectos', 'multiple', { options: options('effects'), optional: true }), field('colors', 'Colores', 'multiple', { options: options('colors'), optional: true }), ...(permissions.has('inventory.capture.regulated') ? [field('requires_document_review','Control documental para operaciones especiales (no bloquea el POS)','checkbox',{value:true})] : []), ...['active', 'tracks_inventory', 'is_consumable', 'is_returnable', 'is_sellable', 'is_event_usable'].map((name, i) => field(name, ['Activo', 'Controla inventario', 'Consumible', 'Retornable', 'Vendible', 'Usable en eventos'][i], 'checkbox', { value: name !== 'is_returnable' }))];
-    async function inventoryCount(productId, locationId, requirementId) {
+    async function inventoryCount(productId, locationId, requirementId, context = {}) {
+        if(section==='inventory'){
+            if(!permissions.has('inventory.adjust'))return;
+            countEditor ??= physicalCountEditor({api,dialog,content:dialogContent,catalogs:config.catalogs,onSaved:()=>stockWorkspace?.reload(),onFeedback:msg});
+            countEditor.open(productId,locationId,context);return;
+        }
         if(section==='preparation' && requirementId){const url=new URL(location.href);url.hash='ep-requirement-'+requirementId;history.replaceState(null,'',url);}
         if (!(config.catalogs.products || []).some(p => p.tracks_inventory)) { msg('Agrega primero un producto o material que controle inventario en Catálogo → Productos.', true); return; }
         if (!(config.catalogs.inventory_locations || []).some(l => ['warehouse', 'stand'].includes(l.type))) { msg('Crea primero la ubicación de polvorín, puesto o materia prima en Configuración → Inventario → Ubicaciones.', true); return; }
-        const f = form('Actualizar inventario físico', [field('product_id', 'Producto o material', 'select', { options: (config.catalogs.products || []).filter(p => p.tracks_inventory).map(p => [p.id, p.name]) }), field('location_id', 'Área y ubicación', 'select', { options: (config.catalogs.inventory_locations || []).filter(l => ['warehouse', 'stand'].includes(l.type)).map(l => [l.id, locationLabel(l)]) }), field('purpose', 'Motivo del conteo', 'select', { string: true, options: [['correction', 'Corrección por conteo físico'], ['initial', 'Carga inicial (sin movimientos anteriores)']] }), field('expected_quantity', 'Existencia actual en el sistema', 'number', { readonly: true }), field('quantity', 'Existencia real contada (paquetes cerrados si se fracciona)', 'number', { min: 0 }),field('loose_quantity','Sueltos contados (solo productos fraccionados)','number',{min:0,optional:true}), field('notes', 'Motivo u observaciones', 'textarea')], (data, _, key) => api('inventory/counts', 'POST', data, key), { product_id: productId, location_id: locationId });
+        const f = form('Actualizar inventario físico', [field('product_id', 'Producto o material', 'select', { options: (config.catalogs.products || []).filter(p => p.tracks_inventory).map(p => [p.id, p.name]) }), field('location_id', 'Área y ubicación', 'select', { options: (config.catalogs.inventory_locations || []).filter(l => ['warehouse', 'stand'].includes(l.type)).map(l => [l.id, locationLabel(l)]) }), field('purpose', 'Motivo del conteo', 'select', { string: true, options: [['correction', 'Corrección por conteo físico'], ['initial', 'Carga inicial (sin movimientos anteriores)']] }), field('expected_quantity', 'Existencia actual en el sistema', 'number', { readonly: true }), field('quantity', 'Existencia real contada (paquetes cerrados si se fracciona)', 'number', { min: 0 }),field('loose_quantity','Sueltos contados (solo productos fraccionados)','number',{min:0,optional:true}), field('notes', 'Observaciones (opcional)', 'textarea', {optional:true})], (data, _, key) => api('inventory/counts', 'POST', data, key), { product_id: productId, location_id: locationId });
         dialogContent.prepend(el('p','Cuenta la existencia real que tienes ahora, después de las ventas realizadas. Este conteo concilia las ventas pendientes sin restarlas otra vez.','mb-4 text-primary-200'));
         dialogContent.prepend(el('p', 'Captura la cantidad total que existe físicamente, incluida cero. Se registra únicamente la diferencia como ajuste en el Kardex, sin crear una compra.', 'mb-5 text-sm text-primary-200'));
         if(section==='preparation'){
@@ -342,7 +349,7 @@ if (root) {
         if (permissions.has('inventory.capture.receive') || permissions.has('inventory.adjust')) button('Agregar mercancía', () => quickMovement('in'),headerActions);
         canButton('inventory.dispatch', 'Retirar mercancía', () => quickMovement('out'),headerActions);
         stockWorkspace=await inventoryWorkspace({api,host:content,toolbar,catalogs:config.catalogs,userId:config.user_id,locationRequired:config.location_required===true,permissions,onInspect:inspectStock,
-            onCount:(id,location)=>{dialogTrigger=document.activeElement;return inventoryCount(id,location||undefined);},
+            onCount:(id,location,context)=>{dialogTrigger=document.activeElement;return inventoryCount(id,location||undefined,undefined,context);},
             onMinimum:(id,location)=>{dialogTrigger=document.activeElement;return form('Mínimo por ubicación',[{...storage(),name:'location_id'},field('minimum_stock','Stock mínimo','number',{min:0})],(d,_,key)=>api('inventory/minimums','PUT',{...d,product_id:id},key),{location_id:location});},
             onProduct:id=>{dialogTrigger=document.activeElement;return productDetail(id);}});
     }

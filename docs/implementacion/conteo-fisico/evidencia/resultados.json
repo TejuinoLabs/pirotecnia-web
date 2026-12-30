@@ -1,0 +1,84 @@
+{
+  "status": "passed",
+  "checks": [
+    {
+      "label": "escritorio",
+      "width": 1440,
+      "height": 1000,
+      "scrollWidth": 1440,
+      "dialogWidth": 560,
+      "dialogScroll": 558,
+      "inputFont": "32px"
+    },
+    {
+      "label": "laptop",
+      "width": 1280,
+      "height": 800,
+      "scrollWidth": 1280,
+      "dialogWidth": 560,
+      "dialogScroll": 558,
+      "inputFont": "32px"
+    },
+    {
+      "label": "ipad-vertical",
+      "width": 768,
+      "height": 1024,
+      "scrollWidth": 768,
+      "dialogWidth": 560,
+      "dialogScroll": 558,
+      "inputFont": "32px"
+    },
+    {
+      "label": "ipad-horizontal",
+      "width": 1024,
+      "height": 768,
+      "scrollWidth": 1024,
+      "dialogWidth": 560,
+      "dialogScroll": 558,
+      "inputFont": "32px"
+    },
+    {
+      "label": "telefono",
+      "width": 390,
+      "height": 844,
+      "scrollWidth": 390,
+      "dialogWidth": 390,
+      "dialogScroll": 388,
+      "inputFont": "28.8px"
+    },
+    {
+      "label": "telefono-horizontal",
+      "width": 844,
+      "height": 390,
+      "scrollWidth": 844,
+      "dialogWidth": 560,
+      "dialogScroll": 558,
+      "inputFont": "32px"
+    },
+    {
+      "label": "telefono-compacto",
+      "width": 360,
+      "height": 740,
+      "scrollWidth": 360,
+      "dialogWidth": 360,
+      "dialogScroll": 358,
+      "inputFont": "28.8px"
+    },
+    {
+      "scenario": "sequential-next",
+      "withoutPageReload": true
+    },
+    {
+      "scenario": "conflict-retains-capture-and-requires-refresh"
+    },
+    {
+      "scenario": "uncertain-commit-retries-same-key-and-body",
+      "effects": 1
+    },
+    {
+      "scenario": "aggregate-never-assumes-a-specific-location"
+    }
+  ],
+  "requests": 4,
+  "scope": "Actual inventory Blade and compiled application; isolated SQLite. Browser writes simulated with authoritative receipts; real persistence, authorization, reconciliation and Kardex verified by Feature tests."
+}
