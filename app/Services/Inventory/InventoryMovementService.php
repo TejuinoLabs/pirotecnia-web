@@ -19,7 +19,7 @@ class InventoryMovementService
             $scope->movement($actor, $from, $to);
         }
         InventoryData::assert($quantity > 0 && round($quantity, 3) === $quantity, 'Cantidad inválida; máximo tres decimales.');
-        InventoryData::assert(in_array($type, self::TYPES, true) && trim($notes) !== '' && ($from || $to) && $from !== $to, 'Movimiento inválido.');
+        InventoryData::assert(in_array($type, self::TYPES, true) && (trim($notes) !== '' || $source === 'inventory_count') && ($from || $to) && $from !== $to, 'Movimiento inválido.');
 
         return app(InventoryTransaction::class)->run(function () use ($productId, $quantity, $from, $to, $type, $actor, $notes, $source, $sourceId, $reference, $cashierSale, $assetId) {
             $product = Product::whereKey($productId)->lockForUpdate()->firstOrFail();
@@ -98,6 +98,8 @@ class InventoryMovementService
 
     public function count(array $data, int $actor, bool $commercial = false): array
     {
+        $data['notes'] = $data['notes'] ?? '';
+
         return app(InventoryTransaction::class)->run(function () use ($data, $actor, $commercial) {
             $product = Product::whereKey($data['product_id'])->lockForUpdate()->firstOrFail();
             $location = InventoryData::get('inventory_locations', $data['location_id']);
@@ -116,6 +118,9 @@ class InventoryMovementService
                 app(\App\Services\AuthorizationScopes\WarehouseScope::class)->assert(\App\Models\User::findOrFail($actor), $location->id);
             }
             $before = (float) ($balance->quantity ?? 0);
+            if (isset($data['expected_version']) && ! hash_equals(app(PhysicalCountContext::class)->version($product, $balance, (int) $location->id), $data['expected_version'])) {
+                throw new InventoryException('El saldo o la referencia cambió desde tu revisión. Consulta el saldo actualizado y revisa el conteo capturado.', 'INVENTORY_COUNT_CONFLICT', [], 409);
+            }
             if ($before !== (float) $data['expected_quantity']) {
                 throw new InventoryException('Las existencias cambiaron. Consulta el saldo y vuelve a capturar el conteo.', 'INVENTORY_COUNT_CONFLICT', [], 409);
             }

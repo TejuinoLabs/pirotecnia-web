@@ -87,12 +87,13 @@ class OperationalInventoryController extends Controller
 
         $balance = DB::table('inventory_balances')->where('product_id', $product)->where('location_id', $data['location_id'])->first();
 
-        return ['product_id' => $row->id, 'location_id' => (int) $data['location_id'], 'quantity' => (float) ($balance->quantity ?? 0), 'registered' => $balance !== null, 'inventory_pack_size' => (int) $row->inventory_pack_size];
+        return ['product_id' => $row->id, 'location_id' => (int) $data['location_id'], 'quantity' => (float) ($balance->quantity ?? 0), 'registered' => $balance !== null, 'inventory_pack_size' => (int) $row->inventory_pack_size] + app(\App\Services\Inventory\PhysicalCountContext::class)->present($row, $balance, (int) $data['location_id']);
     }
 
     public function count(Request $request)
     {
-        $data = $request->validate(['product_id' => ['required', 'integer', 'exists:products,id'], 'location_id' => ['required', 'integer', 'exists:inventory_locations,id'], 'quantity' => ['required', 'numeric', 'min:0', 'decimal:0,3'], 'loose_quantity' => ['nullable', 'numeric', 'min:0', 'decimal:0,3'], 'expected_quantity' => ['required', 'numeric', 'min:0', 'decimal:0,3'], 'purpose' => ['required', 'in:initial,correction'], 'notes' => ['required', 'string', 'max:2000']]);
+        $data = $request->validate(['product_id' => ['required', 'integer', 'exists:products,id'], 'location_id' => ['required', 'integer', 'exists:inventory_locations,id'], 'quantity' => ['required', 'numeric', 'min:0', 'decimal:0,3'], 'loose_quantity' => ['nullable', 'numeric', 'min:0', 'decimal:0,3'], 'expected_quantity' => ['required', 'numeric', 'min:0', 'decimal:0,3'], 'expected_version' => ['sometimes', 'string', 'size:64'], 'purpose' => ['required', 'in:initial,correction'], 'notes' => ['nullable', 'string', 'max:2000']]);
+        $data['notes'] = $data['notes'] ?? '';
         app(\App\Services\Inventory\InventoryAccess::class)->authorizeOperation($request->user(), 'inventory.quantities.change', 'inventory.adjust', (int) $data['location_id']);
 
         return $this->idempotent($request, 'inventory:count', $data, fn () => app(InventoryMovementService::class)->count($data, $request->user()->id));
