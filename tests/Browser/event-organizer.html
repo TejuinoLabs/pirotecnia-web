@@ -1,0 +1,3 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Pruebas del organizador</title><h1>Pruebas del organizador de cinco etapas</h1><p>La prueba interactiva de siete etapas fue reemplazada por el runner reproducible que utiliza vistas Blade, assets compilados y una base SQLite aislada.</p><pre>npm run build
+php tests/Browser/render-organizer-flow.php
+node tests/Browser/organizer-flow.test.mjs</pre><p>El resultado y las capturas se escriben en docs/implementacion/organizador-visual/evidencia. Las respuestas de envío del navegador son sintéticas; las pruebas HTTP verifican la persistencia real en la base de pruebas.</p></html>

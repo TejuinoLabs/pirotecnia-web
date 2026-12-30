@@ -1,0 +1,301 @@
+{
+  "status": "passed",
+  "checks": [
+    {
+      "width": 360,
+      "scrollWidth": 360,
+      "stage": "celebration",
+      "smallInputs": []
+    },
+    {
+      "width": 360,
+      "scrollWidth": 360,
+      "stage": "experience",
+      "smallInputs": []
+    },
+    {
+      "width": 360,
+      "scrollWidth": 360,
+      "stage": "preferences",
+      "smallInputs": []
+    },
+    {
+      "width": 360,
+      "scrollWidth": 360,
+      "stage": "contact",
+      "smallInputs": []
+    },
+    {
+      "width": 360,
+      "scrollWidth": 360,
+      "stage": "review",
+      "smallInputs": []
+    },
+    {
+      "width": 390,
+      "scrollWidth": 390,
+      "stage": "celebration",
+      "smallInputs": []
+    },
+    {
+      "width": 390,
+      "scrollWidth": 390,
+      "stage": "experience",
+      "smallInputs": []
+    },
+    {
+      "width": 390,
+      "scrollWidth": 390,
+      "stage": "preferences",
+      "smallInputs": []
+    },
+    {
+      "width": 390,
+      "scrollWidth": 390,
+      "stage": "contact",
+      "smallInputs": []
+    },
+    {
+      "width": 390,
+      "scrollWidth": 390,
+      "stage": "review",
+      "smallInputs": []
+    },
+    {
+      "width": 768,
+      "scrollWidth": 768,
+      "stage": "celebration",
+      "smallInputs": []
+    },
+    {
+      "width": 768,
+      "scrollWidth": 768,
+      "stage": "experience",
+      "smallInputs": []
+    },
+    {
+      "width": 768,
+      "scrollWidth": 768,
+      "stage": "preferences",
+      "smallInputs": []
+    },
+    {
+      "width": 768,
+      "scrollWidth": 768,
+      "stage": "contact",
+      "smallInputs": []
+    },
+    {
+      "width": 768,
+      "scrollWidth": 768,
+      "stage": "review",
+      "smallInputs": []
+    },
+    {
+      "width": 1024,
+      "scrollWidth": 1024,
+      "stage": "celebration",
+      "smallInputs": []
+    },
+    {
+      "width": 1024,
+      "scrollWidth": 1024,
+      "stage": "experience",
+      "smallInputs": []
+    },
+    {
+      "width": 1024,
+      "scrollWidth": 1024,
+      "stage": "preferences",
+      "smallInputs": []
+    },
+    {
+      "width": 1024,
+      "scrollWidth": 1024,
+      "stage": "contact",
+      "smallInputs": []
+    },
+    {
+      "width": 1024,
+      "scrollWidth": 1024,
+      "stage": "review",
+      "smallInputs": []
+    },
+    {
+      "width": 1440,
+      "scrollWidth": 1440,
+      "stage": "celebration",
+      "smallInputs": []
+    },
+    {
+      "width": 1440,
+      "scrollWidth": 1440,
+      "stage": "experience",
+      "smallInputs": []
+    },
+    {
+      "width": 1440,
+      "scrollWidth": 1440,
+      "stage": "preferences",
+      "smallInputs": []
+    },
+    {
+      "width": 1440,
+      "scrollWidth": 1440,
+      "stage": "contact",
+      "smallInputs": []
+    },
+    {
+      "width": 1440,
+      "scrollWidth": 1440,
+      "stage": "review",
+      "smallInputs": []
+    },
+    {
+      "width": 1920,
+      "scrollWidth": 1920,
+      "stage": "celebration",
+      "smallInputs": []
+    },
+    {
+      "width": 1920,
+      "scrollWidth": 1920,
+      "stage": "experience",
+      "smallInputs": []
+    },
+    {
+      "width": 1920,
+      "scrollWidth": 1920,
+      "stage": "preferences",
+      "smallInputs": []
+    },
+    {
+      "width": 1920,
+      "scrollWidth": 1920,
+      "stage": "contact",
+      "smallInputs": []
+    },
+    {
+      "width": 1920,
+      "scrollWidth": 1920,
+      "stage": "review",
+      "smallInputs": []
+    }
+  ],
+  "interactions": [
+    "Alternative celebration and complete catalog",
+    "Published packages loaded in place",
+    "Package details, Escape and keyboard focus",
+    "On-demand video, silent network interception, stop on close",
+    "Compare packages without leaving proposal",
+    "Package selection and available estimate",
+    "Estimate failure preserves last valid amount and can retry",
+    "Custom decimal budget",
+    "Connection failure does not claim success; exact-body retry",
+    "Context from published package",
+    "Context from published portfolio",
+    "No packages published, custom proposal remains available",
+    "Professional recommendation without known budget",
+    "Recovery after reload displays real response confirmation"
+  ],
+  "apiCalls": [
+    {
+      "path": "/organiza-tu-evento/geografia",
+      "method": "GET"
+    },
+    {
+      "path": "/organiza-tu-evento/opciones",
+      "method": "GET"
+    },
+    {
+      "path": "/organiza-tu-evento/geografia",
+      "method": "GET"
+    },
+    {
+      "path": "/organiza-tu-evento/opciones",
+      "method": "GET"
+    },
+    {
+      "path": "/eventos/solicitar",
+      "method": "POST"
+    },
+    {
+      "path": "/organiza-tu-evento/estimacion",
+      "method": "POST"
+    },
+    {
+      "path": "/organiza-tu-evento/geografia",
+      "method": "GET"
+    },
+    {
+      "path": "/organiza-tu-evento/opciones",
+      "method": "GET"
+    },
+    {
+      "path": "/organiza-tu-evento/geografia",
+      "method": "GET"
+    },
+    {
+      "path": "/organiza-tu-evento/opciones",
+      "method": "GET"
+    },
+    {
+      "path": "/organiza-tu-evento/geografia",
+      "method": "GET"
+    },
+    {
+      "path": "/organiza-tu-evento/opciones",
+      "method": "GET"
+    },
+    {
+      "path": "/organiza-tu-evento/geografia",
+      "method": "GET"
+    },
+    {
+      "path": "/organiza-tu-evento/opciones",
+      "method": "GET"
+    },
+    {
+      "path": "/organiza-tu-evento/geografia",
+      "method": "GET"
+    },
+    {
+      "path": "/organiza-tu-evento/opciones",
+      "method": "GET"
+    },
+    {
+      "path": "/organiza-tu-evento/estimacion",
+      "method": "POST"
+    },
+    {
+      "path": "/organiza-tu-evento/estimacion",
+      "method": "POST"
+    },
+    {
+      "path": "/organiza-tu-evento/estimacion",
+      "method": "POST"
+    },
+    {
+      "path": "/eventos/solicitar",
+      "method": "POST"
+    },
+    {
+      "path": "/eventos/solicitar",
+      "method": "POST"
+    },
+    {
+      "path": "/organiza-tu-evento/geografia",
+      "method": "GET"
+    },
+    {
+      "path": "/organiza-tu-evento/opciones",
+      "method": "GET"
+    },
+    {
+      "path": "/organiza-tu-evento/resultado/synthetic",
+      "method": "GET"
+    }
+  ],
+  "submissions": 3,
+  "scope": "Real Blade and compiled assets. Isolated synthetic records; JSON fixtures from controllers, synthetic estimate/submit responses. No production writes or external audiovisual material."
+}
