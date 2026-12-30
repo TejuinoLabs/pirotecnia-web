@@ -15,6 +15,7 @@ import './sale-editor.js';
 import './public-request-workspace.js';
 import './purchases-workspace.js';
 import './website-editor.js';
+import './website-manager.js';
 import './panel-navigation.js';
 import './product-authoring.js';
 import "./bootstrap";
