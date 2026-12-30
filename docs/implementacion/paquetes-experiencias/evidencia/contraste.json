@@ -1,0 +1,66 @@
+[
+  {
+    "uso": "Acción principal",
+    "texto": "#FFFFFF",
+    "fondo": "#B50766",
+    "ratio": 6.59,
+    "minimo": 4.5,
+    "pasa": true
+  },
+  {
+    "uso": "Filtro activo",
+    "texto": "#FFFFFF",
+    "fondo": "#25387F",
+    "ratio": 10.76,
+    "minimo": 4.5,
+    "pasa": true
+  },
+  {
+    "uso": "Texto",
+    "texto": "#182446",
+    "fondo": "#FAF9F6",
+    "ratio": 14.46,
+    "minimo": 4.5,
+    "pasa": true
+  },
+  {
+    "uso": "Descripción",
+    "texto": "#56617A",
+    "fondo": "#FFFFFF",
+    "ratio": 6.2,
+    "minimo": 4.5,
+    "pasa": true
+  },
+  {
+    "uso": "Tipo de evento",
+    "texto": "#8C1756",
+    "fondo": "#FFFFFF",
+    "ratio": 8.85,
+    "minimo": 4.5,
+    "pasa": true
+  },
+  {
+    "uso": "Imagen alternativa",
+    "texto": "#556385",
+    "fondo": "#EEF0F7",
+    "ratio": 5.25,
+    "minimo": 4.5,
+    "pasa": true
+  },
+  {
+    "uso": "Destacado",
+    "texto": "#6E4500",
+    "fondo": "#FFF4D6",
+    "ratio": 7.62,
+    "minimo": 4.5,
+    "pasa": true
+  },
+  {
+    "uso": "Foco en navegación",
+    "texto": "#F4A203",
+    "fondo": "#0D1736",
+    "ratio": 8.4,
+    "minimo": 3,
+    "pasa": true
+  }
+]
