@@ -1590,6 +1590,11 @@ export function posAccounts(
                 method: this.paymentMethod,
                 transfer_received_cents: Number(this.transferCents),
                 transfer_reference: this.transferReference || null,
+                ...(frame.meta?.state === 'READY_FOR_CHECKOUT' && !this.form.customer_id ? {customer_details: {
+                    name: this.form.client_name.trim() || 'Venta al público',
+                    address: this.form.client_address || '', phone: this.form.client_phone || '',
+                    email: this.form.client_email || null, permit: this.form.client_permit || '',
+                }} : {}),
             };
             frame.paying = true;
             try {

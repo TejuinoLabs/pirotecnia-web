@@ -515,11 +515,27 @@ class PosDraftService
                 'cash_received_cents' => ['required', 'integer', 'min:0', 'max:999999999999'],
                 'expected_total_cents' => ['required', 'integer', 'min:0'], 'method' => ['sometimes', 'in:cash,transfer,mixed'], 'transfer_received_cents' => ['sometimes', 'integer', 'min:0', 'max:999999999999'], 'transfer_reference' => ['nullable', 'string', 'max:255'],
                 'physical_stock_confirmed' => ['sometimes', 'boolean'],
+                'customer_details' => ['sometimes', 'array:name,address,phone,email,permit'],
+                'customer_details.name' => ['required_with:customer_details', 'string', 'max:255'],
+                'customer_details.address' => ['nullable', 'string', 'max:255'],
+                'customer_details.phone' => ['nullable', 'string', 'max:100'],
+                'customer_details.email' => ['nullable', 'email', 'max:255'],
+                'customer_details.permit' => ['nullable', 'string', 'max:100'],
             ])->setCustomMessages(\App\Support\SpanishValidation::messages())->setAttributeNames(\App\Support\SpanishValidation::attributes())->validate();
             if ((int) $data['revision'] !== (int) $draft->revision) {
                 throw new InventoryException('La venta cambió. Recupera la versión actual antes de cobrar.', 'DRAFT_REVISION_CONFLICT', [], 409);
             }
             $draft->sale_date = now(config('pos.timezone'))->toDateString();
+            if (isset($data['customer_details'])) {
+                InventoryData::assert(! empty($draft->is_account) && $draft->ready_at, 'Actualiza los datos de venta desde el carrito antes de cobrar.');
+                InventoryData::assert(! $draft->customer_id, 'Los datos del cliente registrado se actualizan desde su ficha.');
+                $details = [];
+                foreach ($data['customer_details'] as $field => $value) {
+                    $details['client_'.$field] = $value ?? '';
+                    $draft->{'client_'.$field} = $value ?? '';
+                }
+                InventoryData::update('pos_drafts', $draft->id, $details);
+            }
             $projection = $this->presenter->present($actor, $draft);
             if (! $projection['can_confirm']) {
                 throw new InventoryException(implode(' ', $projection['blockers']), 'DRAFT_BLOCKED', [], 422);
@@ -547,14 +563,14 @@ class PosDraftService
                 if ($onlinePayment && $onlinePayment->status !== 'approved') {
                     $onlinePayment = null;
                 }
-                if ($onlinePayment && ($onlinePayment->source_type ?? null)==='pos') {
-                    $intent=DB::table('pos_payment_intents')->where('id',$onlinePayment->id)->lockForUpdate()->firstOrFail();
-                    app(\App\Services\Payments\PosPaymentFinalizer::class)->assertContext($intent,$actor);
-                    InventoryData::assert($intent->status==='approved' && $intent->verified_at && $intent->active_draft_id!==null,'El pago QR cambió o necesita conciliación.');
-                    $snapshot=app(\App\Services\Payments\PosPaymentSnapshot::class)->capture($actor,$draft);
-                    InventoryData::assert(hash_equals($intent->snapshot_hash,app(\App\Services\Payments\PosPaymentSnapshot::class)->hash($snapshot)),'La cuenta cambió después de generar el QR. Requiere conciliación.','QR_SNAPSHOT_CHANGED');
+                if ($onlinePayment && ($onlinePayment->source_type ?? null) === 'pos') {
+                    $intent = DB::table('pos_payment_intents')->where('id', $onlinePayment->id)->lockForUpdate()->firstOrFail();
+                    app(\App\Services\Payments\PosPaymentFinalizer::class)->assertContext($intent, $actor);
+                    InventoryData::assert($intent->status === 'approved' && $intent->verified_at && $intent->active_draft_id !== null, 'El pago QR cambió o necesita conciliación.');
+                    $snapshot = app(\App\Services\Payments\PosPaymentSnapshot::class)->capture($actor, $draft);
+                    InventoryData::assert(hash_equals($intent->snapshot_hash, app(\App\Services\Payments\PosPaymentSnapshot::class)->hash($snapshot)), 'La cuenta cambió después de generar el QR. Requiere conciliación.', 'QR_SNAPSHOT_CHANGED');
                 }
-                if ($onlinePayment && ($onlinePayment->source_type ?? null)!=='pos') {
+                if ($onlinePayment && ($onlinePayment->source_type ?? null) !== 'pos') {
                     InventoryData::assert($data['cash_received_cents'] === 0 && ($data['transfer_received_cents'] ?? 0) === 0, 'Este pedido ya tiene un pago confirmado; no recibas otro cobro.');
                 }
                 $payload = [
@@ -570,8 +586,8 @@ class PosDraftService
                 $mixed = $draft->sale_mode !== 'cash';
                 $sale = $mixed ? app(PosCheckoutService::class)->create($actor, $draft, $projection, $data, $payload) : app(CashierService::class)->create($actor, $payload, array_values($projection['manual_discount_summary']['lines']), $onlinePayment);
                 if (isset($intent)) {
-                    DB::table('pos_payment_intents')->where('id',$intent->id)->whereNull('applied_at')->update(['sale_id'=>$sale['sale']['id'],'applied_at'=>now(),'reconciliation_reason'=>null,'updated_at'=>now()]);
-                    app(\App\Services\Payments\PosPaymentService::class)->event($intent->id,'applied','approved','sale:'.$sale['sale']['id'],['sale_id'=>$sale['sale']['id']]);
+                    DB::table('pos_payment_intents')->where('id', $intent->id)->whereNull('applied_at')->update(['sale_id' => $sale['sale']['id'], 'applied_at' => now(), 'reconciliation_reason' => null, 'updated_at' => now()]);
+                    app(\App\Services\Payments\PosPaymentService::class)->event($intent->id, 'applied', 'approved', 'sale:'.$sale['sale']['id'], ['sale_id' => $sale['sale']['id']]);
                 }
                 InventoryData::update('pos_drafts', $draft->id, ['status' => 'confirmed', 'active_device_key' => null, 'sale_id' => $sale['sale']['id'] ?? null, 'revision' => (int) $draft->revision + 1, 'last_activity_at' => now()]);
                 if (! empty($draft->is_account)) {

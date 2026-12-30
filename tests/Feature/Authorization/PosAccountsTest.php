@@ -137,6 +137,43 @@ class PosAccountsTest extends TestCase
         $this->getJson('/api/cashier/accounts/'.$a['uuid'])->assertOk()->assertJsonPath('data.account.state', 'COMPLETED');
     }
 
+    public function test_ready_checkout_captures_free_customer_details_once_without_unlocking_the_cart(): void
+    {
+        $a = $this->account();
+        $a = $this->saveAccount($a, $this->payload($a));
+        $a = $this->postJson('/api/cashier/accounts/'.$a['uuid'].'/ready', ['request_id' => (string) Str::uuid(), 'revision' => $a['revision']])->assertOk()->json('data');
+        $url = '/api/cashier/drafts/'.$a['uuid'].'/confirm';
+        $payment = ['revision' => $a['revision'], 'date' => now()->toDateString(), 'cash_received_cents' => 25000, 'expected_total_cents' => 20000, 'physical_stock_confirmed' => true,
+            'customer_details' => ['name' => 'Cliente al cobrar', 'phone' => '3125551234', 'address' => 'Domicilio de prueba', 'email' => 'cliente@example.test', 'permit' => 'PG-TEST']];
+        $this->postJson($url, array_replace($payment, ['customer_details' => ['name' => 'Cliente', 'phone' => '3125551234', 'client_type_id' => 99]]))->assertUnprocessable();
+        $this->postJson($url, array_replace($payment, ['customer_details' => ['name' => 'Cliente', 'email' => 'correo incorrecto']]))->assertUnprocessable();
+        $receipt = $this->postJson($url, $payment)->assertOk()->assertJsonPath('data.receipt.customer.name', 'Cliente al cobrar')->assertJsonPath('data.receipt.customer.phone', '3125551234')->assertJsonPath('data.receipt.change_cents', 5000)->json('data.receipt');
+        $this->postJson($url, $payment)->assertOk()->assertJsonPath('data.receipt.folio', $receipt['folio']);
+        $this->postJson($url, array_replace($payment, ['customer_details' => ['name' => 'Otro nombre']]))->assertConflict();
+        $this->assertDatabaseHas('sales', ['client_name' => 'Cliente al cobrar', 'client_phone' => '3125551234']);
+        $this->assertDatabaseCount('sales', 1);
+        $this->assertDatabaseCount('cashier_receipts', 1);
+        $this->assertDatabaseCount('clients', 0);
+    }
+
+    public function test_checkout_contact_details_cannot_replace_a_registered_customer_or_edit_an_open_cart(): void
+    {
+        $a = $this->account();
+        $a = $this->saveAccount($a, $this->payload($a));
+        $url = '/api/cashier/drafts/'.$a['uuid'].'/confirm';
+        $payment = ['revision' => $a['revision'], 'date' => now()->toDateString(), 'cash_received_cents' => 20000, 'expected_total_cents' => 20000, 'physical_stock_confirmed' => true,
+            'customer_details' => ['name' => 'Nombre no autorizado', 'phone' => '9999999999']];
+        $this->postJson($url, $payment)->assertUnprocessable();
+        $a = $this->postJson('/api/cashier/accounts/'.$a['uuid'].'/ready', ['request_id' => (string) Str::uuid(), 'revision' => $a['revision']])->assertOk()->json('data');
+        $client = Data::insert('clients', ['name' => 'Cliente registrado', 'phone' => '3125556789', 'email' => 'registered@example.test']);
+        DB::table('pos_drafts')->where('uuid', $a['uuid'])->update(['customer_id' => $client, 'client_name' => 'Cliente registrado']);
+        $this->postJson($url, array_replace($payment, ['revision' => $a['revision']]))->assertUnprocessable();
+        $this->assertDatabaseHas('clients', ['id' => $client, 'name' => 'Cliente registrado', 'phone' => '3125556789']);
+        $this->assertDatabaseHas('pos_drafts', ['uuid' => $a['uuid'], 'client_name' => 'Cliente registrado', 'status' => 'open']);
+        $this->assertDatabaseCount('sales', 0);
+        $this->assertDatabaseCount('cashier_receipts', 0);
+    }
+
     public function test_move_preview_is_read_only_and_commit_is_atomic_and_idempotent(): void
     {
         $a = $this->account();
