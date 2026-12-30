@@ -140,4 +140,26 @@ class CashierReceiptPdfTest extends TestCase
         $this->assertDatabaseCount('sales', 0);
         $this->assertDatabaseCount('cashier_receipts', 0);
     }
+
+    public function test_decimal_total_sale_weight_is_printed_once_and_shared_without_per_product_weights(): void
+    {
+        $sale = $this->sale(['total_weight_kg' => '2.75']);
+        $this->assertSame('2.750', $sale['receipt']['total_weight_kg']);
+        $pdf = $this->get('/api/cashier/sales/'.$sale['sale']['id'].'/receipt.pdf')->assertOk();
+        $text = preg_replace('/\s+/u', ' ', (new Parser)->parseContent($pdf->getContent())->getText());
+        $this->assertStringContainsString('Peso total: 2.750 kg', $text);
+        $this->assertStringNotContainsString('Peso total Kg', $text);
+        $this->assertSame(1, substr_count($text, '2.750'));
+        $link = $this->postJson('/api/cashier/receipt-share', ['type' => 'sale', 'id' => (string) $sale['sale']['id']])->assertOk()->json('data.url');
+        $this->get($link)->assertOk()->assertSee('Peso total de la venta: 2.750 kg');
+        $this->assertDatabaseCount('sales', 1);
+    }
+
+    public function test_invalid_total_sale_weights_are_rejected_before_creating_a_sale(): void
+    {
+        foreach (['-1', '1.1234', 'NaN', '100000'] as $weight) {
+            $this->postJson('/api/cashier/sales', ['request_id' => (string) Str::uuid(), 'date' => now()->toDateString(), 'client_name' => 'Cliente', 'warehouse_location_id' => $this->location, 'method' => 'cash', 'physical_stock_confirmed' => true, 'total_weight_kg' => $weight, 'items' => [['product_id' => $this->product, 'quantity' => '2']]])->assertUnprocessable()->assertJsonValidationErrors('total_weight_kg');
+        }
+        $this->assertDatabaseCount('sales', 0);
+    }
 }

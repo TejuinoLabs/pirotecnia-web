@@ -43,19 +43,20 @@ body { margin: 0; font-family: 'DejaVu Sans', sans-serif; font-size: 9pt; color:
 @if(!empty($receipt['pending_account']))<div class="cancelled">PENDIENTE DE PAGO</div>@endif
 @if($sale['status'] === 'cancelled')<div class="cancelled">CANCELADA</div>@endif
 <footer class="footer"><h2>{{ config('cashier_receipt.notice_title') }}</h2><p class="notice">{{ config('cashier_receipt.notice') }}</p><div class="contact">{{ $issuer['name'] }}@if(!empty($issuer['rfc']))<br>RFC: {{ $issuer['rfc'] }}@endif<br>Tel. {{ $issuer['phone'] }}<br>{{ $issuer['permit'] }}<br>{{ $issuer['address'] }}</div></footer>
-<table class="items"><colgroup><col style="width:11%"><col style="width:42%"><col style="width:9%"><col style="width:17%"><col style="width:21%"></colgroup>
+<table class="items">@if($showLineWeights)<colgroup><col style="width:11%"><col style="width:42%"><col style="width:9%"><col style="width:17%"><col style="width:21%"></colgroup>
 <thead><tr><th style="width:11%">Piezas</th><th style="width:42%">Producto</th><th style="width:9%">Kg</th><th style="width:17%">Peso total Kg</th><th style="width:21%">Precio</th></tr></thead>
+@else<colgroup><col style="width:11%"><col style="width:68%"><col style="width:21%"></colgroup><thead><tr><th>Piezas</th><th>Producto</th><th>Precio</th></tr></thead>@endif
 <tbody>@foreach($lines as $line)<tr>
 <td class="number">{{ rtrim(rtrim(number_format((float)$line['quantity'], 3, '.', ''), '0'), '.') }}</td>
 <td>{{ preg_replace('/(\S{28})(?=\S)/u', '$1'."\u{200B}", $line['product_name']) }}<br><span class="presentation">{{ $line['presentation_label'] ?? $line['unit'] }} · ${{ number_format((float)$line['unit_price'], 2, '.', ',') }} c/u</span></td>
-<td class="number">{{ $line['unit_weight_kg'] ?? '' }}</td><td class="number">{{ $line['total_weight_kg'] ?? '' }}</td><td class="number">${{ number_format((float)$line['subtotal'], 2, '.', ',') }}</td>
+@if($showLineWeights)<td class="number">{{ $line['unit_weight_kg'] ?? '' }}</td><td class="number">{{ $line['total_weight_kg'] ?? '' }}</td>@endif<td class="number">${{ number_format((float)$line['subtotal'], 2, '.', ',') }}</td>
 </tr>@endforeach
-@for($i = 0; $i < $blankRows; $i++)<tr><td>&nbsp;</td><td></td><td></td><td></td><td></td></tr>@endfor
+@for($i = 0; $i < $blankRows; $i++)<tr><td>&nbsp;</td><td></td>@if($showLineWeights)<td></td><td></td>@endif<td></td></tr>@endfor
 </tbody></table>
 @if(($receipt['shipping_cents'] ?? 0)>0)<p class="note">Envío: ${{ \App\Services\Commercial\Fixed::money($receipt['shipping_cents']) }} MXN · incluido en el total</p>@endif
 <table class="total"><tr><td>@if($totalWeight !== null)Peso total: {{ $totalWeight }} kg · @endif Total MXN</td><td class="amount">${{ number_format(($receipt['total_cents'] ?? $receipt['amount_cents']) / 100, 2, '.', ',') }}</td></tr></table>
 @if(!empty($receipt['payment_reference']))<p>Mercado Pago{{ ($receipt['payment_channel']??'online')==='point' ? ' Point' : '' }} · Acreditado · {{ $receipt['payment_reference'] }} · ${{ \App\Services\Commercial\Fixed::money($receipt['other_cents']??0) }} MXN</p>@if(!empty($receipt['payment_breakdown']))<p>Efectivo aplicado: ${{ \App\Services\Commercial\Fixed::money($receipt['payment_breakdown']['cash_cents']) }} · Transferencia: ${{ \App\Services\Commercial\Fixed::money($receipt['payment_breakdown']['transfer_cents']) }}</p>@endif@endif
 @if(($receipt['method']??null)==='mercadopago')<p class="note">Pagado mediante Mercado Pago: ${{ \App\Services\Commercial\Fixed::money($receipt['other_cents']??$receipt['amount_cents']) }} MXN.</p>@elseif(($receipt['payment_recorded'] ?? true) === false)<p class="note">Esta nota no acredita un cobro: los medios de pago no están registrados en esta venta.</p>@else<p class="note">Efectivo: {{ \App\Services\Commercial\Fixed::money($receipt['cash_received_cents'] ?? 0) }} · Transferencia: {{ \App\Services\Commercial\Fixed::money($receipt['transfer_received_cents'] ?? 0) }} · Cambio: {{ \App\Services\Commercial\Fixed::money($receipt['change_cents'] ?? 0) }}@if(!empty($receipt['customer_revision'])) · Cliente actualizado, revisión {{ $receipt['customer_revision'] }}@endif</p>@endif
 @if(isset($historical_revision)||!empty($receipt['sale_revision']))<p class="note">@if(isset($historical_revision))Versión histórica {{ $historical_revision }}. @endif @if(!empty($receipt['sale_revision']))Corrección administrativa, revisión {{ $receipt['sale_revision'] }}. El total de esta nota sustituye el importe de la versión anterior. @endif</p>@endif
-<p class="note">Precio: importe de la partida. Pesos no capturados: campos en blanco.</p>
+<p class="note">Precio: importe de la partida. @if($showLineWeights)Pesos no capturados: campos en blanco.@else El peso corresponde al total de la venta.@endif</p>
 </body></html>

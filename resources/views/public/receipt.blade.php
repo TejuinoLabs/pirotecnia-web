@@ -13,4 +13,5 @@
 @if(($receipt['method']??null)==='mercadopago')<p>Pago confirmado mediante Mercado Pago.</p>@endif
 <p class="total">{{ in_array($status,['pending','cancelled']) && !empty($source_notice) ? 'Total de esta copia pendiente:' : 'Cobrado:' }} ${{ number_format(($receipt['amount_cents'] ?? 0)/100, 2) }} {{ $receipt['currency'] ?? 'MXN' }}</p>
 @if(isset($receipt['totals_by_mode']))<p>Crédito: ${{ number_format(($receipt['totals_by_mode']['credit'] ?? 0)/100,2) }} · Consignación: ${{ number_format(($receipt['totals_by_mode']['consignment'] ?? 0)/100,2) }}</p>@endif
+@if(isset($receipt['total_weight_kg']))<p>Peso total de la venta: {{ $receipt['total_weight_kg'] }} kg</p>@endif
 <p>{{ $issuer['notice'] ?? config('cashier_receipt.notice', '') }}</p><button onclick="window.print()">Imprimir / Guardar PDF</button></main></body></html>

@@ -61,7 +61,12 @@ class CashierReceiptPdf
         }
         $data['blankRows'] = max(0, 18 - $usedLines - (int) ceil(max(0, $data['topMargin'] - 164) / 18));
         $weightsKnown = count($data['lines']) > 0 && collect($data['lines'])->every(fn ($line) => isset($line['total_weight_kg']));
-        $data['totalWeight'] = $weightsKnown ? \App\Services\Commercial\Fixed::quantity(array_sum(array_map(fn ($line) => \App\Services\Commercial\Fixed::parse((string) $line['total_weight_kg'], 3), $data['lines']))) : null;
+        $data['showLineWeights'] = ! array_key_exists('total_weight_kg', $receipt);
+        if ($data['showLineWeights']) {
+            $data['totalWeight'] = $weightsKnown ? \App\Services\Commercial\Fixed::quantity(array_sum(array_map(fn ($line) => \App\Services\Commercial\Fixed::parse((string) $line['total_weight_kg'], 3), $data['lines']))) : null;
+        } else {
+            $data['totalWeight'] = $receipt['total_weight_kg'] === null ? null : \App\Services\Commercial\Fixed::quantity(\App\Services\Commercial\Fixed::parse((string) $receipt['total_weight_kg'], 3));
+        }
         $data['logo'] = 'data:image/png;base64,'.base64_encode(file_get_contents(resource_path('images/receipts/psr-logo.png')));
         $data['watermark'] = 'data:image/png;base64,'.base64_encode(file_get_contents(resource_path('images/receipts/psr-watermark.png')));
         $pdf = Pdf::loadView('pdf.cashier-receipt', $data)->setPaper('a4')->setOptions(['isRemoteEnabled' => false, 'isPhpEnabled' => false, 'defaultFont' => 'DejaVu Sans']);
