@@ -50,13 +50,14 @@
 <div x-show="!accountMovePreview">
 <label>Operación<select x-model="accountMoveOperation"><option x-show="accountMeta?.permissions?.move" value="move">Mover productos</option><option x-show="accountMeta?.permissions?.split" value="split">Dividir cuenta</option><option x-show="accountMeta?.permissions?.merge" value="merge">Unir cuentas completas</option></select></label>
 <p x-text="'Origen: '+activeAccountLabel"></p>
+<p x-show="accountMoveOperation==='split'">Selecciona las unidades que pasarán a otra cuenta. Puedes repetir la división para crear varias cuentas; las demás unidades permanecen en el origen.</p>
+<p x-show="accountMoveOperation==='merge'">La cuenta actual y los otros orígenes seleccionados se unirán en el destino que elijas. Revisa los importes antes de confirmar.</p>
 <div x-show="accountMoveOperation!=='merge'"><template x-for="line in form.items" :key="line.line_uuid"><label><span x-text="line.name+' · disponibles '+line.count"></span><input type="number" min="0" :max="line.count" step="1" x-model="accountMoveQuantities[line.line_uuid]" inputmode="numeric" aria-label="Unidades a mover"></label></template></div>
 <div x-show="accountMoveOperation==='merge'"><p>Otras cuentas de origen (opcional):</p><template x-for="row in accountRows.filter(r=>r.uuid!==activeAccountUuid&&r.state==='OPEN')" :key="row.uuid"><label><input type="checkbox" :value="row.uuid" x-model="accountMoveSources"><span x-text="accountDisplayName(row)+' · '+money(row.total_cents||0)"></span></label></template></div>
 <label>Cuenta principal / destino<select x-model="accountMoveTarget"><option value="">Crear cuenta nueva</option><template x-for="row in accountRows.filter(r=>r.uuid!==activeAccountUuid&&!accountMoveSources.includes(r.uuid)&&r.state==='OPEN')" :key="row.uuid"><option :value="row.uuid" x-text="accountDisplayName(row)"></option></template></select></label>
 <p>Se mantienen cliente, tarifa y modalidad del destino. Una cuenta nueva toma los del primer origen.</p>
 <label>Precios de los productos trasladados<select x-model="accountMovePrice"><option value="catalog">Recalcular con la tarifa del destino</option><option value="preserve">Conservar precios (requiere permiso de ajuste)</option></select></label>
 <label>Código de promoción<select x-model="accountMovePromotion"><option value="target">Mantener el del destino y recalcular beneficios</option><option value="none">Retirar código y recalcular promociones automáticas</option></select></label>
-<button x-show="accountEditable&&(accountMeta?.permissions?.move||accountMeta?.permissions?.split||accountMeta?.permissions?.merge)" @click="openAccountMove()">Mover, dividir o unir productos</button>
     <label>Motivo<input x-model="accountMoveReason" minlength="5" maxlength="1000"></label>
 <button class="primary" @click="previewAccountMove()" :disabled="accountMoveBusy||accountMoveReason.trim().length<5">Revisar importes</button>
 </div>

@@ -355,6 +355,10 @@
                             @click="showDialog(accountsEnabled?'accountOptionsDialog':'saleOptionsDialog')"
                             aria-haspopup="dialog"
                             :aria-label="accountsEnabled ? 'Opciones de esta cuenta' : 'Opciones de venta'">•••</button>
+                            <nav class="cart-account-actions" x-show="accountsEnabled&&accountEditable" aria-label="Dividir o unir cuentas desde el carrito">
+                                <button type="button" x-show="accountMeta?.permissions?.split" @click="openAccountMove('split')" :disabled="locked||accountMoveBusy||!form.items.length" aria-haspopup="dialog">Dividir cuenta</button>
+                                <button type="button" x-show="accountMeta?.permissions?.merge" @click="openAccountMove('merge')" :disabled="locked||accountMoveBusy||!form.items.length" aria-haspopup="dialog">Unir cuentas</button>
+                            </nav>
                     </header>
 
                     <div class="sale-context"><button class="mobile-only tariff-launch"

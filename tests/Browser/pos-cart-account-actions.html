@@ -1,0 +1,56 @@
+<!doctype html><html lang="es" class="dark"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Organizar cuentas desde el carrito</title>
+<style>body{margin:0;background:#101a34;color:white;font-family:system-ui}#result{font-size:10px;white-space:pre-wrap}.fixture-cart{max-width:430px;margin:auto}</style>
+<pre id="result">RUNNING</pre><main id="fixture"></main>
+<script type="module">
+import Alpine from '../../node_modules/alpinejs/dist/module.esm.js';
+import '../../resources/js/cashier-pos.js';
+const manifest=await(await fetch('../../public/build/manifest.json')).json();
+for(const entry of ['resources/css/app.css','resources/css/cashier-pos.css']){
+    const link=document.createElement('link');link.rel='stylesheet';link.href='../../public/build/'+manifest[entry].file;document.head.append(link);
+}
+const view=await(await fetch('../../resources/views/panel/cashier/index.blade.php')).text();
+const begin=view.indexOf('<header class="cart-head">');
+const header=view.slice(begin,view.indexOf('</header>',begin)+9);
+const partial=await(await fetch('../../resources/views/panel/cashier/partials/accounts.blade.php')).text();
+const start=partial.indexOf('<dialog x-ref="accountMoveDialog"');
+const dialog=partial.slice(start,partial.indexOf('</dialog>',start)+9);
+document.querySelector('#fixture').innerHTML='<div class="pos" x-data="cartAccountFixture"><div class="fixture-cart">'+header+'</div>'+dialog+'</div>';
+const errors=[];window.addEventListener('error',e=>errors.push(e.message));
+let assertions=0;const assert=(value,message)=>{if(!value)throw Error(message);assertions++;};
+const tick=async()=>{await Alpine.nextTick();await new Promise(r=>setTimeout(r,60));};
+const visible=e=>!!e&&!e.closest('[hidden]')&&e.getBoundingClientRect().height>0;
+Alpine.data('cartAccountFixture',()=>{
+    const m=window.cashierPOS(1,false,true,true);m.init=()=>{};m.accountsEnabled=true;m.draftReady=true;m.draftUuid=crypto.randomUUID();m.activeAccountUuid=m.draftUuid;
+    m.accountMeta={uuid:m.draftUuid,number:1,state:'OPEN',permissions:{edit:true,move:true,split:true,merge:true}};
+    m.accountRows=[{...m.accountMeta},{uuid:crypto.randomUUID(),number:2,state:'OPEN'},{uuid:crypto.randomUUID(),number:3,state:'OPEN'}];
+    Object.assign(m.form,{warehouse_location_id:1,client_name:'Cliente de prueba',items:[{line_uuid:crypto.randomUUID(),product_id:7,name:'Producto con nombre actualizado',count:6,unit_price:'100.00'}]});
+    m.refreshAccounts=async()=>{};return m;
+});
+Alpine.start();await tick();const m=Alpine.$data(document.querySelector('.pos'));
+try{
+    const nav=document.querySelector('.cart-account-actions'),buttons=nav.querySelectorAll('button'),modal=document.querySelector('dialog');
+    assert(visible(nav)&&buttons.length===2,'Acciones visibles desde el carrito');
+    assert([...buttons].every(b=>b.getBoundingClientRect().height>=44&&b.getAttribute('aria-haspopup')==='dialog'),'Acciones táctiles y semántica de diálogo');
+    buttons[0].click();await tick();
+    assert(modal.open&&m.accountMoveOperation==='split','Dividir abre directamente la operación correcta');
+    assert(modal.textContent.includes('Puedes repetir la división para crear varias cuentas'),'Explica división en varias cuentas');
+    const quantity=modal.querySelector('input[type=number]');quantity.value='2';quantity.dispatchEvent(new Event('input',{bubbles:true}));await tick();
+    assert(Number(m.accountMoveQuantities[m.form.items[0].line_uuid])===2,'Captura cantidades sin alterar el origen');
+    assert(m.form.items[0].count===6&&m.total===60000n,'La selección no cambia el carrito antes de confirmar');
+    modal.querySelector('header button').click();buttons[1].click();await tick();
+    assert(modal.open&&m.accountMoveOperation==='merge','Unir abre directamente la operación correcta');
+    const sources=[...modal.querySelectorAll('input[type=checkbox]')];
+    assert(sources.length===2,'Permite elegir varias cuentas de origen');
+    sources[0].click();await tick();
+    assert(m.accountMoveSources.length===1,'Selecciona otro origen para unificar');
+    assert(modal.textContent.includes('Revisa los importes antes de confirmar'),'Unión conserva revisión explícita');
+    assert(![...modal.querySelectorAll('button')].some(b=>b.textContent==='Mover, dividir o unir productos'),'No hay un botón que reinicie la selección dentro del diálogo');
+    modal.querySelector('header button').click();
+    m.accountMeta.permissions.split=false;await tick();assert(!visible(buttons[0])&&visible(buttons[1]),'Respeta permisos de cada acción');
+    m.accountMeta.state='READY_FOR_CHECKOUT';await tick();assert(!visible(nav),'No reorganiza cuentas bloqueadas para cobro');
+    m.accountMeta.state='OPEN';m.accountMeta.permissions.split=true;await tick();
+    assert(document.documentElement.scrollWidth<=innerWidth+1,'Sin desbordamiento horizontal');
+    assert(errors.length===0,'Sin errores de Alpine: '+errors.join(';'));
+    document.querySelector('#result').textContent='PASS '+assertions+' assertions: carrito, división, unión, permisos y selección protegida';
+}catch(error){document.querySelector('#result').textContent='FAIL '+error.stack+' '+JSON.stringify(errors);}
+</script></html>

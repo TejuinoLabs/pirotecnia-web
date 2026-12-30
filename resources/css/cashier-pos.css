@@ -153,6 +153,9 @@ body.pos-workspace{overflow:hidden}body.pos-workspace>header,body.pos-workspace 
 .pos .cart-head>div{flex:1;min-width:0}.pos .cart-head h2{font-size:1em;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pos .cart-head p{font-size:.75em;color:var(--pos-subtle);margin:.15rem 0}
 .pos .cart-head .cart-commercial-mode{display:none}
+.pos .cart-head:has(>.cart-account-actions){flex-wrap:wrap}
+.pos .cart-account-actions{display:flex;flex-basis:100%;flex-wrap:wrap;gap:.35rem;margin-top:.15rem}
+.pos .cart-account-actions button{flex:1;min-height:44px;padding:.35rem .55rem;font-size:.8em}
 .pos .cart-head>button{min-height:44px;padding:.3rem .45rem;font-size:.8em;max-width:35%;overflow-wrap:anywhere}
 .pos .cart-head>.cart-options{min-width:44px;padding:.1rem;font-size:1rem}
 .pos .sale-context{display:flex;gap:.4rem;padding:.1rem .7rem .2rem;align-items:center}

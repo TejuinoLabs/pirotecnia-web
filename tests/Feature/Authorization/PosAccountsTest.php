@@ -554,6 +554,43 @@ class PosAccountsTest extends TestCase
         $this->getJson('/api/cashier/accounts/'.$b['uuid'])->assertOk()->assertJsonPath('data.shipping_cost', '190.00')->assertJsonPath('data.totals.known_total_cents', 79000);
     }
 
+    public function test_account_can_be_split_into_three_and_merged_without_sales_or_inventory_changes(): void
+    {
+        $original = $this->account();
+        $original = $this->saveAccount($original, $this->payload($original, 0, '6'));
+        $parts = [];
+        foreach ([2, 1] as $quantity) {
+            $operation = ['request_id' => (string) Str::uuid(), 'operation' => 'split',
+                'sources' => [['uuid' => $original['uuid'], 'revision' => $original['revision'], 'lines' => [$original['items'][0]['line_uuid'] => $quantity]]],
+                'target_uuid' => (string) Str::uuid(), 'new_target' => true, 'price_policy' => 'catalog', 'promotion_policy' => 'target', 'reason' => 'Separar cuentas del carrito', 'preview' => true];
+            $preview = $this->postJson('/api/cashier/accounts/reorganize', $operation)->assertOk()->json('data');
+            $operation['preview'] = false;
+            $operation['preview_hash'] = $preview['preview_hash'];
+            $this->postJson('/api/cashier/accounts/reorganize', $operation)->assertOk();
+            $parts[] = $this->getJson('/api/cashier/accounts/'.$operation['target_uuid'])->assertOk()->json('data');
+            $original = $this->getJson('/api/cashier/accounts/'.$original['uuid'])->assertOk()->json('data');
+        }
+        $this->assertDatabaseCount('pos_drafts', 3);
+        $this->assertSame(60000, $original['totals']['known_total_cents'] + array_sum(array_column(array_column($parts, 'totals'), 'known_total_cents')));
+        $merge = ['request_id' => (string) Str::uuid(), 'operation' => 'merge',
+            'sources' => array_map(fn ($part) => ['uuid' => $part['uuid'], 'revision' => $part['revision']], $parts),
+            'target_uuid' => $original['uuid'], 'target_revision' => $original['revision'], 'new_target' => false,
+            'price_policy' => 'catalog', 'promotion_policy' => 'target', 'reason' => 'Reunir tres cuentas en una', 'preview' => true];
+        $preview = $this->postJson('/api/cashier/accounts/reorganize', $merge)->assertOk()->json('data');
+        $merge['preview'] = false;
+        $merge['preview_hash'] = $preview['preview_hash'];
+        $this->postJson('/api/cashier/accounts/reorganize', $merge)->assertOk();
+        $this->postJson('/api/cashier/accounts/reorganize', $merge)->assertOk();
+        $merged = $this->getJson('/api/cashier/accounts/'.$original['uuid'])->assertOk()->assertJsonPath('data.totals.known_total_cents', 60000)->json('data');
+        $this->assertEquals(6, array_sum(array_column($merged['items'], 'quantity')));
+        foreach ($parts as $part) {
+            $this->getJson('/api/cashier/accounts/'.$part['uuid'])->assertOk()->assertJsonPath('data.account.state', 'MERGED');
+        }
+        $this->assertDatabaseCount('sales', 0);
+        $this->assertDatabaseCount('cashier_receipts', 0);
+        $this->assertDatabaseHas('inventory_balances', ['product_id' => $this->products[0]->id, 'location_id' => $this->location, 'quantity' => 1000]);
+    }
+
     public function test_catalog_rename_is_used_in_cart_without_overwriting_original_captured_name(): void
     {
         $product = $this->products[0];

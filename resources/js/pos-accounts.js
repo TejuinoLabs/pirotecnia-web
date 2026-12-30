@@ -1130,15 +1130,19 @@ export function posAccounts(
                 this.accountError = e.message;
             }
         },
-        async openAccountMove() {
+        async openAccountMove(operation = null) {
             if (!this.accountEditable) return;
             if (this.accountMoveRequest?.preview === false) {
                 this.showDialog("accountMoveDialog");
                 return;
             }
+            if (operation && (!['move', 'split', 'merge'].includes(operation) || !this.accountMeta?.permissions?.[operation])) {
+                this.accountError = 'No tienes permiso para esta operación entre cuentas.';
+                return;
+            }
             this.accountMovePreview = null;
             this.accountMoveRequest = null;
-            this.accountMoveOperation =
+            this.accountMoveOperation = operation ||
                 ["move", "split", "merge"].find(
                     (action) => this.accountMeta?.permissions?.[action],
                 ) || "move";
@@ -1146,9 +1150,13 @@ export function posAccounts(
             this.accountMoveQuantities = {};
             this.accountMoveTarget = "";
             this.accountMoveReason = "";
-            this.closeDialog("accountOptionsDialog");
-            await this.refreshAccounts();
-            this.showDialog("accountMoveDialog");
+            this.accountError = '';
+            try {
+                await this.refreshAccounts();
+                this.showDialog("accountMoveDialog");
+            } catch (error) {
+                this.accountError = error.message;
+            }
         },
         async previewAccountMove() {
             if (this.accountMoveBusy) return;

@@ -377,6 +377,38 @@ test('two devices can edit and save again after accepting the server discount ve
     assert.equal(B.draftError,'');
 });
 
+test('cart shortcuts open the requested split or merge without defaulting to move', async (t) => {
+    const {m} = await model(t);
+    m.accountMeta.permissions = {edit:true, move:true, split:true, merge:true};
+    const dialogs = [];
+    m.refreshAccounts = async () => {};
+    m.showDialog = name => dialogs.push(name);
+    await m.openAccountMove('split');
+    assert.equal(m.accountMoveOperation, 'split');
+    assert.deepEqual(m.accountMoveQuantities, {});
+    await m.openAccountMove('merge');
+    assert.equal(m.accountMoveOperation, 'merge');
+    assert.deepEqual(m.accountMoveSources, []);
+    assert.deepEqual(dialogs, ['accountMoveDialog', 'accountMoveDialog']);
+    m.accountMeta.permissions.merge = false;
+    await m.openAccountMove('merge');
+    assert.equal(dialogs.length, 2);
+    assert.match(m.accountError, /permiso/);
+});
+
+test('opening another cart operation preserves an uncertain committed reorganization', async (t) => {
+    const {m} = await model(t);
+    const request = {request_id:crypto.randomUUID(), operation:'merge', preview:false};
+    m.accountMoveRequest = request;
+    m.accountMoveOperation = 'merge';
+    const dialogs = [];
+    m.showDialog = name => dialogs.push(name);
+    await m.openAccountMove('split');
+    assert.strictEqual(m.accountMoveRequest, request);
+    assert.equal(m.accountMoveOperation, 'merge');
+    assert.deepEqual(dialogs, ['accountMoveDialog']);
+});
+
 test('adding a renamed catalog product refreshes its cart label without resetting negotiated values', async (t) => {
     const {m} = await model(t);
     m.form.items = [{...line(7, 2), name:'Nombre anterior', captured_name:'Texto original', unit_price:'80.00', entered_price:'80.00', notes:'Conservar nota'}];
