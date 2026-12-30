@@ -11,7 +11,7 @@ for(const entry of ['resources/css/app.css','resources/css/cashier-pos.css']){
 const view=await(await fetch('../../resources/views/panel/cashier/index.blade.php')).text();
 const start=view.indexOf('        <dialog x-ref="paymentDialog"');
 const fragment=view.slice(start,view.indexOf('        </dialog>',start)+'</dialog>'.length+8);
-document.querySelector('#fixture').innerHTML='<div class="pos" x-data="creditCheckoutFixture"><button id="fixture-open" @click="openPayment()">Finalizar venta</button>'+fragment+'</div>';
+document.querySelector('#fixture').innerHTML='<div class="pos" x-data="creditCheckoutFixture"><button id="fixture-open" @click="openPayment(true)">Finalizar venta</button>'+fragment+'</div>';
 const errors=[];window.addEventListener('error',e=>errors.push(e.message));
 let assertions=0,payments=[];
 const assert=(value,message)=>{if(!value)throw Error(message);assertions++;};
@@ -22,6 +22,7 @@ Alpine.data('creditCheckoutFixture',()=>{
     Object.defineProperty(m,'locked',{get:()=>false});
     Object.assign(m.form,{sale_mode:'credit',shipping_cost:'0.00',warehouse_location_id:1,client_name:'Cliente de prueba',season_id:1,
         items:[{line_uuid:'credit-line',product_id:7,count:2,unit_price:'25.00',price_state:'registered'}]});
+    m.openReceiptPrintWindow=()=>null;
     m.save=async()=>{payments.push({mode:m.form.sale_mode,cash:m.cashCents,transfer:m.transferCents,due:m.dueNow});};
     return m;
 });

@@ -75,6 +75,9 @@ window.cashierPOS = (user, review, own, record) => ({
     searchKeyboard: false,
     physicalConfirmed: false,
     paymentOpen: false,
+    checkoutCustomerPending: false,
+    checkoutConfirming: false,
+    printReceiptOnConfirm: true,
     cashReceived: "",
     paymentError: "",
     mobilePane: "catalog",
@@ -323,6 +326,16 @@ window.cashierPOS = (user, review, own, record) => ({
     openClient() {
         if (!this.locked) this.showDialog("clientDialog", "clientInput");
     },
+    closeClient() {
+        this.checkoutCustomerPending = false;
+        this.closeDialog('clientDialog');
+    },
+    submitClient() {
+        if (this.busy || this.customerRequest) return;
+        if (!this.checkoutCustomerPending) return this.closeClient();
+        this.checkoutCustomerPending = false;
+        this.openPayment(true);
+    },
     clearSearch() {
         this.q = "";
         this.$refs.searchInput?.focus({ preventScroll: true });
@@ -332,12 +345,13 @@ window.cashierPOS = (user, review, own, record) => ({
         return this.search();
     },
     refreshBusinessDate() { if (!this.pending && !this.draftClosed) this.form.date=posToday(); },
-    openPayment() {
+    openPayment(customerConfirmed = false) {
         if(this.currentQrHeld()){this.openQrPayment(this.qrPayments[this.draftUuid]);return;}
         if (!this.pending) this.form.date=posToday();
         if(this.customerRequest){this.posNotice='Recupera el registro pendiente del cliente antes de cobrar. Puedes continuar agregando productos.';return;}
         if(this.posLegacyConflict){this.inspectPosRecovery();return;}
         if (this.pending) {
+            this.checkoutCustomerPending = false;
             this.paymentOpen = true;
             this.showDialog("paymentDialog");
             return;
@@ -361,13 +375,20 @@ window.cashierPOS = (user, review, own, record) => ({
             this.mobilePane = "cart";
             return;
         }
+        if (!customerConfirmed) {
+            this.checkoutCustomerPending = true;
+            this.error = '';
+            this.showDialog('clientDialog', 'clientInput');
+            return;
+        }
         if (
             this.form.sale_mode !== "cash" &&
             !this.form.customer_id &&
             !this.form.client_name.trim()
         ) {
             this.error = "Identifica al cliente o responsable.";
-            this.openClient();
+            this.checkoutCustomerPending = true;
+            this.showDialog('clientDialog', 'clientInput');
             return;
         }
         if (this.form.sale_mode === "cash" && (!this.accountsEnabled || this.accountState==='OPEN'))
@@ -398,11 +419,27 @@ window.cashierPOS = (user, review, own, record) => ({
             this.paymentError = "El efectivo recibido no cubre el total.";
             return;
         }
-        await this.save(true);
-        if (!this.pending && this.selected?.receipt) {
-            this.paymentOpen = false;
-            this.closeDialog("paymentDialog");
-            this.$nextTick(() => this.$refs.receiptTitle?.focus());
+        if (this.busy || this.pdfBusy || this.qrBusy || this.checkoutConfirming) return;
+        this.checkoutConfirming = true;
+        const account = this.draftUuid;
+        // Reserve the print window in the confirmation gesture, before saving asynchronously.
+        const print = this.printReceiptOnConfirm;
+        const preview = print ? this.openReceiptPrintWindow() : null;
+        try {
+            await this.save(true);
+            if (this.draftUuid !== account) { preview?.close(); return; }
+            if (!this.pending && this.selected?.receipt) {
+                this.paymentOpen = false;
+                this.closeDialog("paymentDialog");
+                this.$nextTick(() => this.$refs.receiptTitle?.focus());
+                if (preview) await this.downloadReceipt(true, preview);
+                else if (print) this.pdfError = 'La venta está confirmada. Permite las ventanas emergentes y pulsa Imprimir nota para imprimirla.';
+            } else preview?.close();
+        } catch (error) {
+            preview?.close();
+            this.paymentError = error.message;
+        } finally {
+            this.checkoutConfirming = false;
         }
     },
     async newSale() {
@@ -1096,8 +1133,24 @@ window.cashierPOS = (user, review, own, record) => ({
             if (l.line_uuid && this.form.discounts?.lines) delete this.form.discounts.lines[l.line_uuid];
         }
     },
-    async downloadReceipt() {
+    openReceiptPrintWindow() {
+        try {
+            const preview = window.open('about:blank', '_blank');
+            if (preview) {
+                preview.opener = null;
+                preview.document.title = 'Nota de venta';
+                preview.document.body.textContent = 'Preparando nota para imprimir…';
+            }
+            return preview;
+        } catch { return null; }
+    },
+    async downloadReceipt(print = false, preview = null) {
         if (this.pdfBusy || !this.selected?.receipt) return;
+        if (print && !preview) preview = this.openReceiptPrintWindow();
+        if (print && !preview) {
+            this.pdfError = 'Permite las ventanas emergentes para imprimir la nota. También puedes descargar el PDF.';
+            return;
+        }
         const sale = this.selected.sale,
             receipt = this.selected.receipt;
         this.pdfBusy = true;
@@ -1119,17 +1172,28 @@ window.cashierPOS = (user, review, own, record) => ({
                 !r.headers.get("Content-Type")?.includes("application/pdf")
             )
                 throw Error("PDF no disponible");
-            const url = URL.createObjectURL(await r.blob()),
-                a = document.createElement("a");
-            a.href = url;
-            a.download = "Nota-" + receipt.folio + ".pdf";
-            document.body.append(a);
-            a.click();
-            a.remove();
-            setTimeout(() => URL.revokeObjectURL(url), 30000);
+            const url = URL.createObjectURL(await r.blob());
+            if (preview && !preview.closed) {
+                const frame = preview.document.createElement('iframe');
+                frame.title = 'Nota ' + receipt.folio;
+                frame.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0';
+                frame.addEventListener('load', () => {
+                    try { frame.contentWindow.focus(); frame.contentWindow.print(); }
+                    catch { this.pdfError = 'La nota está abierta. Usa Imprimir en el visor PDF.'; }
+                }, {once:true});
+                frame.src = url;
+                preview.document.body.replaceChildren(frame);
+            } else if (!print) {
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = 'Nota-' + receipt.folio + '.pdf';
+                a.click();
+            }
+            setTimeout(() => URL.revokeObjectURL(url), print ? 600000 : 30000);
         } catch (e) {
+            preview?.close();
             this.pdfError =
-                "La venta está confirmada. No se pudo descargar la nota PDF; pulsa Descargar nota PDF para reintentar.";
+                'La venta está confirmada. No se pudo preparar la nota PDF; pulsa Imprimir nota o Descargar nota PDF para reintentar.';
         } finally {
             this.pdfBusy = false;
         }
@@ -1197,7 +1261,7 @@ window.cashierPOS = (user, review, own, record) => ({
                 if (e.status === 422) this.pending = null;
                 throw e;
             }
-            await this.downloadReceipt();
+            if (!fromPayment) await this.downloadReceipt();
             await this.catalog();
             await this.load();
         });

@@ -145,11 +145,9 @@
                         x-show="selected.valuation_summary?.pending_lines>0" href="/commercial">Asignar precios pendientes
                         en consignaciones</a><button @click="shareReceipt()" :disabled="receiptShareBusy">Compartir nota ·
                         enlace público</button>
-                    <p role="alert" x-text="receiptShareError"></p><button @click="downloadReceipt()"
+                    <p role="alert" x-text="receiptShareError"></p><button @click="downloadReceipt(true)" :disabled="pdfBusy">Imprimir nota</button><button @click="downloadReceipt()"
                         :disabled="pdfBusy"><span
-                            x-text="pdfBusy?'Generando nota PDF…':'Descargar nota PDF'"></span></button><button
-                        @click="window.print()"><span class="icon" aria-hidden="true">▤</span>Imprimir
-                        comprobante</button><button @click="newSale()"><span class="icon"
+                            x-text="pdfBusy?'Generando nota PDF…':'Descargar nota PDF'"></span></button><button @click="newSale()"><span class="icon"
                             aria-hidden="true">×</span>Nueva
                         venta</button>
                 </div>
@@ -663,10 +661,10 @@
                         x-text="captureRequest?'Recuperar artículo':'Guardar y agregar al carrito'"></button></div>
             </form>
         </dialog>
-        <dialog x-ref="clientDialog" @cancel.prevent="closeDialog('clientDialog')" aria-labelledby="client-title">
-            <form @submit.prevent="closeDialog('clientDialog')">
-                <h2 id="client-title">Datos del cliente</h2>
-                <p>Opcionales para venta al público. Se conservan en la nota.</p><label>Buscar cliente registrado<input
+        <dialog x-ref="clientDialog" @cancel.prevent="closeClient()" aria-labelledby="client-title">
+            <form @submit.prevent="submitClient()">
+                <h2 id="client-title" x-text="checkoutCustomerPending ? 'Datos de venta y del cliente' : 'Datos del cliente'"></h2>
+                <p>Opcionales para venta al público. Se conservan en la nota.</p><div x-show="!accountsEnabled || accountEditable"><label>Buscar cliente registrado<input
                         x-model="customerQuery" @input.debounce.250ms="findCustomers()" maxlength="100"></label><template
                     x-for="c in customerRows" :key="c.id">
                     <div><button type="button" @click="chooseCustomer(c.id)" :disabled="busy || !!customerRequest"
@@ -680,7 +678,7 @@
                             x-for="type in (context?.client_types||[])" :key="type.id">
                             <option :value="type.id" x-text="viewClientTypeName(type)"></option>
                         </template>
-                    </select></label><label>Nombre<input x-ref="clientInput" x-model="form.client_name"
+                    </select></label></div><label>Nombre<input x-ref="clientInput" x-model="form.client_name"
                         :readonly="!!customerRequest || !!form.customer_id" maxlength="255"
                         autocomplete="name"></label><label>Fecha de venta (día actual de México)<input type="date"
                         x-model="form.date" readonly required></label><label>Dirección<input x-model="form.client_address"
@@ -688,21 +686,21 @@
                         autocomplete="street-address"></label><label>Teléfono<input x-model="form.client_phone"
                         :readonly="!!customerRequest || !!form.customer_id" maxlength="100" type="tel"
                         autocomplete="tel"></label><button type="button"
-                    x-show="context?.can_create_customer&&!form.customer_id" @click="createCustomer()"
+                    x-show="context?.can_create_customer&&!form.customer_id&&(!accountsEnabled||accountEditable)" @click="createCustomer()"
                     :disabled="busy"
                     x-text="customerRequest?'Recuperar cliente registrado':customerEditId?'Guardar cambios del cliente registrado':'Registrar este cliente con el tipo seleccionado'"></button>
                 <p role="alert" x-text="error"></p><label>Correo electrónico<input type="email"
                         x-model="form.client_email" :readonly="!!form.customer_id" maxlength="255"
                         autocomplete="email"></label><label>Permiso General<input x-model="form.client_permit"
                         maxlength="100"></label>
-                <details>
+                <details x-show="!accountsEnabled || accountEditable">
                     <summary>Pesos opcionales para la nota</summary><template x-for="line in form.items"
                         :key="line.line_uuid || line.product_id + ':' + line.price_tier + ':' + (line.commercial_mode ||
                             'cash')"><label><span
                                 x-text="'Kg por presentación · '+line.name"></span><input type="number" min="0"
                                 max="99999.999" step="0.001" x-model="line.unit_weight_kg"></label></template>
                 </details>
-                <div class="actions"><button type="submit" class="primary">Guardar cliente y volver</button></div>
+                <div class="actions"><button type="button" x-show="checkoutCustomerPending" @click="closeClient()">Volver al carrito</button><button type="submit" class="primary" :disabled="busy || !!customerRequest" x-text="checkoutCustomerPending ? 'Continuar al cobro' : 'Guardar cliente y volver'"></button></div>
             </form>
         </dialog>
         @include('panel.cashier.partials.public-requests')
@@ -991,8 +989,9 @@
                 <button type="button" :disabled="qrBusy || pointStateLoading" @click="loadDecorationState()">Volver a
                     consultar</button>
             </section>
+            <label><input type="checkbox" x-model="printReceiptOnConfirm" :disabled="!!pending || checkoutConfirming"> Imprimir nota al confirmar</label><p>También puedes enviar la nota por WhatsApp al finalizar la venta.</p>
             <div class="actions">
-                <button @click="closePayment()" :disabled="busy || !!pending">Volver al carrito</button>
+                <button @click="closePayment()" :disabled="busy || checkoutConfirming || !!pending">Volver al carrito</button>
                 <button x-show="['qr','decoration_qr','point'].includes(paymentMethod)" class="primary"
                     @click="generateQrPayment()"
                     :aria-describedby="paymentMethod === 'point' ? 'point-payment-status' : null"
@@ -1000,7 +999,7 @@
                     Number(pointTerminal.location_id) !== Number(form.warehouse_location_id)))"
                     x-text="qrBusy?'Preparando…':paymentMethod==='point'?'Cobrar '+pointElectronicAmountLabel():'Generar QR'"></button>
                 <button x-show="!['qr','decoration_qr','point'].includes(paymentMethod)" class="primary"
-                    @click="confirmPayment()" :disabled="busy || (!pending && cashShortage > 0n)"
+                    @click="confirmPayment()" :disabled="busy || checkoutConfirming || (!pending && cashShortage > 0n)"
                     x-text="consignmentMode?'Entregar a consignación':(pending?'Recuperar comprobante':(form.sale_mode==='credit'?'Confirmar venta a crédito':(dueNow===0n?'Confirmar venta':'Confirmar cobro')))"></button>
             </div>
         </dialog>
