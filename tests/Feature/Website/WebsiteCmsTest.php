@@ -247,7 +247,7 @@ class WebsiteCmsTest extends TestCase
 
     public function test_admin_history_and_field_validation_do_not_remove_upload_safety(): void
     {
-        $this->actingAs($this->admin)->get('/settings/website')->assertOk()->assertSee('Sitio web público');
+        $this->actingAs($this->admin)->get('/settings/website')->assertOk()->assertSee('Mi sitio web');
         $c = $this->publish(app(WebsiteContentService::class)->save($this->admin, $this->data()));
         $this->get('/settings/website?section=faqs&edit='.$c->id)->assertOk()->assertSee('Historial de revisiones')->assertSee('Publicación');
         $this->postJson('/settings/website', $this->data(['section' => 'social', 'payload' => ['url' => 'javascript:alert(1)']]))->assertUnprocessable()->assertJsonValidationErrors('payload.url');

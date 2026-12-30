@@ -33,6 +33,7 @@ class WebsitePlatformAdminController extends Controller
         if ($tab === 'actions') {
             $data['customerActions'] = \App\Models\WebsiteCustomerAction::latest('id')->paginate(15);
             $data['selectedAction'] = $request->filled('edit') ? \App\Models\WebsiteCustomerAction::findOrFail($request->integer('edit')) : null;
+            $data['selectedActionIntegrity'] = $data['selectedAction'] ? app(\App\Services\Security\EncryptedRecordReader::class)->read($data['selectedAction'], ['payload']) : null;
         }
         if ($tab === 'community') {
             $data['recognitions'] = DB::table('website_recognitions as r')->join('clients as c', 'c.id', '=', 'r.client_id')->select('r.*', 'c.name')->orderByDesc('r.id')->paginate(15);
@@ -41,6 +42,9 @@ class WebsitePlatformAdminController extends Controller
         if ($tab === 'requests') {
             $data['requests'] = WebsiteEventRequest::when($request->filled('status'), fn ($q) => $q->where('status', $request->input('status')))->latest('id')->paginate(15)->withQueryString();
             $data['selected'] = $request->filled('edit') ? WebsiteEventRequest::findOrFail($request->integer('edit')) : null;
+            $reader = app(\App\Services\Security\EncryptedRecordReader::class);
+            $data['requestIntegrity'] = $data['requests']->getCollection()->mapWithKeys(fn ($record) => [$record->id => $reader->read($record, ['contact', 'details'])])->all();
+            $data['selectedIntegrity'] = $data['selected'] ? ($data['requestIntegrity'][$data['selected']->id] ?? $reader->read($data['selected'], ['contact', 'details'])) : null;
         }
         if ($tab === 'availability') {
             $data['availability'] = DB::table('website_availability')->where('date', '>=', now(config('public-website.timezone'))->toDateString())->orderBy('date')->paginate(30);

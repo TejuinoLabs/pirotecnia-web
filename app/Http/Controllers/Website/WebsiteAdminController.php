@@ -17,9 +17,12 @@ class WebsiteAdminController extends Controller
     public function index(Request $request)
     {
         app(AuthorizationService::class)->authorize($request->user(), 'settings.manage');
-        $section = (string) $request->query('section', 'general');
+        if (! $request->has('section')) {
+            return view('panel.website.manager.overview', app(\App\Services\Website\WebsiteManager::class)->overview($request->user()) + ['section' => 'overview']);
+        }
+        $section = $request->validate(['section' => 'required|string', 'q' => 'nullable|string|max:100', 'state' => 'nullable|in:draft,review,approved,published,scheduled', 'kind' => 'nullable|in:image,video', 'new' => 'nullable|boolean', 'ordering' => 'nullable|boolean'])['section'];
         abort_unless(array_key_exists($section, PublicWebsiteService::SECTIONS), 404);
-        $records = WebsiteContent::where('section', $section)->orderByDesc('id')->paginate(12)->withQueryString();
+        $records = WebsiteContent::where('section', $section)->with(['publishedVersion', 'editor'])->when($request->filled('q'), fn ($q) => $q->where(fn ($q) => $q->where('title', 'like', '%'.$request->input('q').'%')->orWhere('payload', 'like', '%'.$request->input('q').'%')))->when($request->filled('state'), fn ($q) => $q->where('status', $request->input('state')))->when($request->input('kind') === 'image', fn ($q) => $q->where('media_mime', 'like', 'image/%'))->when($request->input('kind') === 'video', fn ($q) => $q->where(fn ($q) => $q->where('media_mime', 'like', 'video/%')->orWhereNotNull('payload->video_url')))->orderByRaw(DB::connection()->getDriverName() === 'sqlite' ? "COALESCE(CAST(json_extract(payload, '$.sort_order') AS INTEGER),0)" : "COALESCE(CAST(JSON_UNQUOTE(JSON_EXTRACT(payload, '$.sort_order')) AS SIGNED),0)")->orderBy('id')->paginate($request->boolean('ordering') ? 50 : 12)->withQueryString();
         $editing = $request->filled('edit') ? WebsiteContent::where('section', $section)->findOrFail($request->integer('edit')) : null;
         if (! $editing && in_array($section, PublicWebsiteService::SINGLETONS, true)) {
             $editing = WebsiteContent::where('section', $section)->first();
@@ -28,7 +31,7 @@ class WebsiteAdminController extends Controller
         $history = $editing ? $editing->versions()->with('actor')->orderByDesc('number')->paginate(10, ['*'], 'history_page')->withQueryString() : null;
         $legacyHistory = $editing ? DB::table('inventory_audits')->where('entity_type', 'website_content')->where('entity_id', $editing->id)->orderByDesc('id')->paginate(10, ['*'], 'audit_page')->withQueryString() : collect();
 
-        return view('panel.website.index', ['section' => $section, 'sections' => PublicWebsiteService::SECTIONS, 'records' => $records, 'editing' => $editing, 'fields' => WebsiteContentRequest::fields($section), 'history' => $history, 'legacyHistory' => $legacyHistory]);
+        return view('panel.website.index', ['section' => $section, 'sections' => PublicWebsiteService::SECTIONS, 'records' => $records, 'editing' => $editing, 'fields' => WebsiteContentRequest::fields($section), 'history' => $history, 'legacyHistory' => $legacyHistory, 'showEditor' => (bool) $editing || $request->boolean('new') || in_array($section, PublicWebsiteService::SINGLETONS, true) || (old('section') === $section && session()->hasOldInput()), 'suggestions' => collect(app(\App\Services\Website\CorporateWebsiteSeed::class)->records())->firstWhere('section', $section), 'weekly' => $section === 'hours' ? app(PublicWebsiteService::class)->published()['entries']['hours'] : []]);
     }
 
     public function media(Request $request, WebsiteContent $content, PublicWebsiteService $website)
@@ -40,7 +43,16 @@ class WebsiteAdminController extends Controller
         }
         abort_unless($website->mediaUrl($content), 404);
 
-        $response = response()->file(Storage::disk('local')->path($content->media_path), [
+        $path = Storage::disk('local')->path($content->media_path);
+        $mime = $content->media_mime;
+        if ($request->has('w')) {
+            $v = $request->validate(['w' => 'required|in:640,1280']);
+            $variant = str_replace('.webp', '-'.$v['w'].'.webp', $content->media_path);
+            if (str_ends_with($content->media_path, '.webp') && Storage::disk('local')->exists($variant)) {
+                $path = Storage::disk('local')->path($variant);
+            }
+        }
+        $response = response()->file($path, [
             'Content-Type' => $content->media_mime,
             'Cache-Control' => 'private, no-store',
             'X-Content-Type-Options' => 'nosniff',
@@ -55,6 +67,9 @@ class WebsiteAdminController extends Controller
     {
         $content = $service->save($request->user(), $request->validated(), $request->file('media'));
 
+        if ($request->expectsJson() && $request->filled('request_id')) {
+            return response()->json(['data' => $this->editorState($content)])->header('Cache-Control', 'private, no-store');
+        }
         if ($request->input('action') === 'preview') {
             return redirect()->route('settings.website.preview', $content);
         }
@@ -76,6 +91,40 @@ class WebsiteAdminController extends Controller
         };
 
         return redirect()->route('settings.website.index', ['section' => $content->section, 'edit' => $content->id])->with('status', $message);
+    }
+
+    public function editorState(WebsiteContent $content): array
+    {
+        $content->load('publishedVersion');
+
+        return ['id' => $content->id, 'revision' => $content->revision, 'status' => $content->status, 'approved' => app(WebsiteContentService::class)->isApproved($content), 'has_media' => (bool) $content->media_path, 'requires_evidence' => WebsiteContentService::requiresEvidence($content), 'published_revision' => $content->publishedVersion?->number, 'live' => app(PublicWebsiteService::class)->publishedRecord($content) !== null, 'edit_url' => route('settings.website.index', ['section' => $content->section, 'edit' => $content->id]), 'preview_url' => route('settings.website.preview', $content)];
+    }
+
+    public function reorder(Request $r, \App\Services\Website\WebsiteManager $manager)
+    {
+        $manager->reorder($r->user(), $r->all());
+
+        return response()->json(['message' => 'Orden guardado como borrador. Revisa y publica los cambios para actualizar el sitio.']);
+    }
+
+    public function products(Request $r)
+    {
+        app(AuthorizationService::class)->authorize($r->user(), 'website.products.manage');
+        $v = $r->validate(['q' => 'nullable|string|max:100']);
+
+        return view('panel.website.manager.products', ['section' => 'products', 'products' => \App\Models\Product::with('commercialProfile.media')->whereNull('catalog_parent_id')->when(filled($v['q'] ?? null), fn ($q) => $q->where('name', 'like', '%'.$v['q'].'%'))->orderBy('name')->paginate(24)->withQueryString()]);
+    }
+
+    public function visualPreview(Request $r, PublicWebsiteService $website)
+    {
+        app(AuthorizationService::class)->authorize($r->user(), 'settings.manage');
+        $v = $r->validate(['section' => 'required|in:hero,general', 'id' => 'nullable|integer']);
+        $content = ! empty($v['id']) ? WebsiteContent::where('section', $v['section'])->findOrFail($v['id']) : new WebsiteContent(['id' => 0, 'section' => $v['section'], 'payload' => []]);
+        $site = $website->preview($content);
+        $seo = app(WebsitePageController::class)->seo($site);
+        $seo['noindex'] = true;
+
+        return response()->view('landing-page', ['site' => $site, 'seo' => $seo, 'previewContent' => $content, 'managerPreview' => true, 'availabilityPreview' => [], 'publicCatalogEnabled' => app(\App\Services\PublicCatalog\PublicCatalogService::class)->settings()['enabled']])->withHeaders(['Cache-Control' => 'private, no-store', 'X-Robots-Tag' => 'noindex, nofollow', 'Referrer-Policy' => 'no-referrer']);
     }
 
     public function preview(Request $request, WebsiteContent $content, PublicWebsiteService $website)

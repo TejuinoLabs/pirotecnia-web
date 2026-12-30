@@ -190,6 +190,15 @@ Route::middleware('auth')->group(function () {
     Route::get('/panel/purchases', [PurchaseController::class, 'index'])->name('purchases.index');
     Route::get('/panel/sales', [SaleController::class, 'index'])->name('sales.index');
     Route::get('/settings', [SettingsController::class, 'indexSettings'])->name('settings.index');
+    Route::get('/settings/website/library',[\App\Http\Controllers\Website\WebsiteMediaController::class,'index'])->name('settings.website.library');
+    Route::post('/settings/website/library',[\App\Http\Controllers\Website\WebsiteMediaController::class,'store'])->name('settings.website.library.store');
+    Route::post('/settings/website/library/discover',[\App\Http\Controllers\Website\WebsiteMediaController::class,'discover'])->name('settings.website.library.discover');
+    Route::get('/settings/website/library/{asset}',[\App\Http\Controllers\Website\WebsiteMediaController::class,'show'])->whereUuid('asset')->name('settings.website.library.show');
+    Route::get('/settings/website/library/{asset}/file',[\App\Http\Controllers\Website\WebsiteMediaController::class,'file'])->whereUuid('asset')->name('settings.website.library.file');
+    Route::post('/settings/website/library/{asset}/archive',[\App\Http\Controllers\Website\WebsiteMediaController::class,'archive'])->whereUuid('asset')->name('settings.website.library.archive');
+    Route::post('/settings/website/reorder',[\App\Http\Controllers\Website\WebsiteAdminController::class,'reorder'])->name('settings.website.reorder');
+    Route::get('/settings/website/visual-preview',[\App\Http\Controllers\Website\WebsiteAdminController::class,'visualPreview'])->name('settings.website.visual-preview');
+    Route::get('/settings/website/products',[\App\Http\Controllers\Website\WebsiteAdminController::class,'products'])->name('settings.website.products');
     Route::get('/settings/website', [\App\Http\Controllers\Website\WebsiteAdminController::class, 'index'])->name('settings.website.index');
     Route::get('/settings/website/{content}/media', [\App\Http\Controllers\Website\WebsiteAdminController::class, 'media'])->whereNumber('content')->name('settings.website.media');
     Route::get('/settings/website/{content}/preview', [\App\Http\Controllers\Website\WebsiteAdminController::class, 'preview'])->whereNumber('content')->name('settings.website.preview');
