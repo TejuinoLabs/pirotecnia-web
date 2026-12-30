@@ -10,6 +10,11 @@ class Product extends Model
 {
     use HasFactory;
 
+    public function commercialProfile()
+    {
+        return $this->hasOne(WebsiteCommercialProfile::class, 'product_id');
+    }
+
     protected $fillable = [
         'product_role_id',
         'name',

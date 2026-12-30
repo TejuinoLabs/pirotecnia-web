@@ -6,6 +6,26 @@ use Illuminate\Database\Eloquent\Model;
 
 class WebsiteEventRequest extends Model
 {
+    public function eventType()
+    {
+        return $this->belongsTo(EventType::class);
+    }
+
+    public function package()
+    {
+        return $this->belongsTo(Package::class);
+    }
+
+    public function portfolio()
+    {
+        return $this->belongsTo(WebsitePortfolioEvent::class);
+    }
+
+    public function quotationPublication()
+    {
+        return $this->hasOne(WebsiteQuotationPublication::class, 'request_id');
+    }
+
     protected $guarded = ['id'];
 
     protected function casts(): array

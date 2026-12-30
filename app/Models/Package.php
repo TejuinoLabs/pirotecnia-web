@@ -13,6 +13,11 @@ class Package extends Model
 {
     use HasFactory;
 
+    public function commercialProfile()
+    {
+        return $this->hasOne(WebsiteCommercialProfile::class, 'package_id');
+    }
+
     protected $fillable = [
         'event_type_id',
         'name',
