@@ -602,6 +602,79 @@ class PublicCatalogRequestTest extends TestCase
         $this->assertDatabaseCount('inventory_movements', 0);
     }
 
+    private function prepareAndCloseRequestAccount(): array
+    {
+        $this->configure();
+        $this->postJson('/catalogo/solicitudes', $this->body())->assertCreated();
+        $id = DB::table('public_catalog_requests')->value('id');
+        $this->actingAs($this->admin, 'api')->withHeader('X-POS-Device', (string) Str::uuid());
+        $url = '/api/cashier/public-requests/'.$id;
+        $this->postJson($url.'/review', ['revision' => 0, 'status' => 'under_review'])->assertOk();
+        $this->postJson($url.'/review', ['revision' => 1, 'status' => 'confirmed', 'regulatory_reviewed' => true])->assertOk();
+        $uuid = $this->postJson($url.'/prepare', ['location_id' => $this->location])->assertOk()->json('data.draft_uuid');
+        $account = $this->postJson('/api/cashier/accounts/'.$uuid.'/adopt')->assertOk()->json('data');
+        $this->postJson('/api/cashier/accounts/'.$uuid.'/cancel', ['request_id' => (string) Str::uuid(), 'revision' => $account['revision']])->assertOk()->assertJsonPath('data.account.state', 'CANCELLED');
+        $revision = DB::table('public_catalog_requests')->where('id', $id)->value('revision');
+        $this->postJson($url.'/review', ['revision' => $revision, 'status' => 'ready'])->assertOk();
+
+        return [$url, $uuid, (int) DB::table('pos_drafts')->where('uuid', $uuid)->value('id')];
+    }
+
+    public function test_active_request_recovers_its_accidentally_closed_pos_account_without_duplicating_it(): void
+    {
+        [$url, $uuid, $draftId] = $this->prepareAndCloseRequestAccount();
+        $this->withHeader('X-POS-Device', (string) Str::uuid());
+        $items = DB::table('pos_draft_items')->where('draft_id', $draftId)->orderBy('id')->get()->toJson();
+        $this->postJson($url.'/prepare', ['location_id' => 0])->assertOk()->assertJsonPath('data.draft_uuid', $uuid)->assertJsonPath('data.already_prepared', true);
+        $account = $this->getJson('/api/cashier/accounts/'.$uuid)->assertOk()->assertJsonPath('data.account.state', 'OPEN')->json('data');
+        $this->postJson($url.'/prepare', ['location_id' => 0])->assertOk()->assertJsonPath('data.draft_uuid', $uuid);
+        $this->getJson('/api/cashier/accounts/'.$uuid)->assertOk()->assertJsonPath('data.revision', $account['revision']);
+        $this->assertSame($items, DB::table('pos_draft_items')->where('draft_id', $draftId)->orderBy('id')->get()->toJson());
+        $this->assertDatabaseHas('pos_drafts', ['id' => $draftId, 'account_closed_at' => null]);
+        $this->assertDatabaseHas('public_catalog_requests', ['draft_id' => $draftId, 'status' => 'ready']);
+        $this->assertSame(1, DB::table('inventory_audits')->where('action', 'public_request_account_recovered')->count());
+        $this->assertDatabaseCount('pos_drafts', 1);
+        $this->assertDatabaseCount('sales', 0);
+        $this->assertDatabaseCount('pos_checkouts', 0);
+        $this->assertDatabaseCount('inventory_movements', 0);
+        $this->getJson($url)->assertOk()->assertJsonFragment(['label' => 'Cuenta recuperada para continuar en el POS']);
+        $this->postJson('/api/cashier/drafts/'.$uuid.'/confirm', ['revision' => $account['revision'], 'date' => now()->toDateString(), 'cash_received_cents' => 2000, 'expected_total_cents' => 2000, 'physical_stock_confirmed' => true])->assertOk();
+        $this->postJson($url.'/prepare', ['location_id' => 0])->assertOk()->assertJsonPath('data.draft_uuid', $uuid);
+        $this->getJson('/api/cashier/accounts/'.$uuid)->assertOk()->assertJsonPath('data.account.state', 'COMPLETED');
+        $this->assertDatabaseCount('sales', 1);
+    }
+
+    public function test_closed_request_cannot_recover_its_cancelled_pos_account(): void
+    {
+        [$url, $uuid, $draftId] = $this->prepareAndCloseRequestAccount();
+        foreach (['cancelled', 'rejected', 'completed'] as $status) {
+            DB::table('public_catalog_requests')->where('draft_id', $draftId)->update(['status' => $status]);
+            $this->postJson($url.'/prepare', ['location_id' => 0])->assertUnprocessable()->assertJsonPath('code', 'REQUEST_ACCOUNT_NOT_RECOVERABLE');
+            $this->assertDatabaseHas('pos_drafts', ['uuid' => $uuid, 'status' => 'cancelled']);
+        }
+        $this->assertDatabaseCount('pos_drafts', 1);
+        $this->assertDatabaseCount('sales', 0);
+    }
+
+    public function test_request_account_with_a_payment_capture_is_not_reopened(): void
+    {
+        [$url, $uuid, $draftId] = $this->prepareAndCloseRequestAccount();
+        $capture = \Illuminate\Support\Facades\Crypt::encryptString('{}');
+        DB::table('pos_drafts')->where('id', $draftId)->update(['payment_request' => $capture]);
+        $this->postJson($url.'/prepare', ['location_id' => 0])->assertUnprocessable()->assertJsonPath('code', 'REQUEST_ACCOUNT_PAYMENT_PENDING');
+        $this->assertDatabaseHas('pos_drafts', ['uuid' => $uuid, 'status' => 'cancelled', 'payment_request' => $capture]);
+        $this->assertDatabaseCount('sales', 0);
+    }
+
+    public function test_request_account_recovery_requires_the_assigned_employee(): void
+    {
+        [$url, $uuid] = $this->prepareAndCloseRequestAccount();
+        $other = User::factory()->create(['role_id' => 1, 'phone' => '3125550002']);
+        $this->actingAs($other, 'api')->postJson($url.'/prepare', ['location_id' => 0])->assertUnprocessable();
+        $this->assertDatabaseHas('pos_drafts', ['uuid' => $uuid, 'status' => 'cancelled']);
+        $this->assertSame(0, DB::table('inventory_audits')->where('action', 'public_request_account_recovered')->count());
+    }
+
     public function test_public_cart_saves_automatically_for_guests_and_accounts(): void
     {
         $this->configure();

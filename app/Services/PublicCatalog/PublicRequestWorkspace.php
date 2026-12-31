@@ -156,6 +156,7 @@ class PublicRequestWorkspace
                 'public_request_reviewed' => self::LABELS[$v['to'] ?? ''] ?? 'Revisión registrada',
                 'public_request_assigned' => 'Responsable asignado',
                 'public_request_prepared' => 'Venta suspendida preparada',
+                'public_request_account_recovered' => 'Cuenta recuperada para continuar en el POS',
                 'public_delivery_quote_reviewed' => 'Dirección y tarifa revisadas',
                 default => 'Actividad registrada',
             };

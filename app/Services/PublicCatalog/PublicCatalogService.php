@@ -608,7 +608,11 @@ class PublicCatalogService
             abort_unless($r, 404);
             Data::assert($r->assigned_to === $actor->id, 'Solo el responsable asignado puede preparar la operación.');
             if ($r->draft_id) {
-                $draft = Data::get('pos_drafts', $r->draft_id);
+                $draft = Data::get('pos_drafts', $r->draft_id, true);
+                if ($draft->status === 'cancelled') {
+                    app(PosDraftService::class)->recoverCancelledPublicRequest($actor, $draft->uuid, $id);
+                    $draft = Data::get('pos_drafts', $r->draft_id);
+                }
                 if ($draft->device_id === null && request()->header('X-POS-Device') && in_array($draft->status, ['open', 'suspended', 'payment_pending'])) {
                     $this->suspendCurrentForRequest($actor, $draft->uuid);
                     app(PosDraftService::class)->claim($actor, $draft->uuid);

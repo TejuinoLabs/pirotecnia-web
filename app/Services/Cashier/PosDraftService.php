@@ -467,6 +467,31 @@ class PosDraftService
         return $this->transition($actor, $uuid, 'open');
     }
 
+    /** Recover only an unpaid draft still linked to an active catalog request. */
+    public function recoverCancelledPublicRequest(User $actor, string $uuid, int $requestId): void
+    {
+        $this->permit($actor, 'sales.record_own');
+
+        DB::transaction(function () use ($actor, $uuid, $requestId) {
+            $request = DB::table('public_catalog_requests')->where('id', $requestId)->lockForUpdate()->first();
+            abort_unless($request && (int) $request->assigned_to === (int) $actor->id, 404);
+            $draft = $this->owned($actor, $uuid, true);
+            InventoryData::assert((int) $request->draft_id === (int) $draft->id && in_array($request->status, ['confirmed', 'preparing', 'ready', 'authorized_delivery'], true), 'La solicitud está cerrada o ya no permite recuperar esta cuenta.', 'REQUEST_ACCOUNT_NOT_RECOVERABLE');
+            InventoryData::assert($draft->status === 'cancelled', 'Solo se puede recuperar una cuenta cerrada sin venta.', 'REQUEST_ACCOUNT_NOT_RECOVERABLE');
+            InventoryData::assert($draft->sale_id === null && $draft->payment_request === null && ! DB::table('pos_checkouts')->where('draft_id', $draft->id)->exists(), 'La cuenta tiene una venta o un cobro registrado. Revisa su resultado antes de continuar.', 'REQUEST_ACCOUNT_PAYMENT_PENDING');
+            app(\App\Services\Payments\PosPaymentService::class)->assertUnencumbered($draft->id);
+            app(\App\Services\PublicCatalog\RequestCollaboration::class)->assertReady($requestId);
+
+            InventoryData::update('pos_drafts', $draft->id, [
+                'status' => 'suspended', 'active_device_key' => null, 'account_closed_at' => null,
+                'ready_at' => null, 'suspended_at' => now(), 'last_activity_at' => now(),
+                'revision' => (int) $draft->revision + 1,
+            ]);
+            app(AuditService::class)->record($actor->id, 'pos_draft_recovered', 'pos_draft', $draft->id, ['from' => 'cancelled', 'to' => 'suspended', 'request_id' => $requestId]);
+            app(AuditService::class)->record($actor->id, 'public_request_account_recovered', 'public_catalog_request', $requestId, ['draft_uuid' => $uuid]);
+        });
+    }
+
     /** Cancelling keeps the lines for audit; the draft never becomes a sale. */
     public function cancel(User $actor, string $uuid): array
     {
