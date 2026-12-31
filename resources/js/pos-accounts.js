@@ -1592,12 +1592,12 @@ export function posAccounts(
             const payment = {
                 date: this.form.date,
                 cash_received_cents: Number(
-                    fromPayment ? this.cashCents : this.dueNow,
+                    this.paymentMethod === 'pending' ? 0n : (fromPayment ? this.cashCents : this.dueNow),
                 ),
                 expected_total_cents: Number(this.total),
                 physical_stock_confirmed: this.physicalConfirmed,
                 method: this.paymentMethod,
-                transfer_received_cents: Number(this.transferCents),
+                transfer_received_cents: this.paymentMethod === 'pending' ? 0 : Number(this.transferCents),
                 total_weight_kg: this.saleWeight(),
                 transfer_reference: this.transferReference || null,
                 ...(frame.meta?.state === 'READY_FOR_CHECKOUT' && !this.form.customer_id ? {customer_details: {

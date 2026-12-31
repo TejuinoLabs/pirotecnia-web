@@ -18,6 +18,7 @@ import {posRequest} from "./pos-http.js";
 import {posPriceReview} from "./pos-price-review.js";
 import { posScanner } from "./pos-scanner.js";
 import { posPriceTier } from "./pos-price-tier.js";
+import { posReceivables } from './pos-receivables.js';
 
 // Preferences contain only accessibility options, keyed to the signed-in user.
 window.cashierPOS = (user, review, own, record) => ({
@@ -30,6 +31,7 @@ window.cashierPOS = (user, review, own, record) => ({
     ...posQrPayments(user),
     ...posPriceReview(),
     ...posContinuity(user),
+    ...posReceivables(),
     get activeAccountLabel() { return this.computeActiveAccountLabel(); },
     get accountState() { return this.computeAccountState(); },
     get accountEditable() { return this.computeAccountEditable(); },
@@ -417,12 +419,16 @@ window.cashierPOS = (user, review, own, record) => ({
     },
     async confirmPayment() {
         if(this.consignmentMode){await this.openConsignment();return;}
+        if (!this.pending && this.paymentMethod === 'pending' && (!this.canDeferDeliveryPayment() || !this.form.client_name.trim() || !this.form.client_phone.trim() || !this.form.client_address.trim())) {
+            this.paymentError = 'Captura nombre, teléfono y dirección para registrar el envío pendiente de pago.';
+            return;
+        }
         if (!this.pending && this.transferCents > this.dueNow) {
             this.paymentError =
                 "La transferencia excede lo exigible de contado; registra el abono por separado.";
             return;
         }
-        if (!this.pending && this.cashShortage > 0n) {
+        if (!this.pending && this.paymentMethod !== 'pending' && this.cashShortage > 0n) {
             this.paymentError = "El efectivo recibido no cubre el total.";
             return;
         }
@@ -1253,12 +1259,12 @@ window.cashierPOS = (user, review, own, record) => ({
                     revision: this.draftRevision,
                     date: this.form.date,
                     cash_received_cents: Number(
-                        fromPayment ? this.cashCents : this.dueNow,
+                        this.paymentMethod === 'pending' ? 0n : (fromPayment ? this.cashCents : this.dueNow),
                     ),
                     expected_total_cents: Number(this.total),
                     physical_stock_confirmed: this.physicalConfirmed,
                     method: this.paymentMethod,
-                    transfer_received_cents: Number(this.transferCents),
+                    transfer_received_cents: this.paymentMethod === 'pending' ? 0 : Number(this.transferCents),
                     transfer_reference: this.transferReference || null,
                 };
             }
