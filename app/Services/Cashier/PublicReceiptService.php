@@ -104,6 +104,7 @@ final class PublicReceiptService
             $row = DB::table('cashier_receipts')->where('sale_id', $v['id'])->first();
             abort_unless($row, 404);
             $receipt = Data::json($row->receipt);
+            $receipt = app(PosSaleReceivableService::class)->receipt((int) $v['id'], $receipt);
             $status = DB::table('sales')->where('id', $v['id'])->value('status');
         } elseif (($v['type'] ?? '') === 'checkout') {
             $row = DB::table('pos_checkouts')->where('uuid', $v['id'])->first();
@@ -123,7 +124,7 @@ final class PublicReceiptService
     private function projection(array $receipt, ?string $status): array
     {
         // Explicit public projection: no internal notes, IDs, costs, authorizations or reconciliation records.
-        return ['status' => $status, 'receipt' => array_intersect_key($receipt, array_flip(['total_weight_kg', 'folio', 'currency', 'date', 'received_at', 'amount_cents', 'cash_received_cents', 'transfer_received_cents', 'change_cents', 'method', 'discount_cents', 'totals_by_mode', 'delivery_value_cents', 'shipping_cents', 'other_cents', 'total_cents', 'payment_reference', 'payment_status', 'payment_breakdown'])),
+        return ['status' => $status, 'receipt' => array_intersect_key($receipt, array_flip(['total_weight_kg', 'folio', 'currency', 'date', 'received_at', 'amount_cents', 'cash_received_cents', 'transfer_received_cents', 'change_cents', 'method', 'discount_cents', 'totals_by_mode', 'delivery_value_cents', 'shipping_cents', 'other_cents', 'total_cents', 'payment_reference', 'payment_status', 'payment_breakdown', 'balance_due_cents', 'deferred_delivery_payment'])),
             'customer' => ['name' => $receipt['customer']['name'] ?? 'Público general'],
             'issuer' => array_replace(config('cashier_receipt.issuer'), $receipt['issuer'] ?? []),
             'lines' => array_map(fn ($l) => array_intersect_key((array) $l, array_flip(['product_name', 'presentation_label', 'unit', 'quantity', 'unit_price', 'subtotal', 'discount_cents'])), $receipt['items'] ?? [])];
