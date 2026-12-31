@@ -628,6 +628,23 @@ class PublicCatalogRequestTest extends TestCase
         $this->assertDatabaseCount('sales', 0);
     }
 
+    public function test_renamed_catalog_product_keeps_its_name_in_the_account_cart_and_quote(): void
+    {
+        $this->configure();
+        DB::table('products')->where('id', $this->product)->update(['catalog_name' => 'Nombre comercial vigente']);
+        $this->actingAs($this->admin)->withHeader('X-Public-Cart-Owner', (string) $this->admin->id);
+        $this->get('/catalogo')->assertOk()->assertSee('Nombre comercial vigente');
+        $operation = ['operation_id' => (string) Str::uuid(), 'action' => 'adjust', 'presentation_id' => $this->presentation, 'delta' => 1];
+        $this->postJson('/catalogo/carrito', $operation)->assertOk()->assertJsonPath('data.items.0.name', 'Nombre comercial vigente');
+        DB::table('products')->where('id', $this->product)->update(['catalog_name' => 'Segundo nombre comercial']);
+        $this->getJson('/catalogo/carrito')->assertOk()->assertJsonPath('data.items.0.name', 'Segundo nombre comercial')->assertJsonPath('data.items.0.quantity', '1')->assertJsonPath('data.items.0.unit_price', '10.00');
+        $quote = app(PublicCatalogService::class)->quoteCollaborationItems([['presentation_id' => $this->presentation, 'quantity' => 1]]);
+        $this->assertSame('Segundo nombre comercial', $quote[0]['name']);
+        $this->assertDatabaseHas('products', ['id' => $this->product, 'name' => 'Artículo autorizado']);
+        $this->assertDatabaseCount('inventory_movements', 0);
+        $this->assertDatabaseCount('pos_drafts', 0);
+    }
+
     public function test_public_cart_combines_device_increments_rejects_stale_set_and_consumes_only_submitted_units(): void
     {
         $this->configure();
@@ -830,7 +847,7 @@ class PublicCatalogRequestTest extends TestCase
     {
         $this->configure();
         $p = Product::findOrFail($this->product);
-        $p->forceFill(['name' => 'Cañón · Unidad'])->save();
+        $p->forceFill(['name' => 'Cañón · Unidad', 'catalog_name' => 'Cañón · Unidad'])->save();
         DB::table('product_presentations')->where('id', $this->presentation)->update(['name' => 'Unidad']);
         $this->postJson('/catalogo/solicitudes', $this->body())->assertCreated();
         $id = DB::table('public_catalog_requests')->value('id');

@@ -376,7 +376,7 @@ class PublicCatalogService
             }
             Data::assert($p->active && $p->is_sellable && ! $p->tracks_individual_assets && $root->active && $root->is_sellable && ! $root->tracks_individual_assets, 'El artículo no está disponible.');
             $offer = app(PosPriceService::class)->offer($p, $v->id, 'unit', $type);
-            $items[] = ['product_id' => $p->id, 'presentation_id' => $v->id, 'name' => $root->display_name, 'presentation_label' => $v->name, 'quantity' => (string) $line['quantity'], 'unit_price' => $type && ! $offer['requires_price'] ? $offer['unit_price'] : null];
+            $items[] = ['product_id' => $p->id, 'presentation_id' => $v->id, 'name' => $root->catalog_name ?: $root->display_name, 'presentation_label' => $v->name, 'quantity' => (string) $line['quantity'], 'unit_price' => $type && ! $offer['requires_price'] ? $offer['unit_price'] : null];
         }
 
         return $items;
