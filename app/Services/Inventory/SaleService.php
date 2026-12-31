@@ -40,6 +40,9 @@ class SaleService
         return app(InventoryTransaction::class)->run(function () use ($data, $actor, $id, $allowUnrecordedStock, $administrativeCorrection) {
             $old = $id ? InventoryData::get('sales', $id, true) : null;
             if ($old) {
+                if ($administrativeCorrection && app(\App\Services\Cashier\PosSaleReceivableService::class)->available()) {
+                    InventoryData::assert(! DB::table('pos_sale_receivables')->where('sale_id', $id)->exists(), 'Una venta con deuda de envío conserva sus importes originales. Usa la cancelación autorizada para sustituirla; los datos de contacto se pueden actualizar desde su ficha.');
+                }
                 if (! $administrativeCorrection && DB::table('cashier_receipts')->where('sale_id', $id)->exists()) {
                     return app(\App\Services\Cashier\CashierCustomerService::class)->update(\App\Models\User::findOrFail($actor), $id, $data);
                 }
@@ -208,6 +211,6 @@ class SaleService
         $receipt = DB::table('cashier_receipts')->where('sale_id', $id)->first();
         $customer = $receipt ? InventoryData::json($receipt->receipt) : [];
 
-        return ['is_cashier' => $receipt !== null, 'receipt_customer_revision' => $customer['customer_revision'] ?? 0, 'registered_payment_cents' => $receipt ? (int) $receipt->amount_cents : null, 'sale' => array_merge((array) InventoryData::get('sales', $id), ['client_permit' => $customer['customer']['permit'] ?? InventoryData::get('sales', $id)->client_permit ?? '']), 'stock_reconciliation' => DB::table('sale_stock_reconciliations')->whereIn('sale_item_id', DB::table('operational_sale_items')->where('sale_id', $id)->select('id'))->get()->toArray(), 'items' => $this->items($id)->orderBy('id')->get()->toArray()];
+        return ['is_cashier' => $receipt !== null, 'receipt_customer_revision' => $customer['customer_revision'] ?? 0, 'registered_payment_cents' => $receipt ? (int) (($customer['method'] ?? '') === 'pending' ? app(\App\Services\Cashier\PosSaleReceivableService::class)->receipt($id, $customer)['amount_cents'] : $receipt->amount_cents) : null, 'sale' => array_merge((array) InventoryData::get('sales', $id), ['client_permit' => $customer['customer']['permit'] ?? InventoryData::get('sales', $id)->client_permit ?? '']), 'stock_reconciliation' => DB::table('sale_stock_reconciliations')->whereIn('sale_item_id', DB::table('operational_sale_items')->where('sale_id', $id)->select('id'))->get()->toArray(), 'items' => $this->items($id)->orderBy('id')->get()->toArray()];
     }
 }

@@ -189,7 +189,7 @@ class CashierService
             }
         }
 
-        $snapshot = Data::json($receipt->receipt);
+        $snapshot = app(PosSaleReceivableService::class)->receipt($id, Data::json($receipt->receipt));
         $sale['items'] = $snapshot['items'] ?? $sale['items'];
 
         return $sale + ['receipt' => $snapshot,
@@ -204,9 +204,16 @@ class CashierService
         $data = Validator::make($input, ['promotion_code' => ['nullable', 'string', 'max:40'], 'request_id' => ['required', 'uuid'], 'date' => ['required', 'date_format:Y-m-d', 'before_or_equal:'.now(config('mobile.event_timezone'))->toDateString()],
             'customer_id' => ['nullable', 'integer', 'exists:clients,id'], 'client_type_id' => ['nullable', 'integer', 'exists:client_types,id'], 'client_name' => ['required', 'string', 'max:255'], 'client_address' => ['nullable', 'string', 'max:255'], 'client_phone' => ['nullable', 'string', 'max:100'], 'client_permit' => ['nullable', 'string', 'max:100'], 'warehouse_location_id' => ['required', 'integer'], 'notes' => ['nullable', 'string', 'max:2000'],
             'total_weight_kg' => ['nullable', 'string', 'regex:/^\d{1,5}(?:\.\d{1,3})?$/D'],
-            'shipping_cost' => ['sometimes', 'string', 'regex:/^\d{1,9}(?:\.\d{1,2})?$/D'], 'physical_stock_confirmed' => ['sometimes', 'boolean'], 'method' => ['required', 'in:cash,transfer,mixed,mercadopago'], 'transfer_received_cents' => ['sometimes', 'integer', 'min:0', 'max:999999999999'], 'transfer_reference' => ['nullable', 'string', 'max:255'], 'cash_received_cents' => ['sometimes', 'integer', 'min:0', 'max:999999999999'], 'expected_total_cents' => ['nullable', 'integer', 'min:0'], 'items' => ['required', 'array', 'min:1', 'max:50'],
+            'shipping_cost' => ['sometimes', 'string', 'regex:/^\d{1,9}(?:\.\d{1,2})?$/D'], 'physical_stock_confirmed' => ['sometimes', 'boolean'], 'method' => ['required', 'in:cash,transfer,mixed,mercadopago,pending'], 'transfer_received_cents' => ['sometimes', 'integer', 'min:0', 'max:999999999999'], 'transfer_reference' => ['nullable', 'string', 'max:255'], 'cash_received_cents' => ['sometimes', 'integer', 'min:0', 'max:999999999999'], 'expected_total_cents' => ['nullable', 'integer', 'min:0'], 'items' => ['required', 'array', 'min:1', 'max:50'],
             'items.*' => ['required', 'array:product_id,quantity,price_tier,entered_price,presentation_id,unit_weight_kg,price_override,expected_unit_price'], 'items.*.product_id' => ['required', 'integer'], 'items.*.price_tier' => ['sometimes', 'in:unit,package,wholesale_package,distributor'], 'items.*.presentation_id' => ['sometimes', 'integer', 'exists:product_presentations,id'], 'items.*.entered_price' => ['sometimes', 'string', 'regex:/^\d{1,9}(?:\.\d{1,2})?$/D'], 'items.*.price_override' => ['sometimes', 'boolean'], 'items.*.expected_unit_price' => ['sometimes', 'string', 'regex:/^\d{1,9}(?:\.\d{1,2})?$/D'], 'items.*.unit_weight_kg' => ['nullable', 'string', 'regex:/^\d{1,5}(?:\.\d{1,3})?$/D'], 'items.*.quantity' => ['required', 'string', 'regex:/^\d{1,6}(?:\.\d{1,3})?$/D'],
             'discount' => ['prohibited'], 'tax' => ['prohibited'], 'total' => ['prohibited'], 'created_by' => ['prohibited']])->validate();
+        $deferred = $data['method'] === 'pending';
+        if ($deferred) {
+            abort_unless(app(PosSaleReceivableService::class)->available(), 503, 'Falta habilitar las cuentas por cobrar del POS.');
+            Data::assert(! $onlinePayment, 'El pedido tiene un pago electrónico; revisa su resultado antes de confirmar.');
+            Data::assert(trim($data['client_name']) !== '' && trim($data['client_address'] ?? '') !== '' && trim($data['client_phone'] ?? '') !== '', 'Captura nombre, teléfono y dirección para el envío pendiente de pago.');
+            Data::assert(($data['cash_received_cents'] ?? 0) === 0 && ($data['transfer_received_cents'] ?? 0) === 0, 'Una venta pendiente de pago no admite dinero recibido.');
+        }
         $posQr = $onlinePayment && ($onlinePayment->source_type ?? null) === 'pos';
         if ($posQr) {
             Data::assert($onlinePayment->status === 'approved' && $onlinePayment->verified_at, 'El pago QR no está verificado.');
@@ -312,7 +319,7 @@ class CashierService
             } elseif ($data['method'] === 'mercadopago') {
                 Data::assert((int) $onlinePayment->amount_cents === $total && $cash === 0 && $transfer === 0, 'El pedido pagado no coincide o intenta registrar otro cobro.');
             }
-            Data::assert($posQr || $data['method'] === 'mercadopago' || ($transfer <= $total && $cash + $transfer >= $total), 'El dinero recibido no cubre el total o la transferencia lo excede.', 'CASH_INSUFFICIENT');
+            Data::assert($data['method'] === 'pending' || $posQr || $data['method'] === 'mercadopago' || ($transfer <= $total && $cash + $transfer >= $total), 'El dinero recibido no cubre el total o la transferencia lo excede.', 'CASH_INSUFFICIENT');
             if (app(PosAccess::class)->scoped($actor)) {
                 if (! empty($data['client_type_id']) && empty($data['customer_id']) && (int) $data['client_type_id'] !== (int) app(PosPriceService::class)->defaultClientTypeId()) {
                     app(PosAccess::class)->authorize($actor, 'sales.customer_type.change');
@@ -361,9 +368,14 @@ class CashierService
                 $receipt['payment_status'] = 'accredited';
                 $receipt['payment_breakdown'] = ['cash_cents' => (int) $onlinePayment->cash_due_cents, 'transfer_cents' => $transfer, 'mercadopago_cents' => (int) $onlinePayment->amount_cents];
             }
-            Data::insert('cashier_receipts', ['sale_id' => $saved['sale']['id'], 'received_by' => $actor->id, 'amount_cents' => $total, 'method' => $data['method'], 'receipt' => $receipt]);
+            if ($data['method'] === 'pending') {
+                Data::assert($total > 0, 'La venta pendiente de pago debe tener un saldo mayor a cero.');
+                $receipt = array_replace($receipt, ['total_cents' => $total, 'amount_cents' => 0, 'balance_due_cents' => $total, 'payment_status' => 'pending', 'payment_recorded' => false, 'deferred_delivery_payment' => true, 'cash_received_cents' => 0, 'transfer_received_cents' => 0, 'change_cents' => 0]);
+                Data::insert('pos_sale_receivables', ['sale_id' => $saved['sale']['id'], 'total_cents' => $total]);
+            }
+            Data::insert('cashier_receipts', ['sale_id' => $saved['sale']['id'], 'received_by' => $actor->id, 'amount_cents' => $receipt['amount_cents'], 'method' => $data['method'], 'receipt' => $receipt]);
             app(PosShiftService::class)->attach($actor, (int) $data['warehouse_location_id'], 'sale', (int) $saved['sale']['id'], $receipt);
-            app(AuditService::class)->record($actor->id, 'cashier_cash_received', 'sale', $saved['sale']['id'], ['amount_cents' => $total, 'method' => $data['method'], 'transfer_received_cents' => $transfer, 'cash_received_cents' => $data['cash_received_cents'] ?? null, 'change_cents' => $receipt['change_cents'] ?? null, 'request_id' => $data['request_id']]);
+            app(AuditService::class)->record($actor->id, $data['method'] === 'pending' ? 'pos_receivable_created' : 'cashier_cash_received', 'sale', $saved['sale']['id'], ['amount_cents' => $receipt['amount_cents'], 'method' => $data['method'], 'transfer_received_cents' => $transfer, 'cash_received_cents' => $data['cash_received_cents'] ?? null, 'change_cents' => $receipt['change_cents'] ?? null, 'request_id' => $data['request_id']]);
 
             return $this->present($saved['sale']['id']);
         });
@@ -477,7 +489,7 @@ class CashierService
             if ($action === 'approve') {
                 if (app(PosAccess::class)->scoped($actor)) {
                     abort_unless(app(PosAccess::class)->at($actor, 'sales.cancel.approve', $sale->warehouse_location_id) && app(PosAccess::class)->at($actor, 'sales.return.accept', $sale->warehouse_location_id), 403);
-                    $receipt = Data::json(DB::table('cashier_receipts')->where('sale_id', $sale->id)->value('receipt'));
+                    $receipt = app(PosSaleReceivableService::class)->receipt($sale->id, Data::json(DB::table('cashier_receipts')->where('sale_id', $sale->id)->value('receipt')));
                     app(PosShiftService::class)->attach($actor, $sale->warehouse_location_id, 'refund', $sale->id, ['amount_cents' => -(int) $receipt['amount_cents'], 'transfer_received_cents' => -(int) ($receipt['transfer_received_cents'] ?? 0), 'other_cents' => -(int) ($receipt['other_cents'] ?? 0)]);
                 }
                 app(SaleService::class)->cancel($sale->id, $actor->id, $id);

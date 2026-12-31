@@ -540,7 +540,7 @@ class PosDraftService
                 'revision' => ['required', 'integer', 'min:0'],
                 'date' => ['required', 'date_format:Y-m-d'],
                 'cash_received_cents' => ['required', 'integer', 'min:0', 'max:999999999999'],
-                'expected_total_cents' => ['required', 'integer', 'min:0'], 'method' => ['sometimes', 'in:cash,transfer,mixed'], 'transfer_received_cents' => ['sometimes', 'integer', 'min:0', 'max:999999999999'], 'transfer_reference' => ['nullable', 'string', 'max:255'],
+                'expected_total_cents' => ['required', 'integer', 'min:0'], 'method' => ['sometimes', 'in:cash,transfer,mixed,pending'], 'transfer_received_cents' => ['sometimes', 'integer', 'min:0', 'max:999999999999'], 'transfer_reference' => ['nullable', 'string', 'max:255'],
                 'physical_stock_confirmed' => ['sometimes', 'boolean'],
                 'total_weight_kg' => ['nullable', 'string', 'regex:/^\d{1,5}(?:\.\d{1,3})?$/D'],
                 'customer_details' => ['sometimes', 'array:name,address,phone,email,permit'],
@@ -553,6 +553,7 @@ class PosDraftService
             if ((int) $data['revision'] !== (int) $draft->revision) {
                 throw new InventoryException('La venta cambió. Recupera la versión actual antes de cobrar.', 'DRAFT_REVISION_CONFLICT', [], 409);
             }
+            InventoryData::assert(($data['method'] ?? 'cash') !== 'pending' || $draft->sale_mode === 'cash', 'Pendiente de pago solo está disponible para ventas ordinarias con envío.');
             $draft->sale_date = now(config('pos.timezone'))->toDateString();
             if (isset($data['customer_details'])) {
                 InventoryData::assert(! empty($draft->is_account) && $draft->ready_at, 'Actualiza los datos de venta desde el carrito antes de cobrar.');
@@ -595,6 +596,7 @@ class PosDraftService
                 if ($onlinePayment && $onlinePayment->status !== 'approved') {
                     $onlinePayment = null;
                 }
+                InventoryData::assert(($data['method'] ?? 'cash') !== 'pending' || ! app(\App\Services\PublicCatalog\MercadoPagoCheckout::class)->forDraft($draft->id), 'El pedido tiene un pago electrónico activo o confirmado. Revisa ese pago antes de continuar.');
                 if ($onlinePayment && ($onlinePayment->source_type ?? null) === 'pos') {
                     $intent = DB::table('pos_payment_intents')->where('id', $onlinePayment->id)->lockForUpdate()->firstOrFail();
                     app(\App\Services\Payments\PosPaymentFinalizer::class)->assertContext($intent, $actor);

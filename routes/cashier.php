@@ -25,6 +25,8 @@ return function (string $auth, string $prefix = '') {
         Route::post('incidents', [\App\Http\Controllers\API\PosContinuityController::class, 'incident']);
         Route::post('receipt-share', [Cashier::class, 'shareReceipt']);
         Route::get('payments/pending', [Cashier::class, 'pendingPayments']);
+        Route::get('receivables', [Cashier::class, 'receivables']);
+        Route::post('sales/{sale}/settle', [Cashier::class, 'settleReceivable'])->whereNumber('sale');
         Route::post('payments/{operation}/approve', [Cashier::class, 'approvePayment'])->whereNumber('operation');
         Route::get('operations', [Cashier::class, 'operationsState']);
         Route::post('registers', [Cashier::class, 'configureRegister']);

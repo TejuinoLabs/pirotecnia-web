@@ -24,6 +24,16 @@ class CashierController extends Controller
         return ['data' => app(\App\Services\Cashier\PublicReceiptService::class)->share($r->user(), $r->all())];
     }
 
+    public function receivables(Request $r): array
+    {
+        return ['data' => app(\App\Services\Cashier\PosSaleReceivableService::class)->pending($r->user())];
+    }
+
+    public function settleReceivable(Request $r, int $sale): array
+    {
+        return ['data' => app(\App\Services\Cashier\PosSaleReceivableService::class)->settle($r->user(), $sale, $r->all())];
+    }
+
     public function customers(Request $r)
     {
         return ['data' => app(\App\Services\Cashier\PosCustomerService::class)->search($r->user(), $r->all())];
@@ -173,6 +183,7 @@ class CashierController extends Controller
         $request->validate(['sale_date' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:'.now(config('mobile.event_timezone'))->toDateString()]]);
         $seasonYear = (int) now(config('mobile.event_timezone'))->format('Y');
         $context['season_year'] = $seasonYear;
+        $context['delivery_receivables_enabled'] = app(\App\Services\Cashier\PosSaleReceivableService::class)->available();
         $context['season_name'] = 'Temporada '.$seasonYear;
         $commercial = app(\App\Services\Commercial\CommercialAccess::class);
         $context['commercial_seasons'] = app(\App\Services\Commercial\SeasonService::class)->forPointOfSale($request->user());
@@ -243,26 +254,79 @@ class CashierController extends Controller
         return ['data' => $this->cashier->decide($request->user(), $cancellation, $action, $data['reason'])];
     }
 
-    public function operationsState(Request $r) { return ['data' => app(\App\Services\Cashier\PosShiftService::class)->state($r->user())]; }
-    public function configureRegister(Request $r) { return ['data' => app(\App\Services\Cashier\PosShiftService::class)->registers($r->user(), $r->all())]; }
-    public function openShift(Request $r) { return ['data' => app(\App\Services\Cashier\PosShiftService::class)->open($r->user(), $r->all())]; }
-    public function shifts(Request $r) { return ['data' => ['shifts' => app(\App\Services\Cashier\PosShiftService::class)->listing($r->user())]]; }
-    public function shift(Request $r, int $shift) { return ['data' => app(\App\Services\Cashier\PosShiftService::class)->show($r->user(), $shift)]; }
-    public function closeShift(Request $r, int $shift) { return ['data' => app(\App\Services\Cashier\PosShiftService::class)->close($r->user(), $shift, $r->all())]; }
-    public function reviewShift(Request $r, int $shift) { return ['data' => app(\App\Services\Cashier\PosShiftService::class)->review($r->user(), $shift, $r->all())]; }
-    public function authorizationRequests(Request $r) { return ['data' => ['requests' => app(\App\Services\Cashier\PosAuthorizationService::class)->pending($r->user())]]; }
-    public function requestAuthorization(Request $r, string $uuid) { return ['data' => app(\App\Services\Cashier\PosAuthorizationService::class)->request($r->user(), $uuid, $r->all())]; }
-    public function decideAuthorization(Request $r, int $authorization) { return ['data' => app(\App\Services\Cashier\PosAuthorizationService::class)->decide($r->user(), $authorization, $r->all())]; }
-    public function exportShifts(Request $r) {
+    public function operationsState(Request $r)
+    {
+        return ['data' => app(\App\Services\Cashier\PosShiftService::class)->state($r->user())];
+    }
+
+    public function configureRegister(Request $r)
+    {
+        return ['data' => app(\App\Services\Cashier\PosShiftService::class)->registers($r->user(), $r->all())];
+    }
+
+    public function openShift(Request $r)
+    {
+        return ['data' => app(\App\Services\Cashier\PosShiftService::class)->open($r->user(), $r->all())];
+    }
+
+    public function shifts(Request $r)
+    {
+        return ['data' => ['shifts' => app(\App\Services\Cashier\PosShiftService::class)->listing($r->user())]];
+    }
+
+    public function shift(Request $r, int $shift)
+    {
+        return ['data' => app(\App\Services\Cashier\PosShiftService::class)->show($r->user(), $shift)];
+    }
+
+    public function closeShift(Request $r, int $shift)
+    {
+        return ['data' => app(\App\Services\Cashier\PosShiftService::class)->close($r->user(), $shift, $r->all())];
+    }
+
+    public function reviewShift(Request $r, int $shift)
+    {
+        return ['data' => app(\App\Services\Cashier\PosShiftService::class)->review($r->user(), $shift, $r->all())];
+    }
+
+    public function authorizationRequests(Request $r)
+    {
+        return ['data' => ['requests' => app(\App\Services\Cashier\PosAuthorizationService::class)->pending($r->user())]];
+    }
+
+    public function requestAuthorization(Request $r, string $uuid)
+    {
+        return ['data' => app(\App\Services\Cashier\PosAuthorizationService::class)->request($r->user(), $uuid, $r->all())];
+    }
+
+    public function decideAuthorization(Request $r, int $authorization)
+    {
+        return ['data' => app(\App\Services\Cashier\PosAuthorizationService::class)->decide($r->user(), $authorization, $r->all())];
+    }
+
+    public function exportShifts(Request $r)
+    {
         $location = $r->validate(['location_id' => 'required|integer|exists:inventory_locations,id'])['location_id'];
         abort_unless(app(\App\Services\Cashier\PosAccess::class)->at($r->user(), 'finance.export', $location) && app(\App\Services\Cashier\PosAccess::class)->at($r->user(), 'finance.cash.view', $location), 403);
         app(\App\Services\Inventory\AuditService::class)->record($r->user()->id, 'pos_cuts_exported', 'inventory_location', $location, ['location_id' => $location]);
+
         return response()->streamDownload(function () use ($location) {
-            $out = fopen('php://output', 'w'); fputcsv($out, ['Turno', 'Estado', 'Apertura centavos', 'Esperado centavos', 'Contado centavos'], ',', '"', '');
-            foreach (\Illuminate\Support\Facades\DB::table('pos_shifts')->where('location_id', $location)->orderBy('id')->cursor() as $row) fputcsv($out, [$row->id, $row->status, $row->opening_cents, $row->expected_cents, $row->counted_cents], ',', '"', '');
+            $out = fopen('php://output', 'w');
+            fputcsv($out, ['Turno', 'Estado', 'Apertura centavos', 'Esperado centavos', 'Contado centavos'], ',', '"', '');
+            foreach (\Illuminate\Support\Facades\DB::table('pos_shifts')->where('location_id', $location)->orderBy('id')->cursor() as $row) {
+                fputcsv($out, [$row->id, $row->status, $row->opening_cents, $row->expected_cents, $row->counted_cents], ',', '"', '');
+            }
             fclose($out);
         }, 'cortes.csv', ['Content-Type' => 'text/csv; charset=UTF-8', 'Cache-Control' => 'private, no-store']);
     }
-    public function pendingPayments(Request $r) { return ['data' => ['payments' => app(\App\Services\Cashier\PosSeasonPaymentService::class)->pending($r->user())]]; }
-    public function approvePayment(Request $r, int $operation) { return ['data' => app(\App\Services\Cashier\PosSeasonPaymentService::class)->approve($r->user(), $operation, $r->all())]; }
+
+    public function pendingPayments(Request $r)
+    {
+        return ['data' => ['payments' => app(\App\Services\Cashier\PosSeasonPaymentService::class)->pending($r->user())]];
+    }
+
+    public function approvePayment(Request $r, int $operation)
+    {
+        return ['data' => app(\App\Services\Cashier\PosSeasonPaymentService::class)->approve($r->user(), $operation, $r->all())];
+    }
 }
