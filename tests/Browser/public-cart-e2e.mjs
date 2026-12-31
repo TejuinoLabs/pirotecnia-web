@@ -22,6 +22,9 @@ try {
     await a.evaluate(`document.querySelector('[data-public-more]').click()`);assert.equal(await a.evaluate(quantity),2);
     await a.evaluate(`document.querySelector('[data-public-less]').click()`);assert.equal(await a.evaluate(quantity),1);
     await a.command('Page.reload');await a.wait(`document.readyState==='complete'&&document.querySelector('[data-public-quantity]')&&${quantity}===1`);
+    await a.evaluate(`(() => {const key='psr.public.cart.guest',cached=JSON.parse(localStorage.getItem(key));cached.items[0][1].name='Nombre anterior guardado';localStorage.setItem(key,JSON.stringify(cached));})()`);
+    await a.command('Page.reload');await a.wait(`document.readyState==='complete'&&document.querySelector('[data-public-quantity]')&&${quantity}===1`);
+    assert.equal(await a.evaluate(`document.querySelector('[data-request-cart] h2').textContent`),await a.evaluate(`document.querySelector('.public-presentation option').dataset.name`));
     await a.command('Page.navigate',{url:origin+'/__fixture/login/1'});await a.wait(`document.readyState==='complete'&&document.querySelector('[data-cart-save-status]')?.textContent.includes('automáticamente en tu cuenta')&&${quantity}===1`);
     const browserControl=await connect((await(await fetch(`http://127.0.0.1:${port}/json/version`)).json()).webSocketDebuggerUrl);
     const context=(await browserControl.command('Target.createBrowserContext')).browserContextId;
@@ -42,6 +45,6 @@ try {
     }
     await a.evaluate(`document.querySelector('[data-public-less]').click();document.querySelector('[data-public-less]').click();document.querySelector('[data-public-less]').click()`);await a.wait(`${quantity}===0&&!document.querySelector('[data-public-add]').hidden`);
     const after=await(await fetch(origin+'/__fixture/evidence')).json();for(const field of ['movements','sales','requests','checkouts','balances_hash'])assert.equal(after[field],baseline[field]);
-    const results={stepper:true,zero_removes:true,guest_reload:true,automatic_login_import:true,independent_browser_contexts:true,account_recovery:true,cross_account_isolation:true,offline_retry:true,viewports:3,no_transaction_effects:true};
+    const results={stepper:true,zero_removes:true,guest_reload:true,renamed_cached_cart:true,automatic_login_import:true,independent_browser_contexts:true,account_recovery:true,cross_account_isolation:true,offline_retry:true,viewports:3,no_transaction_effects:true};
     await writeFile(join(output,'resultados.json'),JSON.stringify(results,null,2));console.log(JSON.stringify(results));
 } finally {connections.forEach(s=>s.close());browser.kill('SIGTERM');await delay(400);await rm(profile,{recursive:true,force:true});}

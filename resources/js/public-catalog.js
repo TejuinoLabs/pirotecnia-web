@@ -123,6 +123,7 @@ function navigate() {
 function bindCatalog(){
 const region=document.querySelector('[data-catalog-browser]'),drawer=region.querySelector('[data-filter-drawer]');
 cartStore.prune(new Set(JSON.parse(region.querySelector('[data-public-eligibility]').dataset.publicEligibility)));
+cartStore.updateNames?.([...region.querySelectorAll('.public-presentation option')].map(option=>({presentation_id:Number(option.value),name:option.dataset.name})));
 region.querySelector('[data-catalog-search]').addEventListener('submit',event=>{event.preventDefault();const data=new URLSearchParams(new FormData(event.target));updateCatalog('/catalogo?'+data);});
 region.querySelector('[data-open-filters]').addEventListener('click',()=>{drawer.showModal();document.body.classList.add('shop-drawer-open');});
 region.querySelector('[data-close-filters]').addEventListener('click',()=>drawer.close());

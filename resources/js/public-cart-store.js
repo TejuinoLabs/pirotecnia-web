@@ -17,7 +17,17 @@ export function createPublicCart({account = null, storage, request, uuid = () =>
     const guestStatus=()=>localAvailable?'Carrito guardado automáticamente en este navegador.':'Guardado no disponible en este navegador. Mantén la página abierta.';
     function project(operation) {
         const lines = operation.action==='merge'||operation.action==='consume' ? operation.items.map(i=>({...i,delta:(operation.action==='consume'?-1:1)*i.quantity})) : [operation];
-        for(const item of lines){const id=item.presentation_id, previous=cart.get(id), quantity=operation.action==='set'?item.quantity:Math.max(0,(previous?.quantity||0)+item.delta);if(quantity>0)cart.set(id,{...(previous||metadata.get(id)||{name:'Producto seleccionado',price:null}),quantity:Math.min(999999,quantity)});else cart.delete(id);}
+        for (const item of lines) {
+            const id = item.presentation_id, previous = cart.get(id);
+            const quantity = operation.action === 'set' ? item.quantity : Math.max(0, (previous?.quantity || 0) + item.delta);
+            if (quantity > 0) {
+                cart.set(id, {
+                    ...(previous || metadata.get(id) || {name: 'Producto seleccionado', price: null}),
+                    name: metadata.get(id)?.name ?? previous?.name ?? 'Producto seleccionado',
+                    quantity: Math.min(999999, quantity),
+                });
+            } else cart.delete(id);
+        }
     }
     function applyRemote(data) {
         if(Number(data.owner_id)!==Number(account)){blocked=true;throw Error('La sesión cambió. Recarga el catálogo para proteger tu carrito.');}
@@ -61,6 +71,18 @@ export function createPublicCart({account = null, storage, request, uuid = () =>
     local();
     return {
         cart, sync,
+        updateNames(entries) {
+            let changed = false;
+            for (const {presentation_id: id, name} of entries) {
+                const previous = cart.get(id);
+                if (!previous || typeof name !== 'string' || previous.name === name) continue;
+                const line = {...previous, name};
+                cart.set(id, line);
+                metadata.set(id, line);
+                changed = true;
+            }
+            if (changed) { local(); onChange(); }
+        },
         start(){status(account?'Recuperando el carrito de tu cuenta…':guestStatus());return sync();},
         adjust(id,delta,line){if(line)metadata.set(id,line);if(!cart.has(id)&&delta>0&&cart.size>=50){onNotice('El carrito admite hasta 50 presentaciones.');return false;}return enqueue({action:'adjust',presentation_id:id,delta});},
         set(id,quantity){return enqueue({action:'set',presentation_id:id,quantity,expected_quantity:cart.get(id)?.quantity||0});},
