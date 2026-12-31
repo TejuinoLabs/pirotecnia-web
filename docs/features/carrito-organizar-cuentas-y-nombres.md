@@ -27,3 +27,18 @@ La proyección de cuentas abiertas resuelve en una consulta por lote los princip
 - Regresión de selección de partidas, escáner y arranque del POS; Pint, compilación Vite y `git diff --check`.
 
 Se aplican los estándares TejuinoLabs de cambios incrementales, accesibilidad, autorización, integridad de inventario y pruebas de operaciones críticas. Se conserva la arquitectura de cuentas existente y la separación entre nombre del catálogo y trazabilidad histórica.
+
+## Consistencia del catálogo público y su carrito (2026-12-30)
+
+Se reprodujeron dos causas adicionales: las tarjetas públicas mostraban `catalog_name`, pero la resolución del carrito de cuenta y sus cotizaciones usaba `display_name` del producto físico; además, el carrito del navegador priorizaba el nombre almacenado al agregar nuevamente una presentación renombrada.
+
+La resolución pública ahora usa el nombre comercial vigente del principal, con el mismo respaldo que las tarjetas. Al agregar una presentación se actualiza únicamente su etiqueta, conservando cantidad acumulada y precio de la selección. Los nombres de selecciones locales se concilian también al cargar las tarjetas o cambiar la página de resultados. Las selecciones fuera de esa página se conservan; su nombre se actualiza cuando se carga la tarjeta correspondiente o se recupera el carrito de cuenta desde el servidor.
+
+En borradores de revisión de solicitudes, agregar nuevamente desde una tarjeta también actualiza el nombre de esa partida. Abrir un comprobante o una solicitud histórica no reescribe sus datos capturados. No se renombraron productos físicos, modificaron existencias ni ejecutaron migraciones sobre datos operativos.
+
+Verificación adicional:
+
+- La regresión de `PublicCatalogRequestTest` falla antes del cambio con «Artículo autorizado» frente al nombre comercial esperado, y pasa después. Comprueba un segundo renombrado, cantidades, precio y ausencia de movimientos o cuentas POS.
+- Las regresiones JavaScript reproducen el nombre obsoleto almacenado, su actualización al agregar y al cargar el catálogo, y la edición de una solicitud sin cambiar su precio.
+- `public-cart-e2e.mjs` verifica en Chrome un carrito invitado con nombre anterior, recuperación al iniciar sesión, sincronización entre contextos independientes, reconexión y tres tamaños de pantalla, usando SQLite sintético y sin efectos en ventas o existencias operativas.
+- La prueba contextual de solicitudes ahora configura explícitamente su nombre comercial junto al nombre físico; ambos son campos diferentes y el catálogo es la fuente del nombre visible.
