@@ -602,6 +602,27 @@ class PublicCatalogRequestTest extends TestCase
         $this->assertDatabaseCount('inventory_movements', 0);
     }
 
+    public function test_a_finalized_catalog_delivery_remains_unpaid_until_its_receivable_is_collected(): void
+    {
+        $this->configure();
+        $order = $this->postJson('/catalogo/solicitudes', $this->body())->assertCreated()->json('data');
+        $id = DB::table('public_catalog_requests')->value('id');
+        $this->actingAs($this->admin, 'api')->withHeader('X-POS-Device', (string) Str::uuid());
+        $url = '/api/cashier/public-requests/'.$id;
+        $this->postJson($url.'/review', ['revision' => 0, 'status' => 'under_review'])->assertOk();
+        $this->postJson($url.'/review', ['revision' => 1, 'status' => 'confirmed', 'regulatory_reviewed' => true])->assertOk();
+        $uuid = $this->postJson($url.'/prepare', ['location_id' => $this->location])->assertOk()->json('data.draft_uuid');
+        $revision = DB::table('public_catalog_requests')->where('id', $id)->value('revision');
+        $this->postJson($url.'/review', ['revision' => $revision, 'status' => 'ready'])->assertOk();
+        $draft = $this->postJson('/api/cashier/drafts/'.$uuid.'/resume')->assertOk()->json('data');
+        $sale = $this->postJson('/api/cashier/drafts/'.$uuid.'/confirm', ['revision' => $draft['revision'], 'date' => now()->toDateString(), 'method' => 'pending', 'cash_received_cents' => 0, 'transfer_received_cents' => 0, 'expected_total_cents' => 2000, 'physical_stock_confirmed' => true])->assertOk()->json('data');
+        $this->get($order['tracking_url'])->assertOk()->assertSee('Pendiente de pago')->assertDontSee('Pago confirmado');
+        $this->getJson('/api/cashier/public-requests?payment_group=pending')->assertOk()->assertJsonPath('data.requests.total', 1);
+        $this->postJson('/api/cashier/sales/'.$sale['sale']['id'].'/settle', ['request_id' => (string) Str::uuid(), 'method' => 'cash', 'cash_received_cents' => 2000, 'transfer_received_cents' => 0, 'expected_total_cents' => 2000])->assertOk();
+        $this->get($order['tracking_url'])->assertOk()->assertSee('Pago confirmado');
+        $this->getJson('/api/cashier/public-requests?payment_group=pending')->assertOk()->assertJsonPath('data.requests.total', 0);
+    }
+
     private function prepareAndCloseRequestAccount(): array
     {
         $this->configure();

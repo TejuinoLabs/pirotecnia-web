@@ -73,14 +73,18 @@ class PublicRequestWorkspace
         $paymentRows = [];
         $ids = [];
         $needle = Str::lower(Str::ascii(trim($f['q'] ?? '')));
-        foreach ($q->clone()->select('public_catalog_requests.id', 'customer', 'reference', 'public_catalog_requests.status', 'request_payment.status as payment_status', 'request_payment.verified_at', 'request_sale.status as sale_status', 'request_receipt.id as receipt_id', 'request_receipt.receipt as recorded_receipt')->cursor() as $row) {
+        foreach ($q->clone()->select('public_catalog_requests.id', 'customer', 'reference', 'public_catalog_requests.status', 'request_payment.status as payment_status', 'request_payment.verified_at', 'request_sale.status as sale_status', 'request_receipt.id as receipt_id', 'request_receipt.sale_id as recorded_sale_id', 'request_receipt.receipt as recorded_receipt')->cursor() as $row) {
             $customer = json_decode(Crypt::decryptString($row->customer), true, flags: JSON_THROW_ON_ERROR);
             if ($needle !== '' && ! str_contains(Str::lower(Str::ascii($row->reference.' '.($customer['name'] ?? '').' '.($customer['phone'] ?? ''))), $needle)) {
                 continue;
             }
-            $paid = $row->payment_status !== null ? ($row->payment_status === 'approved' && $row->verified_at && $row->sale_status !== 'cancelled') : ($row->sale_status === 'completed' && $row->receipt_id);
-            $pending = ! $paid && ! in_array($row->status, ['cancelled', 'rejected', 'completed']) && ! in_array($row->payment_status, ['cancelled', 'refunded']) && $row->sale_status !== 'cancelled';
             $recorded = Data::json($row->recorded_receipt);
+            if ($row->recorded_sale_id && ($recorded['method'] ?? '') === 'pending') {
+                $recorded = app(\App\Services\Cashier\PosSaleReceivableService::class)->receipt((int) $row->recorded_sale_id, $recorded);
+            }
+            $deferredPending = ($recorded['payment_status'] ?? '') === 'pending';
+            $paid = ! $deferredPending && ($row->payment_status !== null ? ($row->payment_status === 'approved' && $row->verified_at && $row->sale_status !== 'cancelled') : ($row->sale_status === 'completed' && $row->receipt_id));
+            $pending = ! $paid && ! in_array($row->status, $deferredPending ? ['cancelled', 'rejected'] : ['cancelled', 'rejected', 'completed']) && ! in_array($row->payment_status, ['cancelled', 'refunded']) && $row->sale_status !== 'cancelled';
             $method = $paid && $row->sale_status === 'completed' ? ($recorded['method'] ?? $customer['payment_method'] ?? 'cash') : ($customer['payment_method'] ?? 'cash');
             $matches = ['all' => true, 'paid' => (bool) $paid, 'pending' => $pending, 'transfer' => $method === 'transfer', 'cash' => $method === 'cash'];
             foreach ($matches as $key => $match) {

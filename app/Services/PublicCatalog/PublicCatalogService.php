@@ -444,9 +444,10 @@ class PublicCatalogService
         if (! $payment && $r->draft_id) {
             $recorded = DB::table('pos_drafts as d')->join('sales as s', 's.id', '=', 'd.sale_id')->join('cashier_receipts as c', 'c.sale_id', '=', 's.id')->where('d.id', $r->draft_id)->where('d.status', 'confirmed')->where('s.status', 'completed')->value('c.receipt');
             if ($recorded) {
-                $saleAlreadyPaid = true;
                 $receipt = Data::json($recorded);
-                $payment = $canSeeAmount ? ['label' => 'Pago confirmado', 'status' => 'approved', 'provider' => $receipt['method'] ?? 'cash', 'amount_cents' => (int) $receipt['amount_cents']] : null;
+                $receipt = app(\App\Services\Cashier\PosSaleReceivableService::class)->receipt((int) ($receipt['sale_id'] ?? 0), $receipt);
+                $saleAlreadyPaid = ($receipt['payment_status'] ?? '') !== 'pending';
+                $payment = $canSeeAmount ? ['label' => $saleAlreadyPaid ? 'Pago confirmado' : 'Pendiente de pago', 'status' => $saleAlreadyPaid ? 'approved' : 'pending', 'provider' => $receipt['method'] ?? 'cash', 'amount_cents' => $saleAlreadyPaid ? (int) $receipt['amount_cents'] : (int) $receipt['balance_due_cents']] : null;
             }
         }
         $transferSelected = ! $saleAlreadyPaid && ($payment['status'] ?? null) !== 'approved' && ($customer['payment_method'] ?? null) === 'transfer' && ! in_array($r->status, ['completed', 'cancelled', 'rejected']);
