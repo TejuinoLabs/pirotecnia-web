@@ -1,0 +1,103 @@
+import assert from 'node:assert/strict';
+import {spawn} from 'node:child_process';
+import {mkdtemp,mkdir,readFile,rm,writeFile} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join,resolve} from 'node:path';
+import {setTimeout as delay} from 'node:timers/promises';
+const origin='http://127.0.0.1:8797',fixture=JSON.parse(await readFile(process.argv[2],'utf8'));
+const output=resolve('docs/implementacion/galeria-audiovisual/evidencia');await mkdir(output,{recursive:true});
+const profile=await mkdtemp(join(tmpdir(),'psr-gallery-chrome-'));
+const browser=spawn('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',['--headless','--disable-background-networking','--no-first-run','--no-default-browser-check','--disable-extensions','--password-store=basic','--use-mock-keychain','--remote-debugging-port=0',`--user-data-dir=${profile}`,'about:blank'],{stdio:'ignore'});
+let socket;
+try{
+ let port;for(let i=0;i<100;i++){try{port=(await readFile(join(profile,'DevToolsActivePort'),'utf8')).split('\n')[0];break;}catch{await delay(100);}}assert.ok(port);
+ const targets=await(await fetch(`http://127.0.0.1:${port}/json/list`)).json();socket=new WebSocket(targets.find(t=>t.type==='page').webSocketDebuggerUrl);await new Promise((ok,fail)=>{socket.addEventListener('open',ok,{once:true});socket.addEventListener('error',fail,{once:true});});
+ let serial=0;const pending=new Map();socket.addEventListener('message',event=>{const m=JSON.parse(event.data),r=pending.get(m.id);if(!r)return;clearTimeout(r.timer);pending.delete(m.id);m.error?r.fail(Error(m.error.message)):r.ok(m.result);});
+ const command=(method,params={})=>new Promise((ok,fail)=>{const id=++serial,timer=setTimeout(()=>fail(Error(method+' timeout')),30000);pending.set(id,{ok,fail,timer});socket.send(JSON.stringify({id,method,params}));});
+ const evaluate=async expression=>{const r=await command('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true,userGesture:true});assert.ok(!r.exceptionDetails,JSON.stringify(r.exceptionDetails));return r.result.value;};
+ const wait=async expression=>{for(let i=0;i<200;i++){if(await evaluate(expression))return;await delay(100);}throw Error('State not reached: '+expression+' · '+await evaluate(`document.body.textContent.slice(-1400)`));};
+ const navigate=async path=>{await command('Page.navigate',{url:origin+path});await wait(`document.readyState==='complete'&&location.pathname===${JSON.stringify(path.split('?')[0])}`);await delay(150);};
+ const shot=async name=>{if(!name.startsWith('vista-previa'))await evaluate(`window.scrollTo(0,0)`);await delay(100);const r=await command('Page.captureScreenshot',{format:'png'});await writeFile(join(output,name+'.png'),Buffer.from(r.data,'base64'));};
+ await command('Page.enable');await command('Runtime.enable');await command('Network.enable');await command('Page.bringToFront');await command('Emulation.setFocusEmulationEnabled',{enabled:true});
+ const errors=[],requests=[];socket.addEventListener('message',event=>{const m=JSON.parse(event.data);if(m.method==='Runtime.exceptionThrown')errors.push(m.params.exceptionDetails.text+' '+(m.params.exceptionDetails.exception?.description||''));if(m.method==='Network.requestWillBeSent')requests.push(m.params.request.url);});
+ const before=await(await fetch(origin+'/__fixture/evidence')).json();assert.ok(before.database.startsWith('/private/tmp/psr-event-operations-'));
+ await command('Emulation.setDeviceMetricsOverride',{width:1440,height:1050,deviceScaleFactor:1,mobile:false});await navigate('/galeria');
+ await wait(`document.querySelectorAll('[data-portfolio-card]').length===12&&document.querySelector('main[data-gallery-enhanced]')`);
+ assert.equal(await evaluate(`document.body.textContent.includes('BORRADOR PRIVADO QA')`),false);
+ assert.equal(await evaluate(`document.querySelectorAll('iframe, video').length`),0);
+ assert.equal(requests.some(url=>url.includes('/galeria/video/')),false);
+ await shot('1440-galeria');
+ await evaluate(`window.__galleryContext='kept';document.querySelector('[data-kind="video"]').click()`);
+ await wait(`location.search.includes('kind=video')&&!document.querySelector('[data-portfolio-results]').hasAttribute('aria-busy')`);
+ assert.equal(await evaluate(`window.__galleryContext`),'kept');assert.equal(await evaluate(`document.querySelectorAll('[data-portfolio-card]').length`),8);
+ await shot('1440-videos');
+ await evaluate(`document.querySelector('[data-event-type="${fixture.scenario.types[0]}"]').click()`);
+ await wait(`location.search.includes('event_type_id=')&&!document.querySelector('[data-portfolio-results]').hasAttribute('aria-busy')`);
+ assert.equal(await evaluate(`document.querySelectorAll('[data-portfolio-card]').length`),4);
+ await evaluate(`document.querySelector('[data-portfolio-open]').focus();document.querySelector('[data-portfolio-open]').click()`);
+ await wait(`document.querySelector('dialog').open&&!document.querySelector('dialog').hasAttribute('aria-busy')`);
+ assert.equal(await evaluate(`document.querySelectorAll('video,iframe').length`),0);
+ await shot('1440-visor-video');
+ await evaluate(`document.querySelector('.gallery-video-launch').click()`);await wait(`document.querySelector('dialog video')?.readyState>=1`);
+ assert.ok(await evaluate(`document.querySelector('dialog video').duration`)>0);
+ await command('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
+ await wait(`!document.querySelector('dialog').open&&document.querySelectorAll('video,iframe').length===0`);
+ assert.equal(await evaluate(`document.activeElement.hasAttribute('data-portfolio-open')`),true);
+ assert.equal(await evaluate(`document.querySelectorAll('video,iframe').length`),0);
+ assert.equal(await evaluate(`location.search.includes('kind=video')&&location.search.includes('event_type_id=')`),true);
+ // Clear and open an image; arrows navigate publications without leaving the filtered listing.
+ await evaluate(`document.querySelector('[data-gallery-clear]').click()`);await wait(`!location.search&&!document.querySelector('[data-portfolio-results]').hasAttribute('aria-busy')`);
+ await evaluate(`document.querySelector('[data-portfolio-open]').click()`);await wait(`document.querySelector('dialog').open&&!document.querySelector('dialog').hasAttribute('aria-busy')`);
+ await wait(`document.querySelector('[data-viewer-media] img')?.complete`);
+ await shot('1440-visor-foto');
+ const first=await evaluate(`document.querySelector('dialog').dataset.publication`);
+ await command('Input.dispatchKeyEvent',{type:'keyDown',key:'ArrowRight',code:'ArrowRight',windowsVirtualKeyCode:39});
+ await wait(`!document.querySelector('dialog').hasAttribute('aria-busy')&&document.querySelector('dialog').dataset.publication!==${JSON.stringify(first)}`);
+ await evaluate(`document.querySelector('[data-viewer-close]').click()`);
+ // Pagination, no results, loading, retry and browser Back all keep the client context.
+ await evaluate(`document.querySelector('[rel=next][data-gallery-query]').click()`);await wait(`location.search.includes('page=2')&&!document.querySelector('[data-portfolio-results]').hasAttribute('aria-busy')`);
+ assert.equal(await evaluate(`document.querySelectorAll('[data-portfolio-card]').length`),4);
+ await evaluate(`history.back()`);await wait(`!location.search&&!document.querySelector('[data-portfolio-results]').hasAttribute('aria-busy')`);
+ await evaluate(`document.querySelector('[data-gallery-advanced]').open=true;document.querySelector('[name=year]').value='2024';document.querySelector('[name=year]').dispatchEvent(new Event('change',{bubbles:true}))`);
+ await wait(`location.search.includes('year=2024')&&!document.querySelector('[data-portfolio-results]').hasAttribute('aria-busy')`);
+ await evaluate(`document.querySelector('[data-event-type="${fixture.scenario.types[1]}"]').click()`);
+ await wait(`document.querySelector('[data-portfolio-results]').textContent.includes('No encontramos publicaciones')`);await shot('1440-sin-resultados');
+ await evaluate(`document.querySelector('[data-portfolio-results] [data-gallery-query]').click()`);await wait(`!location.search&&!document.querySelector('[data-portfolio-results]').hasAttribute('aria-busy')`);
+ await command('Network.emulateNetworkConditions',{offline:true,latency:0,downloadThroughput:-1,uploadThroughput:-1});
+ await evaluate(`document.querySelector('[data-kind="video"]').click()`);await wait(`!document.querySelector('[data-portfolio-error]').hidden`);
+ assert.equal(await evaluate(`document.querySelector('[data-kind="video"]').getAttribute('aria-current')`),'true');await shot('1440-error');
+ await command('Network.emulateNetworkConditions',{offline:false,latency:200,downloadThroughput:200000,uploadThroughput:200000});
+ await evaluate(`document.querySelector('[data-portfolio-retry]').click()`);await wait(`!document.querySelector('[data-portfolio-loading]').hidden`);await shot('1440-cargando');
+ await wait(`location.search.includes('kind=video')&&!document.querySelector('[data-portfolio-results]').hasAttribute('aria-busy')`);
+ await command('Network.emulateNetworkConditions',{offline:false,latency:0,downloadThroughput:-1,uploadThroughput:-1});
+ const viewports=[];
+ for(const [width,height,mobile] of [[768,1024,false],[390,844,true],[320,760,true]]){
+  await command('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile});await navigate('/galeria');
+  assert.ok(await evaluate(`document.documentElement.scrollWidth<=innerWidth+1`));
+  const columns=await evaluate(`getComputedStyle(document.querySelector('[data-portfolio-results] .gallery-grid')).gridTemplateColumns.split(' ').length`);assert.equal(columns,width<360?1:2);
+  await shot(`${width}-galeria`);
+  await evaluate(`document.querySelector('[data-gallery-advanced] summary').click()`);await shot(`${width}-filtros`);
+  if(width===390){
+   await evaluate(`document.querySelector('[data-gallery-filters-close]').click()`);
+   await evaluate(`document.querySelector('[data-portfolio-open]').click()`);await wait(`document.querySelector('dialog').open&&!document.querySelector('dialog').hasAttribute('aria-busy')`);await shot('390-visor');
+   assert.equal(await evaluate(`Math.round(document.querySelector('dialog').getBoundingClientRect().width)`),390);
+   const beforeSwipe=await evaluate(`document.querySelector('dialog').dataset.publication`);
+   const touchX=170,touchY=250;await command('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:touchX,y:touchY}]});await command('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:60,y:touchY}]});await command('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+   await wait(`!document.querySelector('dialog').hasAttribute('aria-busy')&&document.querySelector('dialog').dataset.publication!==${JSON.stringify(beforeSwipe)}`);
+   await evaluate(`document.querySelector('[data-viewer-close]').click()`);
+  }
+  viewports.push({width,height,columns,no_overflow:true});
+ }
+ await command('Emulation.setDeviceMetricsOverride',{width:1440,height:1050,deviceScaleFactor:1,mobile:false});await navigate('/galeria');
+ await evaluate(`window.__galleryFonts=[...document.querySelectorAll('.audiovisual-gallery *')].filter(el=>[...el.childNodes].some(n=>n.nodeType===Node.TEXT_NODE&&n.textContent.trim())).map(el=>[el,getComputedStyle(el).fontSize]);window.__galleryFonts.forEach(([el,size])=>el.style.fontSize=(parseFloat(size)*2)+'px')`);assert.ok(await evaluate(`document.documentElement.scrollWidth<=innerWidth+1`));await shot('1440-texto-ampliado');
+ await evaluate(`window.__galleryFonts.forEach(([el])=>el.style.fontSize='')`);
+ // CTA uses the real organizer, preserving the publication and its known event type.
+ await evaluate(`document.querySelector('[data-portfolio-open]').click()`);await wait(`document.querySelector('dialog').open&&!document.querySelector('dialog').hasAttribute('aria-busy')`);
+ const publication=await evaluate(`document.querySelector('dialog').dataset.publication`);
+ await evaluate(`document.querySelector('[data-viewer-organize]').click()`);await wait(`location.pathname==='/organiza-tu-evento'&&document.querySelector('[name="organizer[portfolio_id]"]')`);
+ assert.equal(await evaluate(`document.querySelector('[name="organizer[portfolio_id]"]').value`),publication);
+ await evaluate(`history.back()`);await wait(`location.pathname==='/galeria'&&!document.querySelector('dialog').open`);assert.equal(await evaluate(`document.querySelectorAll('video,iframe').length`),0);
+ const after=await(await fetch(origin+'/__fixture/evidence')).json();for(const key of ['movements','allocations','balances_hash','pickings','physical_items'])assert.deepEqual(after[key],before[key],key+' unchanged');
+ assert.deepEqual(errors,[]);
+ const result={synthetic_database:true,no_private_posts:true,no_eager_video_requests:true,filters_without_navigation:true,combined_filters:true,pagination:true,back_restores_filters:true,no_results:true,loading:true,retry:true,photo_viewer:true,explicit_video_playback:true,escape_and_focus_restore:true,keyboard_publication_navigation:true,touch_publication_navigation:true,viewports,text_200_percent_no_overflow:true,organizer_reference:true,inventory_unchanged:true,console_errors:errors};await writeFile(join(output,'resultado.json'),JSON.stringify(result,null,2));console.log(JSON.stringify(result));
+}finally{socket?.close();browser.kill('SIGTERM');await delay(300);await rm(profile,{recursive:true,force:true});}
