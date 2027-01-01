@@ -27,8 +27,14 @@ class SaleController extends Controller
             ->when($data['date_to'] ?? null, fn ($query, $date) => $query->where('date', '<=', $date));
         $metrics = (clone $query)->selectRaw("COUNT(*) as records, COALESCE(SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END), 0) as completed, COALESCE(SUM(CASE WHEN status = 'draft' THEN 1 ELSE 0 END), 0) as drafts, ROUND(COALESCE(SUM(CASE WHEN status = 'completed' THEN total ELSE 0 END), 0) * 100, 0) as total_cents")->first();
 
+        $metrics = array_map(intval(...), (array) $metrics);
+        $metrics['average_ticket_cents'] = $metrics['completed'] > 0
+            ? intdiv($metrics['total_cents'], $metrics['completed'])
+                + (2 * ($metrics['total_cents'] % $metrics['completed']) >= $metrics['completed'] ? 1 : 0)
+            : null;
+
         return $query->orderByDesc('id')->paginate(15)->withQueryString()->toArray() + [
-            'metrics' => array_map(intval(...), (array) $metrics),
+            'metrics' => $metrics,
         ];
     }
 

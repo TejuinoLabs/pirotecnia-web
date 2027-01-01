@@ -464,6 +464,7 @@ if (root) {
                 metrics?.replaceChildren();
                 for (const [label, value, hint] of [
                     ['Total de ventas', currency(result.metrics.total_cents / 100) + ' MXN', 'Solo finalizadas · todas las páginas del filtro'],
+                    ['Ticket promedio', result.metrics.average_ticket_cents === null ? 'Sin ventas finalizadas' : currency(result.metrics.average_ticket_cents / 100) + ' MXN', 'Total vendido ÷ ventas finalizadas · del filtro aplicado'],
                     ['Ventas finalizadas', result.metrics.completed, 'Del filtro aplicado'],
                     ['Registros encontrados', result.metrics.records, `${result.metrics.drafts} borradores · del filtro aplicado`],
                 ]) {

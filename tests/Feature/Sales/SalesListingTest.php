@@ -42,10 +42,29 @@ class SalesListingTest extends TestCase
                 ->assertJsonPath('total', 19)->assertJsonPath('metrics.records', 19)
                 ->assertJsonPath('metrics.completed', 16)->assertJsonPath('metrics.drafts', 1)
                 ->assertJsonPath('metrics.total_cents', 16160)
+                ->assertJsonPath('metrics.average_ticket_cents', 1010)
                 ->assertJsonPath('current_page', $page);
         }
         $this->getJson('/inventory/operations/sales?'.$query.'&status=draft')->assertOk()
-            ->assertJsonPath('metrics.records', 1)->assertJsonPath('metrics.total_cents', 0);
+            ->assertJsonPath('metrics.records', 1)->assertJsonPath('metrics.total_cents', 0)
+            ->assertJsonPath('metrics.average_ticket_cents', null);
+    }
+
+    public function test_average_ticket_rounds_to_cents_and_distinguishes_zero_from_no_completed_sales(): void
+    {
+        $this->sale('2026-12-01', '0.01');
+        $this->sale('2026-12-01', '0.02');
+        $this->sale('2026-12-02', '0.00');
+        $this->sale('2026-12-03', '999.00', 'cancelled');
+
+        $this->getJson('/inventory/operations/sales?date_to=2026-12-01')->assertOk()
+            ->assertJsonPath('metrics.average_ticket_cents', 2);
+        $this->getJson('/inventory/operations/sales?date_from=2026-12-02&date_to=2026-12-02')->assertOk()
+            ->assertJsonPath('metrics.average_ticket_cents', 0);
+        $this->getJson('/inventory/operations/sales?date_from=2026-12-03')->assertOk()
+            ->assertJsonPath('metrics.average_ticket_cents', null);
+        $this->getJson('/inventory/operations/sales?date_from=2026-12-04')->assertOk()
+            ->assertJsonPath('metrics.average_ticket_cents', null);
     }
 
     public function test_one_sided_inclusive_ranges_empty_results_and_validation(): void
