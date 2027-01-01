@@ -3,6 +3,10 @@
 // Presentation only. AuthorizationService and existing route boundaries remain authoritative.
 return [
     'groups' => [
+        'artistic' => ['label' => 'Diseño artístico', 'icon' => 'auto_awesome', 'items' => [
+            ['id' => 'effect-builder', 'label' => 'Constructor de efectos', 'icon' => 'auto_fix_high', 'route' => 'shows.builder', 'all' => ['shows.view']],
+            ['id' => 'show-designer', 'label' => 'Diseñador de espectáculos', 'icon' => 'movie', 'route' => 'shows.index', 'all' => ['shows.view']],
+        ]],
         'general' => ['label' => 'General', 'icon' => 'home', 'items' => [
             ['id' => 'dashboard', 'module' => 'dashboard'],
             ['id' => 'workspace', 'label' => 'Inicio', 'icon' => 'apps', 'path' => '/workspace'],

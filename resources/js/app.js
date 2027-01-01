@@ -1,3 +1,4 @@
+import './show-designer/index.js';
 import './package-configurator.js';
 import './product-content-viewer.js';
 import '../css/request-delivery.css';
