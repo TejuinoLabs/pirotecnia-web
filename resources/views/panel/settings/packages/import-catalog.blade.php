@@ -4,7 +4,7 @@
     <a href="{{ route('settings.packages.index') }}">← Paquetes comerciales</a>
     <header><p>PAQUETES · IMPORTACIÓN</p><h1>Importar catálogo PDF</h1><p>Lee nombres, precios, descripciones, duraciones, condiciones y enlaces. Resuelve los nombres repetidos y, al terminar, elige si deseas publicarlos en la landing.</p></header>
     <ol class="pkg-import-steps" aria-label="Etapas de importación"><li>Cargar PDF</li><li>Revisar coincidencias e importar</li><li>Elegir publicación</li></ol>
-    <p role="status" aria-live="polite" data-catalog-status></p>
+    <p role="status" aria-live="polite" tabindex="-1" data-catalog-status></p>
     <section data-catalog-upload class="pkg-card">
         <h2>Selecciona el catálogo</h2>
         <form data-catalog-file-form class="pkg-fields">
