@@ -25,10 +25,17 @@ final class VideoUrl
                 $this->invalid();
             }
 
-            return ['url' => 'https://www.youtube.com/watch?v='.$id, 'provider' => 'youtube', 'embed' => 'https://www.youtube-nocookie.com/embed/'.$id];
+            return ['url' => 'https://www.youtube.com/watch?v='.$id, 'provider' => 'youtube', 'thumbnail' => 'https://i.ytimg.com/vi/'.$id.'/hqdefault.jpg', 'embed' => 'https://www.youtube-nocookie.com/embed/'.$id];
         }
         if (in_array($host, ['vimeo.com', 'www.vimeo.com', 'player.vimeo.com'], true) && preg_match('~^/(?:video/)?([0-9]{5,12})/?$~D', $path, $m)) {
             return ['url' => 'https://vimeo.com/'.$m[1], 'provider' => 'vimeo', 'embed' => 'https://player.vimeo.com/video/'.$m[1]];
+        }
+        // These providers expose sharing pages, not embeddable players. Never fetch them server-side.
+        if (($host === 'photos.app.goo.gl' && preg_match('~^/[A-Za-z0-9]{10,80}/?$~D', $path))
+            || (in_array($host, ['facebook.com', 'www.facebook.com', 'm.facebook.com'], true)
+                && (($path === '/story.php' && is_string($query['story_fbid'] ?? null) && ctype_digit($query['story_fbid']) && is_string($query['id'] ?? null) && ctype_digit($query['id']))
+                    || preg_match('~^/(?:watch/|reel/[0-9]+/?|[A-Za-z0-9.]+/videos/[0-9]+/?)$~D', $path)))) {
+            return ['url' => $value, 'provider' => 'external', 'embed' => null];
         }
         $allowed = app(OrganizerConfiguration::class)->read()['video_hosts'];
         if (in_array($host, $allowed, true) && preg_match('~\.(mp4|webm)$~i', $path)) {

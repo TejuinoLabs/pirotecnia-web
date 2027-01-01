@@ -12,7 +12,7 @@ class WebsiteCommercialMedia extends Model
 
     protected function casts(): array
     {
-        return ['is_cover' => 'boolean', 'sort_order' => 'integer'];
+        return ['is_cover' => 'boolean', 'is_public' => 'boolean', 'rights_confirmed_at' => 'datetime', 'sort_order' => 'integer'];
     }
 
     public function profile()
@@ -23,5 +23,10 @@ class WebsiteCommercialMedia extends Model
     public function portfolio()
     {
         return $this->belongsTo(WebsitePortfolioEvent::class, 'portfolio_id');
+    }
+
+    public function presentation()
+    {
+        return $this->belongsTo(ProductPresentation::class, 'presentation_id');
     }
 }

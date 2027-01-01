@@ -40,11 +40,14 @@ final class CommercialContent
         if (isset($input['price_mode'])) {
             $input['show_price'] = in_array($input['price_mode'], ['fixed', 'from'], true);
         }
-        $v = Validator::make($input, ['revision' => 'required|integer|min:0', 'name' => 'nullable|string|max:255', 'summary' => 'nullable|string|max:1000', 'description' => 'nullable|string|max:10000', 'visual_category' => ['nullable', 'string', Rule::in(app(OrganizerConfiguration::class)->read()['visual_categories'])], 'features' => 'nullable|array|max:30', 'features.*' => 'string|max:255', 'price_mode' => 'nullable|in:fixed,from,quote,hidden', 'commercial_terms' => 'nullable|string|max:5000', 'price' => ['nullable', 'string', 'regex:/^\d{1,9}(?:\.\d{1,2})?$/D'], 'show_price' => 'required|boolean', 'featured' => 'required|boolean', 'sort_order' => 'required|integer|between:0,100000', 'status' => 'required|in:draft,published,hidden', 'event_type_ids' => 'nullable|array|max:30', 'event_type_ids.*' => 'integer|distinct|exists:event_types,id', 'video_url' => 'nullable|string|max:2048', 'rights_confirmed' => 'accepted_if:status,published', 'media_asset_ids' => 'nullable|array|max:20', 'media_asset_ids.*' => 'required|uuid|distinct', 'media' => 'nullable|array|max:55', 'media.*.id' => 'required|integer', 'media.*.alt' => 'required|string|max:255', 'media.*.description' => 'nullable|string|max:1000', 'media.*.sort_order' => 'required|integer|between:0,100000', 'media.*.is_cover' => 'required|boolean', 'media.*.remove' => 'sometimes|boolean'])->validate();
+        $v = Validator::make($input, ['revision' => 'required|integer|min:0', 'name' => 'nullable|string|max:255', 'summary' => 'nullable|string|max:1000', 'description' => 'nullable|string|max:10000', 'visual_category' => ['nullable', 'string', Rule::in(app(OrganizerConfiguration::class)->read()['visual_categories'])], 'features' => 'nullable|array|max:30', 'features.*' => 'string|max:255', 'price_mode' => 'nullable|in:fixed,from,quote,hidden', 'commercial_terms' => 'nullable|string|max:5000', 'price' => ['nullable', 'string', 'regex:/^\d{1,9}(?:\.\d{1,2})?$/D'], 'show_price' => 'required|boolean', 'featured' => 'required|boolean', 'sort_order' => 'required|integer|between:0,100000', 'status' => 'required|in:draft,published,hidden', 'event_type_ids' => 'nullable|array|max:30', 'event_type_ids.*' => 'integer|distinct|exists:event_types,id', 'video_url' => 'nullable|string|max:2048', 'rights_confirmed' => 'accepted_if:status,published', 'media_asset_ids' => 'nullable|array|max:20', 'media_asset_ids.*' => 'required|uuid|distinct', 'media' => 'nullable|array|max:55', 'media.*.id' => 'required|integer', 'media.*.alt' => 'required|string|max:255', 'media.*.description' => 'nullable|string|max:1000', 'media.*.sort_order' => 'required|integer|between:0,100000', 'media.*.is_cover' => 'required|boolean', 'media.*.is_public' => 'sometimes|boolean', 'media.*.remove' => 'sometimes|boolean'])->validate();
         if (in_array($v['price_mode'] ?? null, ['fixed', 'from'], true) && (! isset($v['price']) || Fixed::parse($v['price']) <= 0)) {
             throw \Illuminate\Validation\ValidationException::withMessages(['price' => 'Configura un precio comercial mayor que cero o elige cotización personalizada.']);
         }
         $video = app(VideoUrl::class)->normalize($v['video_url'] ?? null);
+        if ($kind === 'package' && $v['status'] === 'published') {
+            abort_if(in_array(Package::findOrFail($id)->status, ['inactive', 'archived']), 422, 'Activa una versión del paquete antes de publicarlo.');
+        }
         if ($v['status'] === 'published') {
             app(AuthorizationService::class)->authorize($actor, 'website.publish');
             abort_unless(trim($v['name'] ?? '') !== '' && trim($v['summary'] ?? '') !== '', 422, 'Completa nombre y descripción comercial antes de publicar.');
@@ -136,12 +139,15 @@ final class CommercialContent
         abort_if($parent->media()->whereNotIn('id', $removed)->whereNotNull('admin_media_id')->count() + count($images) + count($assetIds) > 40, 422, 'Puedes conservar hasta 40 fotografías por publicación.');
         foreach ($rows as $row) {
             $m = $parent->media()->whereKey($row['id'])->firstOrFail();
-            if (($row['remove'] ?? false) && $m->admin_media_id) {
+            if (($row['remove'] ?? false) && ($m->admin_media_id || ($parent instanceof WebsiteCommercialProfile && $parent->package_id && $m->title))) {
                 $m->delete();
 
                 continue;
             }
             $m->fill(collect($row)->only(['alt', 'description', 'sort_order', 'is_cover'])->all());
+            if ($parent instanceof WebsiteCommercialProfile && $parent->package_id && array_key_exists('is_public', $row)) {
+                $m->is_public = $row['is_public'];
+            }
             if (! $m->admin_media_id) {
                 $m->is_cover = false;
             }
@@ -153,7 +159,12 @@ final class CommercialContent
             $parent->media()->create(['admin_media_id' => $upload['id'], 'alt' => $parent->name ?? $parent->title ?? 'Fotografía comercial', 'sort_order' => $parent->media()->count()]);
         }
         if ($replaceVideo) {
-            $existing = $parent->media()->whereNotNull('video_url');
+            $existing = $parent->media()->whereNotNull('video_url')->whereNull('title');
+            // The legacy single-video form owns only its original general video slot.
+            // Named/new-editor videos and presentation overrides remain independently managed.
+            if ($parent instanceof WebsiteCommercialProfile && $parent->product_id && app(\App\Services\Products\ProductContentService::class)->available()) {
+                $existing->whereNull('presentation_id')->whereNull('title');
+            }
             if ($video) {
                 $existing->where('video_url', '!=', $video['url'])->delete();
                 $parent->media()->firstOrCreate(['video_url' => $video['url']], ['provider' => $video['provider'], 'alt' => $parent->name ?? 'Video demostrativo', 'sort_order' => 100]);
@@ -162,22 +173,29 @@ final class CommercialContent
             }
         }
         app(\App\Services\Website\WebsiteMediaLibrary::class)->attachImages($actor, $parent, $assetIds);
-        $covers = $parent->media()->whereNotNull('admin_media_id')->where('is_cover', true)->orderBy('sort_order')->get();
+        $generalImages = $parent->media()->whereNotNull('admin_media_id');
+        if ($parent instanceof WebsiteCommercialProfile && $parent->product_id && app(\App\Services\Products\ProductContentService::class)->available()) {
+            $generalImages->whereNull('presentation_id');
+        }
+        $covers = (clone $generalImages)->where('is_cover', true)->orderBy('sort_order')->get();
         foreach ($covers->skip(1) as $m) {
             $m->update(['is_cover' => false]);
         }
         if ($covers->isEmpty()) {
-            $parent->media()->whereNotNull('admin_media_id')->orderBy('sort_order')->first()?->update(['is_cover' => true]);
+            $generalImages->orderBy('sort_order')->first()?->update(['is_cover' => true]);
         }
     }
 
-    public function publicProfile(WebsiteCommercialProfile $p, bool $preview = false): array
+    public function publicProfile(WebsiteCommercialProfile $p, bool $preview = false, bool $includeDetails = true): array
     {
         abort_unless($preview || $p->status === 'published', 404);
         $p->loadMissing(['media', 'eventTypes']);
         $price = CommercialPrice::project($p);
 
-        return ['id' => $p->id, 'product_id' => $p->product_id, 'package_id' => $p->package_id, 'name' => $p->name, 'slug' => $p->slug, 'summary' => $p->summary, 'description' => $p->description, 'features' => $p->features ?? [], 'category' => $p->visual_category, 'featured' => $p->featured, 'price_cents' => $price['amount_cents'], 'price' => $price, 'commercial_terms' => $p->commercial_terms, 'event_types' => $p->eventTypes->map(fn ($t) => ['id' => $t->id, 'name' => $t->name])->all(), 'media' => $this->projectMedia($p->media, $preview), 'url' => $p->package_id ? route('organizer.package', ['profile' => $p->id, 'slug' => $p->slug]) : route('organizer.product', ['profile' => $p->id, 'slug' => $p->slug])];
+        $media = $p->product_id && app(\App\Services\Products\ProductContentService::class)->available() ? $p->media->whereNull('presentation_id') : $p->media;
+        $details = $includeDetails ? app(\App\Services\Products\ProductContentService::class)->publicDetails($p, $preview) : [];
+
+        return ['id' => $p->id, 'product_id' => $p->product_id, 'package_id' => $p->package_id, 'name' => $p->name, 'slug' => $p->slug, 'summary' => $p->summary, 'description' => $p->description, 'features' => $p->features ?? [], 'category' => $p->visual_category, 'featured' => $p->featured, 'price_cents' => $price['amount_cents'], 'price' => $price, 'commercial_terms' => $p->commercial_terms, 'event_types' => $p->eventTypes->map(fn ($t) => ['id' => $t->id, 'name' => $t->name])->all(), 'media' => $this->projectMedia($media, $preview), 'url' => $p->package_id ? route('organizer.package', ['profile' => $p->id, 'slug' => $p->slug]) : route('organizer.product', ['profile' => $p->id, 'slug' => $p->slug])] + $details;
     }
 
     public function publicPortfolio(WebsitePortfolioEvent $p, bool $preview = false): array
@@ -190,6 +208,10 @@ final class CommercialContent
 
     private function projectMedia($rows, bool $preview): array
     {
+        if (! $preview && app(\App\Services\Products\ProductContentService::class)->available()) {
+            $rows = $rows->filter(fn ($m) => $m->is_public);
+        }
+
         return $rows->map(function ($m) use ($preview) {
             $video = null;
             try {
@@ -197,7 +219,7 @@ final class CommercialContent
             } catch (\Illuminate\Validation\ValidationException) {/* A revoked provider must never prevent rendering the public page. */
             }
 
-            return ['id' => $m->id, 'alt' => $m->alt, 'description' => $m->description, 'cover' => $m->is_cover, 'image' => $m->admin_media_id ? route($preview ? 'organizer.admin.media' : 'organizer.media', ['media' => $m->id]) : null, 'video' => $video];
+            return ['id' => $m->id, 'title' => $m->title, 'alt' => $m->alt, 'description' => $m->description, 'cover' => $m->is_cover, 'image' => $m->admin_media_id ? route($preview ? 'organizer.admin.media' : 'organizer.media', ['media' => $m->id]) : null, 'video' => $video];
         })->all();
     }
 }

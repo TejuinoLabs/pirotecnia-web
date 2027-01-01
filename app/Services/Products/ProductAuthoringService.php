@@ -35,7 +35,11 @@ class ProductAuthoringService
         $this->permit($actor);
         $roles = DB::table('product_attribute_roles')->get()->groupBy('attribute_definition_id');
 
-        return ['roles' => DB::table('product_roles')->orderBy('name')->get(['id', 'name']),
+        return ['content_enabled' => app(ProductContentService::class)->available(),
+            'can_publish_content' => app(\App\Services\Authorization\AuthorizationService::class)->allows($actor, 'website.publish'),
+            'can_media_library' => app(\App\Services\Authorization\AuthorizationService::class)->allows($actor, 'website.media.manage') || app(\App\Services\Authorization\AuthorizationService::class)->allows($actor, 'settings.manage'),
+            'event_types' => DB::table('event_types')->orderBy('name')->get(['id', 'name']),
+            'roles' => DB::table('product_roles')->orderBy('name')->get(['id', 'name']),
             'types' => DB::table('client_types')->orderBy('name')->get(['id', 'name']),
             'families' => DB::table('product_families')->orderBy('name')->get(['id', 'name', 'active']),
             'categories' => DB::table('categories')->orderBy('name')->get(['id', 'name']),
@@ -80,6 +84,7 @@ class ProductAuthoringService
 
         $media = app(\App\Services\Admin\AdminMediaService::class);
         $photo = $media->productPhotoSources([$p])[$id] ?? null;
+        $sections = array_merge($sections, app(ProductContentService::class)->sections($p));
 
         return ['product_id' => $id, 'default_reference' => Product::findOrFail($id)->sku ?: DB::table('product_csv_variants')->where('product_id', $id)->value('reference'), 'sections' => $sections, 'versions' => array_map(fn ($s) => $this->hash($s), $sections), 'preview_url' => $media->present($photo)];
     }
@@ -134,8 +139,11 @@ class ProductAuthoringService
 
             $draftId = DB::table('product_authoring_drafts')->where('uuid', $uuid)->value('id');
             DB::table('product_authoring_media')->where('draft_id', $draftId)->delete();
-            if ($mediaId) {
-                DB::table('product_authoring_media')->insert(['draft_id' => $draftId, 'media_id' => $mediaId]);
+            $ids = collect($v['payload']['multimedia']['items'] ?? [])->pluck('admin_media_id')->filter()->push($mediaId)->filter()->unique()->values();
+            Data::assert($ids->count() <= 60, 'El borrador admite hasta 60 fotografías.');
+            foreach ($ids as $id) {
+                Data::assert(DB::table('admin_media')->where('id', $id)->where('kind', 'image')->exists(), 'Una fotografía del borrador dejó de estar disponible.');
+                DB::table('product_authoring_media')->insert(['draft_id' => $draftId, 'media_id' => $id]);
             }
 
             return ['snapshot' => Crypt::encryptString(json_encode($this->draft($actor, $uuid), JSON_THROW_ON_ERROR))];
@@ -165,6 +173,9 @@ class ProductAuthoringService
     private function productFields(User $actor, int $id, string $section, array $data): void
     {
         $fields = collect($data)->only(self::FIELDS[$section])->all();
+        if (array_key_exists('requires_document_review', $fields) && ! $fields['requires_document_review'] && Product::findOrFail($id)->requires_document_review) {
+            app(\App\Services\Authorization\AuthorizationService::class)->authorize($actor, 'inventory.capture.regulated');
+        }
         if ($section === 'general') {
             $this->validateSection($actor, $section, $fields, $id);
             if (array_key_exists('sku', $fields) && DB::table('product_presentations')->where('product_id', $id)->exists()) {
@@ -197,6 +208,11 @@ class ProductAuthoringService
 
     private function apply(User $actor, int $id, string $section, array $data, string $key): void
     {
+        if (in_array($section, ['commercial', 'multimedia'], true)) {
+            app(ProductContentService::class)->save($actor, $id, $section, $data);
+
+            return;
+        }
         if (isset(self::FIELDS[$section])) {
             $this->productFields($actor, $id, $section, $data);
 
@@ -235,6 +251,7 @@ class ProductAuthoringService
         Data::assert(strlen(json_encode($v['data'])) <= 250000, 'La sección excede el tamaño permitido.');
 
         return app(IdempotencyService::class)->run($actor->id, $v['request_id'], 'product:section:'.$id.':'.$section, $v, function () use ($actor, $id, $section, $v) {
+            Product::whereKey($id)->lockForUpdate()->firstOrFail();
             $current = $this->project($actor, $id);
             abort_unless($current['product_id'] === $id && isset($current['versions'][$section]), 404);
             Data::assert(hash_equals($current['versions'][$section], $v['expected_version']), 'Esta sección cambió. Recupera la versión actual antes de sobrescribirla.', 'PRODUCT_SECTION_CONFLICT');

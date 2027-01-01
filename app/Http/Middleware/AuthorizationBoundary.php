@@ -139,6 +139,9 @@ class AuthorizationBoundary
             $permission = 'products.view';
         } elseif (in_array($short, ['SettingsController', 'SetupWizardController', 'MenuController', 'ProductRoleController', 'EventTypeController', 'ExperienceLevelController', 'ClientTypeController', 'MobileProtocolUpgradeController'])) {
             $permission = 'settings.manage';
+        } elseif ($short === 'ProductAuthoringController') {
+            // Content files have their own read policy; all authoring writes require product management.
+            $permission = in_array($action, ['contentMedia', 'contentPrimary'], true) ? null : 'products.manage';
         } elseif ($short === 'SearchController') {
             $permission = 'platform.admin';
         } elseif ($short === 'ChatbotWaController') {

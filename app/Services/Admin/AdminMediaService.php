@@ -61,7 +61,13 @@ class AdminMediaService
     {
         $products = collect($products);
         $sources = $products->pluck('image_url', 'id')->all();
-        $missing = $products->filter(fn ($product) => ! $product->image_url)->pluck('id');
+        $parents = DB::table('products')->whereIn('id', $products->pluck('catalog_parent_id')->filter()->unique())->pluck('image_url', 'id');
+        foreach ($products as $product) {
+            if (empty($sources[$product->id]) && ! empty($product->catalog_parent_id)) {
+                $sources[$product->id] = $parents[$product->catalog_parent_id] ?? null;
+            }
+        }
+        $missing = $products->filter(fn ($product) => empty($sources[$product->id]))->pluck('id');
         if ($missing->isEmpty()) {
             return $sources;
         }
@@ -200,6 +206,12 @@ class AdminMediaService
             $count += DB::transaction(function () use ($media) {
                 $row = DB::table('admin_media')->where('id', $media->id)->lockForUpdate()->first();
                 if (! $row) {
+                    return 0;
+                }
+                if (\Illuminate\Support\Facades\Schema::hasTable('website_commercial_media') && DB::table('website_commercial_media')->where('admin_media_id', $media->id)->exists()) {
+                    return 0;
+                }
+                if (\Illuminate\Support\Facades\Schema::hasTable('website_media_assets') && DB::table('website_media_assets')->where('path', $row->path)->exists()) {
                     return 0;
                 }
                 if (\Illuminate\Support\Facades\Schema::hasTable('product_authoring_media') && DB::table('product_authoring_media as m')->join('product_authoring_drafts as d', 'd.id', '=', 'm.draft_id')->where('m.media_id', $media->id)->where('d.status', 'open')->exists()) {

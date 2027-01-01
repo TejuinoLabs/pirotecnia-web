@@ -77,9 +77,51 @@ class ProductAuthoringController extends Controller
     public function media(Request $r)
     {
         $this->service->permit($r->user());
-        $v = $r->validate(['file' => ['required', 'file', 'max:10240']]);
+        $v = $r->validate(['file' => ['required', 'file', 'max:10240'], 'upload_id' => 'nullable|uuid']);
+        $upload = fn () => app(\App\Services\Admin\AdminMediaService::class)->upload($r->file('file'), 'image', $r->user()->id);
+        $result = ! empty($v['upload_id']) ? app(\App\Services\Inventory\IdempotencyService::class)->run($r->user()->id, $v['upload_id'], 'product:media-upload', ['sha256' => hash_file('sha256', $r->file('file')->getRealPath())], $upload) : $upload();
+        $result['url'] = app(\App\Services\Admin\AdminMediaService::class)->url($result['id']);
 
-        return response()->json(app(\App\Services\Admin\AdminMediaService::class)->upload($r->file('file'), 'image', $r->user()->id), 201);
+        return response()->json($result, 201);
+    }
+
+    public function contentMedia(Request $r, int $media)
+    {
+        app(\App\Services\Products\ProductContentService::class)->authorizeRead($r->user());
+        $association = \App\Models\WebsiteCommercialMedia::whereKey($media)->whereHas('profile', fn ($q) => $q->whereNotNull('product_id'))->firstOrFail();
+        $file = DB::table('admin_media')->where('id', $association->admin_media_id)->where('kind', 'image')->first();
+        abort_unless($file && \Illuminate\Support\Facades\Storage::disk('local')->exists($file->path), 404);
+        $image = $r->boolean('full') ? ['path' => \Illuminate\Support\Facades\Storage::disk('local')->path($file->path), 'mime_type' => $file->mime_type] : app(\App\Services\Admin\AdminMediaService::class)->productThumbnail($file);
+
+        return response()->file($image['path'], ['Content-Type' => $image['mime_type'], 'Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff'])->setPrivate();
+    }
+
+    public function contentLibrary(Request $r)
+    {
+        $this->service->permit($r->user());
+
+        return ['data' => app(\App\Services\Website\WebsiteMediaLibrary::class)->search($r->user(), $r->query())];
+    }
+
+    public function contentPrimary(Request $r, int $product)
+    {
+        app(\App\Services\Products\ProductContentService::class)->authorizeRead($r->user());
+        $row = Product::findOrFail($product);
+        $source = app(\App\Services\Admin\AdminMediaService::class)->productPhotoSources([$row])[$row->id] ?? null;
+        abort_unless(preg_match('~/admin/media/([a-f0-9-]{36})(?:\?|$)~i', $source ?? '', $match), 404);
+        $file = DB::table('admin_media')->where('id', $match[1])->where('kind', 'image')->first();
+        abort_unless($file && \Illuminate\Support\Facades\Storage::disk('local')->exists($file->path), 404);
+        $image = $r->boolean('full') ? ['path' => \Illuminate\Support\Facades\Storage::disk('local')->path($file->path), 'mime_type' => $file->mime_type] : app(\App\Services\Admin\AdminMediaService::class)->productThumbnail($file);
+
+        return response()->file($image['path'], ['Content-Type' => $image['mime_type'], 'Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff'])->setPrivate();
+    }
+
+    public function videoPreview(Request $r)
+    {
+        $this->service->permit($r->user());
+        $v = $r->validate(['url' => 'required|string|max:2048']);
+
+        return ['data' => app(\App\Services\Website\Organizer\VideoUrl::class)->normalize($v['url'])];
     }
 
     public function attributeRoles(Request $r, int $definition)

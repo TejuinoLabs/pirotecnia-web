@@ -44,6 +44,10 @@ return function (string $auth, string $prefix = '') {
         $author = \App\Http\Controllers\API\ProductAuthoringController::class;
         Route::get('products/authoring/context', [$author, 'context']);
         Route::post('products/authoring/media', [$author, 'media']);
+        Route::get('products/authoring/content-media/{media}', [$author, 'contentMedia'])->whereNumber('media');
+        Route::get('products/authoring/primary-image/{product}', [$author, 'contentPrimary'])->whereNumber('product');
+        Route::get('products/authoring/library', [$author, 'contentLibrary']);
+        Route::post('products/authoring/video-preview', [$author, 'videoPreview']);
         Route::get('products/authoring/drafts', [$author, 'drafts']);
         Route::get('products/authoring/drafts/{uuid}', [$author, 'draft'])->whereUuid('uuid');
         Route::put('products/authoring/drafts/{uuid}', [$author, 'saveDraft'])->whereUuid('uuid');
