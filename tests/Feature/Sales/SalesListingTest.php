@@ -20,9 +20,71 @@ class SalesListingTest extends TestCase
         $this->seed(\Database\Seeders\AuthorizationSeeder::class);
     }
 
-    private function sale(string $date, string $amount = '10.10', string $status = 'completed', string $customer = 'Cliente prueba'): void
+    private function sale(string $date, string $amount = '10.10', string $status = 'completed', string $customer = 'Cliente prueba'): int
     {
-        DB::table('sales')->insert(['client_name' => $customer, 'client_email' => '', 'client_phone' => '', 'date' => $date, 'status' => $status, 'total' => $amount]);
+        return DB::table('sales')->insertGetId(['client_name' => $customer, 'client_email' => '', 'client_phone' => '', 'date' => $date, 'status' => $status, 'total' => $amount]);
+    }
+
+    private function paidSale(string $method, string $amount = '10.00', array $snapshot = []): int
+    {
+        $id = $this->sale('2026-12-24', $amount);
+        DB::table('cashier_receipts')->insert(['sale_id' => $id, 'received_by' => auth()->id(), 'amount_cents' => \App\Services\Commercial\Fixed::parse($amount), 'method' => $method, 'receipt' => json_encode($snapshot + ['method' => $method], JSON_THROW_ON_ERROR), 'created_at' => now(), 'updated_at' => now()]);
+
+        return $id;
+    }
+
+    public function test_payment_method_includes_each_positive_component_of_combined_receipts(): void
+    {
+        $cash = $this->paidSale('cash', '100.00');
+        $card = $this->paidSale('card', '200.00');
+        $bank = $this->paidSale('transfer', '300.00');
+        $mp = $this->paidSale('mercadopago', '400.00');
+        $mixed = $this->paidSale('mixed', '500.00', ['payment_breakdown' => ['cash_cents' => 10000, 'card_cents' => 40000]]);
+        $multiple = $this->paidSale('multiple', '600.00', ['payment_breakdown' => ['cash_cents' => 0, 'transfer_cents' => 20000, 'card_cents' => 40000]]);
+        $pending = $this->paidSale('pending', '700.00');
+        $unrecorded = $this->sale('2026-12-24', '800.00');
+        foreach (['cash' => [$cash, $mixed], 'card' => [$card, $mixed, $multiple], 'transfer' => [$bank, $multiple], 'mercadopago' => [$mp], 'mixed' => [$mixed, $multiple], 'pending' => [$pending], 'unrecorded' => [$unrecorded]] as $method => $ids) {
+            rsort($ids);
+            $this->getJson('/inventory/operations/sales?payment_method='.$method)->assertOk()
+                ->assertJsonPath('total', count($ids))->assertJsonPath('metrics.completed', count($ids))
+                ->assertJsonPath('data', fn ($rows) => array_column($rows, 'id') === $ids);
+        }
+        $this->getJson('/inventory/operations/sales?payment_method=cash')->assertOk()
+            ->assertJsonPath('metrics.total_cents', 60000)->assertJsonPath('metrics.average_ticket_cents', 30000);
+        $this->getJson('/inventory/operations/sales?payment_method=card')->assertOk()
+            ->assertJsonPath('metrics.total_cents', 130000)->assertJsonPath('metrics.average_ticket_cents', 43333);
+    }
+
+    public function test_older_mixed_receipts_use_numeric_applied_money_and_never_count_change_as_cash(): void
+    {
+        $cash = $this->paidSale('mixed', '50.00', ['cash_received_cents' => 1000, 'transfer_received_cents' => 4900, 'change_cents' => 900]);
+        $electronic = $this->paidSale('mixed', '50.00', ['cash_received_cents' => 6000, 'transfer_received_cents' => 5000, 'change_cents' => 6000]);
+        $normalized = $this->paidSale('mixed', '50.00', ['payment_breakdown' => ['cash_cents' => 0, 'card_cents' => 5000], 'cash_received_cents' => 6000, 'change_cents' => 6000]);
+        $provider = $this->paidSale('mixed', '50.00', ['cash_received_cents' => 2000, 'other_cents' => 4000, 'change_cents' => 1000]);
+        $this->getJson('/inventory/operations/sales?payment_method=cash')->assertOk()->assertJsonPath('total', 2)
+            ->assertJsonPath('data', fn ($rows) => array_column($rows, 'id') === [$provider, $cash]);
+        $this->getJson('/inventory/operations/sales?payment_method=transfer')->assertOk()->assertJsonPath('total', 2);
+        $this->getJson('/inventory/operations/sales?payment_method=card')->assertOk()->assertJsonPath('data.0.id', $normalized);
+        $this->getJson('/inventory/operations/sales?payment_method=mercadopago')->assertOk()->assertJsonPath('data.0.id', $provider);
+    }
+
+    public function test_payment_filter_combines_with_dates_status_and_pagination_and_follows_payment_corrections(): void
+    {
+        for ($i = 0; $i < 16; $i++) {
+            $this->paidSale('mixed', '10.00', ['payment_breakdown' => ['cash_cents' => 500, 'transfer_cents' => 500]]);
+        }
+        $this->paidSale('card', '999.00');
+        $changed = $this->paidSale('cash', '100.00');
+        DB::table('cashier_receipts')->where('sale_id', $changed)->update(['method' => 'card', 'receipt' => json_encode(['method' => 'card'])]);
+        foreach ([1, 2] as $page) {
+            $this->getJson('/inventory/operations/sales?payment_method=cash&date_from=2026-12-24&date_to=2026-12-24&status=completed&q=Cliente&page='.$page)->assertOk()
+                ->assertJsonPath('total', 16)->assertJsonPath('metrics.total_cents', 16000)->assertJsonPath('metrics.average_ticket_cents', 1000)
+                ->assertJsonPath('current_page', $page)->assertJsonPath('first_page_url', fn ($url) => str_contains($url, 'payment_method=cash'));
+        }
+        $this->getJson('/inventory/operations/sales?payment_method=card')->assertOk()->assertJsonPath('total', 2)->assertJsonPath('data.0.id', $changed);
+        $this->getJson('/inventory/operations/sales?payment_method=cash&date_from=2026-12-25')->assertOk()
+            ->assertJsonPath('total', 0)->assertJsonPath('metrics.total_cents', 0)->assertJsonPath('metrics.average_ticket_cents', null);
+        $this->getJson('/inventory/operations/sales?payment_method=invalid')->assertUnprocessable()->assertJsonValidationErrors('payment_method');
     }
 
     public function test_totals_cover_all_filtered_pages_and_exclude_drafts_and_cancellations(): void

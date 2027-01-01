@@ -1,0 +1,13 @@
+# Filtro de método de pago en Ventas
+
+En `/panel/sales`, **Método de pago** filtra por efectivo, tarjeta, transferencia, Mercado Pago, pagos combinados, pendiente al registrar o sin método registrado. **Todos los métodos** mantiene el listado anterior; **Limpiar filtros** también restablece este selector.
+
+El filtro se combina con fecha, cliente y estado antes de calcular totales, ticket promedio y paginación. Elegir un método incluye las ventas combinadas con un importe aplicado positivo para ese medio. Una venta con efectivo y tarjeta aparece bajo ambos métodos, pero cuenta una sola vez dentro de cada consulta. Los totales muestran el importe completo de esas ventas, no solo el monto cobrado por el método seleccionado. No se suma el cambio como efectivo aplicado.
+
+La fuente es `cashier_receipts`: el método registrado y el desglose normalizado `payment_breakdown`. Los recibos combinados anteriores sin desglose usan sus importes superiores; las comparaciones numéricas convierten los valores JSON a decimal. Las correcciones de pago se reflejan al consultar el recibo actualizado. **Pendiente al registrar** identifica cómo se emitió la venta, aunque su cuenta por cobrar haya sido liquidada después. No se descifran ni se consultan los comprobantes privados de cobranza posterior. **Sin método registrado** incluye ventas sin recibo de caja y evita suponer que fueron en efectivo.
+
+El endpoint existente `GET /inventory/operations/sales` acepta el parámetro opcional `payment_method=cash|card|transfer|mercadopago|mixed|pending|unrecorded`. Se conservan campos de respuesta y permisos `sales.view`; valores no permitidos producen validación 422. La consulta utiliza `EXISTS` sobre la relación única por venta, por lo que no multiplica registros ni agrega carga de relaciones por cada fila.
+
+No se modifican ventas, pagos, saldos, inventario ni esquemas. Se aplicaron los estándares TejuinoLabs de consultas, seguridad y pruebas de regresión sobre información financiera.
+
+Verificación: pruebas de `SalesListingTest` para todos los métodos, combinaciones, recibos antiguos, cambio, revisiones de pago, métricas, filtros compuestos, validación, permisos y paginación; integración MySQL optativa con esquema desechable; Pint, sintaxis JS y compilación Vite. Resultados: 7 pruebas funcionales / 114 aserciones correctas; 1 integración MySQL / 6 aserciones correctas. La primera ejecución de integración detectó que al usuario sintético le faltaba el teléfono obligatorio; se completó el fixture y la ejecución final pasó. Vite compiló correctamente, con el aviso existente de tamaño del paquete principal; Pint, sintaxis JavaScript y `git diff --check` correctos. No se realizaron migraciones ni cambios sobre registros de negocio.

@@ -1,6 +1,6 @@
 # Ticket promedio en ventas
 
-El panel `/panel/sales` muestra **Ticket promedio** junto al total vendido. Se calcula dividiendo el importe total de las ventas con estado `completed` entre la cantidad de esas ventas, usando todas las páginas del conjunto filtrado por fecha, cliente y estado.
+El panel `/panel/sales` muestra **Ticket promedio** junto al total vendido. Se calcula dividiendo el importe total de las ventas con estado `completed` entre la cantidad de esas ventas, usando todas las páginas del conjunto filtrado por fecha, cliente, estado y [método de pago](filtro-metodo-pago-ventas.md).
 
 Se excluyen borradores, cancelaciones y registros antiguos (`legacy`), igual que en el total vendido existente. Una venta finalizada con saldo pendiente sí participa: el indicador mide el importe por venta y no la recaudación de caja.
 
