@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Website;
 
 use App\Http\Controllers\Controller;
-use App\Models\EventType;
 use App\Models\WebsiteCommercialMedia;
 use App\Models\WebsiteCommercialProfile;
 use App\Models\WebsitePortfolioEvent;
@@ -61,8 +60,17 @@ class OrganizerController extends Controller
         $types = $presentation->eventTypes();
         $selected = ! empty($prefill['package']) ? WebsiteCommercialProfile::where('package_id', $prefill['package'])->where('status', 'published')->with(['media', 'eventTypes'])->firstOrFail() : null;
         $similar = ! empty($prefill['similar']) ? WebsitePortfolioEvent::whereKey($prefill['similar'])->where('status', 'published')->with(['media', 'eventType'])->firstOrFail() : null;
+        // Only preselect an experience when the recorded event has one unambiguous,
+        // currently public package. Never infer a price or a package from a title.
+        if (! $selected && $similar?->event_id && empty($prefill['experience'])) {
+            $packageIds = DB::table('event_package')->where('event_id', $similar->event_id)->pluck('package_id')
+                ->push($similar->event()->value('package_id'))->filter()->unique();
+            if ($packageIds->count() === 1) {
+                $selected = app(PackageShowcase::class)->query()->where('package_id', $packageIds->first())->first();
+            }
+        }
         if (empty($prefill['event_type_id'])) {
-            $candidate = $selected && $selected->eventTypes->count() === 1 ? $selected->eventTypes->first()->id : $similar?->event_type_id;
+            $candidate = $similar?->event_type_id ?? ($selected && $selected->eventTypes->count() === 1 ? $selected->eventTypes->first()->id : null);
             if ($candidate && $types->contains('id', $candidate)) {
                 $prefill['event_type_id'] = $candidate;
             }
@@ -178,21 +186,37 @@ class OrganizerController extends Controller
 
     public function gallery(Request $request)
     {
-        $f = $request->validate(['event_type_id' => 'nullable|integer', 'category' => 'nullable|string|max:100', 'year' => 'nullable|integer|between:1900,2200', 'featured' => 'nullable|boolean']);
-        $events = WebsitePortfolioEvent::where('status', 'published')->with(['media', 'eventType'])->when(! empty($f['event_type_id']), fn ($q) => $q->where('event_type_id', $f['event_type_id']))->when(! empty($f['category']), fn ($q) => $q->where('category', $f['category']))->when(! empty($f['year']), fn ($q) => $q->whereYear('performed_on', $f['year']))->when(! empty($f['featured']), fn ($q) => $q->where('featured', true))->orderByDesc('featured')->orderByDesc('performed_on')->orderByDesc('id')->paginate(12)->withQueryString()->through(fn ($p) => app(CommercialContent::class)->publicPortfolio($p));
+        $filters = $request->validate(['event_type_id' => 'nullable|integer|min:1', 'category' => 'nullable|string|max:100', 'year' => 'nullable|integer|between:1900,2200', 'featured' => 'nullable|boolean', 'kind' => 'nullable|in:photo,video', 'page' => 'nullable|integer|min:1']);
+        $data = app(\App\Services\Website\Organizer\PortfolioGallery::class)->listing($filters, ! $request->expectsJson());
+        if ($request->expectsJson()) {
+            return response()->json(['html' => view('public-site.organizer.gallery.results', $data)->render(), 'total' => $data['events']->total()])->header('Cache-Control', 'no-store');
+        }
 
-        return view('public-site.organizer.gallery', ['events' => $events, 'eventTypes' => EventType::orderBy('name')->get(), 'categories' => app(OrganizerConfiguration::class)->read()['portfolio_categories']]);
+        return response()->view('public-site.organizer.gallery', $data)->header('Cache-Control', 'no-store');
     }
 
-    public function portfolio(WebsitePortfolioEvent $portfolio, string $slug)
+    public function portfolio(Request $request, WebsitePortfolioEvent $portfolio, string $slug)
     {
         abort_unless($portfolio->status === 'published', 404);
         if ($slug !== $portfolio->slug) {
             return redirect()->route('organizer.portfolio', ['portfolio' => $portfolio, 'slug' => $portfolio->slug], 301);
         }
-        $related = WebsitePortfolioEvent::where('status', 'published')->whereKeyNot($portfolio->id)->where('event_type_id', $portfolio->event_type_id)->with(['media', 'eventType'])->latest('performed_on')->limit(3)->get();
+        $gallery = app(\App\Services\Website\Organizer\PortfolioGallery::class);
+        if ($request->expectsJson()) {
+            return response()->json(['event' => $gallery->project($portfolio)])->header('Cache-Control', 'no-store');
+        }
+        $related = $gallery->query()->whereKeyNot($portfolio->id)->where('event_type_id', $portfolio->event_type_id)->with(['media.asset', 'eventType'])->latest('performed_on')->limit(3)->get();
 
-        return view('public-site.organizer.portfolio', ['event' => app(CommercialContent::class)->publicPortfolio($portfolio), 'related' => $related->map(fn ($p) => app(CommercialContent::class)->publicPortfolio($p))]);
+        return response()->view('public-site.organizer.portfolio', ['event' => $gallery->project($portfolio), 'related' => $related->map(fn ($p) => $gallery->project($p))])->header('Cache-Control', 'no-store');
+    }
+
+    public function portfolioVideo(WebsiteCommercialMedia $media)
+    {
+        abort_unless($media->is_public && $media->portfolio?->status === 'published', 404);
+        $asset = $media->asset;
+        abort_unless($asset && ! $asset->archived_at && $asset->rights_confirmed_at && in_array($asset->mime, ['video/mp4', 'video/webm'], true) && $asset->path && Storage::disk('local')->exists($asset->path), 404);
+
+        return response()->file(Storage::disk('local')->path($asset->path), ['Content-Type' => $asset->mime, 'Cache-Control' => 'public, no-cache', 'X-Content-Type-Options' => 'nosniff']);
     }
 
     public function media(Request $request, WebsiteCommercialMedia $media, bool $preview = false)

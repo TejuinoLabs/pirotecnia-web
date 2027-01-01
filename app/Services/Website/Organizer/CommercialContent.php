@@ -252,7 +252,7 @@ final class CommercialContent
         return $rows->map(function ($m) use ($preview) {
             $video = null;
             if ($m->media_asset_id && $m->asset && ! $m->asset->archived_at && $m->asset->rights_confirmed_at && str_starts_with($m->asset->mime ?? '', 'video/') && Storage::disk('local')->exists($m->asset->path)) {
-                $url = route($preview ? 'settings.website.library.file' : 'organizer.experiences.video', ['asset' => $m->media_asset_id]);
+                $url = ! $preview && $m->portfolio_id ? route('organizer.portfolio.video', ['media' => $m->id]) : route($preview ? 'settings.website.library.file' : 'organizer.experiences.video', ['asset' => $m->media_asset_id]);
                 $video = ['provider' => 'file', 'url' => $url, 'embed' => $url];
             }
             try {
