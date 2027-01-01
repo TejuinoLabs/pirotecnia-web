@@ -31,7 +31,7 @@ if (str_starts_with($path, '/qa-event-ops/')) {
     readfile($file);
     exit;
 }
-foreach (['APP_KEY' => $fixture['app_key'] ?? 'base64:'.base64_encode(str_repeat('x', 32)), 'APP_ENV' => 'testing', 'APP_DEBUG' => 'false', 'DB_CONNECTION' => 'sqlite', 'DB_DATABASE' => $fixture['database'], 'SESSION_EXPIRE_ON_CLOSE' => 'true', 'SESSION_DRIVER' => 'database', 'SESSION_COOKIE' => 'psr_event_ops_fixture', 'SESSION_DOMAIN' => 'null', 'SESSION_SECURE_COOKIE' => 'false', 'CACHE_STORE' => 'array', 'QUEUE_CONNECTION' => 'sync', 'MAIL_MAILER' => 'array', 'LARAVEL_STORAGE_PATH' => $fixture['storage'], 'APP_CONFIG_CACHE' => '/private/tmp/psr-engineering-audit/no-config-cache.php', 'APP_URL' => 'http://127.0.0.1:8797'] as $key => $value) {
+foreach (['APP_KEY' => $fixture['app_key'] ?? 'base64:'.base64_encode(str_repeat('x', 32)), 'APP_ENV' => 'testing', 'APP_DEBUG' => 'false', 'DB_CONNECTION' => 'sqlite', 'DB_DATABASE' => $fixture['database'], 'SESSION_EXPIRE_ON_CLOSE' => 'true', 'SESSION_DRIVER' => 'database', 'SESSION_COOKIE' => 'psr_event_ops_fixture', 'SESSION_DOMAIN' => 'null', 'SESSION_SECURE_COOKIE' => 'false', 'CACHE_STORE' => 'array', 'QUEUE_CONNECTION' => 'sync', 'DB_QUEUE_CONNECTION' => 'sqlite', 'MAIL_MAILER' => 'array', 'LARAVEL_STORAGE_PATH' => $fixture['storage'], 'APP_CONFIG_CACHE' => '/private/tmp/psr-engineering-audit/no-config-cache.php', 'APP_URL' => 'http://127.0.0.1:8797'] as $key => $value) {
     putenv($key.'='.$value);
     $_SERVER[$key] = $_ENV[$key] = $value;
 }
