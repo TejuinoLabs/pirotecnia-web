@@ -1,3 +1,4 @@
+import {realPreparationWorkspace} from './event-real-preparation.js';
 import {accessStorageContext} from './access-context.js';
 import '../css/event-preparation.css';
 import {eventDocumentActions} from './event-document-actions.js';
@@ -16,6 +17,7 @@ const matches = (row, filter) => filter === 'all' || (filter === 'pending' ? sta
 
 export function preparationWorkspace(ctx) {
     const {eventId, permissions, content, toolbar, api, button, form, field} = ctx;
+    let actualWorkspace;
     let data = ctx.data, inventory = null, inventoryError = '', sheet = null, disposed = false;
     const timers = new Set(), cards = new Map(), groups = new Map();
     const path = `events/${eventId}/preparation`, filterKey = `psr:preparation:${ctx.userId}${accessStorageContext()}:${eventId}:filters`;
@@ -235,6 +237,13 @@ export function preparationWorkspace(ctx) {
         groups.get(category).append(createRow(row));
     }
     refreshSummary();applyFilters();void refreshInventory();
+    if(data.operations?.actual_products_enabled){
+        const actual=node('section',null,'erp-workspace'),legacy=node('details',null,'ep-category');
+        legacy.append(node('summary','Equipos identificados y preparación anterior'));
+        for(const child of [...content.children])legacy.append(child);
+        content.append(actual,legacy);
+        actualWorkspace=realPreparationWorkspace({eventId,userId:ctx.userId,host:actual,api,openDeparture:id=>{localStorage.setItem(`psr:event-operation:${ctx.userId}:view`,JSON.stringify({view:'departure',id}));location.href='/panel/events/operations';}});
+    }
     if(data.event.active_departure_id) api(`events/${eventId}/technician-sheet`).then(result=>{if(!disposed){sheet=result.data;refreshSummary();}}).catch(()=>{});
-    return {get overview(){return data;},dispose(){disposed=true;content.removeEventListener('keydown',closeMenus);for(const timer of timers)clearTimeout(timer);}};
+    return {get overview(){return data;},dispose(){disposed=true;actualWorkspace?.dispose();content.removeEventListener('keydown',closeMenus);for(const timer of timers)clearTimeout(timer);}};
 }

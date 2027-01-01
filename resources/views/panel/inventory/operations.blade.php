@@ -21,6 +21,7 @@
         };
     @endphp
     @if($section === 'preparation')
+    <h1 class="sr-only">{{ $pageTitle }}</h1>
     <a href="{{ route('inventory.preparations') }}" class="ep-link">← Preparación de eventos</a>
     @elseif($preparationWorkspace)
     <x-panel.page-header :title="$pageTitle" context="Prepara, verifica entregas y distingue el equipo en campo de lo recogido y lo ingresado."><x-slot:breadcrumb>EVENTOS / PREPARACIÓN</x-slot:breadcrumb><x-slot:actions>@if(in_array('events.prepare', $permissions, true))<a href="{{ route('inventory.preparations') }}" class="ep-link">Preparación de eventos</a>@endif</x-slot:actions></x-panel.page-header>
