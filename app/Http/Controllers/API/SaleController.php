@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\API;
 
 use App\Http\Controllers\Controller;
+use App\Services\Cashier\SalePaymentFilter;
 use App\Services\Inventory\IdempotencyService;
 use App\Services\Inventory\InventoryAccess;
 use App\Services\Inventory\SaleService;
@@ -16,6 +17,7 @@ class SaleController extends Controller
         app(InventoryAccess::class)->authorize($request->user(), 'sales.view');
         $data = $request->validate([
             'status' => ['nullable', 'in:draft,completed,cancelled,legacy'],
+            'payment_method' => ['nullable', \Illuminate\Validation\Rule::in(SalePaymentFilter::METHODS)],
             'q' => ['nullable', 'string', 'max:255'],
             'date_from' => ['nullable', 'date_format:Y-m-d'],
             'date_to' => ['nullable', 'date_format:Y-m-d', ...($request->filled('date_from') ? ['after_or_equal:date_from'] : [])],
@@ -25,6 +27,9 @@ class SaleController extends Controller
             ->when($data['q'] ?? null, fn ($query, $search) => $query->where('client_name', 'like', '%'.$search.'%'))
             ->when($data['date_from'] ?? null, fn ($query, $date) => $query->where('date', '>=', $date))
             ->when($data['date_to'] ?? null, fn ($query, $date) => $query->where('date', '<=', $date));
+        if (! empty($data['payment_method'])) {
+            app(SalePaymentFilter::class)->apply($query, $data['payment_method']);
+        }
         $metrics = (clone $query)->selectRaw("COUNT(*) as records, COALESCE(SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END), 0) as completed, COALESCE(SUM(CASE WHEN status = 'draft' THEN 1 ELSE 0 END), 0) as drafts, ROUND(COALESCE(SUM(CASE WHEN status = 'completed' THEN total ELSE 0 END), 0) * 100, 0) as total_cents")->first();
 
         $metrics = array_map(intval(...), (array) $metrics);

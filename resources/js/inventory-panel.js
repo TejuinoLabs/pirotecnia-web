@@ -448,7 +448,11 @@ if (root) {
         createButton('sales.manage', 'Nueva venta', () => saleForm());
         button('Comprobantes de temporada y reparto por importes',()=>checkoutHistoryPage(1),toolbar);
         const filters = [inputField(field('date_from', 'Desde', 'date', { optional: true })), inputField(field('date_to', 'Hasta', 'date', { optional: true })), inputField(field('q', 'Cliente', 'text', { optional: true })), inputField(field('status', 'Estado', 'select', { optional: true, string: true, options: [['draft', 'Borrador'], ['completed', 'Finalizada'], ['cancelled', 'Cancelada'], ['legacy', 'Registro anterior']] }))];
+        const paymentFilter = inputField(field('payment_method', 'Método de pago', 'select', { optional: true, string: true, options: [['cash', 'Efectivo'], ['card', 'Tarjeta'], ['transfer', 'Transferencia'], ['mercadopago', 'Mercado Pago'], ['mixed', 'Pagos combinados'], ['pending', 'Pendiente al registrar'], ['unrecorded', 'Sin método registrado']] }));
+        paymentFilter.input.options[0].textContent = 'Todos los métodos';
+        filters.push(paymentFilter);
         filters.forEach(filter => toolbar.append(filter.wrapper));
+        toolbar.append(el('p', 'Cada método incluye los pagos combinados donde participó. Los totales y el ticket promedio corresponden al importe completo de las ventas.', 'w-full text-xs text-primary-200'));
         let generation = 0;
         const metrics = document.getElementById('sales-metrics');
         const show = async () => {
