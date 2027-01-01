@@ -33,24 +33,18 @@ final class ExperienceManager
         return $query->orderBy('id')->paginate(12)->withQueryString();
     }
 
+    public function validateInput(array $input): array
+    {
+        $rules = \App\Http\Requests\Website\ExperienceEditorRequest::class;
+
+        return validator($input, $rules::editorRules(), $rules::editorMessages(), $rules::editorAttributes())->validate() + ['event_type_ids' => []];
+    }
+
     public function save(User $actor, int $packageId, array $input): WebsiteCommercialProfile
     {
         $auth = app(AuthorizationService::class);
         $auth->authorize($actor, 'website.packages.manage');
-        $v = validator($input, [
-            'revision' => 'required|integer|min:0', 'mode' => 'required|in:draft,publish',
-            'name' => 'required|string|max:255', 'slug' => 'nullable|alpha_dash|max:180', 'summary' => 'nullable|string|max:1000', 'description' => 'nullable|string|max:10000',
-            'feature_lines' => 'nullable|string|max:8000', 'included_lines' => 'nullable|string|max:8000', 'duration' => 'nullable|string|max:180',
-            'personalization' => 'nullable|string|max:2000', 'observations' => 'nullable|string|max:2000', 'seo_title' => 'nullable|string|max:100', 'seo_description' => 'nullable|string|max:180',
-            'price_mode' => 'required|in:fixed,from,quote,hidden', 'price' => ['nullable', 'string', 'regex:/^\d{1,9}(?:\.\d{1,2})?$/D'],
-            'commercial_terms' => 'nullable|string|max:5000', 'featured' => 'required|boolean', 'sort_order' => 'required|integer|between:0,100000',
-            'event_type_ids' => 'sometimes|array|max:30', 'event_type_ids.*' => 'integer|distinct|exists:event_types,id',
-            'video_url' => 'nullable|string|max:2048', 'additional_videos' => 'nullable|string|max:32000', 'rights_confirmed' => 'sometimes|accepted',
-            'video_asset_ids' => 'sometimes|array|max:12', 'video_asset_ids.*' => 'uuid|distinct|exists:website_media_assets,id', 'media_asset_ids' => 'sometimes|array|max:20', 'media_asset_ids.*' => 'uuid|distinct', 'media' => 'sometimes|array|max:55',
-            'media.*' => 'array:id,alt,description,sort_order,is_cover,is_public,remove,video_url',
-            'media.*.id' => 'required|integer', 'media.*.video_url' => 'sometimes|nullable|string|max:2048', 'media.*.alt' => 'required|string|max:255', 'media.*.description' => 'nullable|string|max:1000', 'media.*.sort_order' => 'required|integer|between:0,100000',
-            'media.*.is_cover' => 'required|boolean', 'media.*.is_public' => 'sometimes|boolean', 'media.*.remove' => 'sometimes|boolean',
-        ])->validate();
+        $v = $this->validateInput($input);
         $lines = fn ($value) => array_values(array_filter(array_map('trim', preg_split('/\R/u', $value ?? ''))));
         $videos = array_map(fn ($url) => app(VideoUrl::class)->normalize($url), $lines($v['additional_videos'] ?? ''));
         abort_if(count($videos) > 12, 422, 'Máximo 12 videos adicionales.');
@@ -68,8 +62,17 @@ final class ExperienceManager
             Package::whereKey($packageId)->lockForUpdate()->firstOrFail();
             $p = WebsiteCommercialProfile::where('package_id', $packageId)->lockForUpdate()->first() ?? new WebsiteCommercialProfile(['package_id' => $packageId, 'status' => 'draft', 'revision' => 0]);
             abort_unless((int) $p->revision === (int) $v['revision'], 409, 'La experiencia cambió. Recarga para conservar ambas ediciones.');
+            app(ExperienceEditorMedia::class)->authorizeChanges($actor, $p, $v);
+            app(ExperienceEditorMedia::class)->validateSelections($v);
+            app(ExperienceEditorMedia::class)->validateKeys($p, $v);
+            $protectedMedia = collect($p->experience_draft ?? [])->only(['media', 'media_asset_ids', 'video_asset_ids', 'video_url', 'additional_videos', 'media_order', 'cover_key', 'primary_video', 'pending_media'])->all();
+            $canManageMedia = $auth->allows($actor, 'website.media.manage');
+            if (! $canManageMedia && $v['mode'] === 'publish') {
+                app(ExperienceEditorMedia::class)->authorizeChanges($actor, $p, $protectedMedia);
+                $v = array_replace($protectedMedia, $v);
+            }
             if ($v['mode'] === 'draft') {
-                $p->experience_draft = collect($v)->except(['revision', 'mode', 'rights_confirmed'])->all();
+                $p->experience_draft = array_replace($canManageMedia ? [] : $protectedMedia, collect($v)->except(['revision', 'mode', 'rights_confirmed'])->all());
                 $p->revision++;
                 $p->updated_by = $actor->id;
                 $p->save();
@@ -85,7 +88,8 @@ final class ExperienceManager
             if ($videos || ! empty($v['video_asset_ids'])) {
                 $auth->authorize($actor, 'website.media.manage');
             }
-            $payload = collect($v)->except(['mode', 'feature_lines', 'included_lines', 'additional_videos', 'duration', 'personalization', 'observations', 'seo_title', 'seo_description'])->all();
+            $payload = collect($v)->except(['editor_tab', 'media_order', 'cover_key', 'primary_video', 'pending_media', 'mode', 'feature_lines', 'included_lines', 'additional_videos', 'duration', 'personalization', 'observations', 'seo_title', 'seo_description'])->all();
+            $payload['video_url'] = array_key_exists('video_url', $v) ? $v['video_url'] : $p->media()->whereNull('title')->whereNotNull('video_url')->value('video_url');
             $payload['features'] = $features;
             $payload['experience_details'] = collect($v)->only(['duration', 'personalization', 'observations', 'seo_title', 'seo_description'])->all() + ['included' => $included];
             $payload['show_price'] = in_array($v['price_mode'], ['fixed', 'from']);
@@ -99,6 +103,7 @@ final class ExperienceManager
                 abort_unless(in_array($asset->mime, ['video/mp4', 'video/webm'], true) && $asset->path && \Illuminate\Support\Facades\Storage::disk('local')->exists($asset->path), 422, 'Selecciona un video MP4 o WebM disponible y autorizado.');
                 $p->media()->firstOrCreate(['media_asset_id' => $assetId], ['title' => $asset->title, 'alt' => $asset->alt, 'provider' => 'library', 'sort_order' => 150, 'is_public' => true]);
             }
+            app(ExperienceEditorMedia::class)->apply($p, $v, $videos);
             $p->experience_draft = null;
             $p->save();
             app(\App\Services\Packages\PackagePublicContent::class)->recordCommercialPublication($actor, $p);
