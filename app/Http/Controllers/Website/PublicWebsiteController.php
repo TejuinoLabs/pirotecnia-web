@@ -10,6 +10,14 @@ use Illuminate\Support\Facades\Storage;
 
 class PublicWebsiteController extends Controller
 {
+    public function galleryContent(WebsiteContent $content, PublicWebsiteService $website)
+    {
+        $entry = collect($website->published()['entries']['gallery'])->firstWhere('id', $content->id);
+        abort_unless($entry && (! empty($entry['media_url']) || ! empty($entry['external_video'])), 404);
+
+        return response()->json(['event' => app(\App\Services\Website\HomePresentation::class)->galleryContent($entry)])->header('Cache-Control', 'no-store');
+    }
+
     public function media(WebsiteContent $content, PublicWebsiteService $website, Request $request)
     {
         $content = $website->publishedRecord($content);

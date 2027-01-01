@@ -35,6 +35,7 @@ Route::get('/paquetes/catalogo.pdf',[\App\Http\Controllers\Website\OrganizerCont
 Route::get('/paquetes', [\App\Http\Controllers\Website\OrganizerController::class, 'packages'])->name('organizer.packages');
 Route::get('/paquetes/{profile}/{slug}', [\App\Http\Controllers\Website\OrganizerController::class, 'package'])->whereNumber('profile')->name('organizer.package');
 Route::get('/catalogo/comercial/{profile}/{slug}', [\App\Http\Controllers\Website\OrganizerController::class, 'product'])->whereNumber('profile')->name('organizer.product');
+Route::get('/galeria/contenido/{content}', [\App\Http\Controllers\Website\PublicWebsiteController::class, 'galleryContent'])->whereNumber('content')->name('website.gallery-content');
 Route::get('/galeria', [\App\Http\Controllers\Website\OrganizerController::class, 'gallery'])->name('organizer.gallery');
 Route::get('/galeria/video/{media}', [\App\Http\Controllers\Website\OrganizerController::class, 'portfolioVideo'])->whereNumber('media')->name('organizer.portfolio.video');
 Route::get('/galeria/{portfolio}/{slug}', [\App\Http\Controllers\Website\OrganizerController::class, 'portfolio'])->whereNumber('portfolio')->name('organizer.portfolio');

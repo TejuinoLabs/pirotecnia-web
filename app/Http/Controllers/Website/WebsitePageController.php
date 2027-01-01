@@ -13,11 +13,7 @@ class WebsitePageController extends Controller
         $site = $website->published();
         app(\App\Services\Website\WebsitePlatformService::class)->pageView(request(), 'home');
 
-        $commercial = app(\App\Services\Website\Organizer\CommercialContent::class);
-        $commercialPackages = $commercial->available() ? \App\Models\WebsiteCommercialProfile::whereNotNull('package_id')->where('status', 'published')->with(['media', 'eventTypes'])->orderByDesc('featured')->orderBy('sort_order')->orderBy('id')->limit(3)->get()->map(fn ($p) => $commercial->publicProfile($p)) : collect();
-        $commercialPortfolio = $commercial->available() ? \App\Models\WebsitePortfolioEvent::where('status', 'published')->with(['media', 'eventType'])->orderByDesc('featured')->latest('performed_on')->limit(3)->get()->map(fn ($p) => $commercial->publicPortfolio($p)) : collect();
-
-        return response()->view('landing-page', ['commercialPackages' => $commercialPackages, 'commercialPortfolio' => $commercialPortfolio, 'site' => $site, 'availabilityPreview' => \Illuminate\Support\Facades\Schema::hasTable('events') ? app(\App\Services\Website\PublicAvailability::class)->between(now(config('public-website.timezone'))->startOfDay(), now(config('public-website.timezone'))->addDays(6)->endOfDay()) : [], 'seo' => $this->seo($site), 'publicCatalogEnabled' => \Illuminate\Support\Facades\Schema::hasTable('public_catalog_settings') && app(\App\Services\PublicCatalog\PublicCatalogService::class)->settings()['enabled']])
+        return response()->view('landing-page', ['home' => app(\App\Services\Website\HomePresentation::class)->read($site), 'site' => $site, 'seo' => $this->seo($site), 'publicCatalogEnabled' => \Illuminate\Support\Facades\Schema::hasTable('public_catalog_settings') && app(\App\Services\PublicCatalog\PublicCatalogService::class)->settings()['enabled']])
             ->header('Referrer-Policy', 'strict-origin-when-cross-origin')
             ->header('X-Content-Type-Options', 'nosniff');
     }

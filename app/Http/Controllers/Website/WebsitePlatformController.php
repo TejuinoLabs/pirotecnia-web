@@ -51,8 +51,8 @@ class WebsitePlatformController extends Controller
 
     public function calendar(Request $request, WebsitePlatformService $platform)
     {
-        $data = $request->validate(['month' => ['nullable', 'date_format:Y-m']]);
-        $month = Carbon::createFromFormat('!Y-m', $data['month'] ?? now(config('public-website.timezone'))->format('Y-m'), config('public-website.timezone'));
+        $data = $request->validate(['month' => ['nullable', 'date_format:Y-m'], 'date' => ['nullable', 'date_format:Y-m-d']]);
+        $month = Carbon::createFromFormat('!Y-m', $data['month'] ?? (! empty($data['date']) ? substr($data['date'], 0, 7) : now(config('public-website.timezone'))->format('Y-m')), config('public-website.timezone'));
         $availability = app(\App\Services\Website\PublicAvailability::class)->between($month, $month->copy()->endOfMonth());
         $platform->pageView($request, 'calendar');
 
