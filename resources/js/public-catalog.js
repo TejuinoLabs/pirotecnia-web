@@ -1,3 +1,4 @@
+import {bindProductContentViews} from './product-content-viewer.js';
 let benefitTimer,benefitGeneration=0,benefitQuote=null,benefitState='pending',appliedPromotionCode='';
 import './public-navigation.js';
 import './public-analytics.js';
@@ -121,6 +122,7 @@ function navigate() {
  document.querySelector(`[data-shop-panel="${step}"] h1`)?.focus({ preventScroll: true });
 }
 function bindCatalog(){
+ bindProductContentViews(document.querySelector('[data-catalog-browser]'));
 const region=document.querySelector('[data-catalog-browser]'),drawer=region.querySelector('[data-filter-drawer]');
 cartStore.prune(new Set(JSON.parse(region.querySelector('[data-public-eligibility]').dataset.publicEligibility)));
 cartStore.updateNames?.([...region.querySelectorAll('.public-presentation option')].map(option=>({presentation_id:Number(option.value),name:option.dataset.name})));

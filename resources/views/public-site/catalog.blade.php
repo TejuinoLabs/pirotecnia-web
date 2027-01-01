@@ -8,7 +8,7 @@
     <title>Catálogo de productos — Pirotecnia San Rafael</title>
     @php($seo=app(\App\Http\Controllers\Website\WebsitePageController::class)->seo(app(\App\Services\Website\PublicWebsiteService::class)->published(),'/catalogo','Catálogo | Pirotecnia San Rafael'))
     @include('public-site.partials.seo')
-    @vite(['resources/css/public-site.css', 'resources/js/public-catalog.js'])
+    @vite(['resources/css/public-site.css', 'resources/js/public-catalog.js', 'resources/css/product-content.css'])
     <x-public-favicon/>
 </head>
 <body class="public-site request-catalog">
@@ -44,15 +44,20 @@
                 @foreach(['min_price'=>'Desde','max_price'=>'Hasta'] as $filter=>$label)@if(request()->filled($filter))<a href="{{ '/catalogo?'.http_build_query(request()->except($filter,'page')) }}" aria-label="Quitar precio {{ $label }}">{{ $label }} ${{ request($filter) }} <span aria-hidden="true">×</span></a>@endif @endforeach
                 @if(request()->filled('q') || request()->filled('tipo') || request()->filled('min_price') || request()->filled('max_price'))<a class="shop-clear-filters" href="/catalogo">Limpiar filtros</a>@endif
             </div></div>
-            <div class="shop-products">
+            <div class="shop-products" data-product-content-view>
                 @forelse($catalog['products'] as $product)
                 <article class="shop-product">
-                    <div class="shop-product__media">
+                    @if($product['commercial_url'] ?? null)<a class="shop-product__media shop-product__media-link" href="{{ $product['commercial_url'] }}" aria-label="Ver producto: {{ $product['name'] }}">@else<div class="shop-product__media">@endif
                         @if($product['image_url'])<img src="{{ $product['image_url'] }}" alt="{{ $product['name'] }}" loading="lazy" width="320" height="220" onerror="this.hidden=true">@else<svg width="56" height="56" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m8 15 16-8 16 8v20l-16 8-16-8V15Zm0 0 16 8 16-8M24 23v20M16 11l16 8v9"/></svg><span>Fotografía no disponible</span>@endif
-                    </div>
+                    @if($product['commercial_url'] ?? null)</a>@else</div>@endif
                     <div class="shop-product__body">
                         <div class="shop-product__families">@foreach($product['families'] as $family)<span>{{ $family }}</span>@endforeach</div>
-                        <h2>{{ $product['name'] }}</h2>@if($product['commercial_url']??null)<p><a href="{{ $product['commercial_url'] }}">Ver detalles y multimedia</a></p>@endif<p class="shop-product__description">{{ $product['description'] }}</p>
+                        <h2>@if($product['commercial_url'] ?? null)<a href="{{ $product['commercial_url'] }}">{{ $product['name'] }}</a>@else{{ $product['name'] }}@endif</h2>
+                        @if($product['description'])<p class="shop-product__description">{{ $product['description'] }}</p>@endif
+                        @if($product['commercial_url'] ?? null)<div class="shop-product__explore">
+                            <a class="shop-product__detail" href="{{ $product['commercial_url'] }}" aria-label="Ver producto: {{ $product['name'] }}">Ver producto <span aria-hidden="true">→</span></a>
+                            @if($video = $product['public_video'] ?? null)<a class="shop-product__video" href="{{ $product['commercial_url'] }}#product-videos" data-product-video="{{ $video['embed'] }}" data-product-provider="{{ $video['provider'] }}" data-product-url="{{ $video['url'] }}" data-product-title="{{ $product['name'].' · '.$video['title'] }}" aria-label="Ver video de {{ $product['name'] }}"><span aria-hidden="true">▶</span> Ver video</a>@endif
+                        </div>@endif
                         <label>Presentación<select class="public-presentation">@foreach($product['presentations'] as $presentation)<option value="{{ $presentation['id'] }}" data-price="{{ $presentation['price'] }}" data-name="{{ $product['name'].' · '.$presentation['name'] }}">{{ $presentation['name'] }}</option>@endforeach</select></label>
                         <p class="shop-product__price" data-product-price>@if($product['presentations']->first()){{ $product['presentations']->first()['price'] === null ? 'Precio por confirmar' : '$'.$product['presentations']->first()['price'].' MXN' }}@else
                             Sin presentaciones disponibles
@@ -61,6 +66,7 @@
                     </div>
                 </article>
                 @empty<div class="shop-empty"><h2>No encontramos productos</h2><p>Prueba con otro nombre o consulta el catálogo completo.</p><a class="shop-button" href="/catalogo">Ver todos los productos</a></div>@endforelse
+                @include('components.product-media-dialog')
             </div>
             <div class="shop-pagination">{{ $catalog['products']->withQueryString()->links('public-site.partials.pagination') }}</div>
             <p class="shop-disclaimer">La información publicada no sustituye la revisión de seguridad ni las autorizaciones aplicables.</p></div>

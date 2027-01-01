@@ -377,4 +377,76 @@ class ProductAdminCatalogTest extends TestCase
         $this->assertContains('products.manage', $permissions);
         $this->assertNotContains('settings.manage', $permissions, 'Do not expose publication actions after an effective denial.');
     }
+
+    private function stockLocation(string $code, string $type = 'warehouse', bool $active = true): int
+    {
+        return DB::table('inventory_locations')->insertGetId(['name' => $code, 'code' => $code, 'type' => $type, 'active' => $active]);
+    }
+
+    public function test_positive_stock_filter_includes_fractional_child_stock_and_uses_net_physical_balances(): void
+    {
+        $one = $this->stockLocation('STOCK-1');
+        $two = $this->stockLocation('STOCK-2');
+        $inactive = $this->stockLocation('INACTIVE', active: false);
+        $stand = $this->stockLocation('STAND', 'stand');
+        $positive = $this->product('Con saldo');
+        $zero = $this->product('Cero');
+        $unknown = $this->product('Sin registro');
+        $negative = $this->product('Saldo negativo');
+        $netNegative = $this->product('Saldo neto negativo');
+        $untracked = $this->product('Sin control', ['tracks_inventory' => false]);
+        $outside = $this->product('Fuera de almacenes activos');
+        $root = $this->product('Con referencia física');
+        $child = $this->product('Referencia con decimales');
+        DB::table('products')->where('id', $child)->update(['catalog_parent_id' => $root]);
+        foreach ([[$positive, $one, 2], [$zero, $one, 0], [$negative, $one, -1], [$untracked, $one, 10], [$outside, $inactive, 10], [$outside, $stand, 10], [$child, $two, 0.125], [$netNegative, $one, 1], [$netNegative, $two, -2]] as [$id, $location, $quantity]) {
+            DB::table('inventory_balances')->insert(['product_id' => $id, 'location_id' => $location, 'quantity' => $quantity]);
+        }
+        $before = DB::table('inventory_balances')->orderBy('id')->get()->toJson();
+        $result = $this->getJson($this->base.'?stock_state=positive')->assertOk()->assertJsonPath('total', 2)->json('data');
+        $this->assertEqualsCanonicalizing([$positive, $root], array_column($result, 'id'));
+        $this->getJson($this->base.'?stock_state=positive&q=referencia')->assertOk()->assertJsonPath('total', 1)->assertJsonPath('data.0.id', $root);
+        $this->getJson($this->base)->assertOk()->assertJsonPath('total', 8);
+        $this->assertSame($before, DB::table('inventory_balances')->orderBy('id')->get()->toJson());
+        $this->assertDatabaseCount('inventory_movements', 0);
+    }
+
+    public function test_positive_stock_filter_applies_before_pagination_and_rejects_unknown_values(): void
+    {
+        $location = $this->stockLocation('PAGINATED');
+        for ($i = 0; $i < 17; $i++) {
+            $id = $this->product('Con stock '.str_pad((string) $i, 2, '0', STR_PAD_LEFT));
+            DB::table('inventory_balances')->insert(['product_id' => $id, 'location_id' => $location, 'quantity' => 1]);
+        }
+        $this->product('A sin existencias');
+        $first = $this->getJson($this->base.'?stock_state=positive&per_page=15')->assertOk()->assertJsonPath('total', 17)->assertJsonCount(15, 'data')->json('data');
+        $last = $this->getJson($this->base.'?stock_state=positive&per_page=15&page=2')->assertOk()->assertJsonPath('total', 17)->assertJsonCount(2, 'data')->json('data');
+        $this->assertCount(17, array_unique(array_column(array_merge($first, $last), 'id')));
+        $this->getJson($this->base.'?stock_state=invalid')->assertUnprocessable()->assertJsonValidationErrors('stock_state');
+    }
+
+    public function test_stock_filter_respects_warehouse_scope_and_requires_inventory_read_permission(): void
+    {
+        $allowed = $this->stockLocation('ALLOWED');
+        $other = $this->stockLocation('OTHER');
+        $visible = $this->product('Visible');
+        $hidden = $this->product('Otro almacén');
+        DB::table('inventory_balances')->insert([['product_id' => $visible, 'location_id' => $allowed, 'quantity' => 1], ['product_id' => $hidden, 'location_id' => $other, 'quantity' => 5]]);
+        $this->seed(\Database\Seeders\AuthorizationSeeder::class);
+        $role = DB::table('roles')->where('name', 'warehouse_manager')->value('id');
+        DB::table('roles')->where('id', $role)->update(['permissions_configured' => true]);
+        foreach (['products.view', 'inventory.view'] as $permission) {
+            DB::table('role_permissions')->insertOrIgnore(['role_id' => $role, 'permission' => $permission]);
+        }
+        $actor = User::factory()->create(['role_id' => $role, 'phone' => '3125550301']);
+        DB::table('authorization_scopes')->insert(['user_id' => $actor->id, 'kind' => 'warehouse', 'resource_id' => $allowed]);
+        $this->actingAs($actor, 'api');
+        $page = app(ProductAdminCatalog::class)->page($actor, ['stock_state' => 'positive'])->toArray();
+        $this->assertSame(1, $page['total']);
+        $this->assertSame($visible, $page['data'][0]['id']);
+        $this->actingAs($this->admin, 'api');
+        DB::table('user_permission_denials')->insert(['user_id' => $this->admin->id, 'permission' => 'inventory.view']);
+        $this->getJson($this->base.'?stock_state=positive')->assertForbidden();
+        $this->getJson($this->base)->assertOk()->assertJsonPath('total', 2)->assertJsonPath('data.0.inventory', null);
+    }
 }

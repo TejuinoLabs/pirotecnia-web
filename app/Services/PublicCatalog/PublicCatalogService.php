@@ -253,8 +253,25 @@ class PublicCatalogService
         $families = DB::table('product_family_product as p')->join('product_families as f', 'f.id', '=', 'p.family_id')->whereIn('p.product_id', $page->pluck('id'))->where('f.active', true)->get(['p.product_id', 'f.name'])->groupBy('product_id');
         $entries = $this->publishedEntries()->whereIn('product_id', $page->pluck('id'))->get()->keyBy('product_id');
         $images = $this->publishedEntries()->whereIn('product_id', $page->pluck('id'))->where('image_approved', true)->pluck('approved_image_url', 'product_id');
-        $commercial = \Illuminate\Support\Facades\Schema::hasTable('website_commercial_profiles') ? \App\Models\WebsiteCommercialProfile::whereIn('product_id', $entries->keys())->where('status', 'published')->get(['id', 'product_id', 'slug'])->keyBy('product_id') : collect();
-        $page->setCollection($page->getCollection()->map(fn ($p) => ['commercial_url' => isset($commercial[$p->id]) ? route('organizer.product', ['profile' => $commercial[$p->id]->id, 'slug' => $commercial[$p->id]->slug]) : null, 'id' => $p->id, 'name' => $p->catalog_name ?: $p->display_name, 'description' => $entries[$p->id]->public_description ?? '', 'can_request' => in_array($p->id, $requestableRoots), 'image_url' => isset($images[$p->id]) && $images[$p->id] === $p->image_url ? '/catalogo/productos/'.$p->id.'/imagen' : null, 'families' => ($families[$p->id] ?? collect())->pluck('name'), 'presentations' => $presentations->where('product_id', $p->id)->map(fn ($v) => ['id' => $v->id, 'name' => $v->name, 'unit' => $v->unit, 'price' => isset($prices[$v->id]) && $prices[$v->id]->price !== null ? \App\Services\Commercial\Fixed::money((int) $prices[$v->id]->price) : null])->values()]));
+        $contentAvailable = app(\App\Services\Products\ProductContentService::class)->available();
+        $commercial = \Illuminate\Support\Facades\Schema::hasTable('website_commercial_profiles') ? \App\Models\WebsiteCommercialProfile::whereIn('product_id', $entries->keys())->where('status', 'published')
+            ->with(['media' => fn ($query) => $query->whereNotNull('video_url')->when($contentAvailable, fn ($media) => $media->whereNull('presentation_id')->where('is_public', true))])
+            ->get(['id', 'product_id', 'slug', 'summary'])->keyBy('product_id') : collect();
+        $videos = $commercial->map(function ($profile) {
+            foreach ($profile->media as $media) {
+                try {
+                    $video = app(\App\Services\Website\Organizer\VideoUrl::class)->normalize($media->video_url);
+                    if ($video) {
+                        return $video + ['title' => $media->title ?: 'Video demostrativo'];
+                    }
+                } catch (\Illuminate\Validation\ValidationException) {
+                    // A withdrawn provider is not a playable public preview.
+                }
+            }
+
+            return null;
+        });
+        $page->setCollection($page->getCollection()->map(fn ($p) => ['public_video' => $videos[$p->id] ?? null, 'commercial_url' => isset($commercial[$p->id]) ? route('organizer.product', ['profile' => $commercial[$p->id]->id, 'slug' => $commercial[$p->id]->slug]) : null, 'id' => $p->id, 'name' => $p->catalog_name ?: $p->display_name, 'description' => $commercial[$p->id]->summary ?? $entries[$p->id]->public_description ?? '', 'can_request' => in_array($p->id, $requestableRoots), 'image_url' => isset($images[$p->id]) && $images[$p->id] === $p->image_url ? '/catalogo/productos/'.$p->id.'/imagen' : null, 'families' => ($families[$p->id] ?? collect())->pluck('name'), 'presentations' => $presentations->where('product_id', $p->id)->map(fn ($v) => ['id' => $v->id, 'name' => $v->name, 'unit' => $v->unit, 'price' => isset($prices[$v->id]) && $prices[$v->id]->price !== null ? \App\Services\Commercial\Fixed::money((int) $prices[$v->id]->price) : null])->values()]));
 
         return ['pricing' => ['personalized' => $catalogRequest ? (bool) ($catalogRequest->catalog_client_id ?? null) : (bool) app(CustomerCatalogAccess::class)->forUser(request()->user()), 'label' => DB::table('client_types')->where('id', $type)->value('name')], 'requestable_presentations' => $this->requestablePresentations($catalogRequest)->pluck('p.id')->map(fn ($id) => (int) $id)->all(), 'requests_enabled' => $catalogRequest ? true : $this->publishedEntries()->whereIn('product_id', Product::where('active', true)->where('is_sellable', true)->where('tracks_individual_assets', false)->select('id'))->exists(), 'products' => $page, 'filters' => ['types' => $types], 'delivery_enabled' => $this->settings()['delivery_enabled']];
     }

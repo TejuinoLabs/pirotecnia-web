@@ -158,3 +158,19 @@ Resultados, comandos y límites en [evidencia de la tabla](../../evidencia/M02-t
 ## Límites y entrega
 
 Sin migraciones ni cambios automáticos de datos importados. La comprobación MySQL local es de solo lectura; los registros de prueba se crean únicamente en SQLite aislado. Sin despliegue a producción. La revisión visual y automatizada no certifica lector de pantalla humano, impresora/escáner físicos ni dispositivos móviles reales. Las preferencias son locales al navegador. Las tareas quedan EN_VALIDACION para aceptación humana; no se cierran los pendientes globales de M02.
+
+## Filtro de productos con existencias — 2026-12-31
+
+En **Productos → Filtros → Inventario → Con existencias (> 0)** se muestran los productos principales que tengan al menos una referencia controlada por inventario con saldo físico neto positivo en almacenes activos. Incluye cantidades decimales y referencias físicas hijas. Se calcula el saldo por referencia, sin sumar unidades diferentes; no se incluyen ubicaciones inactivas ni puestos de venta, manteniendo el alcance del inventario que muestra esta tabla.
+
+El filtro usa `stock_state=positive` en `products/admin-table`, se valida en backend, requiere `inventory.view` y respeta `WarehouseScope`. Se aplica en SQL antes de paginar y puede combinarse con búsqueda, familias, estado y los filtros existentes. Su indicador se puede quitar individualmente o mediante **Limpiar filtros**; la opción **Todos** conserva la consulta anterior. Considera existencias físicas, no disponibilidad después de reservas o protección. No realiza movimientos ni modifica saldos.
+
+Implementación incremental según los estándares Laravel de TejuinoLabs: consulta parametrizada con `EXISTS`, agrupación por referencia, permisos de servidor y regresión en base aislada. Sin migraciones, dependencias nuevas ni despliegue.
+
+Verificación:
+
+- Tres casos nuevos: saldos positivos/cero/negativos/no registrados, decimales, referencias hijas, saldo neto entre almacenes, ubicaciones elegibles, paginación, validación, permisos y alcance de almacenes.
+- Regresión `ProductAdminCatalogTest`: 23 pruebas y 210 aserciones correctas, excluyendo únicamente el caso preexistente `test_publication_requires_review_and_settings_permission_and_rolls_back_ineligible_selection`, documentado y reproducido previamente en el baseline.
+- Unitarias JavaScript del catálogo: siete pruebas correctas.
+- Fixture de tabla en Chrome: 43 aserciones correctas en cada tamaño (escritorio 1280 px, iPad 768 px y móvil 390 px), incluyendo envío del filtro al servidor, indicador activo y eliminación del filtro.
+- `npm run build`, Pint y `git diff --check`: correctos.

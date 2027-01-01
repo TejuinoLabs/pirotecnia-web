@@ -125,7 +125,17 @@ class OrganizerController extends Controller
             return redirect()->route('organizer.product', ['profile' => $profile, 'slug' => $profile->slug], 301);
         }
 
-        return view('public-site.organizer.package', ['profile' => app(CommercialContent::class)->publicProfile($profile)]);
+        $data = app(CommercialContent::class)->publicProfile($profile);
+        $selection = request()->validate(['presentation_id' => 'nullable|integer|min:1']);
+        if (! empty($selection['presentation_id'])) {
+            $specific = collect($data['presentations'] ?? [])->firstWhere('id', (int) $selection['presentation_id']);
+            abort_unless($specific, 404);
+            $data['media'] = app(\App\Services\Products\ProductContentService::class)->inheritMedia($data['media'], $specific['media']);
+            $data['summary'] = $specific['summary'] ?: $data['summary'];
+            $data['description'] = $specific['description'] ?: $data['description'];
+        }
+
+        return response()->view('public-site.products.show', ['profile' => $data, 'related' => app(\App\Services\Products\ProductContentService::class)->relatedProducts($profile)])->header('Cache-Control', 'private, no-store');
     }
 
     private function assertProductPublic(WebsiteCommercialProfile $profile): void
@@ -162,15 +172,23 @@ class OrganizerController extends Controller
             app(\App\Services\Authorization\AuthorizationService::class)->authorize($request->user(), $permission);
         } else {
             abort_unless($parent->status === 'published', 404);
+            if (app(\App\Services\Products\ProductContentService::class)->available()) {
+                abort_unless($media->is_public, 404);
+            }
             if ($media->profile?->product_id) {
                 $this->assertProductPublic($media->profile);
+                if ($media->presentation_id) {
+                    abort_unless(\App\Models\ProductPresentation::whereKey($media->presentation_id)->where('product_id', $media->profile->product_id)->where('is_active', true)->exists(), 404);
+                }
             }
         }
         $file = DB::table('admin_media')->where('id', $media->admin_media_id)->where('kind', 'image')->first();
         abort_unless($file && Storage::disk('local')->exists($file->path), 404);
         $image = $request->boolean('full') ? ['path' => Storage::disk('local')->path($file->path), 'mime_type' => $file->mime_type] : app(\App\Services\Admin\AdminMediaService::class)->productThumbnail($file);
 
-        return response()->file($image['path'], ['Content-Type' => $image['mime_type'], 'X-Content-Type-Options' => 'nosniff', 'Cache-Control' => $preview ? 'private, no-store' : 'public, no-cache']);
+        $response = response()->file($image['path'], ['Content-Type' => $image['mime_type'], 'X-Content-Type-Options' => 'nosniff', 'Cache-Control' => $preview ? 'private, no-store' : 'public, no-cache']);
+
+        return $preview ? $response->setPrivate() : $response;
     }
 
     public function quote(Request $request, string $version)

@@ -35,8 +35,10 @@ class ProductAdminCatalog
     public function page(User $actor, array $input)
     {
         app(InventoryAccess::class)->authorize($actor, 'products.view');
-        $f = Validator::make($input, ['record_miss' => ['sometimes', 'boolean'], 'q' => ['nullable', 'string', 'max:255'], 'category_id' => ['nullable', 'integer', 'exists:categories,id'], 'sales_group' => ['nullable', 'in:toy,event,unclassified'], 'family_id' => ['nullable', 'integer', 'exists:product_families,id'], 'active' => ['nullable', 'in:0,1'], 'presentation_state' => ['nullable', 'in:missing,registered'], 'price_state' => ['nullable', 'in:complete,partial,unconfigured'], 'sort' => ['nullable', 'in:name,sku,category,sales_group,active,presentations,prices'], 'direction' => ['nullable', 'in:asc,desc'], 'per_page' => ['nullable', 'integer', 'in:15,30,50'], 'page' => ['nullable', 'integer', 'min:1']])->validate();
+        $f = Validator::make($input, ['record_miss' => ['sometimes', 'boolean'], 'q' => ['nullable', 'string', 'max:255'], 'category_id' => ['nullable', 'integer', 'exists:categories,id'], 'sales_group' => ['nullable', 'in:toy,event,unclassified'], 'family_id' => ['nullable', 'integer', 'exists:product_families,id'], 'active' => ['nullable', 'in:0,1'], 'presentation_state' => ['nullable', 'in:missing,registered'], 'price_state' => ['nullable', 'in:complete,partial,unconfigured'], 'stock_state' => ['nullable', 'in:positive'], 'sort' => ['nullable', 'in:name,sku,category,sales_group,active,presentations,prices'], 'direction' => ['nullable', 'in:asc,desc'], 'per_page' => ['nullable', 'integer', 'in:15,30,50'], 'page' => ['nullable', 'integer', 'min:1']])->validate();
         $canPrices = app(InventoryAccess::class)->allows($actor, 'prices.view');
+        $canStock = app(InventoryAccess::class)->allows($actor, 'inventory.view');
+        abort_if(! $canStock && ! empty($f['stock_state']), 403);
         abort_if(! $canPrices && (! empty($f['price_state']) || ($f['sort'] ?? '') === 'prices'), 403);
         $q = Product::query()->whereNull('catalog_parent_id')
             ->leftJoin('categories as c', 'c.id', '=', 'products.category_id')->select('products.*', 'c.name as category_name')
@@ -65,6 +67,20 @@ class ProductAdminCatalog
             $s = $this->priceState();
             $q->whereRaw('('.$s->toSql().') = ?', [...$s->getBindings(), $f['price_state']]);
         }
+        if (($f['stock_state'] ?? '') === 'positive') {
+            $scope = app(\App\Services\AuthorizationScopes\WarehouseScope::class);
+            $locationIds = $scope->restricted($actor) ? $scope->ids($actor) : null;
+            $q->whereExists(function ($stock) use ($locationIds) {
+                $stock->selectRaw('1')->from('products as stock_reference')
+                    ->join('inventory_balances as stock_balance', 'stock_balance.product_id', '=', 'stock_reference.id')
+                    ->join('inventory_locations as stock_location', 'stock_location.id', '=', 'stock_balance.location_id')
+                    ->where(fn ($reference) => $reference->whereColumn('stock_reference.id', 'products.id')->orWhereColumn('stock_reference.catalog_parent_id', 'products.id'))
+                    ->where('stock_reference.tracks_inventory', true)
+                    ->where('stock_location.type', 'warehouse')->where('stock_location.active', true)
+                    ->when($locationIds !== null, fn ($query) => $query->whereIn('stock_balance.location_id', $locationIds))
+                    ->groupBy('stock_reference.id')->havingRaw('SUM(stock_balance.quantity) > 0');
+            });
+        }
         $q = app(ProductSearch::class)->apply($q, $f['q'] ?? '', true, ! empty($f['record_miss']));
         $sort = ['name' => 'admin_name', 'sku' => 'products.sku', 'category' => 'c.name', 'sales_group' => 'products.sales_group', 'active' => 'products.active', 'presentations' => 'presentation_count', 'prices' => 'price_state'][$f['sort'] ?? 'name'];
         $page = $q->reorder()->orderBy($sort, $f['direction'] ?? 'asc')->orderBy('products.id')->paginate((int) ($f['per_page'] ?? 30))->withQueryString();
@@ -79,7 +95,6 @@ class ProductAdminCatalog
         $photoSources = app(\App\Services\Admin\AdminMediaService::class)->productPhotoSources($roots);
         $photos = app(\App\Services\Admin\AdminMediaService::class)->presentMany($photoSources);
         $priceCounts = $canPrices ? DB::table('product_presentations as v')->join('products as s', 's.id', '=', 'v.inventory_product_id')->crossJoin('client_types as t')->leftJoin('price_list_items as i', fn ($j) => $j->on('i.product_presentetion_id', '=', 'v.id')->on('i.client_type_id', '=', 't.id'))->whereIn('v.product_id', $ids)->where('v.is_active', true)->where('s.is_sellable', true)->groupBy('v.product_id')->selectRaw('v.product_id, COUNT(*) as expected, SUM(CASE WHEN i.price=0 THEN 1 ELSE 0 END) as zeros')->get()->keyBy('product_id') : collect();
-        $canStock = app(InventoryAccess::class)->allows($actor, 'inventory.view');
         $all = $members->flatten();
         $context = null;
         if ($canStock && $all->isNotEmpty()) {

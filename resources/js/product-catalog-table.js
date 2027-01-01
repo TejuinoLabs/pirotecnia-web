@@ -295,6 +295,11 @@ export async function productCatalogTable({
         ["1", "Activos"],
         ["0", "Inactivos"],
     ]);
+    if (canStock)
+        select("Inventario", "stock_state", [
+            ["", "Todos"],
+            ["positive", "Con existencias (> 0)"],
+        ]);
     select("Presentaciones", "presentation_state", [
         ["", "Todos"],
         ["missing", "Sin presentaciones registradas"],
@@ -877,6 +882,7 @@ export async function productCatalogTable({
             ["active", "Estado"],
             ["price_state", "Precios"],
             ["presentation_state", "Presentaciones"],
+            ["stock_state", "Inventario"],
         ]) {
             if (filters[key] === undefined || filters[key] === "") continue;
             const value =
@@ -907,6 +913,7 @@ export async function productCatalogTable({
                         "active",
                         "price_state",
                         "presentation_state",
+                        "stock_state",
                     ]) {
                         filters[key] = "";
                         if (key === "q") search.value = "";
