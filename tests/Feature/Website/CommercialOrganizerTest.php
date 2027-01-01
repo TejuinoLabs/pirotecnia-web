@@ -97,7 +97,7 @@ class CommercialOrganizerTest extends TestCase
         $this->get(route('organizer.admin.profile.preview', ['profile' => $profile->id]))->assertOk()->assertSee('Celebración de luz')->assertHeader('X-Robots-Tag', 'noindex, nofollow');
         $profile = app(CommercialContent::class)->saveProfile($this->admin, 'package', $this->package->id, $this->content(['revision' => 1, 'status' => 'published', 'rights_confirmed' => 1]));
         $this->get($url)->assertOk()->assertSee('Celebración de luz')->assertDontSee('956.78')->assertDontSee('Paquete operativo privado');
-        $this->get('/')->assertOk()->assertSee('Paquetes para tu evento')->assertSee('Celebración de luz');
+        $this->get('/')->assertOk()->assertSee('Cada momento merece su propia luz.')->assertSee('Celebración de luz');
         $media = $profile->media()->firstOrFail();
         $this->get(route('organizer.media', ['media' => $media->id]))->assertOk()->assertHeader('X-Content-Type-Options', 'nosniff');
         app(CommercialContent::class)->saveProfile($this->admin, 'package', $this->package->id, $this->content(['revision' => 2, 'status' => 'hidden']));
@@ -133,7 +133,7 @@ class CommercialOrganizerTest extends TestCase
     {
         $this->actingAs($this->admin);
         $p = app(CommercialContent::class)->savePortfolio($this->admin, null, ['revision' => 0, 'title' => 'Boda de luces', 'description' => 'Descripción autorizada', 'event_type_id' => $this->type->id, 'public_location' => 'Colima', 'performed_on' => now()->subDay()->toDateString(), 'featured' => true, 'status' => 'published', 'rights_confirmed' => 1, 'videos' => ['https://vimeo.com/12345678']], [UploadedFile::fake()->image('portada.png', 40, 40)]);
-        $this->get('/')->assertOk()->assertSee('Eventos realizados')->assertSee('Boda de luces');
+        $this->get('/')->assertOk()->assertSee('Galería destacada')->assertSee('Boda de luces');
         $this->get('/galeria?event_type_id='.$this->type->id)->assertOk()->assertSee('Boda de luces')->assertSee('Incluye video');
         $this->get(route('organizer.portfolio', ['portfolio' => $p->id, 'slug' => $p->slug]))->assertOk()->assertSee('Quiero un evento similar')->assertDontSee('client_name')->assertDontSee('event_id');
         $this->get('/organiza-tu-evento?similar='.$p->id)->assertOk()->assertSee('Boda de luces');

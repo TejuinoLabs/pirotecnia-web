@@ -179,7 +179,7 @@ class WebsiteManagerTest extends TestCase
         $c = WebsiteContent::firstOrFail();
         $this->assertSame([], app(PublicWebsiteService::class)->published()['entries']['gallery']);
         $this->operation($this->operation($c, 'approve'), 'publish');
-        $this->get('/')->assertOk()->assertSee('https://www.youtube-nocookie.com/embed/abcdefghijk')->assertSee('data-website-video-play', false)->assertDontSee('<iframe', false);
+        $this->get('/')->assertOk()->assertSee('https://www.youtube-nocookie.com/embed/abcdefghijk')->assertSee('data-portfolio-open', false)->assertDontSee('<iframe', false);
     }
 
     public function test_reorder_is_versioned_draft_only_and_rolls_back_on_stale_revision(): void
