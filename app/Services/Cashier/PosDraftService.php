@@ -540,7 +540,8 @@ class PosDraftService
                 'revision' => ['required', 'integer', 'min:0'],
                 'date' => ['required', 'date_format:Y-m-d'],
                 'cash_received_cents' => ['required', 'integer', 'min:0', 'max:999999999999'],
-                'expected_total_cents' => ['required', 'integer', 'min:0'], 'method' => ['sometimes', 'in:cash,transfer,mixed,pending'], 'transfer_received_cents' => ['sometimes', 'integer', 'min:0', 'max:999999999999'], 'transfer_reference' => ['nullable', 'string', 'max:255'],
+                'expected_total_cents' => ['required', 'integer', 'min:0'], 'method' => ['sometimes', 'in:cash,transfer,mixed,multiple,card,pending'], 'transfer_received_cents' => ['sometimes', 'integer', 'min:0', 'max:999999999999'], 'transfer_reference' => ['nullable', 'string', 'max:255'],
+                'card_received_cents' => ['sometimes', 'integer', 'min:0', 'max:999999999999'], 'card_reference' => ['nullable', 'string', 'max:150'], 'card_payment_confirmed' => ['sometimes', 'boolean'],
                 'physical_stock_confirmed' => ['sometimes', 'boolean'],
                 'total_weight_kg' => ['nullable', 'string', 'regex:/^\d{1,5}(?:\.\d{1,3})?$/D'],
                 'customer_details' => ['sometimes', 'array:name,address,phone,email,permit'],
@@ -553,6 +554,7 @@ class PosDraftService
             if ((int) $data['revision'] !== (int) $draft->revision) {
                 throw new InventoryException('La venta cambió. Recupera la versión actual antes de cobrar.', 'DRAFT_REVISION_CONFLICT', [], 409);
             }
+            InventoryData::assert(! in_array($data['method'] ?? 'cash', ['card', 'multiple'], true) || $draft->sale_mode === 'cash', 'La tarjeta externa requiere una venta ordinaria de contado.');
             InventoryData::assert(($data['method'] ?? 'cash') !== 'pending' || $draft->sale_mode === 'cash', 'Pendiente de pago solo está disponible para ventas ordinarias con envío.');
             $draft->sale_date = now(config('pos.timezone'))->toDateString();
             if (isset($data['customer_details'])) {
@@ -613,6 +615,7 @@ class PosDraftService
                     'client_address' => $draft->client_address, 'client_phone' => $draft->client_phone, 'client_permit' => $draft->client_permit,
                     'customer_id' => $draft->customer_id, 'client_type_id' => $draft->client_type_id, 'warehouse_location_id' => (int) $draft->location_id, 'method' => $onlinePayment ? (($onlinePayment->provider ?? 'mercadopago') === 'transfer' ? 'transfer' : 'mercadopago') : ($data['method'] ?? 'cash'), 'transfer_received_cents' => $onlinePayment && ($onlinePayment->provider ?? '') === 'transfer' ? (int) $onlinePayment->amount_cents : ($data['transfer_received_cents'] ?? 0), 'transfer_reference' => $onlinePayment && ($onlinePayment->provider ?? '') === 'transfer' ? $onlinePayment->transfer_reference : ($data['transfer_reference'] ?? null),
                     'expected_total_cents' => $data['expected_total_cents'], 'cash_received_cents' => $data['cash_received_cents'],
+                    ...array_intersect_key($data, array_flip(['card_received_cents', 'card_reference', 'card_payment_confirmed'])),
                     'physical_stock_confirmed' => $data['physical_stock_confirmed'] ?? false,
                     'total_weight_kg' => $draft->total_weight_kg === null ? null : Fixed::quantity(Fixed::parse((string) $draft->total_weight_kg, 3)),
                     'shipping_cost' => Fixed::money($draft->shipping_cents ?? 0),

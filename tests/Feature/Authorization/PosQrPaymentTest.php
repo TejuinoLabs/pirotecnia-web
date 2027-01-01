@@ -483,4 +483,79 @@ class PosQrPaymentTest extends TestCase
         $this->postJson('/api/cashier/qr-payments/'.$qr['uuid'].'/finalize', ['cash_received_cents' => 50000, 'transfer_received_cents' => 0])->assertOk();
         $this->assertDatabaseCount('sales', 1);
     }
+
+    public function test_correcting_verified_sale_adds_omitted_goods_and_cash_without_a_second_provider_charge(): void
+    {
+        $account = $this->account();
+        $qr = $this->start($account);
+        $intent = DB::table('pos_payment_intents')->where('uuid', $qr['uuid'])->first();
+        $this->states[$intent->provider_order_id] = 'processed';
+        app(PosPaymentSynchronizer::class)->refresh($intent);
+        $sale = DB::table('sales')->first();
+        $originalIntent = (array) DB::table('pos_payment_intents')->first();
+        $requestCount = count(Http::recorded());
+        $body = ['expected_revision' => 0, 'client_name' => $sale->client_name, 'discount' => '0.00', 'tax' => '0.00', 'reason' => 'Restituir producto pagado en efectivo',
+            'items' => [['product_id' => $this->product->id, 'quantity' => '2', 'unit_price' => '1250.00']],
+            'payment' => ['cash_received_cents' => 125000, 'transfer_received_cents' => 0, 'card_received_cents' => 0]];
+        $this->withHeader('Idempotency-Key', (string) Str::uuid())->putJson('/api/sales/'.$sale->id.'/correction', $body)->assertOk()
+            ->assertJsonPath('data.payment.other_cents', 125000)
+            ->assertJsonPath('data.payment.total_cents', 250000)
+            ->assertJsonPath('data.payment.payment_intent_uuid', $intent->uuid);
+        $this->assertSame($originalIntent, (array) DB::table('pos_payment_intents')->first());
+        $this->assertCount($requestCount, Http::recorded());
+        $this->assertDatabaseCount('pos_payment_intents', 1);
+        $this->assertSame(998.0, (float) DB::table('inventory_balances')->where('product_id', $this->product->id)->value('quantity'));
+        $body['expected_revision'] = 1;
+        $body['items'][0]['quantity'] = '0.5';
+        $body['payment']['cash_received_cents'] = 0;
+        $this->putJson('/api/sales/'.$sale->id.'/correction', $body)->assertUnprocessable();
+        $this->assertDatabaseHas('sales', ['id' => $sale->id, 'edit_revision' => 1]);
+    }
+
+    public function test_point_combines_cash_card_and_transfer_and_sends_only_card_amount_to_terminal(): void
+    {
+        config(['mercadopago.point_enabled' => true, 'mercadopago.environment' => 'test', 'mercadopago.organization_key' => 'sale-multiple-fixture']);
+        $scope = app(\App\Services\Payments\PaymentProviderAccounts::class)->scope();
+        $provider = Data::insert('payment_provider_accounts', $scope + ['external_user_id' => '501', 'auth_type' => 'oauth', 'access_token' => \Illuminate\Support\Facades\Crypt::encryptString('synthetic-point-token'), 'expires_at' => now()->addHour()]);
+        Data::insert('payment_provider_settings', $scope + ['active_account_id' => $provider]);
+        $register = $this->postJson('/api/cashier/registers', ['name' => 'Point sintética', 'location_id' => $this->location])->assertOk()->json('data.id');
+        $this->postJson('/api/cashier/shifts', ['uuid' => (string) Str::uuid(), 'register_id' => $register, 'opening_cents' => 0])->assertOk();
+        Data::insert('payment_terminals', ['account_id' => $provider, 'external_id' => 'SYNTHETIC__POINT', 'model' => 'SYNTHETIC', 'operating_mode' => 'PDV', 'active' => true, 'available' => true, 'register_id' => $register]);
+        $body = null;
+        $processed = false;
+        Http::swap(new \Illuminate\Http\Client\Factory);
+        Http::preventStrayRequests();
+        Http::fake(function ($request) use (&$body, &$processed) {
+            if ($request->method() === 'POST' && $request->url() === 'https://api.mercadopago.com/v1/orders') {
+                $body = $request->data();
+
+                return Http::response(['id' => 'SYNTHETIC-POINT-ORDER', 'status' => 'created'], 201);
+            }
+            if ($request->method() === 'GET' && str_ends_with($request->url(), '/SYNTHETIC-POINT-ORDER')) {
+                $status = $processed ? 'processed' : 'created';
+
+                return Http::response(['id' => 'SYNTHETIC-POINT-ORDER', 'type' => 'point', 'external_reference' => $body['external_reference'], 'user_id' => '501', 'currency' => 'MXN', 'status' => $status, 'status_detail' => $status, 'last_updated_date' => now()->utc()->format('Y-m-d\TH:i:s.u\Z'), 'config' => $body['config'], 'transactions' => ['payments' => [['id' => 'SYNTHETIC-POINT-PAYMENT', 'amount' => $body['transactions']['payments'][0]['amount'], 'status' => $status, 'status_detail' => $processed ? 'accredited' : $status]]]]);
+            }
+
+            return Http::response([], 404);
+        });
+        $account = $this->account();
+        $payment = $this->postJson('/api/cashier/drafts/'.$account['uuid'].'/point-payment', ['request_id' => (string) Str::uuid(), 'revision' => $account['revision'], 'cash_component_cents' => 30000, 'transfer_component_cents' => 20000, 'transfer_reference' => 'SYNTH-TRANSFER'])->assertOk()->json('data');
+        $this->assertSame('750.00', $body['transactions']['payments'][0]['amount']);
+        $this->assertDatabaseCount('sales', 0);
+        $processed = true;
+        app(PosPaymentSynchronizer::class)->refresh(DB::table('pos_payment_intents')->where('uuid', $payment['uuid'])->first());
+        $url = '/api/cashier/qr-payments/'.$payment['uuid'].'/finalize';
+        foreach ([1, 2] as $attempt) {
+            $this->postJson($url, ['cash_received_cents' => 35000, 'transfer_received_cents' => 20000, 'transfer_reference' => 'SYNTH-TRANSFER'])->assertOk();
+        }
+        $receipt = Data::json(DB::table('cashier_receipts')->value('receipt'));
+        $this->assertSame(75000, $receipt['other_cents']);
+        $this->assertSame(5000, $receipt['change_cents']);
+        $this->assertDatabaseCount('sales', 1);
+        $this->assertSame(30000, (int) DB::table('pos_shift_documents')->sum('cash_cents'));
+        $this->assertSame(20000, (int) DB::table('pos_shift_documents')->sum('transfer_cents'));
+        $this->assertSame(75000, (int) DB::table('pos_shift_documents')->sum('other_cents'));
+        $this->assertCount(1, Http::recorded(fn ($request) => $request->method() === 'POST' && str_ends_with($request->url(), '/v1/orders')));
+    }
 }

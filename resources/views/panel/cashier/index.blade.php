@@ -120,6 +120,7 @@
                     x-text="'Crédito: '+money(selected.receipt.totals_by_mode?.credit||0)+' · Consignación: '+money(selected.receipt.totals_by_mode?.consignment||0)">
                 </p>
                 <p x-text="'Transferencia: '+money(selected.receipt.transfer_received_cents||0)"></p>
+                <p x-show="selected.receipt.card_cents" x-text="'Tarjeta externa: '+money(selected.receipt.card_cents||0)"></p>
                 <p x-show="selected.valuation_summary"
                     x-text="'Valoración actual: '+({pending:'Pendiente',partial:'Parcial',valued:'Completa'}[selected.valuation_summary?.status]||'')+' · Importe conocido: '+money(selected.valuation_summary?.known_amount_cents||0)">
                 </p>
@@ -144,7 +145,7 @@
                 @endif
                 <p role="alert" :hidden="!pdfError" x-text="pdfError"></p>
                 <div class="actions"><a class="action" x-show="selected?.sale?.id&&context?.can_edit_confirmed_sales"
-                        :href="'/panel/sales/' + selected.sale?.id + '/edit'">Editar venta</a><a class="action"
+                        :href="'/panel/sales/' + selected.sale?.id + '/edit'">Editar venta y cobro</a><a class="action"
                         x-show="selected.valuation_summary?.pending_lines>0" href="/commercial">Asignar precios pendientes
                         en consignaciones</a><button @click="shareReceipt()" :disabled="receiptShareBusy">Compartir nota ·
                         enlace público</button><button @click="shareReceipt()" :disabled="receiptShareBusy">Enviar nota por WhatsApp</button>
@@ -926,9 +927,9 @@
                             caja</small></span></label>
                 <label class="payment-method" :class="{ 'is-selected': paymentMethod==='point' }"><input type="radio"
                         name="pos-payment-method" value="point" x-model="paymentMethod"
-                        :disabled="form.sale_mode !== 'cash'" @change="loadDecorationState()"><span
+                        :disabled="form.sale_mode !== 'cash'" @change="setQrCombined(true);loadDecorationState()"><span
                         aria-hidden="true">▣</span><span><strong>Tarjeta</strong><small>Terminal
-                            Point</small></span></label>
+                            Point · También permite combinar pagos</small></span></label>
                 <label class="payment-method" :class="{ 'is-selected': paymentMethod==='transfer' }"><input
                         type="radio" name="pos-payment-method" value="transfer" x-model="paymentMethod"
                         @change="cashReceived='0.00'"><span
@@ -938,6 +939,7 @@
                         name="pos-payment-method" value="mixed" x-model="paymentMethod"><span
                         aria-hidden="true">＋</span><span><strong>Efectivo + transferencia</strong><small>Pago
                             combinado</small></span></label>
+                <label class="payment-method" :class="{ 'is-selected': paymentMethod==='multiple' }"><input type="radio" name="pos-payment-method" value="multiple" x-model="paymentMethod" :disabled="form.sale_mode!=='cash'"><span aria-hidden="true">＋</span><span><strong>Combinar pagos</strong><small>Efectivo, tarjeta externa y transferencia</small></span></label>
                 <label class="payment-method" :class="{ 'is-selected': paymentMethod==='qr' }"><input type="radio"
                         name="pos-payment-method" value="qr" x-model="paymentMethod"
                         :disabled="!qrEnabled || form.sale_mode!=='cash'"><span
@@ -952,14 +954,22 @@
                     <input type="radio" name="pos-payment-method" value="pending" x-model="paymentMethod" :disabled="!canDeferDeliveryPayment()" @change="selectDeferredDeliveryPayment()">
                     <span aria-hidden="true">◷</span><span><strong>Pendiente de pago</strong><small>Envío a domicilio · Deuda por cobrar</small></span>
                 </label>
-            </fieldset><label x-show="dueNow>0n && ['transfer','mixed'].includes(paymentMethod)">Transferencia recibida
+            </fieldset><label x-show="dueNow>0n && ['transfer','mixed','multiple'].includes(paymentMethod)">Transferencia recibida
                 (MXN)<input inputmode="decimal" x-model="transferReceived" :readonly="!!pending || busy"></label><label
-                x-show="dueNow>0n && ['transfer','mixed'].includes(paymentMethod)">Referencia opcional<input
+                x-show="dueNow>0n && ['transfer','mixed','multiple'].includes(paymentMethod)">Referencia opcional<input
                     x-model="transferReference" :readonly="!!pending || busy" maxlength="255"></label><label
                 x-show="dueNow>0n && !['qr','decoration_qr','point','pending'].includes(paymentMethod)">Efectivo recibido (MXN)<input
                     x-ref="cashInput" type="text" inputmode="decimal" x-model="cashReceived"
                     :readonly="!!pending || busy || paymentMethod === 'transfer'" autocomplete="off"
                     @keydown.enter.prevent="confirmPayment()"></label>
+            <section x-show="paymentMethod==='multiple'" class="qr-plan">
+                <p>Captura lo recibido por cada medio. Puedes combinar dos o tres; usa cero en los que no apliquen.</p>
+                <label>Tarjeta ya cobrada en terminal externa (MXN)<input type="text" inputmode="decimal" x-model="cardReceived" :readonly="!!pending || busy"></label>
+                <label>Referencia del comprobante de tarjeta<input x-model="cardReference" maxlength="150" :readonly="!!pending || busy"></label>
+                <label><input type="checkbox" x-model="cardPaymentConfirmed" :disabled="!!pending || busy">Verifiqué el pago aprobado en la terminal externa</label>
+                <p>No captures números de tarjeta. La referencia corresponde a un cobro que ya aprobó la terminal externa.</p>
+                <button type="button" @click="paymentMethod='point';setQrCombined(true);loadDecorationState()" :disabled="!!pending || busy">Combinar efectivo con tarjeta Point</button>
+            </section>
             <div class="cash-suggestions"
                 :hidden="dueNow===0n || !!pending || paymentMethod === 'transfer' || ['qr', 'decoration_qr', 'point', 'pending'].includes(paymentMethod)">
                 <template x-for="value in cashSuggestions" :key="value"><button

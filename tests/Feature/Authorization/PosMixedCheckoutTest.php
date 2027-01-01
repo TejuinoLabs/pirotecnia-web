@@ -422,4 +422,17 @@ class PosMixedCheckoutTest extends TestCase
         $this->postJson($url, $payment)->assertOk()->assertJsonPath('data.receipt.total_weight_kg', '3.125');
         $this->assertDatabaseCount('pos_checkouts', 1);
     }
+
+    public function test_draft_confirmation_forwards_external_card_and_cash_without_losing_either_component(): void
+    {
+        $draft = $this->draft(['cash']);
+        $payment = $this->payment($draft);
+        $payment = array_replace($payment, ['method' => 'multiple', 'cash_received_cents' => 1500, 'transfer_received_cents' => 0, 'card_received_cents' => 1000, 'card_reference' => 'DRAFT-SYNTHETIC-APPROVED', 'card_payment_confirmed' => true]);
+        $this->postJson('/api/cashier/drafts/'.$draft['uuid'].'/confirm', $payment)->assertOk()
+            ->assertJsonPath('data.receipt.card_cents', 1000)
+            ->assertJsonPath('data.receipt.payment_breakdown.cash_cents', 1000)
+            ->assertJsonPath('data.receipt.change_cents', 500);
+        $this->postJson('/api/cashier/drafts/'.$draft['uuid'].'/confirm', $payment)->assertOk();
+        $this->assertDatabaseCount('cashier_receipts', 1);
+    }
 }

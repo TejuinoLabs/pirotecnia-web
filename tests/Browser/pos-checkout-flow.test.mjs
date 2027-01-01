@@ -163,3 +163,17 @@ test('recovering a draft restores its total sale weight instead of any historica
     await pos.applyDraft({uuid:'other-weight',revision:0,status:'open',location_id:1,client_name:'Otro',items:[]});
     assert.equal(pos.form.total_weight_kg, '');
 });
+
+
+test('multiple payments include external card in change and shortage without contaminating other methods', () => {
+    const pos = checkout();
+    pos.paymentMethod = 'multiple'; pos.cashReceived = '10.00'; pos.transferReceived = '5.00'; pos.cardReceived = '20.00';
+    assert.equal(pos.cashShortage, 1500n);
+    assert.equal(pos.change, 0n);
+    pos.cashReceived = '30.00';
+    assert.equal(pos.cashShortage, 0n);
+    assert.equal(pos.change, 500n);
+    assert.equal(pos.cashSuggestions[0], '2500');
+    pos.paymentMethod = 'cash';
+    assert.equal(pos.cardCents, 0n);
+});

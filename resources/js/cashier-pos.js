@@ -260,24 +260,29 @@ window.cashierPOS = (user, review, own, record) => ({
             (this.q.trim() ? 1 : 0)
         );
     },
+    cardReceived: '0.00', cardReference: '', cardPaymentConfirmed: false,
+    get cardCents() {
+        const raw = this.cardReceived.trim().replace(',', '.');
+        return this.paymentMethod === 'multiple' && /^\d{1,9}(?:\.\d{1,2})?$/.test(raw) ? this.cents(raw) : 0n;
+    },
     get cashCents() {
         const raw = this.cashReceived.trim().replace(",", ".");
         return /^\d{1,9}(?:\.\d{1,2})?$/.test(raw) ? this.cents(raw) : 0n;
     },
     get change() {
-        return this.cashCents + this.transferCents > this.dueNow
-            ? this.cashCents + this.transferCents - this.dueNow
+        return this.cashCents + this.transferCents + this.cardCents > this.dueNow
+            ? this.cashCents + this.transferCents + this.cardCents - this.dueNow
             : 0n;
     },
     get cashShortage() {
-        return this.dueNow > this.cashCents + this.transferCents
-            ? this.dueNow - this.cashCents - this.transferCents
+        return this.dueNow > this.cashCents + this.transferCents + this.cardCents
+            ? this.dueNow - this.cashCents - this.transferCents - this.cardCents
             : 0n;
     },
     get cashSuggestions() {
         const needed =
-            this.dueNow > this.transferCents
-                ? this.dueNow - this.transferCents
+            this.dueNow > this.transferCents + this.cardCents
+                ? this.dueNow - this.transferCents - this.cardCents
                 : 0n;
         return [
             ...new Set(
@@ -406,6 +411,7 @@ window.cashierPOS = (user, review, own, record) => ({
         this.physicalConfirmed = false;
         this.setQrCombined(false);
         this.paymentMethod = "cash";
+        this.cardReceived = "0.00"; this.cardReference = ""; this.cardPaymentConfirmed = false;
         this.transferReceived = "0.00";
         this.cashReceived = this.money(this.dueNow).slice(1);
         this.paymentError = "";
@@ -423,9 +429,17 @@ window.cashierPOS = (user, review, own, record) => ({
             this.paymentError = 'Captura nombre, teléfono y dirección para registrar el envío pendiente de pago.';
             return;
         }
-        if (!this.pending && this.transferCents > this.dueNow) {
+        if (!this.pending && this.paymentMethod === 'multiple' && ![this.cashReceived, this.transferReceived, this.cardReceived].every(value => /^\d{1,9}(?:[.,]\d{1,2})?$/.test(String(value).trim()))) {
+            this.paymentError = 'Captura importes válidos con hasta dos decimales en cada medio de pago.';
+            return;
+        }
+        if (!this.pending && this.cardCents > 0n && (!this.cardPaymentConfirmed || !this.cardReference.trim())) {
+            this.paymentError = 'Verifica el cobro aprobado de la tarjeta externa e indica su referencia.';
+            return;
+        }
+        if (!this.pending && this.transferCents + this.cardCents > this.dueNow) {
             this.paymentError =
-                "La transferencia excede lo exigible de contado; registra el abono por separado.";
+                "Los pagos sin efectivo exceden el total por cobrar.";
             return;
         }
         if (!this.pending && this.paymentMethod !== 'pending' && this.cashShortage > 0n) {
@@ -1266,6 +1280,7 @@ window.cashierPOS = (user, review, own, record) => ({
                     method: this.paymentMethod,
                     transfer_received_cents: this.paymentMethod === 'pending' ? 0 : Number(this.transferCents),
                     transfer_reference: this.transferReference || null,
+                    ...(this.paymentMethod === 'multiple' ? {card_received_cents: Number(this.cardCents), card_reference: this.cardReference || null, card_payment_confirmed: this.cardPaymentConfirmed} : {}),
                 };
             }
             try {
