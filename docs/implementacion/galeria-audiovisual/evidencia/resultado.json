@@ -1,0 +1,41 @@
+{
+  "synthetic_database": true,
+  "no_private_posts": true,
+  "no_eager_video_requests": true,
+  "filters_without_navigation": true,
+  "combined_filters": true,
+  "pagination": true,
+  "back_restores_filters": true,
+  "no_results": true,
+  "loading": true,
+  "retry": true,
+  "photo_viewer": true,
+  "explicit_video_playback": true,
+  "escape_and_focus_restore": true,
+  "keyboard_publication_navigation": true,
+  "touch_publication_navigation": true,
+  "viewports": [
+    {
+      "width": 768,
+      "height": 1024,
+      "columns": 2,
+      "no_overflow": true
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "columns": 2,
+      "no_overflow": true
+    },
+    {
+      "width": 320,
+      "height": 760,
+      "columns": 1,
+      "no_overflow": true
+    }
+  ],
+  "text_200_percent_no_overflow": true,
+  "organizer_reference": true,
+  "inventory_unchanged": true,
+  "console_errors": []
+}
