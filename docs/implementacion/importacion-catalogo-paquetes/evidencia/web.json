@@ -1,0 +1,32 @@
+{
+  "source": "user-supplied PDF; temporary database only",
+  "detected": 14,
+  "created": 13,
+  "updated": 1,
+  "renamed_without_overwriting": true,
+  "previous_landing_preserved_before_decision": true,
+  "published_only_after_confirmation": true,
+  "public_services": 14,
+  "inventory_unchanged": true,
+  "reload_recovers_completed_import": true,
+  "viewports": [
+    {
+      "name": "telefono",
+      "width": 390,
+      "height": 844,
+      "no_horizontal_overflow": true
+    },
+    {
+      "name": "ipad",
+      "width": 820,
+      "height": 1180,
+      "no_horizontal_overflow": true
+    },
+    {
+      "name": "escritorio",
+      "width": 1440,
+      "height": 1000,
+      "no_horizontal_overflow": true
+    }
+  ]
+}
