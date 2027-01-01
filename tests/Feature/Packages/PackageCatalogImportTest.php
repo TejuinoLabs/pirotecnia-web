@@ -111,6 +111,49 @@ class PackageCatalogImportTest extends TestCase
         $this->assertNull($contract->pivot->package_version_id);
     }
 
+    public function test_update_with_preexisting_duplicate_names_changes_only_the_selected_package(): void
+    {
+        $selected = Package::forceCreate(['name' => 'Paquete Áurora', 'price' => '200.00', 'status' => 'active']);
+        $other = Package::forceCreate(['name' => 'Paquete Áurora', 'price' => '300.00', 'status' => 'active']);
+        $event = Event::forceCreate(['date' => now()->toDateString(), 'event_date' => now()->addDays(2), 'phone' => '3125550442', 'client_name' => 'Contrato sintético', 'event_address' => 'QA', 'status' => 'confirmed']);
+        foreach ([$selected, $other] as $package) {
+            $event->packages()->attach($package->id, ['quantity' => 1, 'price' => $package->price]);
+        }
+        $id = $this->stage();
+        $state = app(PackageCatalogImport::class)->show($this->actor, $id);
+        $this->assertCount(2, $state['items'][0]['duplicates']);
+        $match = collect($state['items'][0]['duplicates'])->firstWhere('id', $selected->id);
+        $payload = $this->decisions($id);
+        $payload['decisions'][0] = ['index' => 0, 'action' => 'update', 'name' => 'Aurora', 'package_id' => $selected->id, 'fingerprint' => $match['fingerprint'], 'preserve_legacy_observation' => true];
+        $url = '/api/packages/catalog-imports/'.$id.'/confirm';
+        $this->postJson($url, $payload)->assertOk()->assertJsonPath('data.status', 'imported');
+        $this->postJson($url, $payload)->assertOk();
+        $this->assertDatabaseCount('packages', 3);
+        $this->assertEquals(4100, $selected->fresh()->price);
+        $this->assertEquals(300, $other->fresh()->price);
+        $this->assertNull($other->fresh()->current_version_id);
+        $contracts = $event->fresh()->packages->keyBy('id');
+        $this->assertSame('200.00', $contracts[$selected->id]->price);
+        $this->assertEquals(300, $contracts[$other->id]->price);
+        $this->assertSame('Paquete Áurora', $contracts[$selected->id]->name);
+        $this->assertSame('Paquete Áurora', $contracts[$other->id]->name);
+    }
+
+    public function test_updating_cannot_rename_into_a_different_existing_package(): void
+    {
+        $selected = Package::forceCreate(['name' => 'Aurora', 'price' => '200.00', 'status' => 'active']);
+        $other = Package::forceCreate(['name' => 'Experiencia distinta', 'price' => '300.00', 'status' => 'active']);
+        $id = $this->stage();
+        $state = app(PackageCatalogImport::class)->show($this->actor, $id);
+        $payload = $this->decisions($id);
+        $payload['decisions'][0] = ['index' => 0, 'action' => 'update', 'name' => $other->name, 'package_id' => $selected->id, 'fingerprint' => $state['items'][0]['duplicates'][0]['fingerprint']];
+        $this->postJson('/api/packages/catalog-imports/'.$id.'/confirm', $payload)->assertConflict();
+        $this->assertEquals(200, $selected->fresh()->price);
+        $this->assertEquals(300, $other->fresh()->price);
+        $this->assertDatabaseCount('package_versions', 0);
+        $this->assertDatabaseHas('package_catalog_imports', ['id' => $id, 'status' => 'review']);
+    }
+
     public function test_rename_creates_a_separate_package_and_does_not_update_existing(): void
     {
         $old = Package::forceCreate(['name' => 'Aurora', 'price' => '200.00', 'status' => 'active']);

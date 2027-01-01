@@ -139,8 +139,12 @@ final class PackageCatalogImport
                         abort_if(! $target['can_update'], 409, $target['block_reason']);
                         abort_if(isset($targets[$target['id']]), 422, 'No actualices el mismo paquete desde dos renglones.');
                         $targets[$target['id']] = true;
-                        foreach ($matches as $match) {
-                            abort_if($match['id'] !== $target['id'], 409, 'El nuevo nombre coincide con otro paquete.');
+                        // Existing duplicate names do not prevent updating the explicitly chosen record.
+                        // Renaming into another package's name still introduces a new collision.
+                        if ($key !== self::nameKey($target['name'])) {
+                            foreach ($matches as $match) {
+                                abort_if($match['id'] !== $target['id'], 409, 'El nuevo nombre «'.$name.'» coincide con otro paquete. Conserva el nombre del paquete seleccionado o escribe uno diferente.');
+                            }
                         }
                         abort_if($target['legacy_contracts'] > 0 && empty($decision['preserve_legacy_observation']), 422, 'Confirma que se conservará la información disponible de los contratos antiguos, sin atribuirle una versión original.');
                     } else {
