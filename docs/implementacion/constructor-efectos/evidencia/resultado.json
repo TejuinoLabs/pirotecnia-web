@@ -1,0 +1,44 @@
+{
+  "synthetic_database": true,
+  "procedural_deterministic": true,
+  "immutable_versions": true,
+  "digital_audio_preview": true,
+  "non_destructive_audio_edits": true,
+  "audiovisual_composition": true,
+  "exports": [
+    "png",
+    "gif",
+    "wav"
+  ],
+  "wav_import": true,
+  "static_image_import_and_save_during_preview": true,
+  "legacy_gifs_preserved": true,
+  "designer_all_resource_types": true,
+  "instance_gain_and_mute_persist": true,
+  "constructor_inside_native_fullscreen": true,
+  "show_clock_and_composition_preserved": true,
+  "presentation": true,
+  "constructor_native_fullscreen": true,
+  "audio_waveform_layers": true,
+  "favorites": true,
+  "text_200_percent": true,
+  "viewports": [
+    {
+      "width": 1600,
+      "scroll": 1600,
+      "canvas": 1305.21875
+    },
+    {
+      "width": 820,
+      "scroll": 820,
+      "canvas": 786
+    },
+    {
+      "width": 390,
+      "scroll": 390,
+      "canvas": 360.8125
+    }
+  ],
+  "inventory_unchanged": true,
+  "console_errors": []
+}
