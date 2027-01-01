@@ -133,6 +133,8 @@ class ProductMatcherService
 
     public function candidates(object $event, object $requirement, ?int $location = null, bool $includeProtected = true, ?int $ignoreAllocation = null, ?array $demandProjection = null, ?array $context = null): array
     {
+        if(($requirement->requires_validation??false)||in_array($requirement->requirement_type??'', ['generic','custom']))return [];
+
         $constraints = $requirement->dashboard_constraints ?? app(PackageRequirementService::class)->constraints('event_requirement', $requirement->id);
         $requirement = clone $requirement;
         $requirement->dashboard_constraints = $constraints;

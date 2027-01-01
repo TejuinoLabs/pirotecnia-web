@@ -37,6 +37,39 @@ class MobileContract
         return ((int) $whole * 1000) + (int) str_pad($decimal, 3, '0');
     }
 
+    /** floor(total * part / whole), avoiding overflowing intermediate multiplication. */
+    public static function portion(int $total, int $part, int $whole): int
+    {
+        if ($whole <= 0 || $part < 0 || $total < 0 || $part > $whole) {
+            throw new \InvalidArgumentException('Proporción inválida.');
+        }
+        $units = intdiv($total, $whole);
+        $remainder = $total % $whole;
+        $result = 0;
+        $carried = 0;
+        while ($part > 0) {
+            if ($part % 2) {
+                $result += $units;
+                $carried += $remainder;
+                if ($carried >= $whole) {
+                    $result++;
+                    $carried -= $whole;
+                }
+            }
+            $part = intdiv($part, 2);
+            if ($part) {
+                $units *= 2;
+                $remainder *= 2;
+                if ($remainder >= $whole) {
+                    $units++;
+                    $remainder -= $whole;
+                }
+            }
+        }
+
+        return $result;
+    }
+
     public static function quantity(int $milli): string
     {
         return intdiv($milli, 1000).'.'.str_pad((string) ($milli % 1000), 3, '0', STR_PAD_LEFT);

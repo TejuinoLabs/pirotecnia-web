@@ -49,6 +49,10 @@ class TechnicianEventService
                     $packages = [(array) $package];
                 }
             }
+            $contracts = app(\App\Services\Packages\PackageContracts::class)->forEvent($event);
+            if ($contracts) {
+                $packages = $contracts;
+            }
             $definition = config('mobile.protocol');
             $id = InventoryData::insert('mobile_event_protocols', ['event_id' => $event, 'version' => $definition['version'], 'title' => $definition['title'], 'status' => 'not_started', 'package_snapshot' => ['packages' => $packages]]);
             $previous = null;

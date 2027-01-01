@@ -34,12 +34,17 @@ class OperationalInventoryController extends Controller
 
         $query = Product::query()->when($request->filled('category_id'), fn ($q) => $q->where('category_id', $request->integer('category_id')));
 
-        return app(\App\Services\Products\ProductSearch::class)->apply($query, $request->input('q'))->orderBy('id')->paginate(15)->withQueryString()->through(function ($product) {
+        $page = app(\App\Services\Products\ProductSearch::class)->apply($query, $request->input('q'))->orderBy('id')->paginate(15)->withQueryString();
+        $photos = app(\App\Services\Admin\AdminMediaService::class)->productPhotoSources($page->getCollection());
+
+        return $page->through(function ($product) use ($photos) {
             $data = $product->toArray();
             if (auth()->user() && ! app(\App\Services\Authorization\AuthorizationService::class)->canViewCosts(auth()->user())) {
                 unset($data['purchase_cost'],$data['purchase_price'],$data['cost']);
             }
             $data['image_url'] = app(\App\Services\Admin\AdminMediaService::class)->present($product->image_url);
+            $source = $photos[$product->id] ?? null;
+            $data['thumbnail_url'] = $source && str_contains($source, '/admin/media/') ? url((request()->is('api/*') ? '/api/' : '/inventory/operations/').'products/authoring/primary-image/'.$product->id) : $source;
 
             return $data;
         });
@@ -64,7 +69,13 @@ class OperationalInventoryController extends Controller
 
     public function product(int $product)
     {
-        return app(ProductCatalogService::class)->show($product);
+        $data = app(ProductCatalogService::class)->show($product);
+        if (app(\App\Services\Products\ProductContentService::class)->available()) {
+            $v = request()->validate(['presentation_id' => 'nullable|integer|min:1']);
+            $data['content'] = app(\App\Services\Products\ProductContentService::class)->detail(request()->user(), $product, isset($v['presentation_id']) ? (int) $v['presentation_id'] : null);
+        }
+
+        return $data;
     }
 
     public function inventory(Request $request)
@@ -221,7 +232,8 @@ class OperationalInventoryController extends Controller
         $data = $request->validate(['name' => [$package ? 'sometimes' : 'required', 'string', 'max:255'], 'description' => ['nullable', 'string'], 'price' => [$package ? 'sometimes' : 'required', 'numeric', 'min:0'], 'duration' => [$package ? 'sometimes' : 'required', 'string'], 'event_type_id' => ['nullable', 'integer', 'exists:event_types,id'], 'experience_level_id' => ['nullable', 'integer', 'exists:experience_levels,id']]);
 
         return app(\App\Services\Inventory\InventoryTransaction::class)->run(function () use ($data, $package, $request) {
-            $model = $package ? Package::findOrFail($package) : new Package;
+            $model = $package ? Package::whereKey($package)->lockForUpdate()->firstOrFail() : new Package;
+            abort_if($model->current_version_id, 409, 'Edita un borrador desde la configuración versionada del paquete.');
             $model->fill($data + ['description' => ''])->save();
             app(AuditService::class)->record($request->user()->id, 'package_saved', 'package', $model->id, $data);
 
@@ -240,22 +252,36 @@ class OperationalInventoryController extends Controller
 
     public function createEvent(Request $request)
     {
-        $data = $request->validate(['event_type_id' => ['nullable', 'integer', 'exists:event_types,id'], 'date' => ['required', 'date'], 'event_date' => ['required', 'date'], 'phone' => ['required', 'string', 'max:255'], 'client_name' => ['required', 'string', 'max:255'], 'client_address' => ['nullable', 'string'], 'event_address' => ['required', 'string'], 'notes' => ['nullable', 'string'], 'package_id' => ['required', 'integer', 'exists:packages,id'], 'package_quantity' => ['integer', 'min:1']]);
+        $data = $request->validate(['event_type_id' => ['nullable', 'integer', 'exists:event_types,id'], 'date' => ['required', 'date'], 'event_date' => ['required', 'date'], 'phone' => ['required', 'string', 'max:255'], 'client_name' => ['required', 'string', 'max:255'], 'client_address' => ['nullable', 'string'], 'event_address' => ['required', 'string'], 'notes' => ['nullable', 'string'], 'package_id' => ['required', 'integer', 'exists:packages,id'], 'package_quantity' => ['integer', 'between:1,10000'], 'selected_options' => 'sometimes|array|max:60', 'selected_options.*' => 'uuid|distinct', 'agreed_price' => 'nullable|string|regex:/^\d{1,8}(?:\.\d{1,2})?$/D']);
         $data['date'] = \Carbon\CarbonImmutable::parse($data['date'], config('mobile.event_timezone'))->toDateString();
         $data['event_date'] = \Carbon\CarbonImmutable::parse($data['event_date'], config('mobile.event_timezone'))->setTimezone(config('mobile.event_timezone'))->toDateTimeString();
 
         return app(\App\Services\Inventory\InventoryTransaction::class)->run(function () use ($data, $request) {
             $quantity = $data['package_quantity'] ?? 1;
-            unset($data['package_quantity']);
+            $options = $data['selected_options'] ?? [];
+            $agreed = $data['agreed_price'] ?? null;
+            if ($agreed !== null) {
+                app(\App\Services\Inventory\InventoryAccess::class)->authorize($request->user(), 'events.prices.update');
+            }
+            unset($data['package_quantity'],$data['selected_options'],$data['agreed_price']);
             $event = Event::create($data);
             $package = Package::findOrFail($data['package_id']);
             abort_unless($package->status !== 'inactive', 422, 'El paquete está archivado.');
-            $event->packages()->attach($package->id, ['quantity' => $quantity, 'price' => $package->price]);
-            foreach ($package->materials as $product) {
-                $event->products()->attach($product->id, ['quantity' => $product->pivot->quantity * $quantity, 'price' => $product->pivot->price ?? 0]);
+            $pivot = ['quantity' => $quantity, 'selected_options' => $options];
+            if ($agreed !== null) {
+                $pivot['price'] = $agreed;
+            } elseif (! $package->current_version_id) {
+                $pivot['price'] = $package->price;
             }
-            foreach ($package->equipments as $equipment) {
-                $event->equipments()->attach($equipment->id, ['quantity' => $equipment->pivot->quantity * $quantity]);
+            $event->packages()->attach($package->id, $pivot);
+            $versioned = app(\App\Services\Packages\PackageEditions::class)->available() && $package->current_version_id;
+            if (! $versioned) {
+                foreach ($package->materials as $product) {
+                    $event->products()->attach($product->id, ['quantity' => $product->pivot->quantity * $quantity, 'price' => $product->pivot->price ?? 0]);
+                }
+                foreach ($package->equipments as $equipment) {
+                    $event->equipments()->attach($equipment->id, ['quantity' => $equipment->pivot->quantity * $quantity]);
+                }
             }
             app(\App\Services\Inventory\InventorySupplyService::class)->synchronize($event, $request->user()->id);
 
@@ -319,6 +345,9 @@ class OperationalInventoryController extends Controller
 
     public function preparationOperation(Request $request, int $event, string $action)
     {
+        if (in_array($action, \App\Services\Inventory\EventRealPreparation::ACTIONS, true)) {
+            return response()->json(['data' => app(\App\Services\Inventory\EventRealPreparation::class)->mutate($request->user(), $event, $action, $request->all()), 'operation_id' => $request->input('request_id')])->header('Cache-Control', 'private, no-store');
+        }
         $rules = ['request_id' => ['required', 'uuid'], 'expected_version' => ['required', 'string', 'size:64']];
         if ($action === 'assign') {
             $rules += ['technician_id' => ['nullable', 'integer', 'exists:users,id'], 'planned_departure_at' => ['nullable', 'date'], 'expected_return_at' => ['nullable', 'date', 'after_or_equal:planned_departure_at']];
@@ -342,7 +371,16 @@ class OperationalInventoryController extends Controller
 
     public function preparation(int $event)
     {
+        if (request()->boolean('actual_only')) {
+            return app(\App\Services\Inventory\EventRealPreparation::class)->show(request()->user(), $event);
+        }
+
         return request()->boolean('physical_only') ? app(\App\Services\Inventory\EventPhysicalPreparation::class)->show($event) : app(EventPreparationService::class)->show($event);
+    }
+
+    public function actualPreparationProducts(Request $request, int $event)
+    {
+        return app(\App\Services\Inventory\EventRealPreparation::class)->search($request->user(), $event, $request->query());
     }
 
     public function physicalPreparationOptions(Request $request, int $event, int $requirement)

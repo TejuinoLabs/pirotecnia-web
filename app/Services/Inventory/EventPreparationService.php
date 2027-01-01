@@ -26,6 +26,11 @@ class EventPreparationService
     public function assertReady(int $eventId): void
     {
         $event = InventoryData::get('events', $eventId);
+        if (app(EventRealPreparation::class)->usesManual($eventId)) {
+            app(EventRealPreparation::class)->assertReady($eventId);
+
+            return;
+        }
         $overview = app(EventPreparationOverview::class)->build($event, app(EventRequirementService::class)->list($eventId), DB::table('event_preparations')->where('event_id', $eventId)->first());
         InventoryData::assert($overview['prerequisites_met'] && $overview['consistent'], 'La preparación tiene pendientes actuales. Revisa los requerimientos y el surtido antes de crear o confirmar una salida.', 'PREPARATION_PREREQUISITES_PENDING');
     }
@@ -38,6 +43,10 @@ class EventPreparationService
             $current = DB::table('event_preparations')->where('event_id', $eventId)->lockForUpdate()->first();
             if ($complete) {
                 $overview = app(EventPreparationOverview::class)->build($event, app(EventRequirementService::class)->list($eventId), $current);
+                if (app(EventRealPreparation::class)->usesManual($eventId)) {
+                    app(EventRealPreparation::class)->assertReady($eventId);
+                    $overview['prerequisites_met'] = true;
+                }
                 if (! $overview['prerequisites_met']) {
                     throw new InventoryException($overview['completion_reason'], 'PREPARATION_PREREQUISITES_PENDING', ['requirements' => array_map(fn ($issue) => 'Requerimiento #'.$issue['requirement_id'].' · '.$issue['name'].': '.$issue['message'], $overview['issues'])]);
                 }

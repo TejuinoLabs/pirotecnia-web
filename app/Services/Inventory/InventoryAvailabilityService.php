@@ -20,6 +20,9 @@ class InventoryAvailabilityService
             $balances->where('inventory_locations.type', 'warehouse')->where('inventory_locations.active', true);
         }
         $reserved = DB::table('requirement_allocations')->whereIn('status', ['reserved', 'picked']);
+        if (app(EventRealPreparation::class)->available()) {
+            $reserved->where('stock_tracked', true);
+        }
         if ($locationId) {
             $reserved->where('warehouse_location_id', $locationId);
         }

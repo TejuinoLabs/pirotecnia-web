@@ -24,6 +24,10 @@ class PackageRequirementService
         ])->validate();
 
         return DB::transaction(function () use ($packageId, $data, $actor) {
+            $package = InventoryData::get('packages', $packageId, true);
+            if (app(\App\Services\Packages\PackageEditions::class)->available()) {
+                abort_if($package->current_version_id, 409, 'Edita los requerimientos desde un nuevo borrador versionado.');
+            }
             $constraints = $data['constraints'] ?? [];
             unset($data['constraints']);
             $id = InventoryData::insert('package_requirements', $data + ['package_id' => $packageId]);

@@ -29,6 +29,9 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        $this->app->scoped(\App\Services\Inventory\EventRealPreparation::class);
+        $this->app->scoped(\App\Services\Inventory\EventRequirementValidation::class);
+        $this->app->scoped(\App\Services\Packages\PackageEditions::class);
         $this->app->scoped(\App\Services\Products\ProductContentService::class);
         $this->app->scoped(\App\Services\Security\EncryptedRecordReader::class);
         $this->app->scoped(\App\Services\Promotions\CustomerIdentityResolver::class);

@@ -14,6 +14,10 @@ class RequirementAllocationService
             InventoryData::assert(in_array($event->logistics_status, ['pending', 'reserved', 'preparing'], true), 'Evento no admite asignaciones.');
             $requirement = InventoryData::get('event_requirements', $requirementId, true);
             abort_unless($requirement->event_id === $eventId, 404);
+            if (app(EventRealPreparation::class)->usesManual($eventId)) {
+                $product = \App\Models\Product::find($requirement->product_id);
+                InventoryData::assert($product && ($product->tracks_individual_assets || $product->hybrid_asset_tracking) && collect($data['allocations'])->every(fn ($a) => (int) $a['product_id'] === (int) $product->id), 'Usa las asignaciones reales de preparación; solo la identificación del equipo original conserva su flujo especializado.', 'ACTUAL_ASSIGNMENTS_REQUIRE_REVIEW');
+            }
             $existing = (float) DB::table('requirement_allocations')->where('event_requirement_id', $requirementId)->whereIn('status', ['reserved', 'picked', 'dispatched'])->sum('quantity');
             $requested = (float) collect($data['allocations'])->sum('quantity');
             InventoryData::assert($existing + $requested <= (float) $requirement->quantity_required, 'Asignación excede requerimiento.', 'REQUIREMENT_ALREADY_FULFILLED');
@@ -58,6 +62,7 @@ class RequirementAllocationService
             $original = InventoryData::get('requirement_allocations', $id);
             $requirement = InventoryData::get('event_requirements', $original->event_requirement_id);
             $event = InventoryData::activeEvent($requirement->event_id);
+            InventoryData::assert(! app(EventRealPreparation::class)->usesManual($event->id), 'Edita esta asignación desde la preparación real.', 'ACTUAL_ASSIGNMENTS_REQUIRE_REVIEW');
             $allocation = InventoryData::get('requirement_allocations', $id, true);
             InventoryData::assert($allocation->status === 'reserved' && ! DB::table('event_picking_items as i')->join('event_pickings as p', 'p.id', '=', 'i.event_picking_id')->where('i.requirement_allocation_id', $id)->where('p.status', '!=', 'cancelled')->exists(), 'No se sustituye un surtido iniciado.');
             DB::table('products')->whereIn('id', [$allocation->product_id, $data['product_id']])->orderBy('id')->lockForUpdate()->get();

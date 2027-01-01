@@ -60,7 +60,8 @@ class EventPreparationBoard
 
     private function shortages($query): void
     {
-        $query->whereExists(fn ($q) => $q->selectRaw('1')->from('event_requirements as r')->whereColumn('r.event_id', 'events.id')->whereNotIn('r.status', ['cancelled', 'closed'])->whereRaw("r.quantity_required > COALESCE((SELECT SUM(a.quantity) FROM requirement_allocations a WHERE a.event_requirement_id = r.id AND a.status IN ('reserved','picked','dispatched','returned','consumed')),0)"));
+        $quantity = app(EventRealPreparation::class)->available() ? 'COALESCE(a.requirement_quantity,a.quantity)' : 'a.quantity';
+        $query->whereExists(fn ($q) => $q->selectRaw('1')->from('event_requirements as r')->whereColumn('r.event_id', 'events.id')->whereNotIn('r.status', ['cancelled', 'closed'])->whereRaw("r.quantity_required > COALESCE((SELECT SUM({$quantity}) FROM requirement_allocations a WHERE a.event_requirement_id = r.id AND a.status IN ('reserved','picked','dispatched','returned','consumed')),0)"));
     }
 
     public function page(User $actor, array $input): array
@@ -89,12 +90,14 @@ class EventPreparationBoard
         $page = $query->orderByRaw('CASE WHEN planned_departure_at IS NULL THEN 1 ELSE 0 END')->orderBy('planned_departure_at')->orderBy('event_date')->orderBy('id')->paginate((int) ($filters['per_page'] ?? 25))->withQueryString();
         $ids = $page->pluck('id')->all();
         $physical = app(EventPhysicalPreparation::class)->summaries($ids);
+        $actual = app(EventRealPreparation::class)->summaries($ids);
         $supplies = app(InventorySupplyService::class)->events($ids, false, false);
         $names = DB::table('users')->whereIn('id', $page->pluck('responsible_technician_id')->filter())->pluck('name', 'id');
         $types = DB::table('event_types')->whereIn('id', $page->pluck('event_type_id')->filter())->pluck('name', 'id');
-        $page->through(function ($event) use ($physical, $supplies, $names, $types) {
+        $page->through(function ($event) use ($physical, $actual, $supplies, $names, $types) {
             $row = app(EventResourceAccess::class)->operational($event);
-            $row['physical_preparation'] = $physical[$event->id];
+            $row['physical_preparation'] = $actual[$event->id] ?? $physical[$event->id];
+            $row['actual_preparation'] = $actual[$event->id] ?? null;
             $row['inventory_supply'] = $supplies[$event->id];
             $row['event_type'] = $types[$event->event_type_id] ?? 'Sin tipo';
             $row['version'] = (int) $event->preparation_version;
@@ -125,6 +128,9 @@ class EventPreparationBoard
         $rows = [];
         foreach ($supplies as $event) {
             foreach ($event['requirements'] as $line) {
+                if ($line['requires_validation'] ?? false) {
+                    continue;
+                }
                 $key = ($line['product_id'] ?? 'requirement-'.$line['requirement_id']).':'.$line['unit'];
                 $rows[$key] ??= ['product_id' => $line['product_id'], 'name' => $line['name'], 'unit' => $line['unit'], 'required' => 0, 'reserved' => 0, 'missing' => 0, 'events' => []];
                 foreach (['required', 'reserved', 'missing'] as $field) {
@@ -144,6 +150,6 @@ class EventPreparationBoard
             $row['availability'] = $p ? app(InventoryAvailabilityService::class)->stock($p, demandProjection: [], context: $context) : null;
         }
 
-        return ['data' => array_values($rows), 'filters' => $filters, 'timezone' => config('event_operations.timezone'), 'warning' => 'Disponibilidad actual. Los regresos previstos no liberan inventario; revisa los intervalos antes de compartir equipo.'];
+        return ['commercial_requirements' => app(EventRealPreparationReport::class)->commercial($events->pluck('id')->all()), 'actual_products' => app(EventRealPreparationReport::class)->rows($events->pluck('id')->all()), 'data' => array_values($rows), 'filters' => $filters, 'timezone' => config('event_operations.timezone'), 'warning' => 'Disponibilidad actual. Los regresos previstos no liberan inventario; revisa los intervalos antes de compartir equipo.'];
     }
 }

@@ -176,7 +176,7 @@ class EventCollectionService
                         continue;
                     }
                     $assetId = $item->serial_number ? DB::table('inventory_assets')->where('product_id', $item->product_id)->where(fn ($q) => $q->where('serial_number', $item->serial_number)->orWhere('code', $item->serial_number))->value('id') : null;
-                    $movement = app(InventoryMovementService::class)->record($item->product_id, $amount / 1000, $dispatch->destination_location_id, $to, $type, $actor->id, $entry['notes'] ?? $data['notes'] ?? 'Ingreso físico de recolección '.$collection->folio, 'event_intake', $intake, assetId: $assetId);
+                    $movement = app(EventRealPreparation::class)->tracksDispatch($item) ? app(InventoryMovementService::class)->record($item->product_id, $amount / 1000, $dispatch->destination_location_id, $to, $type, $actor->id, $entry['notes'] ?? $data['notes'] ?? 'Ingreso físico de recolección '.$collection->folio, 'event_intake', $intake, assetId: $assetId) : null;
                     app(EventCustodyService::class)->move($item->id, 'intake_'.$condition, $collection->collector_id, null, 'transit', $condition === 'good' ? 'storage' : 'quarantine', $amount, 'event_intake', $intake, $actor, $data['occurred_at'] ?? null, $movement, $entry['notes'] ?? null);
                     if ($item->serial_number) {
                         DB::table('inventory_assets')->where('product_id', $item->product_id)->where(fn ($q) => $q->where('serial_number', $item->serial_number)->orWhere('code', $item->serial_number))->update(['location_id' => $to, 'condition' => $condition === 'good' ? 'good' : 'inspection', 'updated_at' => now()]);

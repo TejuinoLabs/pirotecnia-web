@@ -42,6 +42,12 @@ class EventCoverageService
         $coverage = $targets->map(fn ($event) => ['event_id' => $event->id, 'status' => 'covered', 'requirements' => []])->all();
         foreach ($rows as $requirement) {
             $event = $events[$requirement->event_id];
+            if($requirement->requires_validation??false){
+                if(isset($coverage[$requirement->event_id])){
+                    $coverage[$requirement->event_id]['status']='warning';
+                    $coverage[$requirement->event_id]['requirements'][]=['event_requirement_id'=>$requirement->id,'description'=>$requirement->label,'required'=>$requirement->commercial_quantity,'unit'=>$requirement->commercial_unit,'compatible_stock'=>null,'protected_stock'=>null,'usable_stock'=>null,'incoming_stock'=>null,'future_demand'=>null,'projected_available'=>null,'deficit'=>null,'status'=>'manual_validation','requires_validation'=>true];
+                }continue;
+            }
             $requirement->dashboard_constraints = $constraints[$requirement->id] ?? [];
             $candidates = array_filter($matcher->candidates($event, $requirement, $location, true, null, $demand, $context), fn ($c) => $c['compatible']);
             $physical = 0;

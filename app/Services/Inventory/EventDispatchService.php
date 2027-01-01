@@ -11,7 +11,7 @@ class EventDispatchService
         return app(InventoryTransaction::class)->run(function () use ($eventId, $data, $actor) {
             $event = InventoryData::activeEvent($eventId);
             $managed = $data['_departure_id'] ?? null;
-            InventoryData::assert(in_array($event->logistics_status, ['ready', 'dispatched', 'in_operation'], true), 'La preparación debe estar lista.');
+            InventoryData::assert((in_array($event->logistics_status, ['ready', 'dispatched', 'in_operation'], true) || ($managed && $event->logistics_status === 'preparing' && app(EventRealPreparation::class)->usesManual($eventId))), 'La preparación debe estar lista.');
             if ($managed) {
                 $this->assertManagedHandoff($managed, $data['_handoff_id'], $data['technician_id'], $eventId);
             } else {
@@ -82,7 +82,7 @@ class EventDispatchService
             $event = InventoryData::activeEvent($original->event_id);
             $dispatch = InventoryData::get('event_dispatches', $id, true);
             InventoryData::assert(in_array($dispatch->status, ['draft', 'prepared'], true), 'Salida ya confirmada.', 'DISPATCH_ALREADY_CONFIRMED');
-            InventoryData::assert(in_array($event->logistics_status, ['ready', 'dispatched', 'in_operation'], true), 'Evento no está listo.');
+            InventoryData::assert((in_array($event->logistics_status, ['ready', 'dispatched', 'in_operation'], true) || ($dispatch->departure_id && $event->logistics_status === 'preparing' && app(EventRealPreparation::class)->usesManual($event->id))), 'Evento no está listo.');
             if ($dispatch->departure_id) {
                 $this->assertManagedHandoff($dispatch->departure_id, $dispatch->handoff_id, $dispatch->technician_id, $event->id);
             } else {
@@ -101,6 +101,9 @@ class EventDispatchService
             foreach ($items as $item) {
                 $allocation = InventoryData::get('requirement_allocations', $item->requirement_allocation_id, true);
                 InventoryData::assert($allocation->status === 'picked', 'Asignación no surtida.');
+                if (! app(EventRealPreparation::class)->tracksDispatch($item)) {
+                    continue;
+                }
                 $assetId = app(EventInventoryAssetService::class)->dispatch($item, $dispatch, $actor);
                 $movement = app(InventoryMovementService::class)->record($item->product_id, (float) $item->quantity, $dispatch->warehouse_location_id, $dispatch->destination_location_id, 'event_dispatch', $actor, 'Salida al técnico #'.$dispatch->technician_id, 'event_dispatch', $id, 'Evento #'.$dispatch->event_id, assetId: $assetId);
                 InventoryData::update('event_dispatch_items', $item->id, ['dispatch_movement_id' => $movement]);

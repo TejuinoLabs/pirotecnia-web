@@ -178,6 +178,7 @@ class EventPhysicalPreparation
             InventoryData::assert($current['mutable'], 'Este evento ya no permite editar la preparación física.');
             $row = collect($current['requirements'])->firstWhere('id', $requirementId);
             abort_unless($row, 404);
+            InventoryData::assert(! app(EventRealPreparation::class)->usesManual($eventId) || $row['tracks_individual_assets'], 'Registra este producto desde la preparación real; la captura anterior se conserva como antecedente.', 'ACTUAL_ASSIGNMENTS_REQUIRE_REVIEW');
             InventoryData::assert(hash_equals($row['expected_fingerprint'], $data['expected_fingerprint']), 'El producto o su preparación cambió. Actualiza la pantalla antes de volver a guardar.', 'PHYSICAL_PREPARATION_CHANGED');
             $requirement = collect(app(EventRequirementService::class)->list($eventId))->firstWhere('id', $requirementId);
             $old = DB::table('event_physical_preparation_items')->where('event_requirement_id', $requirementId)->first();

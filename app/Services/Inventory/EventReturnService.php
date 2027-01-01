@@ -63,7 +63,7 @@ class EventReturnService
                 app(EventInventoryAssetService::class)->receive($item, $return, $dispatch, $actor);
                 foreach (['returned' => ['event_return', $return->warehouse_location_id], 'damaged' => ['damage', $return->damaged_location_id], 'lost' => ['loss', null], 'consumed' => ['consumption', null]] as $field => [$type, $destination]) {
                     $quantity = (float) $item->{'quantity_'.$field};
-                    if ($quantity > 0) {
+                    if ($quantity > 0 && app(EventRealPreparation::class)->tracksDispatch((object) ['requirement_allocation_id' => InventoryData::get('event_dispatch_items', $item->dispatch_item_id)->requirement_allocation_id])) {
                         app(InventoryMovementService::class)->record($item->product_id, $quantity, $dispatch->destination_location_id, $destination, $type, $actor, $return->notes ?: 'Conciliación del evento', 'event_return', $id, 'Evento #'.$return->event_id);
                     }
                 }
@@ -84,9 +84,9 @@ class EventReturnService
     {
         $open = DB::table('event_dispatches')->where('event_id', $event)->whereNotIn('status', ['closed', 'cancelled'])->exists();
         $open = $open || DB::table('requirement_allocations')->whereIn('event_requirement_id', DB::table('event_requirements')->where('event_id', $event)->select('id'))->whereIn('status', ['reserved', 'picked'])->exists();
-        if (! $open) {
+        if (! $open && (! app(EventRealPreparation::class)->usesManual($event) || app(EventRealPreparation::class)->project($event)['can_reconcile'])) {
             InventoryData::update('events', $event, ['logistics_status' => 'closed']);
-            DB::table('event_requirements')->where('event_id', $event)->update(['status' => 'closed', 'updated_at' => now()]);
+            DB::table('event_requirements')->where('event_id', $event)->when(app(EventRealPreparation::class)->usesManual($event), fn ($q) => $q->where('status', '!=', 'cancelled'))->update(['status' => 'closed', 'updated_at' => now()]);
             DB::table('event_preparations')->where('event_id', $event)->update(['status' => 'closed', 'updated_at' => now()]);
             app(AuditService::class)->record($actor, 'event_reconciled', 'event', $event);
         }
