@@ -29,4 +29,9 @@ class WebsiteCommercialMedia extends Model
     {
         return $this->belongsTo(ProductPresentation::class, 'presentation_id');
     }
+
+    public function asset()
+    {
+        return $this->belongsTo(WebsiteMediaAsset::class, 'media_asset_id');
+    }
 }
