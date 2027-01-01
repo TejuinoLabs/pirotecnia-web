@@ -1,0 +1,287 @@
+{
+  "visual_defaults": {
+    "shape": "peony",
+    "seed": 12345,
+    "primary_color": "#ffd36b",
+    "secondary_color": "#ff4ab4",
+    "multicolor": false,
+    "opacity": 1,
+    "brightness": 1,
+    "pixel_size": 2,
+    "graphic_scale": 1,
+    "particle_count": 160,
+    "particle_size": 1.8,
+    "distribution": "random",
+    "expansion": 0.85,
+    "fade": 1.4,
+    "trail_length": 0.4,
+    "curvature": 0.25,
+    "flicker": 0.1,
+    "size_variation": 0.5,
+    "color_variation": 0.3,
+    "duration_ms": 3000,
+    "playback_speed": 1,
+    "appear": 0.04,
+    "disappear": 0.25,
+    "repetitions": 1,
+    "interval_ms": 200,
+    "transition": "smooth",
+    "direction": 0,
+    "anchor_x": 0.5,
+    "anchor_y": 1
+  },
+  "sound_defaults": {
+    "preset": "burst",
+    "seed": 12345,
+    "waveform": "noise",
+    "frequency_start": 400,
+    "frequency_end": 80,
+    "noise": 0.7,
+    "attack_ms": 10,
+    "decay": 3,
+    "cutoff": 8000,
+    "filter": "lowpass",
+    "pulses": 1,
+    "pulse_jitter": 0.3,
+    "volume": 0.5,
+    "duration_ms": 1400
+  },
+  "audio_edit_defaults": {
+    "trim_start_ms": 0,
+    "trim_end_ms": 0,
+    "gain": 1,
+    "normalize": false,
+    "fade_in_ms": 0,
+    "fade_out_ms": 80,
+    "pitch_semitones": 0,
+    "speed": 1,
+    "repeats": 1,
+    "muted": false
+  },
+  "visual_presets": {
+    "peony": {
+      "label": "Peonía",
+      "parameters": {
+        "shape": "peony"
+      }
+    },
+    "chrysanthemum": {
+      "label": "Crisantemo",
+      "parameters": {
+        "shape": "chrysanthemum",
+        "particle_count": 220,
+        "trail_length": 0.7
+      }
+    },
+    "palm": {
+      "label": "Palmera",
+      "parameters": {
+        "shape": "palm",
+        "particle_count": 65,
+        "trail_length": 0.9
+      }
+    },
+    "willow": {
+      "label": "Sauce",
+      "parameters": {
+        "shape": "willow",
+        "curvature": 0.8,
+        "duration_ms": 4500,
+        "trail_length": 0.9
+      }
+    },
+    "ring": {
+      "label": "Anillo",
+      "parameters": {
+        "shape": "ring",
+        "distribution": "uniform",
+        "particle_count": 100
+      }
+    },
+    "double-ring": {
+      "label": "Doble anillo",
+      "parameters": {
+        "shape": "double-ring",
+        "distribution": "uniform",
+        "particle_count": 160
+      }
+    },
+    "comet": {
+      "label": "Cometa",
+      "parameters": {
+        "shape": "comet",
+        "particle_count": 80,
+        "direction": -30,
+        "trail_length": 0.9
+      }
+    },
+    "sparkles": {
+      "label": "Destellos",
+      "parameters": {
+        "shape": "sparkles",
+        "flicker": 0.7,
+        "particle_count": 100
+      }
+    },
+    "cracker": {
+      "label": "Cracker",
+      "parameters": {
+        "shape": "cracker",
+        "particle_count": 180,
+        "flicker": 0.9,
+        "trail_length": 0.15
+      }
+    },
+    "strobe": {
+      "label": "Estroboscópico",
+      "parameters": {
+        "shape": "strobe",
+        "flicker": 1,
+        "particle_count": 90
+      }
+    },
+    "rain": {
+      "label": "Lluvia luminosa",
+      "parameters": {
+        "shape": "rain",
+        "particle_count": 180,
+        "duration_ms": 4000
+      }
+    },
+    "waterfall": {
+      "label": "Cascada",
+      "parameters": {
+        "shape": "waterfall",
+        "particle_count": 240,
+        "duration_ms": 4500
+      }
+    },
+    "fountain": {
+      "label": "Fuente",
+      "parameters": {
+        "shape": "fountain",
+        "particle_count": 150,
+        "duration_ms": 4000
+      }
+    },
+    "sparkler": {
+      "label": "Chispero",
+      "parameters": {
+        "shape": "sparkler",
+        "particle_count": 140,
+        "expansion": 0.45
+      }
+    },
+    "fan": {
+      "label": "Abanico visual",
+      "parameters": {
+        "shape": "fan",
+        "particle_count": 130,
+        "direction": 0
+      }
+    },
+    "multiple": {
+      "label": "Múltiples estallidos",
+      "parameters": {
+        "shape": "multiple",
+        "particle_count": 240,
+        "duration_ms": 5000
+      }
+    }
+  },
+  "sound_presets": {
+    "whistle": {
+      "label": "Chiflador",
+      "parameters": {
+        "preset": "whistle",
+        "waveform": "sine",
+        "frequency_start": 550,
+        "frequency_end": 2600,
+        "noise": 0.05,
+        "duration_ms": 1800
+      }
+    },
+    "tone": {
+      "label": "Silbido",
+      "parameters": {
+        "preset": "tone",
+        "waveform": "triangle",
+        "frequency_start": 1600,
+        "frequency_end": 900,
+        "noise": 0,
+        "duration_ms": 1200
+      }
+    },
+    "burst": {
+      "label": "Estallido",
+      "parameters": {
+        "preset": "burst",
+        "waveform": "noise",
+        "frequency_start": 120,
+        "frequency_end": 40,
+        "noise": 1,
+        "attack_ms": 3,
+        "decay": 5,
+        "duration_ms": 900
+      }
+    },
+    "cracker": {
+      "label": "Cracker",
+      "parameters": {
+        "preset": "cracker",
+        "waveform": "noise",
+        "noise": 1,
+        "pulses": 12,
+        "duration_ms": 1800,
+        "decay": 8
+      }
+    },
+    "crackle": {
+      "label": "Crepitación",
+      "parameters": {
+        "preset": "crackle",
+        "waveform": "noise",
+        "noise": 1,
+        "pulses": 38,
+        "pulse_jitter": 0.8,
+        "duration_ms": 2400,
+        "decay": 10
+      }
+    },
+    "flash": {
+      "label": "Destello sonoro",
+      "parameters": {
+        "preset": "flash",
+        "waveform": "triangle",
+        "frequency_start": 2300,
+        "frequency_end": 200,
+        "noise": 0.3,
+        "duration_ms": 400
+      }
+    },
+    "ambient": {
+      "label": "Ruido ambiental",
+      "parameters": {
+        "preset": "ambient",
+        "waveform": "noise",
+        "noise": 1,
+        "attack_ms": 200,
+        "decay": 0.5,
+        "duration_ms": 4000,
+        "cutoff": 800
+      }
+    },
+    "combined": {
+      "label": "Efecto combinado",
+      "parameters": {
+        "preset": "combined",
+        "waveform": "sawtooth",
+        "noise": 0.6,
+        "pulses": 5,
+        "frequency_start": 900,
+        "frequency_end": 120,
+        "duration_ms": 2200
+      }
+    }
+  }
+}

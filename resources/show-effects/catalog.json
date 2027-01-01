@@ -1,0 +1,82 @@
+{
+  "bomba-2": {
+    "name": "Bomba de 2 pulgadas",
+    "category": "bombas",
+    "file": "Bomba_2_pulgadas_pixel.gif"
+  },
+  "bomba-3": {
+    "name": "Bomba de 3 pulgadas",
+    "category": "bombas",
+    "file": "Bomba_3_pulgadas_pixel.gif"
+  },
+  "bomba-4": {
+    "name": "Bomba de 4 pulgadas",
+    "category": "bombas",
+    "file": "Bomba_4_pulgadas_pixel.gif"
+  },
+  "bomba-5": {
+    "name": "Bomba de 5 pulgadas",
+    "category": "bombas",
+    "file": "Bomba_5_pulgadas_pixel.gif"
+  },
+  "bomba-6": {
+    "name": "Bomba de 6 pulgadas",
+    "category": "bombas",
+    "file": "Bomba_6_pulgadas_pixel.gif"
+  },
+  "bomba-8": {
+    "name": "Bomba de 8 pulgadas",
+    "category": "bombas",
+    "file": "Bomba_8_pulgadas_pixel.gif"
+  },
+  "candil-10": {
+    "name": "Candil de 10 disparos de 0.8 pulgadas",
+    "category": "candiles",
+    "file": "Candil_10_disparos_0_8_pixel.gif"
+  },
+  "cake-25": {
+    "name": "Cake de 25 disparos de 1 pulgada",
+    "category": "cakes",
+    "file": "Cake_25_disparos_1_pulgada_pixel.gif"
+  },
+  "cake-49": {
+    "name": "Cake de 49 disparos en abanico de 1 pulgada",
+    "category": "cakes",
+    "file": "Cake_49_disparos_abanico_1_pulgada_pixel.gif"
+  },
+  "cake-100": {
+    "name": "Cake de 100 disparos de 1 pulgada",
+    "category": "cakes",
+    "file": "Cake_100_disparos_1_pulgada_pixel.gif"
+  },
+  "bomba-2-variante-1": {
+    "name": "Bomba de 2 pulgadas · variante (1)",
+    "category": "bombas",
+    "file": "Bomba_2_pulgadas_pixel (1).gif"
+  },
+  "bomba-3-variante-1": {
+    "name": "Bomba de 3 pulgadas · variante (1)",
+    "category": "bombas",
+    "file": "Bomba_3_pulgadas_pixel (1).gif"
+  },
+  "bomba-4-variante-1": {
+    "name": "Bomba de 4 pulgadas · variante (1)",
+    "category": "bombas",
+    "file": "Bomba_4_pulgadas_pixel (1).gif"
+  },
+  "bomba-5-variante-1": {
+    "name": "Bomba de 5 pulgadas · variante (1)",
+    "category": "bombas",
+    "file": "Bomba_5_pulgadas_pixel (1).gif"
+  },
+  "bomba-6-variante-1": {
+    "name": "Bomba de 6 pulgadas · variante (1)",
+    "category": "bombas",
+    "file": "Bomba_6_pulgadas_pixel (1).gif"
+  },
+  "bomba-8-variante-1": {
+    "name": "Bomba de 8 pulgadas · variante (1)",
+    "category": "bombas",
+    "file": "Bomba_8_pulgadas_pixel (1).gif"
+  }
+}
