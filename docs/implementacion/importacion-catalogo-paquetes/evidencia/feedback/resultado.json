@@ -1,0 +1,15 @@
+{
+  "services": 14,
+  "updated": 14,
+  "legacy_contracts_each": 2,
+  "unresolved_row_focused": true,
+  "legacy_ack_focused": true,
+  "conflict_visible_at_button": true,
+  "selections_preserved": true,
+  "network_retry_identical": true,
+  "busy_button": true,
+  "other_import_cache_isolated": true,
+  "landing_prompt": true,
+  "publication_not_performed": true,
+  "inventory_unchanged": true
+}

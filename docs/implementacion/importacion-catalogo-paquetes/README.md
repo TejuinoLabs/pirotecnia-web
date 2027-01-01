@@ -100,3 +100,15 @@ npm run build
 Para la prueba visual: compilar/copiar assets a un directorio temporal y ejecutar `PSR_EVENT_BUILD_PATH=/private/tmp/<build> php tests/Browser/create-package-catalog-fixture.php`; iniciar el servidor loopback con el manifiesto devuelto y `tests/Browser/serve-event-operations.php`; ejecutar `node tests/Browser/package-catalog-import-e2e.mjs '/ruta/al/catalogo.pdf'`. El script exige que la base sea temporal antes de cargar el documento. Detener el servidor después.
 
 Se aplicaron estándares TejuinoLabs de datos/concurrencia, seguridad, Laravel, UI/pruebas y migraciones, y las guías Laravel/PDF. El diagnóstico previo está en [DIAGNOSTICO.md](DIAGNOSTICO.md).
+
+## Corrección del botón sin respuesta visible (2026-12-31)
+
+Los bloqueos de revisión retornaban antes del POST y los errores HTTP se escribían únicamente en `data-catalog-status`, situado al principio de una lista larga. Al pulsar «Importar 14 servicios» desde el final, el aviso quedaba fuera de la vista. Durante el envío el texto del botón tampoco indicaba que estaba importando. Esto reproducía la ausencia de respuesta visible; no se pudo identificar un código HTTP concreto de la sesión de la captura, porque su navegador no estuvo accesible y la consulta de solo lectura de Herd no encontró importaciones locales.
+
+El aviso ahora aparece junto al botón. Una decisión incompleta, nombre inválido, coincidencia obsoleta o falta de confirmación de contratos señala el renglón y coloca el foco en su control. Los errores HTTP quedan visibles sin borrar decisiones; durante el POST el botón cambia a «Importando servicios…» y se deshabilita. Una respuesta incierta conserva exactamente el envío para «Recuperar misma importación», sin iniciar otro lote. El avance de otro UUID no se reutiliza accidentalmente al abrir una importación distinta. Seleccionar de nuevo el marcador vacío de un paquete ya no genera una excepción JavaScript.
+
+Regresión automática: 14 servicios existentes, cada uno con dos contratos sintéticos. Se prueban una decisión pendiente al principio de la lista, un acuse faltante, un 409 controlado y una interrupción de red; después se recupera el mismo envío, se actualizan los 14 servicios y aparece la pregunta de landing sin publicar. Se mantienen inventario y 28 precios acordados; los 28 contratos conservan observación histórica. Evidencia en `evidencia/feedback/`.
+
+Se aplicaron WF-04-001/002/003 y las reglas de interacción accesible. No se cambiaron las reglas de importación, permisos, contratos ni publicación. No se ejecutó la confirmación sobre registros de negocio ni se desplegó a producción.
+
+Verificación de esta corrección: 13 pruebas PHP / 90 aserciones (incluido el PDF aportado), 11 pruebas JavaScript (6 nuevas de decisiones), regresión Chrome y comprobación de 28 observaciones/precios históricos aprobadas. Vite compilado y `git diff --check` correcto. La captura de error móvil verifica que el aviso queda junto al botón.
