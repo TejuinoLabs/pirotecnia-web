@@ -1,0 +1,53 @@
+{
+  "synthetic_database": true,
+  "four_free_tabs": true,
+  "keyboard_tabs": true,
+  "unsaved_navigation_warning": true,
+  "duplicate_save_prevented": true,
+  "private_live_preview": true,
+  "hidden_price_masked": true,
+  "draft_saved": true,
+  "resource_drawer": true,
+  "library_selection": true,
+  "photo_uploaded_and_selected": true,
+  "duplicate_association_prevented": true,
+  "file_video_selected": true,
+  "external_video_added": true,
+  "reorder_buttons": true,
+  "rights_error_in_spanish": true,
+  "published_explicitly": true,
+  "offline_form_preserved": true,
+  "viewports": [
+    {
+      "width": 1024,
+      "height": 1366,
+      "no_overflow": true,
+      "drawer": true
+    },
+    {
+      "width": 1366,
+      "height": 1024,
+      "no_overflow": true,
+      "drawer": true
+    },
+    {
+      "width": 768,
+      "height": 1024,
+      "no_overflow": true,
+      "drawer": true
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "no_overflow": true,
+      "drawer": true
+    },
+    {
+      "width": 320,
+      "height": 760,
+      "no_overflow": true,
+      "drawer": true
+    }
+  ],
+  "console_errors": []
+}
