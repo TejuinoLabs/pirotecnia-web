@@ -1,0 +1,51 @@
+{
+  "synthetic_database": true,
+  "native_fullscreen_editor": true,
+  "css_fallback": true,
+  "escape_and_repeated_transitions": true,
+  "same_clock_state_renderer": true,
+  "upload_inside_fullscreen": true,
+  "upload_failure_preserves_composition": true,
+  "imported_resource_selected": true,
+  "rotation_field_slider_handle": true,
+  "timeline_scroll_selection_retained": true,
+  "auto_inspector_preference": true,
+  "keyboard_duplicate_undo": true,
+  "display_precision_and_mixed_selection": true,
+  "preferences_survive_reload": true,
+  "text_200_percent": true,
+  "ui_changes_do_not_save_revisions": true,
+  "selection_preserves_approval": true,
+  "presentation_preserves_playback": true,
+  "viewports": [
+    {
+      "width": 1440,
+      "scroll": 1440,
+      "right": 1440,
+      "bottom": 1000,
+      "height": 1000,
+      "canvas_width": 1402.8125,
+      "canvas_height": 456.640625
+    },
+    {
+      "width": 820,
+      "scroll": 820,
+      "right": 820,
+      "bottom": 1000,
+      "height": 1000,
+      "canvas_width": 782.8125,
+      "canvas_height": 397.34375
+    },
+    {
+      "width": 390,
+      "scroll": 390,
+      "right": 390,
+      "bottom": 1000,
+      "height": 1000,
+      "canvas_width": 352.8125,
+      "canvas_height": 203.09375
+    }
+  ],
+  "inventory_unchanged": true,
+  "console_errors": []
+}

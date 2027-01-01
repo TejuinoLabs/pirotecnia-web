@@ -1,0 +1,98 @@
+[
+    {
+        "name": "Bomba de 2 pulgadas",
+        "width": 192,
+        "height": 192,
+        "frames": 36
+    },
+    {
+        "name": "Bomba de 3 pulgadas",
+        "width": 192,
+        "height": 192,
+        "frames": 36
+    },
+    {
+        "name": "Bomba de 4 pulgadas",
+        "width": 192,
+        "height": 192,
+        "frames": 36
+    },
+    {
+        "name": "Bomba de 5 pulgadas",
+        "width": 256,
+        "height": 256,
+        "frames": 36
+    },
+    {
+        "name": "Bomba de 6 pulgadas",
+        "width": 256,
+        "height": 256,
+        "frames": 36
+    },
+    {
+        "name": "Bomba de 8 pulgadas",
+        "width": 320,
+        "height": 320,
+        "frames": 36
+    },
+    {
+        "name": "Candil de 10 disparos de 0.8 pulgadas",
+        "width": 192,
+        "height": 192,
+        "frames": 162
+    },
+    {
+        "name": "Cake de 25 disparos de 1 pulgada",
+        "width": 192,
+        "height": 192,
+        "frames": 250
+    },
+    {
+        "name": "Cake de 49 disparos en abanico de 1 pulgada",
+        "width": 256,
+        "height": 256,
+        "frames": 239
+    },
+    {
+        "name": "Cake de 100 disparos de 1 pulgada",
+        "width": 256,
+        "height": 256,
+        "frames": 535
+    },
+    {
+        "name": "Bomba de 2 pulgadas · variante (1)",
+        "width": 192,
+        "height": 192,
+        "frames": 36
+    },
+    {
+        "name": "Bomba de 3 pulgadas · variante (1)",
+        "width": 192,
+        "height": 192,
+        "frames": 36
+    },
+    {
+        "name": "Bomba de 4 pulgadas · variante (1)",
+        "width": 192,
+        "height": 192,
+        "frames": 36
+    },
+    {
+        "name": "Bomba de 5 pulgadas · variante (1)",
+        "width": 256,
+        "height": 256,
+        "frames": 36
+    },
+    {
+        "name": "Bomba de 6 pulgadas · variante (1)",
+        "width": 256,
+        "height": 256,
+        "frames": 36
+    },
+    {
+        "name": "Bomba de 8 pulgadas · variante (1)",
+        "width": 320,
+        "height": 320,
+        "frames": 36
+    }
+]

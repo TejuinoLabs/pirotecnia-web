@@ -1,0 +1,96 @@
+{
+  "javascript": {
+    "tests": 19,
+    "passed": true
+  },
+  "php": {
+    "tests": 8,
+    "assertions": 177,
+    "passed": true
+  },
+  "fullscreen_browser": {
+    "synthetic_database": true,
+    "native_fullscreen_editor": true,
+    "css_fallback": true,
+    "escape_and_repeated_transitions": true,
+    "same_clock_state_renderer": true,
+    "upload_inside_fullscreen": true,
+    "upload_failure_preserves_composition": true,
+    "imported_resource_selected": true,
+    "rotation_field_slider_handle": true,
+    "timeline_scroll_selection_retained": true,
+    "auto_inspector_preference": true,
+    "keyboard_duplicate_undo": true,
+    "display_precision_and_mixed_selection": true,
+    "preferences_survive_reload": true,
+    "text_200_percent": true,
+    "ui_changes_do_not_save_revisions": true,
+    "selection_preserves_approval": true,
+    "presentation_preserves_playback": true,
+    "viewports": [
+      {
+        "width": 1440,
+        "scroll": 1440,
+        "right": 1440,
+        "bottom": 1000,
+        "height": 1000,
+        "canvas_width": 1402.8125,
+        "canvas_height": 456.640625
+      },
+      {
+        "width": 820,
+        "scroll": 820,
+        "right": 820,
+        "bottom": 1000,
+        "height": 1000,
+        "canvas_width": 782.8125,
+        "canvas_height": 467.328125
+      },
+      {
+        "width": 390,
+        "scroll": 390,
+        "right": 390,
+        "bottom": 1000,
+        "height": 1000,
+        "canvas_width": 352.8125,
+        "canvas_height": 275.078125
+      }
+    ],
+    "inventory_unchanged": true,
+    "console_errors": []
+  },
+  "existing_designer_browser": {
+    "synthetic_database": true,
+    "user_gifs": true,
+    "instances": 4,
+    "simultaneous": true,
+    "rotation": 25,
+    "undo_redo": true,
+    "central_clock_pause_seek": true,
+    "pixel_seek_identical": true,
+    "save_reload": true,
+    "revision": 2,
+    "viewports": [
+      {
+        "width": 1440,
+        "scroll": 1440
+      },
+      {
+        "width": 820,
+        "scroll": 820
+      },
+      {
+        "width": 390,
+        "scroll": 390
+      }
+    ],
+    "presentation_without_admin_tools": true,
+    "inventory_unchanged": true,
+    "console_errors": []
+  },
+  "vite_build": true,
+  "syntax_checks": true,
+  "diff_check": true,
+  "new_migrations": false,
+  "production_deployment": false
+}

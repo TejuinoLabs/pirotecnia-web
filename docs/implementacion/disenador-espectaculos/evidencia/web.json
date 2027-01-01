@@ -1,0 +1,29 @@
+{
+  "synthetic_database": true,
+  "user_gifs": true,
+  "instances": 4,
+  "simultaneous": true,
+  "rotation": 25,
+  "undo_redo": true,
+  "central_clock_pause_seek": true,
+  "pixel_seek_identical": true,
+  "save_reload": true,
+  "revision": 2,
+  "viewports": [
+    {
+      "width": 1440,
+      "scroll": 1440
+    },
+    {
+      "width": 820,
+      "scroll": 820
+    },
+    {
+      "width": 390,
+      "scroll": 390
+    }
+  ],
+  "presentation_without_admin_tools": true,
+  "inventory_unchanged": true,
+  "console_errors": []
+}
