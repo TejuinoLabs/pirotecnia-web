@@ -13,6 +13,11 @@ class Package extends Model
 {
     use HasFactory;
 
+    public function currentVersion()
+    {
+        return $this->belongsTo(PackageVersion::class, 'current_version_id');
+    }
+
     public function commercialProfile()
     {
         return $this->hasOne(WebsiteCommercialProfile::class, 'package_id');
@@ -45,11 +50,50 @@ class Package extends Model
     {
         parent::boot();
 
+        static::updating(function (self $package) {
+            if ($package->getOriginal('current_version_id') && ! $package->isDirty('current_version_id')) {
+                abort_if($package->isDirty(['name', 'description', 'price', 'duration']), 409, 'Los datos publicados se modifican mediante una nueva versión del paquete.');
+            }
+        });
         static::deleting(function ($package) {
+            if (app(\App\Services\Packages\PackageEditions::class)->available()) {
+                abort_if(PackageVersion::where('package_id', $package->id)->exists(), 409, 'El paquete tiene historial versionado. Archívalo para conservarlo.');
+            }
             $package->products()->detach();
             $package->materials()->detach();
             $package->equipments()->detach();
         });
+    }
+
+    private function contracted(string $field, mixed $current): mixed
+    {
+        $snapshot = $this->relations['pivot']->contract_snapshot ?? null;
+
+        return is_array($snapshot) ? ($snapshot['commercial'][$field] ?? $current) : $current;
+    }
+
+    public function getNameAttribute($value)
+    {
+        return $this->contracted('name', $value);
+    }
+
+    public function getDescriptionAttribute($value)
+    {
+        return $this->contracted('description', $value);
+    }
+
+    public function getDurationAttribute($value)
+    {
+        return $this->contracted('duration', $value);
+    }
+
+    public function getPriceAttribute($value)
+    {
+        $snapshot = $this->relations['pivot']->contract_snapshot ?? null;
+
+        $amount = $snapshot['agreed_unit_price_cents'] ?? $snapshot['commercial']['price_cents'] ?? null;
+
+        return $amount !== null ? \App\Services\Commercial\Fixed::money($amount) : $value;
     }
 
     public function materials(): MorphToMany
@@ -65,7 +109,22 @@ class Package extends Model
 
     public function requirements(): HasMany
     {
-        return $this->hasMany(PackageRequirement::class)->where('active', true);
+        $q = $this->hasMany(PackageRequirement::class)->where('active', true);
+        if (app(\App\Services\Packages\PackageEditions::class)->available()) {
+            if ($this->relationLoaded('pivot')) {
+                $q->where('package_version_id', $this->getRelation('pivot')->package_version_id);
+            } else {
+                // Eager loads/counts build this relation on an empty parent model.
+                // Resolve the current version for each actual package in SQL.
+                $q->whereExists(function ($current) {
+                    $current->selectRaw('1')->from('packages as configured_package')->whereColumn('configured_package.id', 'package_requirements.package_id')
+                        ->where(fn ($version) => $version->whereColumn('configured_package.current_version_id', 'package_requirements.package_version_id')
+                            ->orWhere(fn ($legacy) => $legacy->whereNull('configured_package.current_version_id')->whereNull('package_requirements.package_version_id')));
+                });
+            }
+        }
+
+        return $q;
     }
 
     public function products(): MorphToMany
