@@ -1,0 +1,4 @@
+<details class="home-details"><summary>Más sobre nuestras celebraciones</summary>
+@foreach($publicEvents as $event)<article class="home-public-event"><h3>{{ $event['title'] }}</h3><p>{{ $event['body']??'' }}</p>@if(!empty($event['date']))<time datetime="{{ $event['date'] }}">{{ \Illuminate\Support\Carbon::parse($event['date'])->locale('es')->translatedFormat('j \\d\\e F \\d\\e Y') }}</time>@endif
+@if(!empty($event['external_video']))<x-website-video :video="$event['external_video']" :title="$event['alt']??$event['title']"/>@elseif(!empty($event['media_url']))@if(($event['media_type']??'')==='video')<video controls playsinline preload="none" aria-label="{{ $event['alt']??$event['title'] }}"><source src="{{ $event['media_url'] }}"></video>@else<img src="{{ $event['media_url'] }}" alt="{{ $event['alt']??$event['title'] }}" width="640" height="420" loading="lazy" decoding="async">@endif @endif</article>@endforeach
+</details>
