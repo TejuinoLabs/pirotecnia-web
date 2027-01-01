@@ -41,7 +41,7 @@ class WebsiteContentService
             'id' => ['nullable', 'integer', 'exists:website_contents,id'],
             'revision' => ['required', 'integer', 'min:0'],
             'request_id' => ['nullable', 'uuid'],
-            'media_asset_id' => [Rule::prohibitedIf(! in_array($section, ['hero', 'gallery', 'events', 'seo', 'services', 'testimonials', 'collaborators', 'directions'], true)), 'nullable', 'uuid', 'exists:website_media_assets,id'],
+            'media_asset_id' => [Rule::prohibitedIf(! in_array($section, ['hero', 'general', 'gallery', 'events', 'seo', 'services', 'testimonials', 'collaborators', 'directions'], true)), 'nullable', 'uuid', 'exists:website_media_assets,id'],
             'section' => ['required', 'string', Rule::in(array_keys(PublicWebsiteService::SECTIONS))],
             'action' => ['required', 'string', Rule::in(self::ACTIONS)],
             'restore_version' => ['required_if:action,restore', 'nullable', 'integer'],
@@ -52,7 +52,7 @@ class WebsiteContentService
             'publication_evidence' => ['nullable', 'string', 'max:2000'],
             'rights_confirmed' => ['nullable', 'boolean'],
             'payload' => $fields ? ['nullable', 'array:'.implode(',', $fields)] : ['nullable', 'array', 'max:0'],
-            'media' => [Rule::prohibitedIf(! in_array($section, ['hero', 'gallery', 'events', 'seo', 'services', 'testimonials', 'collaborators', 'directions'], true)), 'nullable', 'file', 'mimetypes:'.implode(',', PublicWebsiteService::MIMES), 'max:20480'],
+            'media' => [Rule::prohibitedIf(! in_array($section, ['hero', 'general', 'gallery', 'events', 'seo', 'services', 'testimonials', 'collaborators', 'directions'], true)), 'nullable', 'file', 'mimetypes:'.implode(',', $section === 'general' ? array_filter(PublicWebsiteService::MIMES, fn ($mime) => str_starts_with($mime, 'image/')) : PublicWebsiteService::MIMES), 'max:20480'],
             'remove_media' => ['nullable', 'boolean'],
         ];
         foreach ($fields as $field) {
@@ -212,6 +212,7 @@ class WebsiteContentService
                         app(WebsiteMediaLibrary::class)->authorize($actor);
                         abort_if($file, 422, 'Selecciona un archivo o un recurso de biblioteca.');
                         $asset = \App\Models\WebsiteMediaAsset::whereKey($data['media_asset_id'])->whereNull('archived_at')->firstOrFail();
+                        abort_if($data['section'] === 'general' && ! str_starts_with($asset->mime ?? '', 'image/'), 422, 'Selecciona una fotografía institucional para Nosotros.');
                         $content->fill(['media_path' => $asset->path, 'media_mime' => $asset->mime, 'media_width' => $asset->width, 'media_height' => $asset->height]);
                         $content->payload = array_replace($content->payload ?? [], ['video_url' => $asset->video_url, 'alt' => $content->payload['alt'] ?? $asset->alt]);
                     }
@@ -226,6 +227,11 @@ class WebsiteContentService
                         [$newPath,$mime,$width,$height] = $this->storeMedia($file);
                         $content->payload = array_replace($content->payload ?? [], ['video_url' => null]);
                         $content->fill(['media_path' => $newPath, 'media_mime' => $mime, 'media_width' => $width, 'media_height' => $height]);
+                    }
+                    if ($data['section'] === 'general') {
+                        $payload = $content->payload ?? [];
+                        unset($payload['video_url']);
+                        $content->payload = $payload;
                     }
                     if ($action === 'preview' && $content->exists && hash_equals($beforeFingerprint, $this->fingerprint($content))) {
                         if ($submission) {

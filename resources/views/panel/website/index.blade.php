@@ -32,7 +32,7 @@
 <form id="website-editor" aria-label="Formulario de {{ $sections[$section] }}" method="post" enctype="multipart/form-data" action="{{ route('settings.website.store') }}" @submit.prevent="save('draft')" novalidate>@csrf<input type="hidden" name="request_id" value="{{ (string)\Illuminate\Support\Str::uuid() }}"><input type="hidden" name="section" value="{{ $section }}"><input type="hidden" name="id" :value="id||''" value="{{ $editing?->id }}"><input type="hidden" name="revision" :value="revision" value="{{ $value('revision',$editing?->revision??0) }}"><input type="hidden" name="action" value="draft"><input type="hidden" name="media_asset_id" x-ref="assetId">
 <fieldset :disabled="submitting||pendingSave">
 @include('panel.website.manager.editor-fields')
-@if(in_array($section,['hero','gallery','events','seo','services','testimonials','collaborators','directions'],true))@include('panel.website.manager.editor-media')@endif
+@if(in_array($section,['hero','general','gallery','events','seo','services','testimonials','collaborators','directions'],true))@include('panel.website.manager.editor-media')@endif
 @include('panel.website.manager.advanced')
 </fieldset><noscript><button class="wc-button wc-button-primary">Guardar borrador</button><p>Habilita JavaScript para utilizar la vista previa en vivo y las acciones de revisión.</p></noscript></form>
 </div>

@@ -22,7 +22,7 @@ class PublicWebsiteService
     public static function fields(string $section): array
     {
         $fields = match ($section) {
-            'general' => ['about_title' => 'Título de Nosotros', 'about_body' => 'Historia y presentación verificada', 'history' => 'Historia institucional', 'mission' => 'Misión', 'vision' => 'Visión', 'values' => 'Valores (uno por línea)', 'founded' => 'Año de fundación', 'coverage' => 'Cobertura'],
+            'general' => ['about_title' => 'Título de Nosotros', 'about_body' => 'Historia y presentación verificada', 'history' => 'Historia institucional', 'mission' => 'Misión', 'vision' => 'Visión', 'values' => 'Valores (uno por línea)', 'founded' => 'Año de fundación', 'coverage' => 'Cobertura', 'alt' => 'Descripción de fotografía institucional'],
             'departments' => ['phone' => 'Teléfono con código de país'],
             'hours' => ['week' => 'Horario semanal', 'closed' => 'Días cerrados', 'days' => 'Días (1 lunes a 7 domingo, separados por comas)', 'month' => 'Mes exclusivo (1 a 12; vacío para habitual)', 'start_date' => 'Inicio de vigencia opcional', 'end_date' => 'Fin de vigencia opcional', 'opens' => 'Apertura (HH:MM)', 'closes' => 'Cierre (HH:MM)', 'opens_second' => 'Segunda apertura opcional', 'closes_second' => 'Segundo cierre opcional'],
             'locations' => ['address' => 'Dirección', 'kind' => 'Tipo: matriz o temporal', 'parking' => 'Estacionamiento: si o no', 'start_date' => 'Inicio de temporada opcional', 'end_date' => 'Fin de temporada opcional'],
@@ -106,6 +106,9 @@ class PublicWebsiteService
                     'seo' => ['seo_title', 'seo_description'],
                 };
                 $site['settings'] = array_merge($site['settings'], array_intersect_key($payload, array_flip($allowed)));
+                if ($record->section === 'general' && $media && str_starts_with($record->media_mime, 'image/')) {
+                    $site['settings'] += ['about_media_url' => $media, 'about_media_srcset' => $srcset, 'about_alt' => $payload['alt'] ?? '', 'about_media_width' => $record->media_width, 'about_media_height' => $record->media_height];
+                }
                 if ($record->section === 'hero' && $externalVideo) {
                     $site['settings']['hero_external_video'] = $externalVideo;
                 }

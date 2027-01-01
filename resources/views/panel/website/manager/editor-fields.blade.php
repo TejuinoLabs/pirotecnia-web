@@ -1,7 +1,7 @@
 @php
 $blocks=match($section){
 'hero'=>['Tu mensaje'=>['payload.hero_title','payload.hero_subtitle']],
-'general'=>['Presentación de la empresa'=>['payload.about_title','payload.about_body'],'Historia'=>['payload.history'],'Misión y visión'=>['payload.mission','payload.vision'],'Trayectoria y cobertura'=>['payload.founded','payload.coverage']],
+'general'=>['Presentación de la empresa'=>['payload.about_title','payload.about_body'],'Historia'=>['payload.history'],'Misión y visión'=>['payload.mission','payload.vision'],'Trayectoria y cobertura'=>['payload.founded','payload.coverage'],'Fotografía institucional'=>['payload.alt']],
 'services'=>['Servicio'=>['title','body','payload.proposal_kind']],
 'faqs'=>['Pregunta y respuesta'=>['title','body']],
 'contact'=>['Canales públicos de contacto'=>['payload.contact_phone','payload.contact_email','payload.contact_address','payload.contact_hours']],
