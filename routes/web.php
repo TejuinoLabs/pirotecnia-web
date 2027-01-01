@@ -288,6 +288,7 @@ Route::middleware('auth')->group(function () {
     Route::put('settings/menu/{id}/active', [MenuController::class, 'active'])->name('menu.active');
 
     // Packages
+    Route::get('settings/packages/import-catalog',[\App\Http\Controllers\API\PackageCatalogImportController::class,'page'])->name('packages.import-catalog');
     Route::get('settings/packages/create', [PackageController::class, 'create'])->name('packages.create');
     Route::post('settings/packages', [PackageController::class, 'store'])->name('packages.store');
     Route::get('settings/packages/{id}/edit', [PackageController::class, 'edit'])->name('packages.edit');

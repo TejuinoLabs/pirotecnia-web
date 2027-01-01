@@ -45,3 +45,5 @@ import './purchase-quick-capture.js';
 import '../css/purchase-quick-capture.css';
 
 import './event-package-contracts.js';
+
+import './package-catalog-import.js';

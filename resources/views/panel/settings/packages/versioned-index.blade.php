@@ -1,7 +1,7 @@
 @extends('templates.adminlte')
 @section('main-content')
 <main class="package-configurator">
-    <header><p>CONFIGURACIÓN / PAQUETES</p><h1>Paquetes comerciales</h1><p>Servicios, configuraciones y versiones. Las referencias del paquete no reservan inventario.</p>@can('packages.manage')<a class="pkg-button" href="{{ route('packages.create') }}">Crear paquete</a>@endcan</header>
+    <header><p>CONFIGURACIÓN / PAQUETES</p><h1>Paquetes comerciales</h1><p>Servicios, configuraciones y versiones. Las referencias del paquete no reservan inventario.</p>@can('packages.manage')<a class="pkg-button" href="{{ route('packages.create') }}">Crear paquete</a> <a class="pkg-button" href="{{ route('packages.import-catalog') }}">Importar catálogo PDF</a>@endcan</header>
     <form method="GET" class="pkg-fields">
         <label>Buscar<input name="search" value="{{ $search }}" placeholder="Nombre, descripción o PKG-0001"></label>
         <label>Tipo<select name="kind"><option value="">Todos</option value="standard" @selected(request('kind')==='standard')>Estándar</option><option value="specific" @selected(request('kind')==='specific')>Productos específicos</option><option value="configurable" @selected(request('kind')==='configurable')>Configurable</option><option value="custom" @selected(request('kind')==='custom')>Personalizado</option></select></label>

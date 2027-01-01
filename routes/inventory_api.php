@@ -12,6 +12,12 @@ return function (string $auth, string $prefix = '') {
     Route::middleware($auth)->prefix($prefix)->group(function () {
         Route::get('events/{event}/commercial-packages',[\App\Http\Controllers\API\EventPackageContractController::class,'show'])->whereNumber('event');
         Route::post('events/{event}/commercial-packages',[\App\Http\Controllers\API\EventPackageContractController::class,'store'])->whereNumber('event')->middleware(\App\Http\Middleware\EventOperationErrors::class);
+        $catalogImports=\App\Http\Controllers\API\PackageCatalogImportController::class;
+        Route::post('packages/catalog-imports',[$catalogImports,'upload'])->middleware('throttle:12,1');
+        Route::get('packages/catalog-imports/{import}',[$catalogImports,'show'])->whereUuid('import');
+        Route::get('packages/catalog-imports/{import}/cover',[$catalogImports,'cover'])->whereUuid('import');
+        Route::post('packages/catalog-imports/{import}/confirm',[$catalogImports,'confirm'])->whereUuid('import')->middleware(\App\Http\Middleware\EventOperationErrors::class);
+        Route::post('packages/catalog-imports/{import}/landing',[$catalogImports,'landing'])->whereUuid('import')->middleware(\App\Http\Middleware\EventOperationErrors::class);
         $editions=\App\Http\Controllers\API\PackageEditionController::class;
         Route::get('packages/configuration',[$editions,'index']);
         Route::post('packages/configuration',[$editions,'create'])->middleware(\App\Http\Middleware\EventOperationErrors::class);

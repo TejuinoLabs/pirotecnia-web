@@ -10,7 +10,7 @@ class WebsiteCommercialProfile extends Model
 
     protected function casts(): array
     {
-        return ['features' => 'array', 'show_price' => 'boolean', 'featured' => 'boolean', 'price_cents' => 'integer', 'revision' => 'integer'];
+        return ['package_projection' => 'array', 'features' => 'array', 'show_price' => 'boolean', 'featured' => 'boolean', 'price_cents' => 'integer', 'revision' => 'integer'];
     }
 
     public function product()
