@@ -1,6 +1,7 @@
 <?php
 
 return ['navigation' => [
+    'show-designer' => ['id' => 'show-designer', 'title' => 'Diseñador de espectáculos', 'icon' => 'movie', 'web_path' => '/panel/show-designer', 'mobile_path' => null, 'permissions' => ['shows.view'], 'order' => 13],
     'event-operations' => ['id' => 'event-operations', 'title' => 'Preparación, salidas y mi equipo', 'icon' => 'local_shipping', 'web_path' => '/panel/events/operations', 'mobile_path' => '/event-operations', 'permissions' => ['events.prepare', 'events.preparation.view', 'mobile.receive', 'inventory.return', 'events.supervise'], 'order' => 12],
     'earnings' => ['id' => 'earnings', 'title' => 'Mis ganancias', 'icon' => 'payments', 'web_path' => '/workspace', 'mobile_path' => '/mis-ganancias', 'permissions' => ['events.view_assigned'], 'order' => 22],
     'technician-payments' => ['id' => 'technician-payments', 'title' => 'Pagos a técnicos', 'icon' => 'payments', 'web_path' => '/technician-payments', 'mobile_path' => null, 'permissions' => ['technicians.view'], 'order' => 23],

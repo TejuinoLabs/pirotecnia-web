@@ -55,6 +55,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        \Illuminate\Support\Facades\Gate::policy(\App\Models\ShowDesign::class, \App\Policies\ShowDesignPolicy::class);
         \Illuminate\Support\Facades\RateLimiter::for('pos', function (\Illuminate\Http\Request $r) {
             $path = $r->path();
             $method = $r->method();

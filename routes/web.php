@@ -472,3 +472,5 @@ Route::middleware(['auth:web', 'throttle:60,1'])->prefix('settings/integrations/
     Route::post('/terminals/{id}/restore', 'restoreTerminal')->whereNumber('id')->name('.restore-terminal');
     Route::post('/terminals/{id}/pdv', 'pdv')->whereNumber('id')->name('.pdv');
 });
+
+require __DIR__.'/show_designs.php';
