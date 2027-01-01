@@ -10,6 +10,17 @@ return function (string $auth, string $prefix = '') {
         Route::get('sales/{id}/receipt.pdf', [\App\Http\Controllers\API\SaleController::class, 'pdf'])->whereNumber('id');
     });
     Route::middleware($auth)->prefix($prefix)->group(function () {
+        Route::get('events/{event}/commercial-packages',[\App\Http\Controllers\API\EventPackageContractController::class,'show'])->whereNumber('event');
+        Route::post('events/{event}/commercial-packages',[\App\Http\Controllers\API\EventPackageContractController::class,'store'])->whereNumber('event')->middleware(\App\Http\Middleware\EventOperationErrors::class);
+        $editions=\App\Http\Controllers\API\PackageEditionController::class;
+        Route::get('packages/configuration',[$editions,'index']);
+        Route::post('packages/configuration',[$editions,'create'])->middleware(\App\Http\Middleware\EventOperationErrors::class);
+        Route::get('packages/configuration/products',[$editions,'products']);
+        Route::get('packages/{package}/configuration',[$editions,'show'])->whereNumber('package');
+        Route::get('packages/{package}/configuration/preview',[$editions,'preview'])->whereNumber('package');
+        Route::post('packages/{package}/configuration',[$editions,'save'])->whereNumber('package')->middleware(\App\Http\Middleware\EventOperationErrors::class);
+        Route::post('packages/{package}/configuration/{action}',[$editions,'action'])->whereNumber('package')->whereIn('action',['publish','duplicate','archive','rebase'])->middleware(\App\Http\Middleware\EventOperationErrors::class);
+        Route::get('packages/{package}/versions/{version}',[$editions,'version'])->whereNumber(['package','version']);
         Route::post('events/{event}/departure-passes', [\App\Http\Controllers\API\DeparturePassController::class, 'issue'])->whereNumber('event');
         Route::post('events/{event}/departure-passes/{pass}/revoke', [\App\Http\Controllers\API\DeparturePassController::class, 'revoke'])->whereNumber(['event', 'pass']);
         Route::get('sales/checkouts', [\App\Http\Controllers\API\SaleController::class, 'checkouts']);

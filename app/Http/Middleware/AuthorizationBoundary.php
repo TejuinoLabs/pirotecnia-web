@@ -71,7 +71,7 @@ class AuthorizationBoundary
             return $next($r);
         }
         // These surfaces enforce action+resource scopes in their services.
-        if (in_array($short, ['PaymentIntegrationController', 'PosPaymentController', 'PosContinuityController', 'PublicReceiptController', 'PosAccountController', 'PosAccountTokenController', 'ConsignmentController', 'EventChangeController', 'EventTechnicianSheetController', 'EventOperationEvidenceController', 'EventOperationDocumentController', 'EventOperationControlController', 'EventEquipmentController', 'EventCustodyController', 'EventDepartureController', 'CollaborationController', 'ShipmentController', 'PurchaseCaptureController', 'ProductIdentificationController', 'EarningsController', 'ProductPresentationController', 'ProductCsvController', 'InventoryOperationsController', 'CommercialController', 'IntelligentInventoryController', 'OperationalInventoryController', 'InventoryCatalogController', 'DeparturePassController', 'TechnicianMobileController', 'MobileEventController', 'MobileController', 'CashierController', 'PublicRequestController', 'AdjustmentRequestController', 'AuthorizationController'])) {
+        if (in_array($short, ['PaymentIntegrationController', 'PosPaymentController', 'PosContinuityController', 'PublicReceiptController', 'PosAccountController', 'PosAccountTokenController', 'ConsignmentController', 'EventChangeController', 'EventTechnicianSheetController', 'EventOperationEvidenceController', 'EventOperationDocumentController', 'EventOperationControlController', 'EventEquipmentController', 'EventCustodyController', 'EventDepartureController', 'CollaborationController', 'ShipmentController', 'PurchaseCaptureController', 'ProductIdentificationController', 'EarningsController', 'ProductPresentationController', 'ProductCsvController', 'InventoryOperationsController', 'CommercialController', 'IntelligentInventoryController', 'OperationalInventoryController', 'EventPackageContractController', 'InventoryCatalogController', 'DeparturePassController', 'TechnicianMobileController', 'MobileEventController', 'MobileController', 'CashierController', 'PublicRequestController', 'AdjustmentRequestController', 'AuthorizationController'])) {
             return $next($r);
         }
         if (str_contains($class, '\\Auth\\') || $short === 'AuthController') {
@@ -116,6 +116,8 @@ class AuthorizationBoundary
             }$permission = $read ? 'products.view' : 'products.manage';
         } elseif ($short === 'EquipmentController') {
             $permission = $read ? 'equipment.view' : 'equipment.manage';
+        } elseif (in_array($short, ['PackageEditionController','PackageCatalogImportController'])) {
+            $permission = 'packages.manage';
         } elseif ($short === 'PackageController') {
             $permission = $read ? 'packages.view' : 'packages.manage';
         } elseif ($short === 'PurchaseController') {

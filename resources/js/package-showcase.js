@@ -13,6 +13,14 @@ if (player) {
 }
 function openVideo(button) {
     if (!player) return;
+    if(button.dataset.videoProvider==='external'){
+        let original;try{original=new URL(button.dataset.videoLink);}catch{return;}
+        if(original.protocol!=='https:')return;
+        playerTrigger=button;player.querySelector('#experience-player-title').textContent=button.dataset.videoTitle;
+        player.querySelector('[data-experience-provider]').href=original.href;
+        const message=document.createElement('p');message.textContent='Este video se consulta en la página de su proveedor. Usa «Abrir en el proveedor» para verlo en otra pestaña.';
+        player.querySelector('[data-experience-player-target]').replaceChildren(message);player.showModal();player.querySelector('[data-video-close]').focus();return;
+    }
     let url, original;
     try { url = new URL(button.dataset.videoSrc); original = new URL(button.dataset.videoLink); } catch { return; }
     if (url.protocol !== 'https:' || original.protocol !== 'https:') return;

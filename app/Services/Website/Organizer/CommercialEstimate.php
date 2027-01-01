@@ -21,7 +21,13 @@ final class CommercialEstimate
                 throw ValidationException::withMessages(['organizer.package_id' => 'El paquete ya no está publicado. Selecciona otro o solicita una recomendación.']);
             }
             $price = CommercialPrice::project($p)['amount_cents'];
-            $lines[] = ['kind' => 'package', 'id' => $p->package_id, 'name' => $p->name, 'amount_cents' => $price];
+            $publicVersion = app(\App\Services\Packages\PackagePublicContent::class)->project($p)['package_version_id'] ?? null;
+            $version = $publicVersion ? \App\Models\PackageVersion::whereKey($publicVersion)->where('package_id', $p->package_id)->firstOrFail() : null;
+            $selection = $version ? app(\App\Services\Packages\PackageContracts::class)->selection($version->content, $input['package_option_keys'] ?? []) : ['selected_options' => [], 'amount_cents' => $price];
+            if ($price !== null) {
+                $price = $selection['amount_cents'];
+            }
+            $lines[] = ['kind' => 'package', 'id' => $p->package_id, 'version_id' => $version?->id, 'name' => $p->name, 'amount_cents' => $price, 'selected_options' => array_map(fn ($o) => $price !== null ? $o : array_diff_key($o, ['price_delta_cents' => true]), $selection['selected_options'])];
             if ($price === null) {
                 $unknown[] = 'Precio del paquete sujeto a cotización';
             } else {

@@ -68,7 +68,21 @@ final class ConvertCommercialRequest
             $event = new Event;
             $event->forceFill(['package_id' => $v['package_id'], 'event_type_id' => $r->event_type_id, 'date' => now(config('public-website.timezone'))->toDateString(), 'phone' => $contact['phone'], 'client_name' => $contact['name'], 'client_address' => $client->address, 'event_address' => $details['organizer']['address_reference'] ?? ($details['venue_name'] ?? $details['municipality']), 'event_date' => $r->requested_date->format('Y-m-d').' '.($details['estimated_time'] ?? '00:00').':00', 'status' => 'pending', 'price' => Fixed::money($snapshot['total_cents']), 'discount' => '0.00', 'advance' => '0.00', 'travel_expenses' => '0.00', 'contract_description' => $snapshot['description'], 'notes' => 'Propuesta comercial '.$snapshot['folio'].'. Fecha, horario, logística y disponibilidad pendientes de validación.'])->save();
             // Linking a package is descriptive. Do not invoke reservation, scheduling, staff, equipment or preparation services.
-            $event->packages()->attach($v['package_id'], ['quantity' => 1, 'price' => Fixed::money($snapshot['total_cents'])]);
+            $commercial = $snapshot['package_contract'] ?? null;
+            $contractVersion = null;
+            if ($commercial) {
+                abort_unless((int) $commercial['package_id'] === (int) $v['package_id'], 422, 'La propuesta aceptada corresponde a otro paquete. Publica y acepta una modificación comercial.');
+                if (! empty($commercial['package_version_id'])) {
+                    $contractVersion = \App\Models\PackageVersion::whereKey($commercial['package_version_id'])->where('package_id', $v['package_id'])->firstOrFail();
+                }
+            }
+            $pivot = ['quantity' => 1, 'price' => Fixed::money($snapshot['total_cents'])];
+            if (app(\App\Services\Packages\PackageEditions::class)->available()) {
+                $pivot['package_version_id'] = $contractVersion?->id;
+                $pivot['selected_options'] = array_column($commercial['selected_options'] ?? [], 'key');
+                $pivot['contract_snapshot'] = ['provenance' => 'accepted_commercial_quote', 'version_id' => $contractVersion?->id, 'version_number' => $contractVersion?->number, 'quotation_version_id' => $version->id, 'commercial' => ['name' => $commercial['name'] ?? $snapshot['description'], 'description' => $snapshot['description'], 'duration' => $commercial['duration'] ?? null, 'terms' => $snapshot['terms'] ?? null], 'selected_options' => $commercial['selected_options'] ?? [], 'agreed_unit_price_cents' => $snapshot['total_cents']];
+            }
+            $event->packages()->attach($v['package_id'], $pivot);
             $r->event_id = $event->id;
             $r->client_id = $client->id;
             $r->status = 'converted';

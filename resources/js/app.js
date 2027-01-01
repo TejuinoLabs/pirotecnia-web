@@ -1,3 +1,4 @@
+import './package-configurator.js';
 import './product-content-viewer.js';
 import '../css/request-delivery.css';
 import './request-delivery-workspace.js';
@@ -42,3 +43,5 @@ import './price-workbook.js';
 
 import './purchase-quick-capture.js';
 import '../css/purchase-quick-capture.css';
+
+import './event-package-contracts.js';

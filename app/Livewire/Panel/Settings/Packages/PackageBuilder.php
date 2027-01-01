@@ -109,6 +109,7 @@ class PackageBuilder extends Component
 
     public function saveDraft(): void
     {
+        $this->assertLegacyEditable();
         $wasEditing = (bool) $this->package;
         $status = $this->package?->status ?: 'draft';
 
@@ -124,12 +125,14 @@ class PackageBuilder extends Component
 
     public function savePackage(): void
     {
+        $this->assertLegacyEditable();
         $this->persistPackage('active');
         $this->setFeedback('secondary', 'Paquete guardado', 'Puedes continuar agregando perfiles de producto y equipamiento.');
     }
 
     public function finalizePackage()
     {
+        $this->assertLegacyEditable();
         $package = $this->persistPackage($this->package?->status ?: 'draft');
         $summary = $this->buildSummary();
 
@@ -194,6 +197,7 @@ class PackageBuilder extends Component
 
     public function addProfile(): void
     {
+        $this->assertLegacyEditable();
         $this->validate([
             'selected_profile_id' => ['required', Rule::exists('product_profiles', 'id')->where('active', true)],
             'selected_profile_quantity' => ['required', 'numeric', 'gt:0', 'decimal:0,3'],
@@ -207,6 +211,7 @@ class PackageBuilder extends Component
 
     public function removeRequirement(string $key): void
     {
+        $this->assertLegacyEditable();
         if (str_starts_with($key, 'pending-')) {
             unset($this->pendingProfiles[(int) substr($key, 8)]);
 
@@ -222,6 +227,7 @@ class PackageBuilder extends Component
 
     public function updateRequirementQuantity(string $key, mixed $quantity): void
     {
+        $this->assertLegacyEditable();
         $data = validator(['quantity' => $quantity], ['quantity' => ['required', 'numeric', 'gt:0', 'decimal:0,3']])->validate();
         if (str_starts_with($key, 'pending-')) {
             $id = (int) substr($key, 8);
@@ -253,6 +259,7 @@ class PackageBuilder extends Component
 
     public function addMaterial(): void
     {
+        $this->assertLegacyEditable();
         $this->validate([
             'selected_material_id' => 'required|exists:products,id',
             'selected_material_quantity' => 'required|numeric|min:1',
@@ -283,6 +290,7 @@ class PackageBuilder extends Component
 
     public function updateMaterialQuantity(int $materialId, $quantity): void
     {
+        $this->assertLegacyEditable();
         $normalizedQuantity = max((float) $quantity, 1);
 
         if (! $this->package) {
@@ -304,6 +312,7 @@ class PackageBuilder extends Component
 
     public function removeMaterial(int $materialId): void
     {
+        $this->assertLegacyEditable();
         if (! $this->package) {
             unset($this->pendingMaterials[$materialId]);
 
@@ -316,6 +325,7 @@ class PackageBuilder extends Component
 
     public function addEquipment(): void
     {
+        $this->assertLegacyEditable();
         $this->validate([
             'selected_equipment_id' => 'required|exists:equipments,id',
             'selected_equipment_quantity' => 'required|numeric|min:1',
@@ -345,6 +355,7 @@ class PackageBuilder extends Component
 
     public function updateEquipmentQuantity(int $equipmentId, $quantity): void
     {
+        $this->assertLegacyEditable();
         $normalizedQuantity = max((float) $quantity, 1);
 
         if (! $this->package) {
@@ -366,6 +377,7 @@ class PackageBuilder extends Component
 
     public function removeEquipment(int $equipmentId): void
     {
+        $this->assertLegacyEditable();
         if (! $this->package) {
             unset($this->pendingEquipments[$equipmentId]);
 
@@ -374,6 +386,11 @@ class PackageBuilder extends Component
 
         $this->package->equipments()->detach($equipmentId);
         $this->refreshPackage();
+    }
+
+    private function assertLegacyEditable(): void
+    {
+        if($this->package && app(\App\Services\Packages\PackageEditions::class)->available())abort_if(Package::whereKey($this->package->id)->whereNotNull('current_version_id')->exists(),409,'Este paquete utiliza versiones. Abre su editor de configuración y guarda un nuevo borrador.');
     }
 
     private function persistPackage(string $status): Package

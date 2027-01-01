@@ -9,7 +9,7 @@ final class PackageShowcase
 {
     public function query()
     {
-        return WebsiteCommercialProfile::whereNotNull('package_id')->where('status', 'published')->with(['media', 'eventTypes']);
+        return WebsiteCommercialProfile::whereNotNull('package_id')->where('status', 'published')->with(array_merge(['media', 'eventTypes'], app(\App\Services\Packages\PackageEditions::class)->available() ? ['package.currentVersion'] : []));
     }
 
     public function listing(array $filters): array

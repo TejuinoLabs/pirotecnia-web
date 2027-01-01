@@ -21,11 +21,14 @@ class AdminPackageService
         $package['products'] = DB::table('productables')->where('productable_type', Package::class)->where('productable_id', $id)->get(['product_id', 'quantity'])->map(fn ($row) => (array) $row)->all();
         $package['equipments'] = $model->equipments->map(fn ($row) => ['equipment_id' => $row->id, 'name' => $row->name, 'quantity' => $row->pivot->quantity, 'required' => (bool) $row->pivot->required])->all();
 
-        return ['package' => $package, 'requirements' => DB::table('package_requirements')->where('package_id', $id)->where('active', true)->orderBy('sort_order')->get()->map(fn ($row) => (array) $row + ['constraints' => app(PackageRequirementService::class)->constraints('package_requirement', $row->id)])->all()];
+        return ['package' => $package, 'requirements' => DB::table('package_requirements')->where('package_id', $id)->where('active', true)->when(app(\App\Services\Packages\PackageEditions::class)->available(), fn ($q) => $q->where('package_version_id', $model->current_version_id))->orderBy('sort_order')->get()->map(fn ($row) => (array) $row + ['constraints' => app(PackageRequirementService::class)->constraints('package_requirement', $row->id)])->all()];
     }
 
     public function save(array $payload, int $actor, ?int $id = null): array
     {
+        if ($id && app(\App\Services\Packages\PackageEditions::class)->available()) {
+            abort_if(Package::whereKey($id)->whereNotNull('current_version_id')->exists(), 409, 'Edita un nuevo borrador desde la configuración versionada del paquete.');
+        }
         $data = Validator::make($payload, [
             'name' => ['required', 'string', 'max:255'], 'description' => ['nullable', 'string', 'max:10000'], 'price' => ['required', 'numeric', 'min:0'],
             'duration' => ['required', 'string', 'max:100'], 'event_type_id' => ['nullable', 'integer', 'exists:event_types,id'], 'experience_level_id' => ['nullable', 'integer', 'exists:experience_levels,id'],

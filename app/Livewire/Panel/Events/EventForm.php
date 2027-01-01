@@ -31,6 +31,12 @@ class EventForm extends Component
 
     public $event;
 
+    public array $packageOptionKeys = [];
+
+    public array $packageVariants = [];
+
+    public array $packageAgreedPrices = [];
+
     public $packages;
 
     public $employees;
@@ -215,6 +221,10 @@ class EventForm extends Component
 
     public function updatedPackageId($packageId, $key = null): void
     {
+        if ((int) $packageId > 0) {
+            $this->packageOptionKeys[(int) $packageId] ??= [];
+            $this->packageVariants[(int) $packageId] ??= [];
+        }
         if ((int) $packageId === -1) {
             if ($key !== null) {
                 $this->package_id[$key] = '';
@@ -304,6 +314,7 @@ class EventForm extends Component
         $this->refreshPackageProducts();
 
         return view('livewire.panel.events.event-form', [
+            'packageConfigurations' => app(\App\Services\Packages\PackageEditions::class)->available() ? Package::with('currentVersion')->whereIn('id', $this->selectedPackageIds())->whereNotNull('current_version_id')->get()->keyBy('id') : collect(),
             'products' => $this->products,
             'customCatalogProducts' => $this->customCatalogProducts(),
             'customSelectionItems' => $this->customSelectionItems(),
@@ -718,6 +729,9 @@ class EventForm extends Component
 
     private function syncPackages(Event $event, array $selectedPackageIds): void
     {
+        if (app(\App\Services\Packages\PackageEditions::class)->available()) {
+            abort_if(\Illuminate\Support\Facades\DB::table('event_package')->where('event_id', $event->id)->whereNotNull('contract_snapshot')->whereNotIn('package_id', $selectedPackageIds)->exists(), 409, 'No retires servicios contratados desde el selector. Conserva su historial y gestiona una modificación comercial autorizada.');
+        }
         if (empty($selectedPackageIds)) {
             $event->packages()->detach();
 
@@ -728,24 +742,34 @@ class EventForm extends Component
             ->countBy()
             ->map(fn ($quantity) => max((int) $quantity, 1));
 
+        $contracted = $event->packages()->get()->keyBy('id');
         $packages = Package::whereIn('id', $packageQuantities->keys()->all())
             ->get()
             ->keyBy('id');
 
         $payload = $packageQuantities
-            ->mapWithKeys(function (int $quantity, int $packageId) use ($packages) {
+            ->mapWithKeys(function (int $quantity, int $packageId) use ($packages, $contracted) {
                 $package = $packages->get($packageId);
 
                 if (! $package) {
                     return [];
                 }
 
-                return [
-                    $packageId => [
-                        'quantity' => $quantity,
-                        'price' => (float) $package->price,
-                    ],
-                ];
+                if (! $contracted->has($packageId) && $package->current_version_id) {
+                    \Illuminate\Support\Facades\Validator::make(['options' => $this->packageOptionKeys[$packageId] ?? [], 'variants' => $this->packageVariants[$packageId] ?? []], ['options' => 'array|max:60', 'options.*' => 'uuid|distinct', 'variants' => 'array|max:60', 'variants.*' => 'nullable|uuid'])->validate();
+                    $keys = array_values(array_filter(array_merge($this->packageOptionKeys[$packageId] ?? [], array_values($this->packageVariants[$packageId] ?? []))));
+                    $pivot = ['quantity' => $quantity, 'package_version_id' => $package->current_version_id, 'selected_options' => $keys];
+                    if (filled($this->packageAgreedPrices[$packageId] ?? null)) {
+                        app(\App\Services\Inventory\InventoryAccess::class)->authorize(auth()->user(), 'events.prices.update');
+                        $price = (string) $this->packageAgreedPrices[$packageId];
+                        \Illuminate\Support\Facades\Validator::make(['price' => $price], ['price' => 'required|regex:/^\d{1,8}(?:\.\d{1,2})?$/D'])->validate();
+                        $pivot['price'] = $price;
+                    }
+
+                    return [$packageId => $pivot];
+                }
+
+                return [$packageId => ['quantity' => $quantity, 'price' => $contracted->get($packageId)?->pivot->price ?? (float) $package->price]];
             })
             ->all();
 
@@ -829,6 +853,15 @@ class EventForm extends Component
 
     private function snapshotOperationalRequirements(Event $event): void
     {
+        if (app(\App\Services\Packages\PackageEditions::class)->available() && \Illuminate\Support\Facades\DB::table('event_package')->where('event_id', $event->id)->whereNotNull('package_version_id')->exists()) {
+            if (! $this->isEditMode) {
+                app(\App\Services\Inventory\EventRequirementService::class)->snapshotNewContract($event, null, auth()->id());
+            }
+            app(\App\Services\Inventory\InventorySupplyService::class)->synchronize($event, auth()->id());
+
+            return;
+        }
+
         if (auth()->id() && ($event->inventory_automation || (! $event->products()->wherePivot('check_almacen', true)->exists()
             && ! $event->equipments()->wherePivot('check_almacen', true)->exists()))) {
             app(\App\Services\Inventory\EventRequirementService::class)->reconcile($event, auth()->id());
@@ -1116,7 +1149,7 @@ class EventForm extends Component
             ->whereIn('id', $selectedPackageQuantities->keys()->all())
             ->get();
 
-        $fixedProducts = $packages
+        $fixedProducts = $packages->reject(fn ($p) => (bool) $p->current_version_id)
             ->flatMap(function ($package) use ($selectedPackageQuantities) {
                 $packageQuantity = max((int) ($selectedPackageQuantities->get($package->id) ?? 1), 1);
 
@@ -1167,7 +1200,7 @@ class EventForm extends Component
             ->whereIn('id', $selectedPackageQuantities->keys()->all())
             ->get();
 
-        $this->products = $packages
+        $this->products = $packages->reject(fn ($p) => (bool) $p->current_version_id)
             ->flatMap(function ($package) use ($selectedPackageQuantities) {
                 $packageQuantity = max((int) ($selectedPackageQuantities->get($package->id) ?? 1), 1);
 
@@ -1305,6 +1338,10 @@ class EventForm extends Component
             ->get()
             ->flatMap(function ($package) use ($selectedPackageQuantities) {
                 $packageQuantity = max((int) ($selectedPackageQuantities->get($package->id) ?? 1), 1);
+
+                if ($package->current_version_id) {
+                    return collect();
+                }
 
                 return $package->equipments->map(fn ($equipment) => [
                     'equipment_id' => (int) $equipment->id,

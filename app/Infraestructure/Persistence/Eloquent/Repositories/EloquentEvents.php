@@ -51,6 +51,7 @@ class EloquentEvents implements EventRepository
         $eventModel->equipments()->attach($equipments);
 
         $productsInPackage = $eventModel->packages
+            ->reject(fn ($package) => (bool) $package->pivot->package_version_id)
             ->flatMap(function ($package) {
                 return $package->products->map(function ($product) {
                     return [
@@ -75,6 +76,7 @@ class EloquentEvents implements EventRepository
             })->all();
 
         $equipmentInPackage = $eventModel->packages
+            ->reject(fn ($package) => (bool) $package->pivot->package_version_id)
             ->flatMap(function ($package) {
                 return $package->equipments->map(function ($equipment) {
                     return [

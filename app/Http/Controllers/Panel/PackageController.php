@@ -18,6 +18,9 @@ class PackageController extends Controller
 
     public function index(Request $request)
     {
+        if (app(\App\Services\Packages\PackageEditions::class)->available()) {
+            return $this->versionedIndex($request);
+        }
         $packages = Package::with(['materials', 'equipments', 'experienceLevel'])
             ->withCount(['events', 'requirements'])
             ->orderBy('name')
@@ -45,6 +48,11 @@ class PackageController extends Controller
 
     public function create()
     {
+        if (app(\App\Services\Packages\PackageEditions::class)->available()) {
+            app(\App\Services\Inventory\InventoryAccess::class)->authorize(request()->user(), 'packages.manage');
+
+            return view('panel.settings.packages.configuration', ['packageId' => null]);
+        }
         $parentItemActive = 8;
         $itemActive = 0;
         $package = null;
@@ -80,6 +88,11 @@ class PackageController extends Controller
 
     public function edit($id)
     {
+        if (app(\App\Services\Packages\PackageEditions::class)->available()) {
+            app(\App\Services\Inventory\InventoryAccess::class)->authorize(request()->user(), 'packages.manage');
+
+            return view('panel.settings.packages.configuration', ['packageId' => (int) Package::findOrFail($id)->id]);
+        }
         $package = Package::findOrFail($id);
         $parentItemActive = 8;
         $itemActive = 0;
@@ -95,7 +108,8 @@ class PackageController extends Controller
             'price' => 'required',
         ]);
 
-        $package = Package::find($id);
+        $package = Package::findOrFail($id);
+        abort_if($package->current_version_id ?? null, 409, 'Edita un nuevo borrador de la configuración versionada.');
         $package->name = $request->name;
         $package->description = $request->description;
         $package->price = $request->price;
@@ -120,6 +134,9 @@ class PackageController extends Controller
 
     public function show($id)
     {
+        if (app(\App\Services\Packages\PackageEditions::class)->available() && Package::findOrFail($id)->current_version_id && app(\App\Services\Inventory\InventoryAccess::class)->allows(request()->user(), 'packages.manage')) {
+            return view('panel.settings.packages.configuration', ['packageId' => (int) Package::findOrFail($id)->id]);
+        }
         $package = Package::query()
             ->with([
                 'materials' => fn ($query) => $query->orderBy('product_role_id')->orderBy('name'),
@@ -164,6 +181,35 @@ class PackageController extends Controller
             'parentItemActive',
             'itemActive'
         ));
+    }
+
+    private function versionedIndex(Request $request)
+    {
+        $v = $request->validate(['search' => 'nullable|string|max:255', 'kind' => 'nullable|in:standard,specific,configurable,custom', 'status' => 'nullable|in:active,draft,inactive,archived', 'category' => 'nullable|string|max:100', 'public' => 'nullable|in:0,1']);
+        $search = trim($v['search'] ?? '');
+        $q = Package::with(['commercialProfile.media', 'experienceLevel'])->withCount('requirements');
+        if ($search !== '') {
+            $term = '%'.str_replace(['%', '_'], ['\\%', '\\_'], $search).'%';
+            $q->where(fn ($q) => $q->where('name', 'like', $term)->orWhere('description', 'like', $term)->orWhereHas('experienceLevel', fn ($q) => $q->where('name', 'like', $term))->when(preg_match('/^PKG-0*(\d+)$/i', $search, $m), fn ($q) => $q->orWhere('id', (int) $m[1])));
+        }
+        foreach (['kind' => 'package_kind', 'status' => 'status'] as $input => $column) {
+            if (! empty($v[$input])) {
+                $q->where($column, $v[$input]);
+            }
+        }
+        if (! empty($v['category'])) {
+            $q->whereHas('commercialProfile', fn ($q) => $q->where('visual_category', $v['category']));
+        }
+        if (isset($v['public'])) {
+            if ($v['public'] === '1') {
+                $q->whereHas('commercialProfile', fn ($q) => $q->where('status', 'published'));
+            } else {
+                $q->whereDoesntHave('commercialProfile', fn ($q) => $q->where('status', 'published'));
+            }
+        }
+        $listRows = $q->orderBy('name')->orderBy('id')->paginate(15)->withQueryString();
+
+        return view('panel.settings.packages.versioned-index', compact('listRows', 'search'));
     }
 
     private function buildStatusMeta(Package $package): array

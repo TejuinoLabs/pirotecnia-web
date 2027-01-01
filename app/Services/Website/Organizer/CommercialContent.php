@@ -74,6 +74,10 @@ final class CommercialContent
             }
             app(AuditService::class)->record($actor->id, 'website.commercial.profile', 'website_commercial_profile', $p->id, ['status' => $p->status, 'revision' => $p->revision]);
 
+            if ($kind === 'package') {
+                app(\App\Services\Packages\PackagePublicContent::class)->recordCommercialPublication($actor, $p);
+            }
+
             return $p;
         });
     }
@@ -190,12 +194,13 @@ final class CommercialContent
     {
         abort_unless($preview || $p->status === 'published', 404);
         $p->loadMissing(['media', 'eventTypes']);
+        $publicPackage = app(\App\Services\Packages\PackagePublicContent::class)->project($p, $preview);
         $price = CommercialPrice::project($p);
 
         $media = $p->product_id && app(\App\Services\Products\ProductContentService::class)->available() ? $p->media->whereNull('presentation_id') : $p->media;
         $details = $includeDetails ? app(\App\Services\Products\ProductContentService::class)->publicDetails($p, $preview) : [];
 
-        return ['id' => $p->id, 'product_id' => $p->product_id, 'package_id' => $p->package_id, 'name' => $p->name, 'slug' => $p->slug, 'summary' => $p->summary, 'description' => $p->description, 'features' => $p->features ?? [], 'category' => $p->visual_category, 'featured' => $p->featured, 'price_cents' => $price['amount_cents'], 'price' => $price, 'commercial_terms' => $p->commercial_terms, 'event_types' => $p->eventTypes->map(fn ($t) => ['id' => $t->id, 'name' => $t->name])->all(), 'media' => $this->projectMedia($media, $preview), 'url' => $p->package_id ? route('organizer.package', ['profile' => $p->id, 'slug' => $p->slug]) : route('organizer.product', ['profile' => $p->id, 'slug' => $p->slug])] + $details;
+        return ['id' => $p->id, 'product_id' => $p->product_id, 'package_id' => $p->package_id, 'name' => $p->name, 'slug' => $p->slug, 'summary' => $p->summary, 'description' => $p->description, 'features' => $p->features ?? [], 'category' => $p->visual_category, 'featured' => $p->featured, 'price_cents' => $price['amount_cents'], 'price' => $price, 'commercial_terms' => $p->commercial_terms, 'event_types' => $p->eventTypes->map(fn ($t) => ['id' => $t->id, 'name' => $t->name])->all(), 'media' => $this->projectMedia($media, $preview), 'url' => $p->package_id ? route('organizer.package', ['profile' => $p->id, 'slug' => $p->slug]) : route('organizer.product', ['profile' => $p->id, 'slug' => $p->slug])] + $publicPackage + $details;
     }
 
     public function publicPortfolio(WebsitePortfolioEvent $p, bool $preview = false): array

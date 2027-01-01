@@ -49,6 +49,9 @@
             @endcan
         @endif
     </section>
+    @if(app(\App\Services\Packages\PackageEditions::class)->available() && app(\App\Services\Inventory\InventoryAccess::class)->allowsEvent(auth()->user(),'events.manage',$event->id) && app(\App\Services\Inventory\InventoryAccess::class)->allowsEvent(auth()->user(),'events.contract.view',$event->id))
+    <section class="mx-4 mt-6 rounded-2xl border p-6"><h2 class="text-2xl font-bold">Servicios contratados</h2><div data-event-contracting data-user-id="{{ auth()->id() }}" data-endpoint="{{ url('/inventory/operations/events/'.$event->id.'/commercial-packages') }}"></div></section>
+    @endif
     @php
         $inventorySupply = app(\App\Services\Inventory\InventorySupplyService::class)->event((int) $event->id);
     @endphp

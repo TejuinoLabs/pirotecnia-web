@@ -20,6 +20,30 @@ use Illuminate\Support\Facades\Storage;
 
 class OrganizerController extends Controller
 {
+    public function catalogPdf()
+    {
+        $query = app(PackageShowcase::class)->query();
+        abort_if((clone $query)->count() > 100, 422, 'El catálogo PDF admite hasta 100 experiencias publicadas.');
+        $profiles = $query->orderBy('sort_order')->orderBy('id')->get();
+        $assets = DB::table('admin_media')->whereIn('id', $profiles->flatMap(fn ($p) => $p->media->pluck('admin_media_id'))->filter())->get()->keyBy('id');
+        $packages = $profiles->map(function ($p) use ($assets) {
+            $dto = app(PackageShowcase::class)->project($p);
+            $images = [];
+            foreach ($p->media->where('is_public', true)->take(3) as $m) {
+                $asset = $assets[$m->admin_media_id] ?? null;
+                if (! $asset || ! str_starts_with($asset->path, 'admin-media/') || ! in_array($asset->mime_type, ['image/jpeg', 'image/png']) || $asset->size > 2000000) {
+                    continue;
+                }if (Storage::disk('local')->exists($asset->path)) {
+                    $images[] = ['src' => 'data:'.$asset->mime_type.';base64,'.base64_encode(Storage::disk('local')->get($asset->path)), 'alt' => $m->alt];
+                }
+            }
+
+            return $dto + ['pdf_images' => $images];
+        });
+
+        return \Barryvdh\DomPDF\Facade\Pdf::loadView('pdf.package-catalog', ['packages' => $packages])->setPaper('a4')->setOptions(['isRemoteEnabled' => false, 'isPhpEnabled' => false])->download('Experiencias-San-Rafael.pdf')->header('Cache-Control', 'public, max-age=60');
+    }
+
     public function form(Request $request)
     {
         abort_unless(app(CommercialContent::class)->available(), 503, 'El organizador está en actualización.');
@@ -74,7 +98,7 @@ class OrganizerController extends Controller
 
     public function options(Request $request)
     {
-        $v = $request->validate(['kind' => 'required|in:packages,references', 'page' => 'nullable|integer|min:1', 'event_type_id' => 'nullable|integer|exists:event_types,id', 'package_id' => 'nullable|integer|min:1', 'q' => 'nullable|string|max:100', 'ids' => 'nullable|array|max:12', 'ids.*' => 'integer|distinct|min:1']);
+        $v = $request->validate(['kind' => 'required|in:packages,references,products', 'page' => 'nullable|integer|min:1', 'event_type_id' => 'nullable|integer|exists:event_types,id', 'package_id' => 'nullable|integer|min:1', 'q' => 'nullable|string|max:100', 'ids' => 'nullable|array|max:12', 'ids.*' => 'integer|distinct|min:1']);
 
         return response()->json(app(\App\Services\Website\Organizer\OrganizerPresentation::class)->options($v))->header('Cache-Control', 'no-store');
     }

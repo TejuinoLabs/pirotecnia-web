@@ -26,7 +26,7 @@ if (form) {
     const error = form.querySelector('[data-flow-error]'), errorText = form.querySelector('[data-flow-error-text]');
     const dialog = document.querySelector('[data-flow-dialog]'), dialogBody = dialog.querySelector('[data-flow-dialog-body]');
     const summaryDetails = form.querySelector('[data-flow-summary]');
-    const references = new Map(), packages = new Map(), comparison = new Set();
+    const references = new Map(), productReferences = new Map(), packages = new Map(), comparison = new Set();
     if (initial.selectedPackage) packages.set(Number(initial.selectedPackage.package_id), initial.selectedPackage);
     let selectedPackage = initial.selectedPackage, rememberedPackage = selectedPackage;
     let step = 0, furthest = 0, dirty = false, busy = false, pending = null, complete = false, lastEstimate = null, estimateStale = false;
@@ -104,7 +104,7 @@ if (form) {
     }
     function savePreferences() {
         const colors = [...form.querySelectorAll('[name="organizer[colors][]"][type=checkbox]:checked')].map(e => e.value);
-        storage.set(draftKey, { expires: Date.now() + 86400000, event_type_id: value('organizer[event_type_id]'), experience: value('organizer[experience]'), package_id: selectedPackage?.package_id || null, references: [...references.keys()], colors, style: value('organizer[style]'), intensity: value('organizer[intensity]') });
+        storage.set(draftKey, { expires: Date.now() + 86400000, event_type_id: value('organizer[event_type_id]'), experience: value('organizer[experience]'), package_id: selectedPackage?.package_id || null, package_option_keys:selectedPackage?.chosen_options||[], references: [...references.keys()], product_references: [...productReferences.keys()], colors, style: value('organizer[style]'), intensity: value('organizer[intensity]') });
     }
     function changed() { if (complete || busy || pending) return; dirty = true; clearErrors(); savePreferences(); updateSummary(); if (step === 4) review(); scheduleEstimate(); }
 
@@ -153,7 +153,7 @@ if (form) {
     const oldState = initial.states.find(item => item.id === value('organizer[state_id]'));
     if (oldState) { document.querySelector('#flow-state').value = oldState.name; set('state', oldState.name); void loadMunicipalities(oldState.id, value('organizer[municipality_id]')); }
 
-    const loaders = { packages: { page: 1, loaded: false, all: false, controller: null, sequence: 0 }, references: { page: 1, loaded: false, all: true, controller: null, sequence: 0 } };
+    const loaders = { products: {page:1, loaded:false, all:true, controller:null, sequence:0}, packages: { page: 1, loaded: false, all: false, controller: null, sequence: 0 }, references: { page: 1, loaded: false, all: true, controller: null, sequence: 0 } };
     function placeholder() { const e = node('span', '✧'); e.setAttribute('aria-hidden', 'true'); return e; }
     function image(parent, cover) { if (!cover?.image) { parent.append(placeholder()); return; } const img = node('img'); img.src = cover.image; img.alt = cover.alt || ''; img.width = 640; img.height = 480; img.loading = 'lazy'; img.decoding = 'async'; img.addEventListener('error', () => parent.replaceChildren(placeholder())); parent.append(img); }
     function videoButton(item, title) { if (!item?.video) return null; const b = node('button', 'Ver video'); b.type = 'button'; b.className = 'experience-button-secondary'; b.dataset.experienceVideo = ''; b.dataset.videoSrc = item.video.embed; b.dataset.videoProvider = item.video.provider; b.dataset.videoLink = item.video.url; b.dataset.videoTitle = title; return b; }
@@ -172,17 +172,17 @@ if (form) {
     }
     function card(item, kind) {
         const card = node('article', undefined, 'flow-choice-card'); card.dataset.choiceId = item.id;
-        const isPackage = kind === 'packages'; const title = item.name || item.title;
-        if (isPackage ? Number(value('organizer[package_id]')) === item.package_id : references.has(Number(item.id))) card.dataset.selected = 'true';
+        const selections = kind === 'products' ? productReferences : references; const isPackage = kind === 'packages'; const title = item.name || item.title;
+        if (isPackage ? Number(value('organizer[package_id]')) === item.package_id : selections.has(Number(item.id))) card.dataset.selected = 'true';
         const visual = node('div', undefined, 'flow-choice-image'); image(visual, item.cover);
         const body = node('div', undefined, 'flow-choice-body'); body.append(node('h3', title), node('p', item.summary || item.description || ''));
         if (isPackage) { body.append(node('strong', item.price.label)); if (item.event_types.length) body.append(node('p', item.event_types.map(t => t.name).join(' · '))); packages.set(Number(item.package_id), item); }
         const actions = node('div', undefined, 'flow-choice-actions');
-        const select = node('button', isPackage ? (Number(value('organizer[package_id]')) === item.package_id ? 'Elegida ✓' : 'Seleccionar') : (references.has(Number(item.id)) ? 'Seleccionada ✓' : 'Me gusta esta referencia'), 'web-button'); select.type = 'button';
-        select.setAttribute('aria-pressed', String(isPackage ? Number(value('organizer[package_id]')) === item.package_id : references.has(Number(item.id))));
+        const select = node('button', isPackage ? (Number(value('organizer[package_id]')) === item.package_id ? 'Elegida ✓' : 'Seleccionar') : (selections.has(Number(item.id)) ? 'Seleccionada ✓' : 'Me gusta esta referencia'), 'web-button'); select.type = 'button';
+        select.setAttribute('aria-pressed', String(isPackage ? Number(value('organizer[package_id]')) === item.package_id : selections.has(Number(item.id))));
         select.addEventListener('click', () => {
             if (isPackage) choosePackage(item);
-            else { if (references.has(Number(item.id))) references.delete(Number(item.id)); else if (references.size >= 12) { showError('Puedes seleccionar hasta doce referencias visuales.'); return; } else references.set(Number(item.id), item); syncReferences(); renderChoices(kind, loaders[kind].items); form.querySelector(`[data-flow-reference-items] [data-choice-id="${item.id}"] button`)?.focus({preventScroll:true}); changed(); }
+            else { if (selections.has(Number(item.id))) selections.delete(Number(item.id)); else if ((references.size + productReferences.size) >= 12) { showError('Puedes seleccionar hasta doce referencias visuales.'); return; } else selections.set(Number(item.id), item); syncReferences(); renderChoices(kind, loaders[kind].items); form.querySelector(`[data-flow-${kind === 'products' ? 'product' : 'reference'}-items] [data-choice-id="${item.id}"] button`)?.focus({preventScroll:true}); changed(); }
         }); actions.append(select);
         if (isPackage) { const detail = node('button', 'Ver detalles', 'experience-text-button'); detail.type = 'button'; detail.addEventListener('click', () => packageDetails(item, detail)); actions.append(detail); }
         const video = videoButton(item.video, title); if (video) actions.append(video); body.append(actions);
@@ -190,7 +190,7 @@ if (form) {
         card.append(visual, body); return card;
     }
     function renderChoices(kind, items = []) {
-        const target = form.querySelector(`[data-flow-${kind === 'packages' ? 'package' : 'reference'}-items]`); target.replaceChildren();
+        const target = form.querySelector(`[data-flow-${kind === 'packages' ? 'package' : (kind === 'products' ? 'product' : 'reference')}-items]`); target.replaceChildren();
         if (!items.length) { const empty = node('div', undefined, 'flow-empty'); empty.append(node('h3', kind === 'packages' ? 'Diseñemos una experiencia para ti' : 'Tu idea también cuenta'), node('p', kind === 'packages' ? 'Puedes explorar otras experiencias, personalizar tus preferencias o pedir una recomendación.' : 'Comparte tus colores e ideas. Nuestro equipo preparará una propuesta para tu celebración.')); if (kind === 'packages') { const b = node('button', 'Personalizar mi experiencia', 'experience-button-secondary'); b.type = 'button'; b.addEventListener('click', () => { field('organizer[experience]').value = 'custom'; modeChanged(); changed(); }); empty.append(b); } target.append(empty); }
         else items.forEach(item => target.append(card(item, kind)));
     }
@@ -203,12 +203,33 @@ if (form) {
         try { const data = await requestJson(form.dataset.optionsUrl + '?' + query, { signal: loader.controller.signal }); if (sequence !== loader.sequence) return; loader.loading = false; loader.loaded = true; loader.page = data.page; loader.lastPage = data.last_page; loader.items = data.items; renderChoices(kind, data.items); status.textContent = data.total ? data.total + (kind === 'packages' ? ' experiencias para explorar.' : ' referencias disponibles.') : ''; form.querySelector(`[data-flow-${kind}-page]`).textContent = data.total ? `Página ${data.page} de ${data.last_page}` : ''; form.querySelector(`[data-flow-${kind}-prev]`).disabled = data.page <= 1; form.querySelector(`[data-flow-${kind}-next]`).disabled = data.page >= data.last_page; }
         catch (e) { if (sequence === loader.sequence) loader.loading = false; if (e.name !== 'AbortError' && sequence === loader.sequence) { status.textContent = 'No pudimos actualizar el contenido. Conservamos tus selecciones.'; retry.hidden = false; } }
     }
-    for (const kind of ['packages', 'references']) {
+    for (const kind of ['packages', 'references', 'products']) {
         for (const [suffix, increment] of [['prev', -1], ['next', 1]]) form.querySelector(`[data-flow-${kind}-${suffix}]`).addEventListener('click', () => void loadChoices(kind, Math.max(1, loaders[kind].page + increment)));
         form.querySelector(`[data-flow-${kind}-retry]`).addEventListener('click', () => void loadChoices(kind, loaders[kind].page));
     }
     function choosePackage(p) { selectedPackage = p; rememberedPackage = p; packages.set(Number(p.package_id), p); set('organizer[package_id]', p.package_id); field('organizer[experience]').value = 'packages'; modeChanged(false); renderSelectedPackage(); if (loaders.packages.items) renderChoices('packages', loaders.packages.items); changed(); }
-    function renderSelectedPackage() { const target = form.querySelector('[data-flow-selected-package]'); target.replaceChildren(); if (!selectedPackage) return; const box = node('div', undefined, 'flow-selected-package'); if (selectedPackage.cover) { const img = node('img'); img.src = selectedPackage.cover.image; img.alt = selectedPackage.cover.alt; img.width = 72; img.height = 64; box.append(img); } const text = node('div'); text.append(node('strong', selectedPackage.name), node('p', selectedPackage.price.label)); const remove = node('button', 'Cambiar', 'experience-text-button'); remove.type = 'button'; remove.addEventListener('click', () => go(1)); box.append(text, remove); target.append(box); }
+    function renderSelectedPackage() { const target = form.querySelector('[data-flow-selected-package]'); target.replaceChildren(); if (!selectedPackage) return; const box = node('div', undefined, 'flow-selected-package'); if (selectedPackage.cover) { const img = node('img'); img.src = selectedPackage.cover.image; img.alt = selectedPackage.cover.alt; img.width = 72; img.height = 64; box.append(img); } const text = node('div'); text.append(node('strong', selectedPackage.name), node('p', selectedPackage.price.label)); const remove = node('button', 'Cambiar', 'experience-text-button'); remove.type = 'button'; remove.addEventListener('click', () => go(1)); box.append(text, remove); target.append(box);
+        const previous = selectedPackage.chosen_options || [];
+        const variants = new Map();
+        for (const o of selectedPackage.options || []) {
+            const label = node('label'); const input = node('input'); input.name='organizer[package_option_keys][]';input.value=o.key;
+            input.type=o.kind==='variant'?'radio':'checkbox';
+            if(o.kind==='variant'){input.name='package_variant_'+o.group; if(!variants.has(o.group)){const group=node('fieldset');group.append(node('legend',o.group));variants.set(o.group,group);target.append(group);} }
+            input.checked=previous.includes(o.key)||(o.kind==='addon'&&o.required);
+            if(o.kind==='addon'&&o.required) input.required=true;
+            label.append(input,document.createTextNode(o.name+(o.price_delta_cents!=null?' ('+money(o.price_delta_cents)+')':'')));
+            if(o.description)label.append(node('small',o.description));
+            (o.kind==='variant'?variants.get(o.group):target).append(label);
+            input.addEventListener('change',()=>{syncPackageOptions();changed();});
+        }
+        syncPackageOptions();
+    }
+    function syncPackageOptions(){
+        const target=form.querySelector('[data-flow-selected-package]'); target.querySelectorAll('[data-option-hidden]').forEach(e=>e.remove());
+        const chosen=[...target.querySelectorAll('input:checked')].filter(e=>!e.hasAttribute('data-option-hidden')).map(e=>e.value);
+        if(selectedPackage)selectedPackage.chosen_options=chosen;
+        for(const input of target.querySelectorAll('input[type=radio]:checked')){const hidden=node('input');hidden.type='hidden';hidden.name='organizer[package_option_keys][]';hidden.value=input.value;hidden.dataset.optionHidden='';target.append(hidden);}
+    }
     function modeChanged(restore = true) {
         const mode = value('organizer[experience]');
         form.querySelector('[data-flow-packages]').hidden = mode !== 'packages'; form.querySelector('[data-flow-custom]').hidden = mode !== 'custom'; form.querySelector('[data-flow-budget]').hidden = mode !== 'budget';
@@ -218,7 +239,7 @@ if (form) {
         if (mode === 'packages' && step >= 1 && !loaders.packages.loaded) void loadChoices('packages');
         renderSelectedPackage(); if(mode) analytics('experience_mode_selected');
     }
-    function syncReferences() { const target = form.querySelector('[data-selected-references]'); target.replaceChildren(); for (const id of references.keys()) { const input = node('input'); input.type = 'hidden'; input.name = 'organizer[visual_reference_ids][]'; input.value = id; target.append(input); } }
+    function syncReferences() { const target = form.querySelector('[data-selected-references]'); target.replaceChildren(); for (const [name,items] of [['visual_reference_ids',references],['product_reference_ids',productReferences]]) for (const id of items.keys()) { const input = node('input'); input.type = 'hidden'; input.name = 'organizer['+name+'][]'; input.value = id; target.append(input); } }
     function syncComparison() { const tools = form.querySelector('[data-flow-compare-tools]'); tools.hidden = !comparison.size; tools.querySelector('p').textContent = comparison.size + ' de 3 experiencias seleccionadas'; form.querySelector('[data-flow-compare]').disabled = comparison.size < 2; }
     form.querySelector('[data-flow-compare-clear]').addEventListener('click', () => { comparison.clear(); renderChoices('packages', loaders.packages.items); syncComparison(); });
     form.querySelector('[data-flow-compare]').addEventListener('click', async event => {
@@ -229,6 +250,7 @@ if (form) {
     async function selectById(id) { try { let item = packages.get(Number(id)); if (!item) { const data = await requestJson(form.dataset.optionsUrl + '?' + new URLSearchParams({ kind: 'packages', package_id: id })); item = data.items[0]; } if (item) { choosePackage(item); return true; } showError('Esta experiencia dejó de estar disponible. Elige otra o pide una recomendación.'); } catch { showError('No pudimos consultar esta experiencia. Conservamos tus selecciones; puedes volver a intentar.'); } return false; }
     form.querySelector('[data-flow-all-packages]').addEventListener('click', event => { loaders.packages.all = !loaders.packages.all; event.currentTarget.textContent = loaders.packages.all ? 'Priorizar mi celebración' : 'Explorar otras experiencias'; void loadChoices('packages'); });
     const packageSearch = form.querySelector('[data-flow-package-search]'); packageSearch.addEventListener('input', () => { clearTimeout(packageTimer); packageTimer = setTimeout(() => void loadChoices('packages'), 300); }); packageSearch.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); clearTimeout(packageTimer); void loadChoices('packages'); } });
+    form.querySelector('[data-flow-product-visual]').addEventListener('toggle', () => {if(form.querySelector('[data-flow-product-visual]').open&&!loaders.products.loaded&&!loaders.products.loading)void loadChoices('products');});
     form.querySelector('[data-flow-visual]').addEventListener('toggle', () => { if (step === 2 && form.querySelector('[data-flow-visual]').open && !loaders.references.loaded && !loaders.references.loading) void loadChoices('references'); });
     form.querySelector('[data-flow-similar-remove]')?.addEventListener('click', () => { set('organizer[portfolio_id]', ''); form.querySelector('[data-flow-similar]').hidden = true; changed(); });
 
@@ -255,7 +277,7 @@ if (form) {
         if (value('municipality') && value('state')) rows.push(['Ubicación', value('municipality') + ', ' + value('state'), 0]);
         if (value('requested_date')) rows.push(['Fecha tentativa', shortDate(value('requested_date')), 0]); else if (field('organizer[date_pending]').checked) rows.push(['Fecha', 'Por definir', 0]);
         if (data.experience) rows.push(['Experiencia', selectedPackage?.name || { packages: 'Por recomendar', custom: 'Personalizada', budget: 'Recomendación del equipo' }[data.experience], 1]);
-        const preferences = [...data.colors, data.style, ...data.moment_choices, data.intensity].filter(Boolean); if (references.size) preferences.push(references.size + ' referencias visuales'); if (data.lower_sound) preferences.push('Interés en menor impacto sonoro'); if (preferences.length) rows.push(['Preferencias', preferences.join(' · '), 2]);
+        const preferences = [...data.colors, data.style, ...data.moment_choices, data.intensity].filter(Boolean); if (references.size + productReferences.size) preferences.push((references.size + productReferences.size) + ' referencias visuales'); if (data.lower_sound) preferences.push('Interés en menor impacto sonoro'); if (preferences.length) rows.push(['Preferencias', preferences.join(' · '), 2]);
         const services = [...form.querySelectorAll('[name="organizer[service_ids][]"]:checked')].map(e => e.dataset.serviceName); if (services.length) rows.push(['Servicios', services.join(' · '), 2]);
         if (value('budget')) rows.push(['Tu presupuesto', money(Math.round(Number(value('budget')) * 100)) + ' MXN' + (data.budget_flexible ? ' · Flexible' : ''), 2]); else if (value('flow_budget_choice') === 'unknown') rows.push(['Presupuesto', 'Por definir', 2]);
         return rows;
@@ -302,7 +324,7 @@ if (form) {
     form.addEventListener('click', event => { if (event.target.closest('[data-experience-video]')) analytics('video_played'); });
     form.querySelector('[data-flow-more-types]')?.addEventListener('click', event => { form.querySelectorAll('[data-extra-type]').forEach(label => label.hidden = false); event.currentTarget.hidden = true; });
     const media = matchMedia('(min-width: 800px)'); const adjustSummary = () => summaryDetails.open = media.matches; adjustSummary(); media.addEventListener('change', adjustSummary);
-    document.querySelector('[data-flow-recover]').addEventListener('click', async () => { if (!savedSelections) return; const d = savedSelections; if (form.querySelector(`[name="organizer[event_type_id]"][value="${CSS.escape(d.event_type_id)}"]`)) field('organizer[event_type_id]').value = d.event_type_id; if (['packages', 'custom', 'budget'].includes(d.experience)) field('organizer[experience]').value = d.experience; for (const color of form.querySelectorAll('[name="organizer[colors][]"][type=checkbox]')) color.checked = (d.colors || []).includes(color.value); if (field('organizer[style]')) field('organizer[style]').value = d.style || ''; field('organizer[intensity]').value = d.intensity || ''; try { if (d.package_id && d.experience === 'packages' && !await selectById(d.package_id)) return; if (Array.isArray(d.references) && d.references.length) { const query = new URLSearchParams({kind:'references'}); d.references.slice(0,12).forEach(id=>query.append('ids[]',id)); const response = await requestJson(form.dataset.optionsUrl+'?'+query); for(const reference of response.items) references.set(Number(reference.id),reference); syncReferences(); } modeChanged(); resume.hidden = true; changed(); } catch { showError('No pudimos recuperar las preferencias publicadas. Puedes volver a intentar o continuar seleccionándolas.'); } });
+    document.querySelector('[data-flow-recover]').addEventListener('click', async () => { if (!savedSelections) return; const d = savedSelections; if (form.querySelector(`[name="organizer[event_type_id]"][value="${CSS.escape(d.event_type_id)}"]`)) field('organizer[event_type_id]').value = d.event_type_id; if (['packages', 'custom', 'budget'].includes(d.experience)) field('organizer[experience]').value = d.experience; for (const color of form.querySelectorAll('[name="organizer[colors][]"][type=checkbox]')) color.checked = (d.colors || []).includes(color.value); if (field('organizer[style]')) field('organizer[style]').value = d.style || ''; field('organizer[intensity]').value = d.intensity || ''; try { if (d.package_id && d.experience === 'packages' && !await selectById(d.package_id)) return; if(selectedPackage){selectedPackage.chosen_options=d.package_option_keys||[];renderSelectedPackage();} if (Array.isArray(d.references) && d.references.length) { const query = new URLSearchParams({kind:'references'}); d.references.slice(0,12).forEach(id=>query.append('ids[]',id)); const response = await requestJson(form.dataset.optionsUrl+'?'+query); for(const reference of response.items) references.set(Number(reference.id),reference); syncReferences(); } if(Array.isArray(d.product_references)&&d.product_references.length){const query=new URLSearchParams({kind:'products'});d.product_references.slice(0,12).forEach(id=>query.append('ids[]',id));const response=await requestJson(form.dataset.optionsUrl+'?'+query);for(const reference of response.items)productReferences.set(Number(reference.id),reference);syncReferences();} modeChanged(); resume.hidden = true; changed(); } catch { showError('No pudimos recuperar las preferencias publicadas. Puedes volver a intentar o continuar seleccionándolas.'); } });
     document.querySelector('[data-flow-discard]').addEventListener('click', () => { storage.remove(draftKey); resume.hidden = true; });
     const leave = document.querySelector('[data-flow-leave]'); document.querySelector('[data-flow-stay]').addEventListener('click', () => leave.close()); document.querySelector('[data-flow-leave-confirm]').addEventListener('click', () => { dirty = false; location.assign(leaving); });
     document.addEventListener('click', event => { const link = event.target.closest('a'); if (!link || !dirty || complete || busy || pending || link.target === '_blank' || event.metaKey || event.ctrlKey || link.href.startsWith(location.href + '#')) return; if (link.dataset.experienceVideo) return; if (new URL(link.href).origin === location.origin) { event.preventDefault(); leaving = link.href; leave.showModal(); } });

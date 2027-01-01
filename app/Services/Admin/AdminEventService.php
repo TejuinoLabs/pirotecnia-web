@@ -69,6 +69,10 @@ class AdminEventService
             MobileContract::conflict(! in_array($event->status, ['closed', 'cancelled'], true), 'Reabre el evento antes de editarlo.', 'EVENT_STATE_CONFLICT');
             $contractChanged = collect($data)->only(['event_date', 'event_address', 'event_type_id', 'package_id'])->contains(fn ($value, $key) => (string) $value !== (string) $event->$key)
                 || (isset($data['package_quantity']) && $data['package_quantity'] !== (int) ($event->packages()->where('packages.id', $event->package_id)->first()?->pivot->quantity ?? 1));
+            $packageSelectionChanged = (isset($data['package_id']) && (int) $data['package_id'] !== (int) $event->package_id) || (isset($data['package_quantity']) && (int) $data['package_quantity'] !== (int) ($event->packages()->where('packages.id', $event->package_id)->first()?->pivot->quantity ?? 1));
+            if ($packageSelectionChanged && app(\App\Services\Packages\PackageEditions::class)->available()) {
+                abort_if(DB::table('event_package')->where('event_id', $id)->whereNotNull('contract_snapshot')->exists(), 409, 'El evento conserva servicios contratados. Usa una modificación comercial autorizada; los ajustes operativos no reemplazan su contrato.');
+            }
             $old = $this->show($id);
             if ($contractChanged) {
                 $this->assertEditable($id);
@@ -82,7 +86,7 @@ class AdminEventService
             }
             $fields = collect($data)->except('package_quantity')->all();
             $event->fill($fields)->save();
-            if ($contractChanged && (isset($data['package_id']) || isset($data['package_quantity']))) {
+            if ($packageSelectionChanged) {
                 $package = Package::whereKey($event->package_id)->where('status', '!=', 'inactive')->first();
                 abort_unless($package, 422, 'Selecciona un paquete activo.');
                 $quantity = $data['package_quantity'] ?? (int) ($event->packages()->where('packages.id', $package->id)->first()?->pivot->quantity ?? 1);

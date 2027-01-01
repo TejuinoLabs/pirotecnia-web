@@ -31,6 +31,7 @@ Route::get('/organiza-tu-evento/geografia',[\App\Http\Controllers\Website\Organi
 Route::get('/organiza-tu-evento/opciones',[\App\Http\Controllers\Website\OrganizerController::class,'options'])->middleware('throttle:120,1')->name('organizer.options');
 Route::get('/organiza-tu-evento', [\App\Http\Controllers\Website\OrganizerController::class, 'form'])->middleware('throttle:60,1')->name('organizer.form');
 Route::post('/organiza-tu-evento/estimacion', [\App\Http\Controllers\Website\OrganizerController::class, 'estimate'])->middleware('throttle:60,1')->name('organizer.estimate');
+Route::get('/paquetes/catalogo.pdf',[\App\Http\Controllers\Website\OrganizerController::class,'catalogPdf'])->middleware('throttle:12,1')->name('organizer.packages.pdf');
 Route::get('/paquetes', [\App\Http\Controllers\Website\OrganizerController::class, 'packages'])->name('organizer.packages');
 Route::get('/paquetes/{profile}/{slug}', [\App\Http\Controllers\Website\OrganizerController::class, 'package'])->whereNumber('profile')->name('organizer.package');
 Route::get('/catalogo/comercial/{profile}/{slug}', [\App\Http\Controllers\Website\OrganizerController::class, 'product'])->whereNumber('profile')->name('organizer.product');

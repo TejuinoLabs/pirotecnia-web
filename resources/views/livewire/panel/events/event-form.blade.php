@@ -279,6 +279,21 @@
                                             necesitas registrarlo sin salir del evento.
                                         </p>
                                     @endif
+                                    @php
+                                        $configuration=$packageConfigurations->get((int)($package_id[$i]??0));
+                                    @endphp
+                                    @if($configuration && !$isEditMode)
+                                    <fieldset class="space-y-3 rounded-xl border border-primary-600 p-3">
+                                        <legend>Configuración contratada · versión {{ $configuration->currentVersion->number }}</legend>
+                                        <p>La mercancía real se selecciona en preparación. Los productos de referencia no reservan inventario.</p>
+                                        @foreach(collect($configuration->currentVersion->content['options'])->where('active',true) as $option)
+                                        <label class="flex items-center gap-3"><input type="{{ $option['kind']==='variant'?'radio':'checkbox' }}" value="{{ $option['key'] }}" wire:model.live="{{ $option['kind']==='variant'?'packageVariants.'.$configuration->id.'.'.md5($option['group']):'packageOptionKeys.'.$configuration->id }}">{{ $option['group'] }} · {{ $option['name'] }} ({{ \App\Services\Commercial\Fixed::money($option['price_delta_cents']) }} MXN) {{ $option['required']?'· Obligatorio':'' }}</label>
+                                        @endforeach
+                                        @if($configuration->package_kind==='custom')<label>Precio unitario pactado MXN<input class="{{ $fieldClass('packageAgreedPrices') }}" type="number" min="0" step="0.01" wire:model="packageAgreedPrices.{{ $configuration->id }}"></label>@endif
+                                    </fieldset>
+                                    @elseif($configuration)
+                                    <p>Este servicio conserva la configuración contratada. Consulta variantes y complementos en el detalle del evento.</p>
+                                    @endif
                                     @error('package_id.'.$i)
                                         <p class="{{ $errorClass }}">{{ $message }}</p>
                                     @enderror

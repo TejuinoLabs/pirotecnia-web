@@ -52,7 +52,12 @@ class Event extends Model
 
     public function packages(): BelongsToMany
     {
-        return $this->belongsToMany(Package::class, 'event_package')->withPivot('quantity', 'price')->withTimestamps();
+        $relation = $this->belongsToMany(Package::class, 'event_package')->using(EventPackage::class)->withPivot('quantity', 'price')->withTimestamps();
+        if (app(\App\Services\Packages\PackageEditions::class)->available()) {
+            $relation->withPivot('package_version_id', 'contract_snapshot', 'selected_options');
+        }
+
+        return $relation;
     }
 
     public function equipments(): BelongsToMany
