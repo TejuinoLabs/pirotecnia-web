@@ -25,17 +25,21 @@ final class PackageShowcase
     public function project(WebsiteCommercialProfile $profile, bool $preview = false): array
     {
         $p = app(CommercialContent::class)->publicProfile($profile, $preview);
-        $photos = collect($p['media'])->filter(fn ($m) => $m['image'] && ! str_contains(mb_strtolower($m['alt'] ?? ''), 'identidad gráfica') && ! str_contains(mb_strtolower($m['description'] ?? ''), 'portada compartida'));
-        $p['cover'] = $photos->firstWhere('cover', true) ?? $photos->first();
-        $p['video'] = collect($p['media'])->first(fn ($m) => (bool) $m['video']);
         $editorial = $this->editorial;
         $types = $editorial->categories()->keyBy('id');
         $p['event_types'] = collect($p['event_types'])->filter(fn ($t) => $types->has($t['id']))->map(fn ($t) => ['id' => $t['id'], 'name' => $types[$t['id']]['name']])->values()->all();
-        $p['cover'] ??= $editorial->fallback(array_column($p['event_types'], 'id'));
+        $p = array_replace($p, $this->mediaPresentation($p['media'], array_column($p['event_types'], 'id')));
         $p['duration'] = $p['experience_details']['duration'] ?? $p['duration'] ?? null;
         $p['request_url'] = route('organizer.form', ['package' => $p['package_id']]);
 
         return $p;
+    }
+
+    public function mediaPresentation(array $media, array $types = []): array
+    {
+        $photos = collect($media)->filter(fn ($m) => $m['image'] && ! str_contains(mb_strtolower($m['alt'] ?? ''), 'identidad gráfica') && ! str_contains(mb_strtolower($m['description'] ?? ''), 'portada compartida'));
+
+        return ['cover' => $photos->firstWhere('cover', true) ?? $photos->first() ?? $this->editorial->fallback($types), 'video' => collect($media)->first(fn ($m) => (bool) $m['video'])];
     }
 
     public function related(WebsiteCommercialProfile $profile)
