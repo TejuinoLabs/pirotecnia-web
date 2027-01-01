@@ -1,0 +1,26 @@
+{
+  "draft_created_from_ui": true,
+  "generic_without_sku": true,
+  "decimal_commercial_quantity": true,
+  "internal_requirement_excluded_from_preview": true,
+  "viewports": [
+    {
+      "name": "telefono",
+      "width": 390,
+      "height": 844,
+      "no_horizontal_overflow": true
+    },
+    {
+      "name": "ipad",
+      "width": 820,
+      "height": 1180,
+      "no_horizontal_overflow": true
+    },
+    {
+      "name": "escritorio",
+      "width": 1440,
+      "height": 1000,
+      "no_horizontal_overflow": true
+    }
+  ]
+}

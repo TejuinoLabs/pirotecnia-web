@@ -85,7 +85,7 @@ foreach (['form', 'prefill', 'similar', 'empty'] as $scenario) {
     file_put_contents($output.'/'.$scenario.'.html', $controller->form($request)->getContent());
 }
 App\Models\WebsiteCommercialProfile::query()->update(['status' => 'published']);
-foreach (['packages', 'references'] as $kind) {
+foreach (['packages', 'references', 'products'] as $kind) {
     $request = Illuminate\Http\Request::create($base.'/organiza-tu-evento/opciones?kind='.$kind);
     $app->instance('request', $request);
     file_put_contents($output.'/'.$kind.'.json', $controller->options($request)->getContent());
