@@ -3,13 +3,14 @@
 namespace App\Services\Website\Organizer;
 
 use App\Models\WebsiteCommercialProfile;
-use App\Services\Website\PublicWebsiteService;
 
 final class PackageShowcase
 {
+    public function __construct(private readonly ExperienceEditorial $editorial) {}
+
     public function query()
     {
-        return WebsiteCommercialProfile::whereNotNull('package_id')->where('status', 'published')->with(array_merge(['media', 'eventTypes'], app(\App\Services\Packages\PackageEditions::class)->available() ? ['package.currentVersion'] : []));
+        return WebsiteCommercialProfile::whereNotNull('package_id')->where('status', 'published')->with(array_merge(['media.asset', 'eventTypes'], app(\App\Services\Packages\PackageEditions::class)->available() ? ['package.currentVersion'] : []));
     }
 
     public function listing(array $filters): array
@@ -24,8 +25,14 @@ final class PackageShowcase
     public function project(WebsiteCommercialProfile $profile, bool $preview = false): array
     {
         $p = app(CommercialContent::class)->publicProfile($profile, $preview);
-        $p['cover'] = collect($p['media'])->first(fn ($m) => $m['cover'] && $m['image']) ?? collect($p['media'])->first(fn ($m) => (bool) $m['image']);
+        $photos = collect($p['media'])->filter(fn ($m) => $m['image'] && ! str_contains(mb_strtolower($m['alt'] ?? ''), 'identidad gráfica') && ! str_contains(mb_strtolower($m['description'] ?? ''), 'portada compartida'));
+        $p['cover'] = $photos->firstWhere('cover', true) ?? $photos->first();
         $p['video'] = collect($p['media'])->first(fn ($m) => (bool) $m['video']);
+        $editorial = $this->editorial;
+        $types = $editorial->categories()->keyBy('id');
+        $p['event_types'] = collect($p['event_types'])->filter(fn ($t) => $types->has($t['id']))->map(fn ($t) => ['id' => $t['id'], 'name' => $types[$t['id']]['name']])->values()->all();
+        $p['cover'] ??= $editorial->fallback(array_column($p['event_types'], 'id'));
+        $p['duration'] = $p['experience_details']['duration'] ?? $p['duration'] ?? null;
         $p['request_url'] = route('organizer.form', ['package' => $p['package_id']]);
 
         return $p;
@@ -40,15 +47,21 @@ final class PackageShowcase
 
     public function header(): array
     {
+        $editorial = $this->editorial;
+        $settings = $editorial->read();
+        $image = $editorial->asset($settings['hero_asset_id']);
+        $video = app(VideoUrl::class)->normalize($settings['hero_video_url']);
+        if ($image || $video) {
+            return ['image' => $image['image'] ?? null, 'srcset' => $image['srcset'] ?? null, 'alt' => $image['alt'] ?? '', 'video' => $video];
+        }
         $id = app(OrganizerConfiguration::class)->read()['packages_header_profile_id'] ?? null;
-        $profile = $id ? $this->query()->find($id) : $this->query()->orderByDesc('featured')->orderBy('sort_order')->orderBy('id')->first();
+        $profile = $id ? $this->query()->find($id) : null;
         if ($profile) {
             $p = $this->project($profile);
 
             return ['image' => $p['cover']['image'] ?? null, 'alt' => $p['cover']['alt'] ?? '', 'video' => $p['video']['video'] ?? null];
         }
-        $settings = app(PublicWebsiteService::class)->published()['settings'];
 
-        return ['image' => ($settings['hero_media_type'] ?? null) === 'image' ? ($settings['hero_media_url'] ?? null) : null, 'alt' => $settings['hero_alt'] ?? '', 'video' => null];
+        return ['image' => null, 'alt' => '', 'video' => null];
     }
 }

@@ -49,7 +49,7 @@ final class PackagePublicContent
         $content = $old->content;
         $commercial = $content['commercial'];
         $commercial = array_replace($commercial, ['name' => $profile->name, 'summary' => $profile->summary, 'description' => $profile->description, 'category' => $profile->visual_category, 'price_mode' => $profile->price_mode ?? ($profile->show_price ? 'from' : 'quote'), 'price_cents' => $profile->price_cents, 'terms' => $profile->commercial_terms, 'public_visible' => $profile->status === 'published', 'sort_order' => $profile->sort_order]);
-        $media = $profile->media()->orderBy('id')->get(['id', 'admin_media_id', 'video_url', 'title', 'alt', 'description', 'sort_order', 'is_cover'])->toArray();
+        $media = $profile->media()->orderBy('id')->get(['id', 'admin_media_id', 'media_asset_id', 'video_url', 'title', 'alt', 'description', 'sort_order', 'is_cover'])->toArray();
         if ($commercial === $content['commercial'] && ($content['media_snapshot'] ?? []) === $media) {
             return;
         }

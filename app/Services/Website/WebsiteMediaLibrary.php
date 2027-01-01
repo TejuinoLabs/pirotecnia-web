@@ -157,6 +157,14 @@ final class WebsiteMediaLibrary
                 $uses[] = ['title' => $count.' usos en contenido comercial', 'url' => null];
             }
         }
+        if (Schema::hasColumn('website_commercial_media', 'media_asset_id') && DB::table('website_commercial_media')->where('media_asset_id', $a->id)->exists()) {
+            $uses[] = ['title' => 'Video vinculado a una experiencia comercial', 'url' => null];
+        }
+        $editorial = app(\App\Services\Website\Organizer\ExperienceEditorial::class)->read();
+        $editorialIds = array_filter(array_merge([$editorial['hero_asset_id'], $editorial['fallback_asset_id']], array_column($editorial['categories'], 'fallback_asset_id')));
+        if (in_array($a->id, $editorialIds, true)) {
+            $uses[] = ['title' => 'Hero o respaldo editorial de Experiencias', 'url' => route('organizer.experiences.configuration')];
+        }
         if ($a->path) {
             $ids = DB::table('admin_media')->where('path', $a->path)->pluck('id');
             $products = \App\Models\Product::where(function ($q) use ($ids) {
@@ -199,12 +207,12 @@ final class WebsiteMediaLibrary
         $this->authorize($actor);
         DB::transaction(function () use ($actor, $a, $revision) {
             $a = WebsiteMediaAsset::whereKey($a->id)->lockForUpdate()->firstOrFail();
-            abort_unless($a->revision === $revision,409);
-            abort_if($this->uses($a),409,'El archivo sigue utilizado por contenido o revisiones. Se conserva para proteger esas referencias.');
+            abort_unless($a->revision === $revision, 409);
+            abort_if($this->uses($a), 409, 'El archivo sigue utilizado por contenido o revisiones. Se conserva para proteger esas referencias.');
             $a->archived_at = now();
             $a->revision++;
             $a->save();
-            app(AuditService::class)->record($actor->id,'website.media.archived','website_media_asset',0,['asset_id' => $a->id]);
+            app(AuditService::class)->record($actor->id, 'website.media.archived', 'website_media_asset', 0, ['asset_id' => $a->id]);
         });
     }
 }
