@@ -30,8 +30,10 @@ try{
  await command('Page.reload');await wait(`document.querySelectorAll('[data-import-item]').length===14`);assert.equal(await evaluate(`document.querySelector('[data-catalog-confirm]').textContent`),'Importar 14 servicios');
  for(let i=0;i<14;i++){
   await evaluate(`(()=>{const select=document.querySelector('[data-import-item="${i}"] [data-decision-field="action"]');select.value='update';select.dispatchEvent(new Event('change',{bubbles:true}));})()`);
+  await evaluate(`(()=>{const select=document.querySelector('[data-import-item="${i}"] [data-decision-field="target"]');if(!select.value){select.value=[...select.options].find(option=>option.value&&!option.disabled).value;select.dispatchEvent(new Event('change',{bubbles:true}));}})()`);
   if(i!==7)await evaluate(`document.querySelector('[data-import-item="${i}"] [data-decision-field="legacy"]').click()`);
  }
+ assert.equal(await evaluate(`Array.from(document.querySelectorAll('[data-decision-field=target]')).some(select=>select.options.length===3)`),true);
  await clickConfirm();await wait(`document.activeElement?.dataset.decisionField==='legacy'`);assert.equal(await focusedRow(),'7');
  await evaluate(`document.querySelector('[data-import-item="7"] [data-decision-field="legacy"]').click()`);
  await evaluate(`(()=>{window.realCatalogFetch=window.fetch;window.confirmBodies=[];window.catalogResponseMode='conflict';window.fetch=async(...args)=>{if(String(args[0]).endsWith('/confirm')){window.confirmBodies.push(args[1].body);if(window.catalogResponseMode==='conflict')return new Response(JSON.stringify({message:'El paquete cambió. Actualiza las coincidencias.'}),{status:409,headers:{'Content-Type':'application/json'}});if(window.catalogResponseMode==='offline')throw new TypeError('Synthetic offline test');await new Promise(resolve=>setTimeout(resolve,300));}return window.realCatalogFetch(...args);};})()`);
@@ -51,5 +53,5 @@ try{
  const state=await evaluate(`fetch(document.querySelector('[data-package-catalog-import]').dataset.api+'/'+new URLSearchParams(location.search).get('import')).then(r=>r.json()).then(r=>r.data)`);
  assert.equal(state.status,'imported');assert.equal(state.result.items.filter(i=>i.action==='updated').length,14);assert.equal(state.result.items.filter(i=>i.action==='created').length,0);assert.equal(state.landing_decision,null);
  const after=await(await fetch(origin+'/__fixture/evidence')).json();assert.equal(after.movements,before.movements);assert.equal(after.balances_hash,before.balances_hash);
- const result={services:14,updated:14,legacy_contracts_each:2,unresolved_row_focused:true,legacy_ack_focused:true,conflict_visible_at_button:true,selections_preserved:true,network_retry_identical:true,busy_button:true,other_import_cache_isolated:true,landing_prompt:true,publication_not_performed:true,inventory_unchanged:true};await writeFile(join(output,'resultado.json'),JSON.stringify(result,null,2));console.log(JSON.stringify(result));
+ const result={services:14,updated:14,preexisting_duplicate_target_explicit:true,legacy_contracts_each:2,unresolved_row_focused:true,legacy_ack_focused:true,conflict_visible_at_button:true,selections_preserved:true,network_retry_identical:true,busy_button:true,other_import_cache_isolated:true,landing_prompt:true,publication_not_performed:true,inventory_unchanged:true};await writeFile(join(output,'resultado.json'),JSON.stringify(result,null,2));console.log(JSON.stringify(result));
 }finally{socket?.close();browser.kill('SIGTERM');await delay(300);await rm(profile,{recursive:true,force:true});}

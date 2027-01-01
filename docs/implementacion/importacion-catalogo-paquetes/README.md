@@ -112,3 +112,13 @@ Regresión automática: 14 servicios existentes, cada uno con dos contratos sint
 Se aplicaron WF-04-001/002/003 y las reglas de interacción accesible. No se cambiaron las reglas de importación, permisos, contratos ni publicación. No se ejecutó la confirmación sobre registros de negocio ni se desplegó a producción.
 
 Verificación de esta corrección: 13 pruebas PHP / 90 aserciones (incluido el PDF aportado), 11 pruebas JavaScript (6 nuevas de decisiones), regresión Chrome y comprobación de 28 observaciones/precios históricos aprobadas. Vite compilado y `git diff --check` correcto. La captura de error móvil verifica que el aviso queda junto al botón.
+
+## Actualización de nombres históricamente duplicados (2026-12-31)
+
+La revisión local de solo lectura identificó dos registros «Paquete Extravagante» con la misma clave normalizada. Al elegir explícitamente uno para actualizar, la validación volvía a recorrer todas las coincidencias y lo rechazaba con «El nuevo nombre coincide con otro paquete», aunque el nombre no estuviera cambiando. El aviso visible del botón permitió identificar este bloqueo de servidor; no era un fallo de extracción del PDF.
+
+Ahora una actualización con el mismo nombre normalizado del destino permite conservar los duplicados históricos. Solo se actualiza el ID seleccionado, con las mismas comprobaciones de huella, borradores pendientes, acuse de contratos, versión y transacción. No fusiona ni elimina paquetes. Si la actualización cambia el nombre normalizado, sigue rechazando nombres que pertenecen a otro paquete. Crear o agregar con otro nombre tampoco permite colisiones nuevas.
+
+Se añaden regresiones para dos paquetes con el mismo nombre y contratos independientes: el elegido recibe la nueva versión, el otro conserva su precio y estado, los contratos conservan nombres e importes y el reintento no duplica el lote. Otro caso comprueba que renombrar hacia un paquete distinto falla sin escrituras. El fixture de navegador incluye un segundo «Paquete Extravagante» y exige elegir un destino antes de importar los 14 servicios del PDF aportado. Las verificaciones usan bases desechables; no se confirma automáticamente la importación de negocio ni se publica en la landing.
+
+Verificación: 15 pruebas PHP / 107 aserciones, incluido el catálogo PDF proporcionado, y recorrido Chrome con 14 actualizaciones, destino duplicado explícito, recuperación del mismo envío y pregunta de publicación sin ejecutarla. Pint y `git diff --check` correctos. El cambio de ejecución es únicamente de servidor; no requiere recompilar JavaScript ni migrar datos.

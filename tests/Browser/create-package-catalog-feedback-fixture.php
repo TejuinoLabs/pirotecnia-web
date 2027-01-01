@@ -18,5 +18,8 @@ foreach ($extraction['items'] as $item) {
     foreach ($events as $event) {
         $event->packages()->attach($package->id, ['quantity' => 1, 'price' => '500.00']);
     }
+    if (App\Services\Packages\PackageCatalogImport::nameKey($item['name']) === 'extravagante') {
+        App\Models\Package::forceCreate(['name' => $package->name, 'description' => 'Duplicado histórico que no debe actualizarse', 'price' => '600.00', 'status' => 'active']);
+    }
 }
 echo json_encode(['manifest' => $eventFixtureManifest, 'services' => count($extraction['items']), 'legacy_contracts_per_package' => 2], JSON_THROW_ON_ERROR).PHP_EOL;
