@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'accepted_if' => 'Confirma :attribute para la opción seleccionada.',
     'accepted' => 'Debes aceptar :attribute.',
     'array' => 'El campo :attribute debe ser una lista válida.',
     'boolean' => 'El campo :attribute solo admite activado o desactivado.',
