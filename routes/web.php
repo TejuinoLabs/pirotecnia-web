@@ -474,3 +474,5 @@ Route::middleware(['auth:web', 'throttle:60,1'])->prefix('settings/integrations/
 });
 
 require __DIR__.'/show_designs.php';
+
+require __DIR__.'/experiences.php';

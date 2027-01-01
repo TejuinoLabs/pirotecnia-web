@@ -118,11 +118,20 @@ class OrganizerController extends Controller
 
     public function packages(Request $request)
     {
-        $filters = $request->validate(['event_type_id' => 'nullable|integer|exists:event_types,id', 'page' => 'nullable|integer|min:1', 'compare' => 'nullable|array|max:3', 'compare.*' => 'integer|distinct|min:1']);
+        $filters = $request->validate(['category' => 'nullable|alpha_dash|max:180', 'event_type_id' => 'nullable|integer|exists:event_types,id', 'page' => 'nullable|integer|min:1', 'compare' => 'nullable|array|max:3', 'compare.*' => 'integer|distinct|min:1']);
         $showcase = app(PackageShowcase::class);
-        $data = $showcase->listing($filters) + ['eventTypes' => EventType::orderBy('name')->get(['id', 'name']), 'headerMedia' => $showcase->header(), 'activeType' => $filters['event_type_id'] ?? null];
+        $editorial = app(\App\Services\Website\Organizer\ExperienceEditorial::class);
+        if (! empty($filters['category'])) {
+            $category = $editorial->categories()->firstWhere('slug', $filters['category']);
+            abort_unless($category && (empty($filters['event_type_id']) || (int) $filters['event_type_id'] === $category['id']), 422, 'Selecciona una categoría activa.');
+            $filters['event_type_id'] = $category['id'];
+        }
+        if (! empty($filters['event_type_id'])) {
+            abort_unless($editorial->categories()->contains('id', (int) $filters['event_type_id']), 422, 'Esta categoría no está activa.');
+        }
+        $data = $showcase->listing($filters) + ['editorial' => $editorial->read(), 'catalogPdfAvailable' => $editorial->pdfAvailable(), 'eventTypes' => $editorial->categories()->map(fn ($c) => (object) $c), 'headerMedia' => $showcase->header(), 'activeType' => $filters['event_type_id'] ?? null];
         if ($request->expectsJson()) {
-            return response()->json(['html' => view('public-site.organizer.experiences.results', $data)->render(), 'comparison_html' => view('public-site.organizer.experiences.comparison', $data)->render(), 'items' => $data['packages']->items(), 'comparison' => $data['comparison'], 'total' => $data['packages']->total(), 'has_packages' => $data['hasPackages'], 'unavailable_count' => $data['unavailableCount']])->header('Cache-Control', 'no-store');
+            return response()->json(['active_type_id' => $data['activeType'], 'html' => view('public-site.organizer.experiences.results', $data)->render(), 'comparison_html' => view('public-site.organizer.experiences.comparison', $data)->render(), 'items' => $data['packages']->items(), 'comparison' => $data['comparison'], 'total' => $data['packages']->total(), 'has_packages' => $data['hasPackages'], 'unavailable_count' => $data['unavailableCount']])->header('Cache-Control', 'no-store');
         }
 
         return response()->view('public-site.organizer.packages', $data)->header('Cache-Control', 'no-store');
