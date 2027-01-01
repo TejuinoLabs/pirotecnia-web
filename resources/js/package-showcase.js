@@ -23,7 +23,8 @@ function openVideo(button) {
     }
     let url, original;
     try { url = new URL(button.dataset.videoSrc); original = new URL(button.dataset.videoLink); } catch { return; }
-    if (url.protocol !== 'https:' || original.protocol !== 'https:') return;
+    const localFile = button.dataset.videoProvider === 'file' && url.origin === location.origin && original.origin === location.origin && /^\/(?:experiencias\/videos\/|settings\/website\/library\/)/.test(url.pathname);
+    if (!localFile && (url.protocol !== 'https:' || original.protocol !== 'https:')) return;
     playerTrigger = button;
     player.querySelector('#experience-player-title').textContent = button.dataset.videoTitle;
     player.querySelector('[data-experience-provider]').href = original.href;
@@ -121,9 +122,9 @@ if (root) {
             results.innerHTML = data.html; comparison.innerHTML = data.comparison_html;
             comparison.hidden = !compare || selected.size < 2;
             const committed = selectedUrl(url); if (push) history.pushState(null, '', committed); else history.replaceState(null, '', committed);
-            const type = url.searchParams.get('event_type_id') || '';
+            const type = String(data.active_type_id ?? url.searchParams.get('event_type_id') ?? '');
             root.querySelectorAll('[data-experience-filters] a').forEach(link => {
-                const active = (new URL(link.href).searchParams.get('event_type_id') || '') === type;
+                const active = (link.dataset.experienceType ?? new URL(link.href).searchParams.get('event_type_id') ?? '') === type;
                 active ? link.setAttribute('aria-current', 'true') : link.removeAttribute('aria-current');
             });
             status.textContent = data.unavailable_count ? 'Una experiencia seleccionada dejó de estar disponible. Puedes elegir otra.' : data.total + (data.total === 1 ? ' experiencia disponible' : ' experiencias disponibles') + ' para esta selección.';
