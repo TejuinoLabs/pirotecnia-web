@@ -1,0 +1,42 @@
+{
+  "synthetic_database": true,
+  "one_h1": true,
+  "official_slogan": true,
+  "initial_section": true,
+  "section_clicks": true,
+  "manual_scrollspy": true,
+  "no_false_preview_route_active": true,
+  "anchor_offset": true,
+  "direct_anchor": true,
+  "independent_route_and_detail_active": true,
+  "shared_cms_viewer": true,
+  "escape_focus": true,
+  "single_benefits_block": true,
+  "no_eager_video_requests": true,
+  "real_calendar_projection": true,
+  "calendar_error_retry": true,
+  "reduced_motion": true,
+  "text_200_percent_no_overflow": true,
+  "viewports": [
+    {
+      "width": 768,
+      "height": 1024,
+      "no_overflow": true,
+      "mobile_menu_closes": true
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "no_overflow": true,
+      "mobile_menu_closes": true
+    },
+    {
+      "width": 320,
+      "height": 760,
+      "no_overflow": true,
+      "mobile_menu_closes": true
+    }
+  ],
+  "inventory_unchanged": true,
+  "console_errors": []
+}
