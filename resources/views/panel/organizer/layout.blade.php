@@ -5,6 +5,7 @@
 @if(session('status'))<p role="status" class="wc-success">{{ session('status') }}</p>@endif
 @if($errors->any())<div role="alert" class="wc-error-summary"><h2>Revisa los datos</h2><ul>@foreach($errors->all() as $message)<li>{{ $message }}</li>@endforeach</ul></div>@endif
 <nav class="admin-header-actions" aria-label="Organizador comercial">@foreach(['requests'=>['website.requests.view','Solicitudes'],'packages'=>['website.packages.manage','Paquetes'],'portfolio'=>['website.portfolio.manage','Portafolio'],'configuration'=>['website.organizer.configure','Configuración']] as $key=>[$permission,$label])@can($permission)<a class="wc-button" href="{{ route('organizer.admin.index',['tab'=>$key]) }}" @if(($tab??'')===$key) aria-current="page" @endif>{{ $label }}</a>@endcan @endforeach</nav>
+@can('website.packages.manage')<a class="wc-button" href="{{ route('organizer.experiences.index') }}">Administrar experiencias públicas</a>@endcan
 @yield('organizer-content')
 </div>
 <div class="wm wm-library-host">@include('panel.website.manager.media-picker')</div>

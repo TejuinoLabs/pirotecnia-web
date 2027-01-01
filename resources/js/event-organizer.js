@@ -32,3 +32,5 @@ for(const calendar of document.querySelectorAll('[data-org-availability]')){
  let running=false;async function refresh(){if(running||document.hidden)return;running=true;try{const {data}=await json(calendar.dataset.endpoint+'?'+new URLSearchParams({month:calendar.dataset.month}));for(const row of Object.values(data)){const cell=calendar.querySelector('[data-date="'+CSS.escape(row.date)+'"]');if(!cell)continue;cell.classList.remove(...['green','yellow','red','gray'].map(s=>'web-month-cell--'+s));cell.classList.add('web-month-cell--'+row.state);const label=cell.querySelector('.web-month-status>span');if(label)label.textContent=row.label;const control=cell.querySelector('.web-month-date');if(control)control.setAttribute('aria-label',row.date+'. '+row.label+(row.state==='gray'?'':'. Solicitar esta fecha'));}}catch{/* Keep the last rendered projection when offline. */}finally{running=false;}}
  window.addEventListener('focus',refresh);document.addEventListener('visibilitychange',refresh);setInterval(refresh,60000);
 }
+
+import './experience-admin.js';
