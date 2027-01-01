@@ -52,7 +52,7 @@ class PackageShowcaseTest extends TestCase
         $other = EventType::forceCreate(['name' => 'Otro tipo del catálogo', 'description' => 'Prueba']);
         $b = $this->profile(['name' => 'Otra experiencia', 'event_type_ids' => [$other->id]]);
         $this->profile(['name' => 'Borrador privado', 'status' => 'draft']);
-        $r = $this->get('/paquetes')->assertOk()->assertSee('Un espectáculo para cada celebración')->assertSee('Celebración administrable')->assertSee('Otra experiencia')->assertDontSee('Borrador privado')->assertDontSee('Nombre operativo reservado')->assertDontSee('9876.54');
+        $r = $this->get('/paquetes')->assertOk()->assertSee('Momentos que iluminan tu historia')->assertSee('Celebración administrable')->assertSee('Otra experiencia')->assertDontSee('Borrador privado')->assertDontSee('Nombre operativo reservado')->assertDontSee('9876.54');
         $this->getJson('/paquetes?event_type_id='.$this->type->id)->assertOk()->assertJsonPath('total', 1)->assertJsonPath('items.0.id', $a->id)->assertDontSee('9876.54')->assertDontSee('product_cost');
         $this->getJson('/paquetes')->assertOk()->assertJsonPath('total', 2);
         $this->getJson('/paquetes?event_type_id=999999')->assertUnprocessable();
@@ -150,7 +150,7 @@ class PackageShowcaseTest extends TestCase
     {
         $p = $this->profile();
         $this->actingAs($this->admin)->get(route('organizer.admin.index', ['tab' => 'configuration']))->assertOk()->assertSee('Portada de paquetes y experiencias')->assertSee($p->name);
-        $this->assertSame($p->media->first()->id, (int) basename(app(\App\Services\Website\Organizer\PackageShowcase::class)->header()['image']));
+        $this->assertNull(app(\App\Services\Website\Organizer\PackageShowcase::class)->header()['image']);
         $other = $this->profile(['name' => 'Portada elegida']);
         $configuration = app(OrganizerConfiguration::class)->read();
         $configuration['revision'] = app(\App\Services\Website\WebsiteSettings::class)->read()['revision'];

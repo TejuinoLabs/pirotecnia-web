@@ -19,6 +19,12 @@ if (! is_dir($fixture['storage'].'/framework/sessions')) {
     mkdir($fixture['storage'].'/framework/sessions', 0700, true);
 }
 $path = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
+// Serve the existing public brand asset in the isolated browser fixture as a real public server does.
+if ($path === '/images/psr-logo-transparent.png') {
+    header('Content-Type: image/png');
+    readfile($root.'/public/images/psr-logo-transparent.png');
+    exit;
+}
 if (str_starts_with($path, '/qa-event-ops/')) {
     $file = realpath($fixture['build'].'/'.substr($path, strlen('/qa-event-ops/')));
     if (! $file || ! str_starts_with($file, realpath($fixture['build']).'/')) {

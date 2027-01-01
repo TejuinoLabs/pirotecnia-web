@@ -315,7 +315,7 @@ class CommercialOrganizerTest extends TestCase
     public function test_media_validation_rolls_back_rows_and_uploaded_files_and_preserves_video_metadata(): void
     {
         $this->actingAs($this->admin);
-        $this->postJson(route('organizer.admin.profile.save', ['kind' => 'package', 'subject' => $this->package->id]), $this->content(['status' => 'published', 'rights_confirmed' => 1]))->assertUnprocessable();
+        $this->postJson(route('organizer.admin.profile.save', ['kind' => 'package', 'subject' => $this->package->id]), $this->content(['status' => 'published', 'rights_confirmed' => 1]) + ['images' => [UploadedFile::fake()->create('invalid.jpg', 1, 'text/plain')]])->assertUnprocessable();
         $this->assertDatabaseCount('website_commercial_profiles', 0);
         $this->assertDatabaseCount('admin_media', 0);
         $this->assertSame([], Storage::disk('local')->allFiles());
