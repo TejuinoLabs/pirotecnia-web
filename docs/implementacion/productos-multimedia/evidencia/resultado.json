@@ -1,0 +1,14 @@
+{
+  "status": "passed",
+  "real_laravel_sqlite": true,
+  "multiple_upload": true,
+  "cover_and_order": true,
+  "video_normalization": true,
+  "no_autoplay": true,
+  "commercial_saved": true,
+  "explicit_publication": true,
+  "public_detail": true,
+  "enlarge_photo": true,
+  "viewports": 3,
+  "no_operational_writes": true
+}

@@ -1,0 +1,48 @@
+{
+  "baseline_commit": "ac7e704c",
+  "new_feature_tests": {
+    "passed": 16,
+    "assertions": 181
+  },
+  "javascript_unit_tests": {
+    "passed": 22
+  },
+  "full_regression": {
+    "tests": 308,
+    "assertions": 4521,
+    "passed": 302,
+    "preexisting_errors": 3,
+    "preexisting_failures": 3,
+    "baseline_reproduced": true
+  },
+  "filtered_regression": {
+    "tests": 300,
+    "assertions": 4472,
+    "passed": 300,
+    "exclusions": "Only the six independently reproduced baseline cases; two additional tests verified separately."
+  },
+  "browser": {
+    "product_content": "passed",
+    "viewports": [
+      1440,
+      768,
+      390
+    ],
+    "organizer_existing_flow": "passed",
+    "external_video_playback": false,
+    "synthetic_data_only": true
+  },
+  "local_migration": {
+    "applied": true,
+    "loopback_and_test_url_verified": true,
+    "new_columns": 7,
+    "record_counts_unchanged": true
+  },
+  "quality": {
+    "php_syntax_files": 21,
+    "pint": "passed",
+    "vite_build": "passed",
+    "git_diff_check": "passed"
+  },
+  "production_deployment": false
+}

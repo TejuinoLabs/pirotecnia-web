@@ -1,0 +1,18 @@
+{
+  "status": "passed",
+  "real_laravel_sqlite": true,
+  "product_detail_action": true,
+  "inline_video": true,
+  "no_autoplay": true,
+  "escape_and_focus": true,
+  "player_removed_on_close": true,
+  "cart_preserved": true,
+  "ajax_filters_rebind_video": true,
+  "viewports": [
+    1440,
+    768,
+    390
+  ],
+  "no_operational_writes": true,
+  "external_video_playback": false
+}
