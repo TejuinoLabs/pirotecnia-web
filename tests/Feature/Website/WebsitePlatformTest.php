@@ -273,7 +273,9 @@ class WebsitePlatformTest extends TestCase
             $this->assertSame(1, $xpath->query('//header[@data-public-header]//nav')->length);
             $links = [];
             foreach ($xpath->query('//nav[@id="public-navigation"]/a') as $link) {
-                $links[trim($link->textContent)] = $link->getAttribute('href') === '#catalogo' ? '/catalogo' : $link->getAttribute('href');
+                $links[trim($link->textContent)] = match ($link->getAttribute('href')) {
+                    '#catalogo' => '/catalogo', '#inicio' => '/', default => $link->getAttribute('href')
+                };
             }
             $expected ??= $links;
             $this->assertSame($expected, $links);
@@ -281,8 +283,8 @@ class WebsitePlatformTest extends TestCase
             $this->assertSame('/galeria', $links['Galería']);
             $this->assertSame('/paquetes', $links['Experiencias']);
             $this->assertSame(3, $xpath->query('//details[@data-public-account]//a')->length);
-            $this->assertSame('/organiza-tu-evento', $links['Organiza tu evento']);
-            $this->assertSame(1, $xpath->query('//nav[@id="public-navigation"]//a[@aria-current="page"]')->length);
+            $this->assertSame(1, $xpath->query('//header[@data-public-header]/div/a[contains(@class,"web-public-header-action") and @href="/organiza-tu-evento"]')->length);
+            $this->assertSame(1, $xpath->query('//header[@data-public-header]//a[@aria-current]')->length);
         }
     }
 }

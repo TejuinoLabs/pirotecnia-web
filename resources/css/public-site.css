@@ -523,3 +523,13 @@
 @media(max-width:1130px){.public-site .web-public-account{grid-column:1/-1;padding:8px 0;border-block:1px solid #FFFFFF26}.public-site .web-public-account>div{position:static;min-width:0;box-shadow:none;border:0;padding:0 0 0 20px}.public-site .web-public-nav>.web-public-nav__cta{grid-column:1/-1;justify-content:center;margin-top:6px}}
 
 .public-site .web-public-header :is(a,button,summary):focus-visible{outline-color:#F4A203}
+/* Hybrid navigation: one gold marker; action and account controls are distinct from sections. */
+.public-site section[id],.public-site nav[id]{scroll-margin-top:calc(var(--public-header-height,88px) + 18px)}
+.public-site .web-public-nav [aria-current]{text-decoration:none;border-bottom-color:var(--web-gold);color:white}
+.public-site .web-public-nav a:hover:not([aria-current]){border-bottom-color:transparent;color:#ffa9d6}
+.public-site .web-public-header-action{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:10px 15px;background:#b50766;color:white;font-size:13px;font-weight:700;border-radius:6px;white-space:nowrap}
+.public-site .web-public-header-action:hover{background:#9f095a}
+.public-site .web-public-header__inner{min-height:76px}
+.public-site .web-public-nav-toggle{order:4}
+@media(max-width:1130px){.public-site .web-public-header-action{margin-left:auto}.public-site .web-public-nav-toggle{margin-left:0}.public-site .web-public-header__inner{flex-wrap:nowrap;gap:12px}.public-site .web-public-nav{flex-wrap:wrap}.public-site .web-public-header:not([data-enhanced]) .web-public-header__inner{flex-wrap:wrap}.public-site .web-brand__logo{width:85px;height:auto}}
+@media(max-width:480px){.public-site .web-public-header__inner{gap:8px;min-height:70px;width:calc(100% - 32px)}.public-site .web-public-header-action{font-size:11px;padding:8px 10px;min-height:44px}.public-site .web-public-nav-toggle{padding:8px;font-size:0;gap:0;min-width:44px}.public-site .web-public-nav-toggle span{font-size:20px}.public-site .web-brand__logo{width:70px}.public-site .web-public-header__inner:has(.web-public-cart) .web-public-header-action{display:none}}
