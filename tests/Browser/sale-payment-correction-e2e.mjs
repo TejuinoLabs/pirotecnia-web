@@ -1,0 +1,57 @@
+import assert from 'node:assert/strict';
+import {spawn} from 'node:child_process';
+import {mkdtemp,mkdir,readFile,rm,writeFile} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join,resolve} from 'node:path';
+import {setTimeout as delay} from 'node:timers/promises';
+const fixture=JSON.parse(await readFile(process.argv[2],'utf8')), origin='http://127.0.0.1:8797';
+const output=resolve('docs/implementacion/pos-edicion-cobros/evidencia');await mkdir(output,{recursive:true});
+const profile=await mkdtemp(join(tmpdir(),'psr-sale-payment-chrome-'));
+const browser=spawn('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',['--headless','--disable-background-networking','--no-first-run','--no-default-browser-check','--disable-extensions','--password-store=basic','--use-mock-keychain','--remote-debugging-port=0',`--user-data-dir=${profile}`,'about:blank'],{stdio:'ignore'});
+let socket;
+try{
+ let port;for(let i=0;i<100;i++){try{port=(await readFile(join(profile,'DevToolsActivePort'),'utf8')).split('\n')[0];break;}catch{await delay(100);}}assert.ok(port);
+ const targets=await(await fetch(`http://127.0.0.1:${port}/json/list`)).json();socket=new WebSocket(targets.find(t=>t.type==='page').webSocketDebuggerUrl);await new Promise((ok,fail)=>{socket.addEventListener('open',ok,{once:true});socket.addEventListener('error',fail,{once:true});});
+ let serial=0;const pending=new Map();socket.addEventListener('message',event=>{const m=JSON.parse(event.data),r=pending.get(m.id);if(!r)return;clearTimeout(r.timer);pending.delete(m.id);m.error?r.fail(Error(m.error.message)):r.ok(m.result);});
+ const command=(method,params={})=>new Promise((ok,fail)=>{const id=++serial,timer=setTimeout(()=>fail(Error(method+' timeout')),30000);pending.set(id,{ok,fail,timer});socket.send(JSON.stringify({id,method,params}));});
+ const evaluate=async expression=>{const r=await command('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});assert.ok(!r.exceptionDetails,JSON.stringify(r.exceptionDetails));return r.result.value;};
+ const wait=async expression=>{for(let i=0;i<200;i++){if(await evaluate(expression))return;await delay(100);}throw Error('State not reached: '+expression+' · '+await evaluate(`document.body.innerText.slice(-800)`));};
+ await command('Page.enable');await command('Runtime.enable');await command('Network.enable');await command('Network.setBlockedURLs',{urls:['*photos.app.goo.gl*','*facebook.com*','*youtube*','*vimeo*','*fonts.googleapis*','*fonts.gstatic*']});
+ const before=await(await fetch(origin+'/__fixture/evidence')).json();assert.ok(before.database.startsWith('/private/tmp/psr-event-operations-'));
+ await command('Page.navigate',{url:origin+'/panel/sales/'+fixture.scenario.sale+'/edit'});
+ await wait(`window.Alpine && document.querySelector('.sale-editor') && Alpine.$data(document.querySelector('.sale-editor')).data`);
+ const root=`Alpine.$data(document.querySelector('.sale-editor'))`;
+ await evaluate(`document.querySelector('[x-model="paymentEditing"]').click()`);
+ const fill=async(model,value)=>evaluate(`(()=>{const i=document.querySelector('[x-model="${model}"]');i.value=${JSON.stringify(value)};i.dispatchEvent(new Event('input',{bubbles:true}));})()`);
+ await fill('line.quantity','2');await fill('paymentForm.cash','10.00');await fill('paymentForm.card','10.00');await fill('paymentForm.card_reference','SYNTHETIC-APPROVED');await fill('form.reason','Restituir mercancía omitida y corregir medios de pago');
+ await evaluate(`document.querySelector('[x-model="paymentForm.card_payment_confirmed"]').click()`);
+ await wait(`${root}.total()===2000n && ${root}.paymentDifference()===0n`);
+ const widths=[];
+ for(const width of [1440,820,390]){
+  await command('Emulation.setDeviceMetricsOverride',{width,height:1050,deviceScaleFactor:1,mobile:width===390});await delay(180);
+  const state=await evaluate(`({width:innerWidth,scroll:document.documentElement.scrollWidth,valid:document.querySelector('.sale-editor form').checkValidity()})`);
+  assert.equal(state.valid,true);assert.ok(state.scroll<=state.width+1,JSON.stringify(state));widths.push(state);
+  const capture=await command('Page.captureScreenshot',{format:'png',captureBeyondViewport:true});await writeFile(join(output,`editor-${width}.png`),Buffer.from(capture.data,'base64'));
+ }
+ await evaluate(`document.querySelector('.sale-editor form').requestSubmit()`);
+ await wait(`${root}.data.sale.edit_revision===1 && !${root}.busy`);
+ const saved=JSON.parse(await evaluate(`JSON.stringify({total:${root}.data.sale.total,receipt:${root}.data.payment,history:${root}.data.history.length})`));
+ assert.equal(saved.receipt.card_cents,1000);assert.equal(saved.receipt.cash_received_cents,1000);assert.equal(saved.receipt.amount_cents,2000);assert.equal(saved.history,1);
+ await command('Page.reload');await wait(`window.Alpine && document.querySelector('.sale-editor') && ${root}.data?.sale.edit_revision===1`);
+ await command('Page.navigate',{url:origin+'/cashier'});
+ const pos=`Alpine.$data(document.querySelector('.pos[x-data]'))`;
+ await wait(`window.Alpine && document.querySelector('.pos[x-data]') && ${pos}.context && !${pos}.busy && ${pos}.draftReady`);
+ await evaluate(`(async()=>{await ${pos}.changeLocation(${fixture.scenario.location});${pos}.q='SALE-UI-1';await ${pos}.search();})()`);
+ await wait(`${pos}.visibleProducts.some(p=>p.id===${fixture.scenario.product})`);
+ await evaluate(`(()=>{const p=${pos}.visibleProducts.find(p=>p.id===${fixture.scenario.product});${pos}.add(p,2);${pos}.form.client_name='Cliente sintético';${pos}.form.client_type_id||=${pos}.context.client_types?.[0]?.id;${pos}.openPayment(true);})()`);
+ await wait(`document.querySelector('dialog[x-ref="paymentDialog"]').open`);
+ await evaluate(`(()=>{const radio=document.querySelector('input[name="pos-payment-method"][value="multiple"]');radio.click();radio.dispatchEvent(new Event('change',{bubbles:true}));})()`);
+ await fill('cashReceived','10.00');await fill('cardReceived','10.00');await fill('cardReference','SYNTHETIC-APPROVED');
+ await evaluate(`document.querySelector('[x-model="cardPaymentConfirmed"]').click()`);
+ await wait(`${pos}.cardCents===1000n && ${pos}.cashShortage===0n`);
+ await command('Emulation.setDeviceMetricsOverride',{width:1440,height:1050,deviceScaleFactor:1,mobile:false});await delay(150);
+ const paymentCapture=await command('Page.captureScreenshot',{format:'png',captureBeyondViewport:true});await writeFile(join(output,'pos-pagos-combinados.png'),Buffer.from(paymentCapture.data,'base64'));
+ const after=await(await fetch(origin+'/__fixture/evidence')).json();assert.ok(after.movements>before.movements);
+ await writeFile(join(output,'web.json'),JSON.stringify({scenario:'isolated SQLite synthetic sale correction',widths,revision:1,total_cents:2000,cash_cents:1000,card_cents:1000,history:1,reload:true,pos_multiple:true},null,2));
+ console.log(JSON.stringify({ok:true,widths,revision:1,total_cents:2000,reload:true}));
+}finally{socket?.close();browser.kill('SIGTERM');await new Promise(resolve=>browser.once('exit',resolve));await rm(profile,{recursive:true,force:true});}

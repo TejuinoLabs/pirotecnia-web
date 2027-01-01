@@ -1,0 +1,27 @@
+{
+  "scenario": "isolated SQLite synthetic sale correction",
+  "widths": [
+    {
+      "width": 1440,
+      "scroll": 1440,
+      "valid": true
+    },
+    {
+      "width": 820,
+      "scroll": 820,
+      "valid": true
+    },
+    {
+      "width": 390,
+      "scroll": 390,
+      "valid": true
+    }
+  ],
+  "revision": 1,
+  "total_cents": 2000,
+  "cash_cents": 1000,
+  "card_cents": 1000,
+  "history": 1,
+  "reload": true,
+  "pos_multiple": true
+}
