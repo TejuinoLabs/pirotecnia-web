@@ -1,0 +1,64 @@
+{
+  "synthetic_database": true,
+  "public_listing": true,
+  "active_categories_only": true,
+  "no_operational_data": true,
+  "illustrative_fallbacks": true,
+  "filtering": true,
+  "comparison": true,
+  "photo_enlargement": true,
+  "no_eager_external_players": true,
+  "viewports": [
+    {
+      "width": 320,
+      "scroll": 320,
+      "columns": 1,
+      "hero": 490.765625
+    },
+    {
+      "width": 390,
+      "scroll": 390,
+      "columns": 1,
+      "hero": 448.765625
+    },
+    {
+      "width": 430,
+      "scroll": 430,
+      "columns": 1,
+      "hero": 385.890625
+    },
+    {
+      "width": 768,
+      "scroll": 768,
+      "columns": 2,
+      "hero": 358.265625
+    },
+    {
+      "width": 1024,
+      "scroll": 1024,
+      "columns": 2,
+      "hero": 385.921875
+    },
+    {
+      "width": 1440,
+      "scroll": 1440,
+      "columns": 3,
+      "hero": 424.921875
+    }
+  ],
+  "text_200_percent": true,
+  "keyboard_category_navigation": true,
+  "escape_closes_photo": true,
+  "detail": true,
+  "organizer_preselected": true,
+  "admin_listing": true,
+  "media_library_selection": true,
+  "private_draft_preserves_publication": true,
+  "shared_private_preview": true,
+  "video_upload": true,
+  "existing_video_selection": true,
+  "local_video_playable": true,
+  "explicit_publication": true,
+  "inventory_unchanged": true,
+  "console_errors": []
+}
