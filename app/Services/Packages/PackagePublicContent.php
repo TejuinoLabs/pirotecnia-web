@@ -21,7 +21,12 @@ final class PackagePublicContent
             return [];
         }
         if (is_array($profile->package_projection)) {
-            return $profile->package_projection;
+            $projection = $profile->package_projection;
+            if (\App\Services\Website\Organizer\CommercialPrice::project($profile)['amount_cents'] === null) {
+                $projection['options'] = collect($projection['options'] ?? [])->map(fn ($o) => array_replace($o, ['price_delta_cents' => null]))->all();
+            }
+
+            return $projection;
         }
         $profile->loadMissing('package.currentVersion');
         $version = $profile->package?->currentVersion;
