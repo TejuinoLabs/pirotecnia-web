@@ -137,7 +137,7 @@ class ExperienceManagementTest extends TestCase
     {
         $this->post($this->url(), $this->body())->assertRedirect();
         $this->get(route('organizer.experiences.index', ['category' => $this->type->id, 'status' => 'published', 'sort' => 'order']))->assertOk()->assertSee('Una experiencia especial');
-        $this->get(route('organizer.experiences.edit', ['package' => $this->package->id]))->assertOk()->assertSee('Vinculación operativa')->assertSee('Guardar borrador');
+        $this->get(route('organizer.experiences.edit', ['package' => $this->package->id]))->assertOk()->assertSee('Vinculación operativa')->assertSee('Guardar cambios');
         $this->get(route('organizer.experiences.configuration'))->assertOk()->assertSee('Catálogo comercial PDF');
         $this->get(route('organizer.experiences.index', ['media' => 'video']))->assertOk()->assertDontSee('Una experiencia especial');
     }
