@@ -307,4 +307,126 @@ class SaleCorrectionTest extends TestCase
         $this->assertStringContainsString('Esta nota no acredita un cobro', $text);
         $this->assertDatabaseCount('cashier_receipts', 0);
     }
+
+    public function test_sale_recovers_omitted_products_and_corrects_cash_card_transfer_once(): void
+    {
+        $id = $this->sale();
+        $body = $this->body();
+        $body['items'] = [
+            ['product_id' => $this->first->id, 'quantity' => '2', 'unit_price' => '10.00'],
+            ['product_id' => $this->second->id, 'quantity' => '2', 'unit_price' => '5.00'],
+        ];
+        $body['payment'] = ['cash_received_cents' => 1500, 'transfer_received_cents' => 500, 'card_received_cents' => 1500, 'card_reference' => 'EXTERNAL-SYNTHETIC-1', 'card_payment_confirmed' => true];
+        $key = (string) Str::uuid();
+        $url = '/api/sales/'.$id.'/correction';
+        $this->withHeader('Idempotency-Key', $key)->putJson($url, $body)->assertOk()
+            ->assertJsonPath('data.payment.change_cents', 500)
+            ->assertJsonPath('data.payment.payment_breakdown.cash_cents', 1000)
+            ->assertJsonPath('data.registered_payment_cents', 3000);
+        $this->withHeader('Idempotency-Key', $key)->putJson($url, $body)->assertOk();
+        $this->assertDatabaseCount('sale_revisions', 1);
+        $this->assertDatabaseCount('cashier_receipts', 1);
+        $this->assertSame(18.0, (float) DB::table('inventory_balances')->where('product_id', $this->first->id)->value('quantity'));
+        $this->assertSame(18.0, (float) DB::table('inventory_balances')->where('product_id', $this->second->id)->value('quantity'));
+        $snapshot = json_decode(Crypt::decryptString(DB::table('sale_revisions')->value('snapshot')), true);
+        $this->assertSame(2000, $snapshot['receipt_before']['amount_cents']);
+        $this->assertSame('cash', $snapshot['receipt_before']['method']);
+        $pdf = $this->get('/api/sales/'.$id.'/receipt.pdf')->assertOk();
+        $text = (new \Smalot\PdfParser\Parser)->parseContent($pdf->getContent())->getText();
+        $this->assertStringContainsString('Tarjeta externa: 15.00', $text);
+        $this->assertStringContainsString('30.00', $text);
+    }
+
+    public function test_card_payment_requires_evidence_and_failed_correction_rolls_back_stock_and_revision(): void
+    {
+        $id = $this->sale();
+        $body = $this->body();
+        $body['payment'] = [];
+        $this->putJson('/api/sales/'.$id.'/correction', $body)->assertUnprocessable();
+        $body['payment'] = ['cash_received_cents' => 1000, 'transfer_received_cents' => 0, 'card_received_cents' => 1000];
+        $this->putJson('/api/sales/'.$id.'/correction', $body)->assertUnprocessable();
+        $this->assertDatabaseCount('sale_revisions', 0);
+        $this->assertDatabaseHas('sales', ['id' => $id, 'edit_revision' => 0]);
+        $this->assertSame(20.0, (float) DB::table('inventory_balances')->where('product_id', $this->second->id)->value('quantity'));
+        $body['payment'] += ['card_reference' => 'SYNTH-2', 'card_payment_confirmed' => true];
+        $body['payment']['transfer_received_cents'] = 1100;
+        $this->putJson('/api/sales/'.$id.'/correction', $body)->assertUnprocessable();
+        $this->assertDatabaseCount('sale_revisions', 0);
+        $body['payment']['transfer_received_cents'] = 0;
+        $body['reason'] = '';
+        $this->putJson('/api/sales/'.$id.'/correction', $body)->assertUnprocessable();
+    }
+
+    public function test_payment_correction_appends_shift_delta_and_closed_shift_rejects_every_change(): void
+    {
+        $id = $this->sale();
+        $register = Data::insert('pos_registers', ['location_id' => $this->location, 'name' => 'Caja sintética']);
+        $shift = Data::insert('pos_shifts', ['uuid' => (string) Str::uuid(), 'register_id' => $register, 'location_id' => $this->location, 'owner_id' => $this->admin->id, 'opening_cents' => 0, 'opened_at' => now()]);
+        DB::table('pos_shift_documents')->insert(['shift_id' => $shift, 'document_type' => 'sale', 'document_id' => $id, 'cash_cents' => 2000, 'transfer_cents' => 0, 'created_at' => now()]);
+        $body = $this->body();
+        $body['payment'] = ['cash_received_cents' => 500, 'transfer_received_cents' => 500, 'card_received_cents' => 1000, 'card_reference' => 'SYNTH-SHIFT', 'card_payment_confirmed' => true];
+        $this->putJson('/api/sales/'.$id.'/correction', $body)->assertOk();
+        $this->assertDatabaseHas('pos_shift_documents', ['document_type' => 'sale', 'document_id' => $id, 'cash_cents' => 2000]);
+        $this->assertSame(500, (int) DB::table('pos_shift_documents')->sum('cash_cents'));
+        $this->assertSame(1000, (int) DB::table('pos_shift_documents')->sum('card_cents'));
+        DB::table('pos_shifts')->where('id', $shift)->update(['status' => 'closed']);
+        $body['expected_revision'] = 1;
+        $body['payment']['cash_received_cents'] = 1000;
+        $body['payment']['transfer_received_cents'] = 0;
+        $body['items'][0]['quantity'] = '5';
+        $this->putJson('/api/sales/'.$id.'/correction', $body)->assertUnprocessable();
+        $this->assertDatabaseCount('sale_revisions', 1);
+        $this->assertDatabaseCount('pos_shift_documents', 2);
+        $this->assertDatabaseHas('sales', ['id' => $id, 'edit_revision' => 1, 'total' => 20]);
+    }
+
+    public function test_multiple_checkout_registers_three_methods_and_cash_change_idempotently(): void
+    {
+        $input = ['request_id' => (string) Str::uuid(), 'date' => now()->toDateString(), 'client_name' => 'Pago combinado sintético', 'warehouse_location_id' => $this->location,
+            'method' => 'multiple', 'cash_received_cents' => 1200, 'card_received_cents' => 800, 'transfer_received_cents' => 500,
+            'card_reference' => 'SYNTHETIC-APPROVED', 'card_payment_confirmed' => true,
+            'items' => [['product_id' => $this->first->id, 'quantity' => '2']]];
+        foreach ([1, 2] as $attempt) {
+            $this->postJson('/api/cashier/sales', $input)->assertCreated()
+                ->assertJsonPath('data.receipt.change_cents', 500)
+                ->assertJsonPath('data.receipt.card_cents', 800)
+                ->assertJsonPath('data.receipt.payment_breakdown.cash_cents', 700);
+        }
+        $this->assertDatabaseCount('sales', 1);
+        $this->assertDatabaseCount('cashier_receipts', 1);
+        $input['request_id'] = (string) Str::uuid();
+        $input['card_payment_confirmed'] = false;
+        $this->postJson('/api/cashier/sales', $input)->assertUnprocessable();
+        $this->assertDatabaseCount('sales', 1);
+    }
+
+    public function test_payment_only_correction_does_not_move_inventory_and_rejects_hidden_components(): void
+    {
+        $id = $this->sale();
+        $movements = DB::table('inventory_movements')->count();
+        $body = $this->body();
+        $body['items'] = [['product_id' => $this->first->id, 'quantity' => '2', 'unit_price' => '10.00']];
+        $body['payment'] = ['cash_received_cents' => 500, 'transfer_received_cents' => 1500, 'card_received_cents' => 0];
+        $this->putJson('/api/sales/'.$id.'/correction', $body)->assertOk()->assertJsonPath('data.payment.method', 'mixed');
+        $this->assertSame($movements, DB::table('inventory_movements')->count());
+        $this->assertDatabaseHas('cashier_receipts', ['sale_id' => $id, 'amount_cents' => 2000]);
+        $body['expected_revision'] = 1;
+        $body['payment']['other_cents'] = 500;
+        $this->putJson('/api/sales/'.$id.'/correction', $body)->assertUnprocessable();
+        $this->assertDatabaseCount('sale_revisions', 1);
+    }
+
+    public function test_shift_separates_external_card_from_cash_and_refund_offsets_each_medium(): void
+    {
+        $register = Data::insert('pos_registers', ['location_id' => $this->location, 'name' => 'Caja tarjeta externa']);
+        $shift = Data::insert('pos_shifts', ['uuid' => (string) Str::uuid(), 'register_id' => $register, 'location_id' => $this->location, 'owner_id' => $this->admin->id, 'active_owner' => $this->admin->id, 'opening_cents' => 0, 'opened_at' => now()]);
+        $receipt = ['payment_shift_id' => $shift, 'amount_cents' => 2000, 'transfer_received_cents' => 500, 'card_cents' => 1000, 'cash_received_cents' => 1000, 'change_cents' => 500];
+        $service = app(\App\Services\Cashier\PosShiftService::class);
+        $service->attach($this->admin, $this->location, 'sale', 101, $receipt);
+        $this->assertDatabaseHas('pos_shift_documents', ['document_type' => 'sale', 'document_id' => 101, 'cash_cents' => 500, 'card_cents' => 1000, 'transfer_cents' => 500]);
+        $service->attach($this->admin, $this->location, 'refund', 101, ['payment_shift_id' => $shift, 'amount_cents' => -2000, 'transfer_received_cents' => -500, 'card_cents' => -1000]);
+        $this->assertSame(0, (int) DB::table('pos_shift_documents')->sum('cash_cents'));
+        $this->assertSame(0, (int) DB::table('pos_shift_documents')->sum('card_cents'));
+        $this->assertSame(0, (int) DB::table('pos_shift_documents')->sum('transfer_cents'));
+    }
 }

@@ -146,4 +146,20 @@ class PosDeliveryReceivableTest extends TestCase
         $this->assertSame(500, (int) DB::table('pos_shift_documents')->sum('transfer_cents'));
         $this->assertDatabaseCount('pos_shift_documents', 2);
     }
+
+    public function test_sale_editor_cannot_replace_receivable_payment_or_change_its_balance(): void
+    {
+        [$draft, $payment] = $this->prepare();
+        $id = $this->postJson('/api/cashier/drafts/'.$draft['uuid'].'/confirm', $payment)->assertOk()->json('data.sale.id');
+        $movements = DB::table('inventory_movements')->count();
+        $body = ['expected_revision' => 0, 'client_name' => 'Cliente de entrega', 'discount' => '0.00', 'tax' => '0.00', 'reason' => 'Prueba de límites', 'items' => [['product_id' => $this->product->id, 'quantity' => '2', 'unit_price' => '10.00']], 'payment' => ['cash_received_cents' => 2200, 'transfer_received_cents' => 0, 'card_received_cents' => 0]];
+        $this->getJson('/api/sales/'.$id.'/editor')->assertOk()->assertJsonPath('data.can_correct_payment', false);
+        $this->putJson('/api/sales/'.$id.'/correction', $body)->assertUnprocessable();
+        unset($body['payment']);
+        $body['items'][0]['quantity'] = '3';
+        $this->putJson('/api/sales/'.$id.'/correction', $body)->assertUnprocessable();
+        $this->assertDatabaseHas('pos_sale_receivables', ['sale_id' => $id, 'total_cents' => 2200, 'paid_at' => null]);
+        $this->assertDatabaseCount('sale_revisions', 0);
+        $this->assertSame($movements, DB::table('inventory_movements')->count());
+    }
 }

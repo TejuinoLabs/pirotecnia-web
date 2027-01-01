@@ -36,6 +36,10 @@ class SaleCorrectionService
         $this->authorize($actor);
         $data = app(SaleService::class)->show($id);
         Data::assert($data['sale']['uses_operational_inventory'] && in_array($data['sale']['status'], ['draft', 'completed']), 'La venta no está activa o requiere conciliación histórica.');
+        $record = DB::table('cashier_receipts')->where('sale_id', $id)->first();
+        $receipt = $record ? Data::json($record->receipt) : null;
+        $data['payment'] = $receipt;
+        $data['can_correct_payment'] = $record && $data['sale']['status'] === 'completed' && ! DB::table('pos_sale_receivables')->where('sale_id', $id)->exists() && (empty($receipt['online_payment_reference']) || ! empty($receipt['payment_intent_uuid']));
         $data['products'] = Product::where(fn ($q) => $q->where(fn ($active) => $active->where('active', true)->where('is_sellable', true)->where('tracks_individual_assets', false))->orWhereIn('id', collect($data['items'])->pluck('product_id')))->orderBy('name')->get(['id', 'name', 'sale_price', 'catalog_parent_id', 'inventory_pack_size', 'sku']);
         $ids = $data['products']->pluck('id');
         $registeredPresentations = collect($data['items'])->pluck('presentation_id')->filter()->unique();
@@ -51,14 +55,20 @@ class SaleCorrectionService
 
     public function validate(array $input): array
     {
+        $paymentRules = [];
+        foreach (SalePaymentAllocation::rules() as $field => $rules) {
+            $paymentRules['payment.'.$field] = array_map(fn ($rule) => $rule === 'required' ? 'required_with:payment' : $rule, $rules);
+        }
+
         return Validator::make($input, [
+            'payment' => ['sometimes', 'array:cash_received_cents,transfer_received_cents,card_received_cents,transfer_reference,card_reference,card_payment_confirmed', 'required_array_keys:cash_received_cents,transfer_received_cents,card_received_cents'],
             'expected_revision' => ['required', 'integer', 'min:0'], 'physical_stock_confirmed' => ['sometimes', 'boolean'], 'reason' => ['nullable', 'string', 'max:1000'],
             'client_name' => ['required', 'string', 'max:255'], 'client_phone' => ['nullable', 'string', 'max:100'], 'client_email' => ['nullable', 'email', 'max:255'], 'client_address' => ['nullable', 'string', 'max:255'], 'client_permit' => ['nullable', 'string', 'max:100'],
             'discount' => ['required', 'numeric', 'min:0', 'decimal:0,2'], 'tax' => ['required', 'numeric', 'min:0', 'decimal:0,2'], 'notes' => ['nullable', 'string', 'max:2000'],
             'items' => ['required', 'array', 'min:1', 'max:50'], 'items.*' => ['array:product_id,presentation_id,price_tier,quantity,unit_price'],
             'items.*.product_id' => ['required', 'integer', 'exists:products,id'], 'items.*.presentation_id' => ['nullable', 'integer', 'exists:product_presentations,id'], 'items.*.price_tier' => ['sometimes', 'in:unit,package,wholesale_package,distributor'],
             'items.*.quantity' => ['required', 'numeric', 'gt:0', 'decimal:0,3'], 'items.*.unit_price' => ['required', 'numeric', 'min:0', 'decimal:0,2'],
-        ])->setCustomMessages(\App\Support\SpanishValidation::messages())->setAttributeNames(\App\Support\SpanishValidation::attributes())->validate();
+        ] + $paymentRules)->setCustomMessages(\App\Support\SpanishValidation::messages())->setAttributeNames(\App\Support\SpanishValidation::attributes())->validate();
     }
 
     public function save(User $actor, int $id, array $data): array
@@ -103,7 +113,23 @@ class SaleCorrectionService
             $stockChanged = array_map(fn ($l) => array_slice($l, 0, 4), $normalized) !== array_map(fn ($l) => array_slice($l, 0, 4), $previousNormalized);
             Data::assert(Fixed::parse($this->decimal($data['discount'])) <= $gross, 'El descuento no puede superar el subtotal.');
             $amountsChanged = Fixed::parse($this->decimal($sale->discount)) !== Fixed::parse($this->decimal($data['discount'])) || Fixed::parse($this->decimal($sale->tax)) !== Fixed::parse($this->decimal($data['tax']));
-            Data::assert(empty($receipt['online_payment_reference']) || (! $goodsChanged && ! $amountsChanged), 'La venta tiene un pago de pedido registrado. Concilia el pago antes de cambiar sus importes.');
+            $correctPayment = array_key_exists('payment', $data);
+            Data::assert(! $correctPayment || ($record && $sale->status === 'completed'), 'Solo una venta cobrada permite corregir sus medios de pago.');
+            $receivable = DB::table('pos_sale_receivables')->where('sale_id', $id)->lockForUpdate()->first();
+            Data::assert(! $receivable || (! $correctPayment && $total === (int) $receivable->total_cents), 'Esta venta tiene una cuenta por cobrar. Conserva su saldo y registra el pago desde Pendientes de pago.');
+            $correctedPayment = null;
+            if ($correctPayment) {
+                Data::assert(trim($data['reason'] ?? '') !== '', 'Indica el motivo de la corrección del cobro.');
+                $electronic = (int) ($receipt['other_cents'] ?? 0);
+                if (! empty($receipt['payment_intent_uuid'])) {
+                    $intent = DB::table('pos_payment_intents')->where('uuid', $receipt['payment_intent_uuid'])->lockForUpdate()->first();
+                    Data::assert($intent && $intent->status === 'approved' && $intent->verified_at && (int) $intent->sale_id === $id && (int) $intent->amount_cents === $electronic, 'El pago electrónico requiere conciliación. No se modificó la venta.');
+                } else {
+                    Data::assert(empty($receipt['online_payment_reference']) && $electronic === 0, 'Este pago de pedido debe conciliarse desde su operación original.');
+                }
+                $correctedPayment = app(SalePaymentAllocation::class)->receipt($data['payment'], $total, $electronic);
+            }
+            Data::assert(($correctPayment && ! empty($receipt['payment_intent_uuid'])) || empty($receipt['online_payment_reference']) || (! $goodsChanged && ! $amountsChanged), 'La venta tiene un pago de pedido registrado. Concilia el pago antes de cambiar sus importes.');
             if (! $stockChanged) {
                 if ($record) {
                     app(CashierCustomerService::class)->update($actor, $id, array_intersect_key($data, array_flip(['client_name', 'client_phone', 'client_email', 'client_address', 'client_permit'])));
@@ -159,18 +185,51 @@ class SaleCorrectionService
                 $receipt['discount_cents'] = Fixed::parse($this->decimal($data['discount']));
                 $receipt['tax_cents'] = Fixed::parse($this->decimal($data['tax']));
                 $receipt['customer'] = array_replace($receipt['customer'] ?? [], ['name' => $data['client_name'], 'address' => $data['client_address'] ?? '', 'phone' => $data['client_phone'] ?? '', 'permit' => $data['client_permit'] ?? '']);
+                if ($correctedPayment) {
+                    $receipt = array_replace($receipt, $correctedPayment);
+                    $receipt['payment_corrected_at'] = now()->toIso8601String();
+                    $receipt['payment_corrected_by'] = $actor->id;
+                }
                 $receipt['total_cents'] = $total;
                 $receipt['sale_revision'] = (int) $updated['sale']['edit_revision'];
                 $receipt['correction_physical_stock_confirmed'] = (bool) ($data['physical_stock_confirmed'] ?? false);
                 $receipt['corrected_at'] = now()->toIso8601String();
-                Data::update('cashier_receipts', $record->id, ['receipt' => $receipt]);
+                Data::update('cashier_receipts', $record->id, ['receipt' => $receipt] + ($correctedPayment ? ['amount_cents' => $total, 'method' => $receipt['method']] : []));
             }
             $updated = app(SaleService::class)->show($id);
             $snapshot = ['before' => $before, 'receipt_before' => $record ? Data::json($record->receipt) : null, 'after' => $updated, 'receipt_after' => $receipt];
-            Data::insert('sale_revisions', ['sale_id' => $id, 'revision' => $updated['sale']['edit_revision'], 'actor_id' => $actor->id, 'snapshot' => Crypt::encryptString(json_encode($snapshot, JSON_THROW_ON_ERROR)), 'reason' => $data['reason'] ?? null]);
+            $revisionId = Data::insert('sale_revisions', ['sale_id' => $id, 'revision' => $updated['sale']['edit_revision'], 'actor_id' => $actor->id, 'snapshot' => Crypt::encryptString(json_encode($snapshot, JSON_THROW_ON_ERROR)), 'reason' => $data['reason'] ?? null]);
+            if ($correctedPayment) {
+                $this->recordShiftCorrection($id, $revisionId, Data::json($record->receipt), $receipt);
+                app(AuditService::class)->record($actor->id, 'sale_payment_corrected', 'sale', $id, ['revision' => $updated['sale']['edit_revision'], 'amount_cents' => $total, 'method' => $receipt['method']]);
+            }
             app(AuditService::class)->record($actor->id, 'sale_administratively_corrected', 'sale', $id, ['revision' => $updated['sale']['edit_revision'], 'previous_total' => $sale->total, 'total' => $updated['sale']['total']]);
 
             return $this->context($actor, $id);
         });
+    }
+
+    private function recordShiftCorrection(int $sale, int $revision, array $before, array $after): void
+    {
+        $document = DB::table('pos_shift_documents')->where('document_type', 'sale')->where('document_id', $sale)->first();
+        if (! $document) {
+            return;
+        }
+        $hint = Data::get('pos_shifts', $document->shift_id);
+        DB::table('pos_registers')->where('id', $hint->register_id)->lockForUpdate()->first();
+        $shift = Data::get('pos_shifts', $document->shift_id, true);
+        Data::assert($shift->status === 'open', 'El turno del cobro está cerrado. Solicita su reapertura autorizada antes de corregir los pagos.');
+        $amounts = fn (array $r) => [
+            'cash_cents' => (int) $r['amount_cents'] - (int) ($r['transfer_received_cents'] ?? 0) - (int) ($r['card_cents'] ?? 0) - (int) ($r['other_cents'] ?? 0),
+            'transfer_cents' => (int) ($r['transfer_received_cents'] ?? 0),
+            'card_cents' => (int) ($r['card_cents'] ?? 0),
+            'other_cents' => (int) ($r['other_cents'] ?? 0),
+        ];
+        $old = $amounts($before);
+        $delta = [];
+        foreach ($amounts($after) as $key => $value) {
+            $delta[$key] = $value - $old[$key];
+        }
+        DB::table('pos_shift_documents')->insert($delta + ['shift_id' => $shift->id, 'document_type' => 'sale_correction', 'document_id' => $revision, 'created_at' => now()]);
     }
 }
