@@ -1,0 +1,27 @@
+{
+  "scenario": "disposable",
+  "manual_substitution": true,
+  "original_preserved": true,
+  "stock_unchanged_before_delivery": true,
+  "reservation_created_once": true,
+  "viewports": [
+    {
+      "name": "telefono",
+      "width": 390,
+      "height": 844,
+      "no_horizontal_overflow": true
+    },
+    {
+      "name": "ipad",
+      "width": 820,
+      "height": 1180,
+      "no_horizontal_overflow": true
+    },
+    {
+      "name": "escritorio",
+      "width": 1440,
+      "height": 1000,
+      "no_horizontal_overflow": true
+    }
+  ]
+}
