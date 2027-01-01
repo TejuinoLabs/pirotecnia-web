@@ -61,6 +61,9 @@ class OrganizerAdminController extends Controller
     public function profile(Request $r, string $kind, int $subject)
     {
         $profile = app(CommercialContent::class)->profile($r->user(), $kind, $subject);
+        if ($kind === 'package') {
+            return app(ExperienceAdminController::class)->edit($r, $subject, app(\App\Services\Website\Organizer\ExperienceEditorial::class));
+        }
         if ($kind === 'product' && app(\App\Services\Products\ProductContentService::class)->available() && app(\App\Services\Authorization\AuthorizationService::class)->allows($r->user(), 'products.manage')) {
             return redirect()->route('products.edit', ['id' => $subject]);
         }

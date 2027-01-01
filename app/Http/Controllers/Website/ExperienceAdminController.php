@@ -10,7 +10,6 @@ use App\Services\Authorization\AuthorizationService;
 use App\Services\Website\Organizer\CommercialContent;
 use App\Services\Website\Organizer\ExperienceEditorial;
 use App\Services\Website\Organizer\ExperienceManager;
-use App\Services\Website\Organizer\PackageShowcase;
 use App\Services\Website\WebsiteSettings;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -43,9 +42,11 @@ class ExperienceAdminController extends Controller
     public function edit(Request $r, int $package, ExperienceEditorial $editorial)
     {
         $profile = app(CommercialContent::class)->profile($r->user(), 'package', $package);
-        $profile->load(['media', 'eventTypes', 'package']);
+        $profile->load(['media.asset', 'eventTypes', 'package.currentVersion']);
+        $state = app(\App\Services\Website\Organizer\ExperienceEditorState::class);
+        $old = $r->session()->getOldInput();
 
-        return response()->view('panel.organizer.experiences.edit', ['profile' => $profile, 'subject' => Package::findOrFail($package), 'availablePackages' => Package::whereDoesntHave('commercialProfile')->where('id', '!=', $package)->orderBy('name')->limit(100)->get(['id', 'name']), 'categories' => $editorial->categories(false), 'tab' => 'experiences'])->header('Cache-Control', 'private, no-store');
+        return response()->view('panel.organizer.experiences.edit', ['experienceWorkspace' => true, 'editorState' => $state->read($profile, isset($old['revision']) ? $old : null), 'publishedState' => $state->read($profile, []), 'profile' => $profile, 'subject' => $profile->package, 'availablePackages' => Package::whereDoesntHave('commercialProfile')->where('id', '!=', $package)->orderBy('name')->limit(100)->get(['id', 'name']), 'categories' => $editorial->categories(false), 'visualCategories' => app(\App\Services\Website\Organizer\OrganizerConfiguration::class)->read()['visual_categories'], 'tab' => 'experiences'])->header('Cache-Control', 'private, no-store');
     }
 
     public function relink(Request $r, int $package)
@@ -68,9 +69,13 @@ class ExperienceAdminController extends Controller
         return redirect()->route('organizer.experiences.edit', ['package' => $v['package_id']])->with('status', 'Vínculo operativo actualizado.');
     }
 
-    public function save(Request $r, int $package, ExperienceManager $manager)
+    public function save(\App\Http\Requests\Website\ExperienceEditorRequest $r, int $package, ExperienceManager $manager)
     {
         $profile = $manager->save($r->user(), $package, $r->all());
+
+        if ($r->expectsJson()) {
+            return response()->json(['editor' => app(\App\Services\Website\Organizer\ExperienceEditorState::class)->read($profile), 'revision' => (int) $profile->revision, 'status' => $profile->status, 'draft' => (bool) $profile->experience_draft, 'message' => $r->input('mode') === 'draft' ? 'Cambios guardados. La versión pública sigue igual.' : 'Experiencia publicada.', 'version' => Package::findOrFail($package)->currentVersion?->number, 'preview_url' => route('organizer.experiences.preview', ['package' => $package])])->header('Cache-Control', 'private, no-store');
+        }
 
         return back()->with('status', $r->input('mode') === 'draft' ? 'Borrador guardado. La versión pública sigue igual.' : 'Experiencia publicada.')->with('experience_saved', $profile->id);
     }
@@ -100,48 +105,22 @@ class ExperienceAdminController extends Controller
     public function preview(Request $r, int $package)
     {
         $profile = app(CommercialContent::class)->profile($r->user(), 'package', $package);
-        abort_unless($profile->exists, 404);
-        if ($draft = $profile->experience_draft) {
-            $profile->fill(collect($draft)->only(['name', 'slug', 'summary', 'description', 'featured', 'sort_order', 'commercial_terms', 'price_mode'])->all());
-            $profile->price_cents = isset($draft['price']) ? \App\Services\Commercial\Fixed::parse($draft['price']) : null;
-            $profile->show_price = in_array($draft['price_mode'], ['fixed', 'from']);
-            $profile->features = array_values(array_filter(preg_split('/\R/u', $draft['feature_lines'] ?? '')));
-            $profile->experience_details = collect($draft)->only(['duration', 'personalization', 'observations', 'seo_title', 'seo_description'])->all() + ['included' => array_values(array_filter(preg_split('/\R/u', $draft['included_lines'] ?? '')))];
-        }
-        if ($draft) {
-            $edits = collect($draft['media'] ?? [])->keyBy('id');
-            $profile->loadMissing('media');
-            $profile->setRelation('media', $profile->media->filter(fn ($m) => ! ($edits[$m->id]['remove'] ?? false))->map(function ($m) use ($edits) {
-                $m = clone $m;
-                if ($edit = $edits->get($m->id)) {
-                    $m->fill(collect($edit)->only(['alt', 'description', 'sort_order', 'is_cover', 'is_public', 'video_url'])->all());
-                }
+        $dto = app(\App\Services\Website\Organizer\ExperienceEditorState::class)->preview($profile);
+        $data = ['profile' => $dto, 'related' => collect(), 'preview' => true, 'tab' => 'experiences'];
 
-                return $m;
-            })->sortBy('sort_order')->values());
-        }
-        $dto = app(PackageShowcase::class)->project($profile, true);
-        foreach (WebsiteMediaAsset::whereIn('id', $draft['media_asset_ids'] ?? [])->whereNull('archived_at')->get() as $asset) {
-            $dto['media'][] = ['id' => $asset->id, 'title' => $asset->title, 'alt' => $asset->alt, 'description' => '', 'cover' => false, 'image' => route('settings.website.library.file', ['asset' => $asset->id]), 'video' => null];
-        }
-        foreach (array_filter(preg_split('/\R/u', $draft['additional_videos'] ?? '')) as $url) {
-            $video = app(\App\Services\Website\Organizer\VideoUrl::class)->normalize($url);
-            $dto['media'][] = ['id' => null, 'title' => '', 'alt' => $dto['name'], 'description' => '', 'cover' => false, 'image' => null, 'video' => $video];
-        }
-        foreach (WebsiteMediaAsset::whereIn('id', $draft['video_asset_ids'] ?? [])->whereNull('archived_at')->get() as $asset) {
-            $url = route('settings.website.library.file', ['asset' => $asset->id]);
-            $dto['media'][] = ['id' => $asset->id, 'title' => $asset->title, 'alt' => $asset->alt, 'description' => '', 'cover' => false, 'image' => null, 'video' => ['provider' => 'file', 'url' => $url, 'embed' => $url]];
-            $dto['video'] ??= end($dto['media']);
-        }
-        if (! empty($draft['video_url'])) {
-            $video = app(\App\Services\Website\Organizer\VideoUrl::class)->normalize($draft['video_url']);
-            $dto['video'] = ['video' => $video];
-        }
-        if (empty($dto['cover']) || ! empty($dto['cover']['illustrative'])) {
-            $dto['cover'] = collect($dto['media'])->first(fn ($m) => (bool) $m['image']) ?? $dto['cover'];
-        }
+        return response()->view($r->boolean('embedded') ? 'panel.organizer.experiences.preview-frame' : 'panel.organizer.experiences.preview', $data)->withHeaders(['Cache-Control' => 'private, no-store', 'X-Robots-Tag' => 'noindex, nofollow', 'Referrer-Policy' => 'no-referrer']);
+    }
 
-        return response()->view('panel.organizer.experiences.preview', ['profile' => $dto, 'related' => collect(), 'preview' => true, 'tab' => 'experiences'])->withHeaders(['Cache-Control' => 'private, no-store', 'X-Robots-Tag' => 'noindex, nofollow']);
+    public function livePreview(\App\Http\Requests\Website\ExperienceEditorRequest $r, int $package, ExperienceManager $manager)
+    {
+        $profile = app(CommercialContent::class)->profile($r->user(), 'package', $package);
+        $input = $manager->validateInput($r->all());
+        app(\App\Services\Website\Organizer\ExperienceEditorMedia::class)->authorizeChanges($r->user(), $profile, $input);
+        app(\App\Services\Website\Organizer\ExperienceEditorMedia::class)->validateSelections($input);
+        app(\App\Services\Website\Organizer\ExperienceEditorMedia::class)->validateKeys($profile, $input);
+        $dto = app(\App\Services\Website\Organizer\ExperienceEditorState::class)->preview($profile, $input);
+
+        return response()->json(['html' => view('panel.organizer.experiences.preview-frame', ['profile' => $dto, 'preview' => true])->render()])->withHeaders(['Cache-Control' => 'private, no-store', 'X-Robots-Tag' => 'noindex, nofollow']);
     }
 
     public function publicMedia(Request $r, WebsiteMediaAsset $asset, ExperienceEditorial $editorial)

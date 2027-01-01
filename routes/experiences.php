@@ -14,6 +14,7 @@ Route::middleware(['auth:web', 'auth.session'])->prefix('panel/organizador/exper
     Route::get('/{package}/editar', [Experiences::class, 'edit'])->whereNumber('package')->name('edit');
     Route::post('/{package}/vincular', [Experiences::class, 'relink'])->whereNumber('package')->name('relink');
     Route::post('/{package}/editar', [Experiences::class, 'save'])->whereNumber('package')->name('save');
+    Route::post('/{package}/vista-previa', [Experiences::class, 'livePreview'])->whereNumber('package')->name('preview.live');
     Route::get('/{package}/vista-previa', [Experiences::class, 'preview'])->whereNumber('package')->name('preview');
     Route::post('/{profile}/estado', [Experiences::class, 'state'])->whereNumber('profile')->name('state');
 });
