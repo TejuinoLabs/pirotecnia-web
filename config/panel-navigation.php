@@ -18,6 +18,7 @@ return [
             ['id' => 'promotions', 'label' => 'Promociones y recomendaciones', 'icon' => 'local_offer', 'route' => 'promotions.admin', 'all' => ['settings.manage']],
             ['id' => 'customers', 'label' => 'Clientes y mayoreo', 'icon' => 'groups', 'route' => 'customers.admin.index', 'all' => ['customers.manage', 'settings.manage']],
             ['id' => 'sales', 'module' => 'sales'],
+            ['id' => 'sales-products', 'label' => 'Productos vendidos', 'icon' => 'leaderboard', 'route' => 'sales.products', 'all' => ['sales.view']],
             ['id' => 'commercial', 'module' => 'commercial', 'label' => 'Distribuidores y puestos', 'description' => 'Cuentas, consignaciones, abonos y estados de cuenta dentro del módulo existente.'],
         ]],
         'events' => ['label' => 'Eventos', 'icon' => 'event', 'items' => [

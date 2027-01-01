@@ -12,7 +12,7 @@
             <h1 class="font-manrope text-4xl font-extrabold tracking-tighter text-on-primary">{{ $section === 'sales' ? 'Ventas' : 'Compras y recepciones' }}</h1>
             <p class="max-w-3xl font-medium text-primary-200">{{ $section === 'sales' ? 'Vende productos y materiales desde las existencias disponibles del almacén.' : 'Registra compras y recibe productos y materiales para actualizar el inventario.' }}</p>
         </div>
-        <div id="inventory-actions" class="flex shrink-0 flex-wrap gap-3"></div>
+        <div class="flex shrink-0 flex-wrap gap-3">@if($section==='sales')<a href="{{ route('sales.products') }}" class="pc-button">Productos vendidos</a>@endif<div id="inventory-actions" class="flex shrink-0 flex-wrap gap-3"></div></div>
     </header>
     <div id="sales-metrics" role="status" aria-live="polite" class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"></div>
     <div id="inventory-feedback" role="status" aria-live="polite" class="hidden rounded-xl border border-accent/30 bg-accent/10 px-5 py-4 text-sm text-on-primary"></div>

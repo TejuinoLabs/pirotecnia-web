@@ -15,6 +15,15 @@ class SaleController extends Controller
         return $panel->render($request, 'sales', 'sales');
     }
 
+    public function products(Request $request, \App\Services\Sales\ProductSalesReport $report)
+    {
+        $data = $report->read($request->user(), $request->query());
+
+        return $request->expectsJson()
+            ? response()->json($data)->header('Cache-Control', 'private, no-store')
+            : response()->view('panel.sales.products', $data)->header('Cache-Control', 'private, no-store');
+    }
+
     public function create(Request $request, InventoryPanelView $panel)
     {
         app(InventoryAccess::class)->authorize($request->user(), 'sales.manage');

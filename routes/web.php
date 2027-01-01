@@ -190,6 +190,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/panel/inventories', [\App\Http\Controllers\Panel\OperationalInventoryPanelController::class, 'index'])->name('inventories.index');
     Route::get('/panel/purchases', [PurchaseController::class, 'index'])->name('purchases.index');
     Route::get('/panel/sales', [SaleController::class, 'index'])->name('sales.index');
+    Route::get('/panel/sales/products', [SaleController::class, 'products'])->name('sales.products');
     Route::get('/settings', [SettingsController::class, 'indexSettings'])->name('settings.index');
     Route::get('/settings/website/library',[\App\Http\Controllers\Website\WebsiteMediaController::class,'index'])->name('settings.website.library');
     Route::post('/settings/website/library',[\App\Http\Controllers\Website\WebsiteMediaController::class,'store'])->name('settings.website.library.store');
