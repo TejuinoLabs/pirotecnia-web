@@ -61,6 +61,9 @@ class OrganizerAdminController extends Controller
     public function profile(Request $r, string $kind, int $subject)
     {
         $profile = app(CommercialContent::class)->profile($r->user(), $kind, $subject);
+        if ($kind === 'product' && app(\App\Services\Products\ProductContentService::class)->available() && app(\App\Services\Authorization\AuthorizationService::class)->allows($r->user(), 'products.manage')) {
+            return redirect()->route('products.edit', ['id' => $subject]);
+        }
         $profile->load(['media', 'eventTypes']);
         $name = $kind === 'product' ? Product::findOrFail($subject)->display_name : Package::findOrFail($subject)->name;
 
@@ -89,6 +92,10 @@ class OrganizerAdminController extends Controller
     public function previewProfile(Request $r, WebsiteCommercialProfile $profile)
     {
         app(CommercialContent::class)->profile($r->user(), $profile->product_id ? 'product' : 'package', $profile->product_id ?? $profile->package_id);
+
+        if ($profile->product_id) {
+            return response()->view('public-site.products.show', ['profile' => app(CommercialContent::class)->publicProfile($profile, true), 'related' => [], 'preview' => true])->withHeaders(['Cache-Control' => 'private, no-store', 'X-Robots-Tag' => 'noindex, nofollow']);
+        }
 
         return response()->view('public-site.organizer.package', ['profile' => app(PackageShowcase::class)->project($profile, true), 'related' => collect(), 'preview' => true])->withHeaders(['Cache-Control' => 'private, no-store', 'X-Robots-Tag' => 'noindex, nofollow']);
     }

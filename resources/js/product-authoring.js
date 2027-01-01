@@ -1,8 +1,11 @@
+import {productContentEditor} from './product-content-editor.js';
 import "./editable-price-grid.js";
 export const productSections = [
     ["general", "Información general"],
     ["presentations", "Presentaciones"],
     ["prices", "Precios"],
+    ["multimedia", "Multimedia"],
+    ["commercial", "Información comercial"],
     ["classification", "Clasificación"],
     ["search", "Alias y búsqueda"],
     ["inventory", "Inventario"],
@@ -22,6 +25,8 @@ export function emptyProduct() {
         },
         presentations: [],
         prices: [],
+        multimedia: {items: [], presentations: []},
+        commercial: {summary: "", description: "", features: [], visual_features: "", visual_category: "", event_type_ids: [], status: "draft", rights_confirmed: false},
         classification: {
             category_id: null,
             sales_group: "unclassified",
@@ -58,6 +63,7 @@ const familySearch = (value) =>
 const json = (value) => JSON.stringify(value);
 const copy = (value) => JSON.parse(json(value));
 window.productAuthoring = (id = null) => ({
+    ...productContentEditor(),
     id,
     baseReference: null,
     context: null,
@@ -280,6 +286,7 @@ window.productAuthoring = (id = null) => ({
         window.addEventListener("beforeunload", this.beforeUnload);
         await this.run(async () => {
             this.context = await this.api("authoring/context");
+            this.tabs = productSections.filter(([key]) => this.context.content_enabled || !["multimedia", "commercial"].includes(key));
             const selected = new URLSearchParams(window.location.search).get(
                 "section",
             );
@@ -536,7 +543,7 @@ window.productAuthoring = (id = null) => ({
         });
     },
     async saveSection() {
-        if (this.locked || this.section === "history") return;
+        if (this.locked || this.mediaBusy || this.section === "history") return;
         await this.run(async () => {
             const key = this.section;
             if (key === "search") this.captureTerms();

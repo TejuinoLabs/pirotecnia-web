@@ -203,9 +203,12 @@ class ProductController extends Controller
 
     public function show($id)
     {
-        $product = Product::find($id);
+        $product = Product::findOrFail($id);
+        $selection = request()->validate(['presentation_id' => 'nullable|integer|min:1']);
+        $content = app(\App\Services\Products\ProductContentService::class)->available()
+            ? app(\App\Services\Products\ProductContentService::class)->detail(auth()->user(), $product->id, isset($selection['presentation_id']) ? (int) $selection['presentation_id'] : null) : [];
 
-        return view('panel.settings.products.show', compact('product'));
+        return view('panel.settings.products.show', compact('product', 'content'));
     }
 
     public function destroy($id)

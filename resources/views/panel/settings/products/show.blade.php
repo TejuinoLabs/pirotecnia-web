@@ -61,9 +61,8 @@
                     </x-card>
                 </section>
 
-                <section class="col-lg-12 connectedSortable">
-                    <livewire:panel.settings.products.show.products-table :product="$product" />
-                </section>
+                @if(!empty($content))<section class="col-lg-12 connectedSortable"><x-card title="Ficha comercial y multimedia"><x-slot:body>@include('components.product-content-view')<p>Publicación: {{ ['draft'=>'Borrador','published'=>'Publicado','hidden'=>'Oculto'][$content['commercial']['status']] ?? 'Sin ficha' }}</p></x-slot:body></x-card></section>@endif
+                <section class="col-lg-12 connectedSortable"><h2>Información administrativa y operativa</h2><livewire:panel.settings.products.show.products-table :product="$product" /></section>
 
             </div>
         </div>

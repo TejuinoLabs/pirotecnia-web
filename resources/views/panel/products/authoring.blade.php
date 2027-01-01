@@ -2,7 +2,7 @@
 @section('content')
 <div class="product-authoring mx-auto mt-24 max-w-7xl px-4 pb-8" x-data="productAuthoring(@js($productId))" data-csrf="{{ csrf_token() }}" :aria-busy="busy">
 <a href="{{ route('settings.products.index') }}" class="inline-flex min-h-12 items-center text-secondary underline" @click="leave($event)">Volver al catálogo</a>
-@can('website.products.manage')<a x-show="id" :href="'/panel/organizador/contenido/product/'+id" @click="leave($event)" class="inline-flex min-h-12 items-center ml-4 underline">Contenido comercial y multimedia</a>@endcan
+<a x-show="id" :href="'/settings/products/'+id" @click="leave($event)" class="inline-flex min-h-12 items-center ml-4 underline">Ver ficha del producto</a>
 <header class="pa-header pa-card mb-6 flex flex-wrap items-center gap-5"><span x-show="photoFailed||!(preview||sections.general.image_url)" role="img" aria-label="Sin fotografía" class="flex h-24 w-24 shrink-0 items-center justify-center rounded-2xl bg-primary-900"><svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m3 7 9-4 9 4v10l-9 4-9-4V7Z M3 7l9 4 9-4 M12 11v10 M7.5 5l9 4"/></svg></span><img x-show="(preview||sections.general.image_url)&&!photoFailed" :src="preview||sections.general.image_url||''" alt="Fotografía del producto" class="h-24 w-24 rounded-2xl object-contain" x-on:error="photoFailed=true" @load="photoFailed=false"><div class="pa-heading min-w-0 flex-1"><p class="text-primary-200" x-text="id?'Edición de producto':'Nuevo producto'"></p><h1 class="break-words text-3xl font-bold" x-text="sections.general.name||'Producto sin nombre'"></h1><p class="mt-2" x-text="!id?'Borrador de creación':base.advanced.active?'Producto activo':'Producto inactivo'"></p></div><span class="pa-chip" role="status" x-text="dirty?'Cambios pendientes':'Sin cambios pendientes'"></span></header>
 <div x-show="error" x-ref="errors" tabindex="-1" role="alert" class="mb-4 rounded-xl border border-error p-4"><p x-text="error"></p><ul class="list-disc pl-5"><template x-for="(messages,key) in errors" :key="key"><li><span x-text="messages.join(' ')"></span></li></template></ul></div>
 <p class="mb-4" role="status" aria-live="polite" x-text="busy?'Procesando…':status"></p>
@@ -15,11 +15,21 @@
 @include('panel.products.authoring.general')
 @include('panel.products.authoring.presentations')
 @include('panel.products.authoring.prices')
+@include('panel.products.authoring.multimedia')
+@include('panel.products.authoring.commercial')
 @include('panel.products.authoring.classification')
 @include('panel.products.authoring.search')
 @include('panel.products.authoring.inventory')
 @include('panel.products.authoring.advanced')
 </fieldset>@include('panel.products.authoring.history')</main></div>
 <footer class="pa-actions"><button type="button" class="pa-button text-error" x-show="id" :disabled="locked||base.advanced.active===false" @click="removeProduct()">Eliminar producto</button><span class="min-w-0 flex-1 text-sm" x-text="dirty?'Hay cambios que aún no se aplican al catálogo.':'El catálogo está actualizado.'"></span><button type="button" class="pa-button" x-show="!id&&step>1" @click="back()" :disabled="locked">Anterior</button><button type="button" class="pa-button" @click="saveDraft()" :disabled="locked">Guardar borrador</button><button type="button" class="pa-button" x-show="id" @click="recover()" :disabled="locked">Recuperar versión publicada</button><button type="button" class="pa-button pa-primary" x-show="!id&&step<4" @click="advance()" :disabled="locked">Siguiente</button><button type="button" class="pa-button pa-primary" x-show="!id&&step===4" @click="publish()" :disabled="locked">Crear producto</button><button type="button" class="pa-button pa-primary" x-show="id&&section!=='history'" @click="saveSection()" :disabled="locked||!changedSections.includes(section)" x-text="section==='prices'?'Guardar cambios de precios':'Guardar sección'"></button></footer>
+<dialog x-ref="contentPlayerDialog" class="pc-content-player" aria-labelledby="product-content-player-title" @close="contentPlayer=null">
+    <h2 id="product-content-player-title" class="text-xl font-bold" x-text="contentPlayer?.title||'Vista previa'"></h2>
+    <template x-if="contentPlayer?.image"><img :src="contentPlayer.image" :alt="contentPlayer.title"></template>
+    <template x-if="contentPlayer?.embed&&contentPlayer.provider!=='file'"><iframe :src="contentPlayer.embed" :title="contentPlayer.title" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></template>
+    <template x-if="contentPlayer?.provider==='file'"><video :src="contentPlayer.embed" controls preload="metadata"></video></template>
+    <p x-show="contentPlayer?.embed">Si el proveedor indica que el video es privado, eliminado o no está disponible, utiliza otro enlace autorizado.</p>
+    <button type="button" class="pa-button" @click="$refs.contentPlayerDialog.close()">Cerrar vista previa</button>
+</dialog>
 </div>
 @endsection

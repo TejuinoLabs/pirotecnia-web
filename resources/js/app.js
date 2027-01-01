@@ -1,3 +1,4 @@
+import './product-content-viewer.js';
 import '../css/request-delivery.css';
 import './request-delivery-workspace.js';
 import './payment-integration-ui.js';
