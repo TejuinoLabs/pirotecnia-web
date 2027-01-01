@@ -1,6 +1,6 @@
 import {accessHeaders} from './access-context.js';
 const node=(tag,text)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;return e;};
-for(const form of document.querySelectorAll('[data-experience-editor]')){
+for(const form of document.querySelectorAll('[data-experience-editor]:not([data-experience-workspace])')){
  let dirty=false,submitting=false;form.addEventListener('input',()=>{dirty=true;});form.addEventListener('change',()=>{dirty=true;});
  window.addEventListener('beforeunload',event=>{if(dirty&&!submitting){event.preventDefault();event.returnValue='';}});
  form.addEventListener('submit',event=>{const removed=[...form.querySelectorAll('[name$="[remove]"]:checked')];if(removed.length&&!confirm('¿Retirar los recursos seleccionados de esta experiencia? Los originales e historial se conservarán.')){event.preventDefault();return;}submitting=true;const status=form.querySelector('[data-editor-status]');if(status)status.textContent='Guardando experiencia…';});
