@@ -40,7 +40,7 @@ try{
  await evaluate(`document.getElementById('galeria').scrollIntoView({behavior:'instant'})`);await wait(`document.querySelectorAll('[data-public-header] [aria-current]').length===0`);await shot('1440-galeria');
  // Both portfolio and existing CMS items open the same native dialog.
  await evaluate(`document.querySelector('[data-portfolio-open="${fixture.scenario.cms_gallery}"]').click()`);await wait(`document.querySelector('dialog').open&&!document.querySelector('dialog').hasAttribute('aria-busy')`);
- assert.equal(await evaluate(`document.querySelector('#gallery-viewer-title').textContent`),'Publicación CMS QA');await shot('1440-visor-cms');
+ assert.equal(await evaluate(`document.querySelector('#psr-media-title').textContent`),'Publicación CMS QA');await shot('1440-visor-cms');
  await command('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});await wait(`!document.querySelector('dialog').open`);
  assert.equal(await evaluate(`document.activeElement.dataset.portfolioOpen`),fixture.scenario.cms_gallery);
  const portfolioPath=await evaluate(`new URL(JSON.parse(document.querySelector('[data-portfolio-data]').textContent).items.find(i=>!String(i.id).startsWith('contenido-')).url).pathname`);

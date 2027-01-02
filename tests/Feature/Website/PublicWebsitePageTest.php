@@ -97,7 +97,7 @@ class PublicWebsitePageTest extends TestCase
         $this->get('/panel/events')->assertRedirect('/login');
     }
 
-    public function test_hero_video_has_manual_controls_and_an_accessible_description(): void
+    public function test_hero_video_uses_lazy_shared_viewer_and_an_accessible_description(): void
     {
         $this->mock(\App\Services\Website\PublicWebsiteService::class, function ($mock) {
             $mock->shouldReceive('published')->once()->andReturn([
@@ -105,7 +105,7 @@ class PublicWebsitePageTest extends TestCase
                 'entries' => array_fill_keys(['gallery', 'events', 'testimonials', 'faqs', 'legal', 'social'], []),
             ]);
         });
-        $this->get('/')->assertOk()->assertSee('<video controls playsinline preload="none"', false)
+        $this->get('/')->assertOk()->assertSee('data-media-open', false)->assertDontSee('<video', false)
             ->assertSee('Video de demostración con descripción')->assertSee('/sitio/medios/999')->assertDontSee('autoplay');
     }
 }

@@ -1,3 +1,4 @@
+import {openMediaViewer} from './media-viewer.js';
 import { showFormErrors } from './public-form-feedback.js';
 import './public-navigation.js';
 import './public-analytics.js';
@@ -50,10 +51,8 @@ requestForm?.addEventListener('submit',async event=>{
 
 import "./pos-payment-result.js";
 
-// Provider URLs are normalized by the server; no player is created before an explicit request.
+// The server supplies authorized provider URLs; the common viewer validates their render shape.
 document.addEventListener('click',event=>{
  const button=event.target.closest('[data-website-video-play]');if(!button)return;const wrapper=button.closest('[data-website-video]');if(!wrapper)return;
- const player=document.createElement(wrapper.dataset.provider==='file'?'video':'iframe');player.src=wrapper.dataset.embed;player.title=wrapper.dataset.title||'Video demostrativo';
- if(player.tagName==='VIDEO'){player.controls=true;player.preload='none';player.playsInline=true;}else{player.setAttribute('sandbox','allow-scripts allow-same-origin allow-presentation');player.referrerPolicy='strict-origin-when-cross-origin';player.allowFullscreen=true;}
- player.addEventListener('error',()=>{button.hidden=false;player.remove();});wrapper.querySelector('[data-website-video-target]').append(player);button.hidden=true;
+ openMediaViewer([{title:wrapper.dataset.title,video:{provider:wrapper.dataset.provider,url:wrapper.dataset.original,embed:wrapper.dataset.embed}}],{trigger:button});
 });
