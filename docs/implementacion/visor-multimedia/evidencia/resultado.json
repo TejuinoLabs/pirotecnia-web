@@ -1,0 +1,90 @@
+{
+  "synthetic_database": true,
+  "synthetic_silent_media": true,
+  "native_formats": [
+    {
+      "w": 360,
+      "h": 640,
+      "duration": 3
+    },
+    {
+      "w": 640,
+      "h": 360,
+      "duration": 3
+    },
+    {
+      "w": 480,
+      "h": 480,
+      "duration": 3
+    },
+    {
+      "w": 640,
+      "h": 480,
+      "duration": 3
+    }
+  ],
+  "images_contain": true,
+  "no_native_upscale": true,
+  "no_eager_player": true,
+  "playback_stops_on_close_and_navigation": true,
+  "focus_and_scroll_restored": true,
+  "error_retry": true,
+  "close_during_load": true,
+  "image_swipe_navigation": true,
+  "text_200_percent_no_horizontal_overflow": true,
+  "external_fallback": true,
+  "embedded_provider_simulated": true,
+  "manual_external_ratio": true,
+  "gallery_filters_preserved": true,
+  "home_integration": true,
+  "product_detail_and_authoring": true,
+  "fullscreen_tested": true,
+  "editor_integration": true,
+  "nested_library_integration": true,
+  "inventory_unchanged": true,
+  "viewports": [
+    {
+      "width": 1366,
+      "height": 900,
+      "vertical_contained": true,
+      "no_overflow": true,
+      "close_and_native_controls_visible": true
+    },
+    {
+      "width": 1024,
+      "height": 1366,
+      "vertical_contained": true,
+      "no_overflow": true,
+      "close_and_native_controls_visible": true
+    },
+    {
+      "width": 1366,
+      "height": 1024,
+      "vertical_contained": true,
+      "no_overflow": true,
+      "close_and_native_controls_visible": true
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "vertical_contained": true,
+      "no_overflow": true,
+      "close_and_native_controls_visible": true
+    },
+    {
+      "width": 412,
+      "height": 915,
+      "vertical_contained": true,
+      "no_overflow": true,
+      "close_and_native_controls_visible": true
+    },
+    {
+      "width": 320,
+      "height": 760,
+      "vertical_contained": true,
+      "no_overflow": true,
+      "close_and_native_controls_visible": true
+    }
+  ],
+  "console_errors": []
+}
