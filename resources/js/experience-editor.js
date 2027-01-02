@@ -1,3 +1,4 @@
+import {openMediaViewer} from './media-viewer.js';
 import {accessHeaders} from './access-context.js';
 const form = document.querySelector('[data-experience-workspace]');
 if (form) initializeEditor(form);
@@ -15,7 +16,6 @@ function initializeEditor(form) {
     const resourceDialog = find('[data-editor-resource-dialog]');
     const resourceForm = find('[data-resource-form]');
     const videoDialog = find('[data-editor-video-dialog]');
-    const viewer = find('[data-editor-viewer]');
     const status = find('[data-editor-status]');
     const tabs = [...form.querySelectorAll('[data-editor-tab]')];
     const panels = [...form.querySelectorAll('[data-editor-panel]')];
@@ -132,16 +132,11 @@ function initializeEditor(form) {
         const removed=resources.filter(r=>r.removed);if(removed.length){const undo=node('div',undefined,'xee-removed');undo.append(node('p',`${removed.length} recursos se retirarán al publicar.`));removed.forEach(r=>undo.append(action(`Restaurar ${r.alt||r.title}`,()=>{r.removed=false;renderResources();changed();})));grid.append(undo);}
         serializeResources();
     }
-    function mediaPreview(target,r,play=false){
-        target.replaceChildren();if(r.kind==='image'&&r.image){const img=node('img');img.src=r.image;img.alt=r.alt;target.append(img);return;}
-        const video=r.video;if(!video){target.append(node('p','El proveedor no ofrece una miniatura o reproducción disponible. Conservamos el enlace para su revisión.'));return;}
-        if(!play){if(r.image){const img=node('img');img.src=r.image;img.alt=r.alt;target.append(img);}target.append(node('p',`Video · ${video.provider}. El reproductor se carga al solicitarlo.`));return;}
-        if(video.provider==='external'){const link=node('a','Abrir video en el proveedor ↗','wc-button');link.href=video.url;link.target='_blank';link.rel='noopener noreferrer';target.append(link);return;}
-        const player=node(video.provider==='file'?'video':'iframe');player.src=video.embed;player.title=r.alt||r.title;
-        if(player.tagName==='VIDEO'){player.controls=true;player.preload='none';player.playsInline=true;}else{player.setAttribute('sandbox','allow-scripts allow-same-origin allow-presentation');player.allowFullscreen=true;player.referrerPolicy='strict-origin-when-cross-origin';}
-        player.addEventListener('error',()=>target.append(node('p','No pudimos reproducir el video. Revisa el enlace o elige otro recurso.')));target.append(player);
+    function mediaPreview(target,r){
+        target.replaceChildren();if(r.image){const img=document.createElement('img');img.src=r.image;img.alt=r.alt;target.append(img);}
+        if(r.kind==='video')target.append(node('p',`Video · ${r.video?.provider||'proveedor no disponible'}. Utiliza Visualizar para revisarlo.`));
     }
-    function viewResource(r){mediaPreview(find('[data-media-viewer-target]'),r,true);viewer.showModal();}
+    function viewResource(r){const active=resources.filter(item=>!item.removed);openMediaViewer(active.map(item=>({...item,title:item.alt||item.title})),{index:active.indexOf(r),trigger:document.activeElement,label:'Vista previa privada'});}
     function edit(r){editResource=r;const f=resourceForm.elements;f.alt.value=r.alt||'';f.description.value=r.description||'';f.video_url.value=r.video_url||'';f.sort_order.value=resources.filter(r=>!r.removed).indexOf(r);f.is_public.checked=r.is_public;f.is_cover.checked=cover===r.ui_id;f.is_primary.checked=primary===r.ui_id;find('[data-resource-url]').hidden=r.kind!=='video'||!!r.asset_id;find('[data-resource-cover]').hidden=r.kind!=='image';find('[data-resource-primary]').hidden=r.kind!=='video';find('[data-resource-error]').hidden=true;mediaPreview(find('[data-resource-preview]'),r);resourceDialog.showModal();f.alt.focus();}
     resourceForm.addEventListener('submit',async event=>{event.preventDefault();if(!editResource||!resourceForm.reportValidity())return;const r=editResource,f=resourceForm.elements;const submit=resourceForm.querySelector('[type=submit]');submit.disabled=true;
         try{let video=r.video;if(r.kind==='video'&&!r.asset_id&&f.video_url.value!==r.video_url){const response=await validateVideo(f.video_url.value);video=response.data;}
@@ -166,8 +161,7 @@ function initializeEditor(form) {
         notice.textContent='Recurso agregado al formulario. Guarda los cambios para conservar la selección.';renderResources();changed();
     });
     resourceDialog.addEventListener('close',()=>{if(editResource){const card=find(`[data-resource-key="${CSS.escape(editResource.ui_id)}"]`);(card?.querySelectorAll('button')[1]||card?.querySelector('button'))?.focus();}});
-    for(const selector of ['[data-resource-close]','[data-resource-cancel]'])find(selector).onclick=()=>resourceDialog.close();find('[data-close-video]').onclick=()=>videoDialog.close();find('[data-close-viewer]').onclick=()=>viewer.close();
-    const stopViewer=()=>{find('[data-media-viewer-target]').querySelectorAll('video').forEach(v=>v.pause());find('[data-media-viewer-target]').replaceChildren();};viewer.addEventListener('close',stopViewer);viewer.addEventListener('cancel',stopViewer);
+    for(const selector of ['[data-resource-close]','[data-resource-cancel]'])find(selector).onclick=()=>resourceDialog.close();find('[data-close-video]').onclick=()=>videoDialog.close();
     function signature(){return JSON.stringify([...new FormData(form)].filter(([k])=>!['_token','revision','editor_tab','rights_confirmed'].includes(k)));}
     function versionChanged(){const fields=['name','summary','description','visual_category','price','price_mode','commercial_terms','sort_order'];const v=data.published.values;const value=(key,raw)=>key==='price'&&raw!==''&&raw!=null?String(raw).replace(/^0+(?=\d)/,'').replace(/(?:\.0*|(?<=\.\d)0)$/,''):String(raw??'');return (resources.find(r=>r.ui_id===primary)?.key||'')!==(data.published.values.primary_video||'')||fields.some(key=>value(key,new FormData(form).getAll(key).at(-1))!==value(key,v[key]))||JSON.stringify(resources.map(r=>[r.id,r.alt,r.description,r.video_url,r.removed,r.ui_id===cover,r.sort_order]))!==JSON.stringify(data.published.resources.map(r=>[r.id,r.alt,r.description,r.video_url,r.removed,r.is_cover,r.sort_order]));}
     function changed(){if(saving)return;serializeResources();dirty=signature()!==snapshot;find('[data-editor-dirty]').textContent=dirty?'Hay cambios sin guardar':'Sin cambios sin guardar';find('[data-version-notice]').hidden=!(form.dataset.hasVersion==='1'&&versionChanged());updateTypes();updatePrice();clearTimeout(previewTimer);previewTimer=setTimeout(()=>void refreshPreview(false),700);}
