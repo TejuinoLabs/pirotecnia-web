@@ -3,7 +3,7 @@
 <html class="dark" lang="es">
 
 @php($panelNav = $panelNav ?? app(\App\Services\Panel\PanelNavigation::class)->build(auth()->user(), request()))
-<head>
+<head>@include('components.media-viewer-config')
     <title>{{ collect($panelNav['groups'])->flatMap(fn ($group) => $group['items'])->firstWhere('active', true)['label'] ?? $panelNav['menu_context']['label'] }} · Pirotecnia San Rafael</title>
     @php($sessionAccess = app(\App\Services\Authorization\AuthorizationService::class)->contract(auth()->user()))
     @php($personalWorkspace = $sessionAccess['active_context'] === 'personal' || str_starts_with($sessionAccess['active_context'], 'commercial_account:'))

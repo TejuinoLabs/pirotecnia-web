@@ -1,0 +1,1 @@
+<meta name="media-video-hosts" content="{{ json_encode(app(\App\Services\Website\Organizer\OrganizerConfiguration::class)->read()['video_hosts'],JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT) }}">

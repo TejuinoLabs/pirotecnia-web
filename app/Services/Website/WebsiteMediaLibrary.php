@@ -140,7 +140,7 @@ final class WebsiteMediaLibrary
         } catch (\Illuminate\Validation\ValidationException) {
         }
 
-        return ['id' => $a->id, 'title' => $a->title, 'alt' => $a->alt, 'mime' => $a->mime, 'video' => $video, 'image' => $a->path ? route('settings.website.library.file', ['asset' => $a->id]) : null, 'revision' => $a->revision, 'rights_evidence' => $a->rights_evidence, 'rights_confirmed' => (bool) $a->rights_confirmed_at];
+        return ['width' => $a->width, 'height' => $a->height, 'aspect_ratio' => $a->width && $a->height ? $a->width / $a->height : null, 'id' => $a->id, 'title' => $a->title, 'alt' => $a->alt, 'mime' => $a->mime, 'video' => $video, 'image' => $a->path ? route('settings.website.library.file', ['asset' => $a->id]) : null, 'revision' => $a->revision, 'rights_evidence' => $a->rights_evidence, 'rights_confirmed' => (bool) $a->rights_confirmed_at];
     }
 
     public function uses(WebsiteMediaAsset $a): array
