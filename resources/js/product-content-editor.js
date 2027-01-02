@@ -1,8 +1,9 @@
+import {openMediaViewer} from './media-viewer.js';
 export function productContentEditor() {
     return {
         mediaScope: '', mediaDrag: null, mediaBusy: false, mediaProgress: '', mediaUploads: [],
         libraryOpen: false, libraryRows: [], libraryQuery: '', libraryPage: 1, libraryLastPage: 1,
-        videoForm: null, videoPreview: null, videoError: '', videoGeneration: 0, contentPlayer: null,
+        videoForm: null, videoPreview: null, videoError: '', videoGeneration: 0,
         contentRows() { return this.sections.multimedia.items.filter(row => String(row.presentation_id || '') === String(this.mediaScope)); },
         contentCover() { const rows = this.contentRows(); return rows.find(row => (row.admin_media_id || row.asset_id) && row.is_cover) || rows.find(row => row.admin_media_id || row.asset_id); },
         contentPresentation() { return this.sections.multimedia.presentations.find(row => String(row.id) === String(this.mediaScope)); },
@@ -122,14 +123,12 @@ export function productContentEditor() {
             if (changed) row.rights_confirmed = false;
             this.videoForm = null; this.videoPreview = null; ++this.videoGeneration;
         },
-        openContentPlayer(video, title = 'Video demostrativo') {
-            if(video?.provider==='external'){window.open(video.url,'_blank','noopener,noreferrer');return;}
-            if (!video?.embed) return;
-            this.contentPlayer = {...video, title}; this.$refs.contentPlayerDialog.showModal();
+        openContentPlayer(video,title='Video demostrativo') {
+            if(!video)return;openMediaViewer([{video,title}],{trigger:document.activeElement,label:'Vista previa privada del producto'});
         },
-        enlargeContentPhoto(row) {
-            this.contentPlayer = {image: row.image + (row.image.includes('?') ? '&' : '?') + 'full=1', title: row.alt || 'Fotografía de producto'};
-            this.$refs.contentPlayerDialog.showModal();
+        enlargeContentPhoto(row){
+            const rows=this.contentRows().filter(r=>r.image||r.video),index=rows.indexOf(row);
+            openMediaViewer(rows.map(r=>({...r,title:r.alt||r.title||'Contenido del producto'})),{index:Math.max(0,index),trigger:document.activeElement,label:'Vista previa privada del producto'});
         },
     };
 }

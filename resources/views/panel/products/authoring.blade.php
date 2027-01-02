@@ -23,13 +23,6 @@
 @include('panel.products.authoring.advanced')
 </fieldset>@include('panel.products.authoring.history')</main></div>
 <footer class="pa-actions"><button type="button" class="pa-button text-error" x-show="id" :disabled="locked||base.advanced.active===false" @click="removeProduct()">Eliminar producto</button><span class="min-w-0 flex-1 text-sm" x-text="dirty?'Hay cambios que aún no se aplican al catálogo.':'El catálogo está actualizado.'"></span><button type="button" class="pa-button" x-show="!id&&step>1" @click="back()" :disabled="locked">Anterior</button><button type="button" class="pa-button" @click="saveDraft()" :disabled="locked">Guardar borrador</button><button type="button" class="pa-button" x-show="id" @click="recover()" :disabled="locked">Recuperar versión publicada</button><button type="button" class="pa-button pa-primary" x-show="!id&&step<4" @click="advance()" :disabled="locked">Siguiente</button><button type="button" class="pa-button pa-primary" x-show="!id&&step===4" @click="publish()" :disabled="locked">Crear producto</button><button type="button" class="pa-button pa-primary" x-show="id&&section!=='history'" @click="saveSection()" :disabled="locked||!changedSections.includes(section)" x-text="section==='prices'?'Guardar cambios de precios':'Guardar sección'"></button></footer>
-<dialog x-ref="contentPlayerDialog" class="pc-content-player" aria-labelledby="product-content-player-title" @close="contentPlayer=null">
-    <h2 id="product-content-player-title" class="text-xl font-bold" x-text="contentPlayer?.title||'Vista previa'"></h2>
-    <template x-if="contentPlayer?.image"><img :src="contentPlayer.image" :alt="contentPlayer.title"></template>
-    <template x-if="contentPlayer?.embed&&contentPlayer.provider!=='file'"><iframe :src="contentPlayer.embed" :title="contentPlayer.title" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></template>
-    <template x-if="contentPlayer?.provider==='file'"><video :src="contentPlayer.embed" controls preload="metadata"></video></template>
-    <p x-show="contentPlayer?.embed">Si el proveedor indica que el video es privado, eliminado o no está disponible, utiliza otro enlace autorizado.</p>
-    <button type="button" class="pa-button" @click="$refs.contentPlayerDialog.close()">Cerrar vista previa</button>
-</dialog>
+
 </div>
 @endsection
