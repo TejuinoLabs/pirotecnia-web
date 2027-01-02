@@ -1,3 +1,4 @@
+import {openMediaViewer,closeMediaViewer} from './media-viewer.js';
 const root = document.querySelector('[data-portfolio-gallery]');
 if (root) initializeGallery(root);
 
@@ -8,11 +9,11 @@ function initializeGallery(root) {
     const status = find('[data-portfolio-status]');
     const failure = find('[data-portfolio-error]');
     const skeleton = find('[data-portfolio-loading]');
-    const dialog = find('[data-portfolio-viewer]');
+    let activeViewer;
     const advanced = find('[data-gallery-advanced]');
     const endpoint = new URL(root.dataset.endpoint, location.origin);
     let payload, listingController, viewerController, listingUrl = location.href, attemptedUrl = location.href;
-    let selected = null, opener = null, busy = false, touchStart = null;
+    let selected = null, opener = null, busy = false;
     root.closest('main').setAttribute('data-gallery-enhanced', '');
     find('[data-gallery-filters-close]')?.removeAttribute('hidden');
 
@@ -81,7 +82,7 @@ function initializeGallery(root) {
             void loadListing(link.href, 'push', Boolean(link.closest('.gallery-pagination')));
         }
         const card = event.target.closest('[data-portfolio-open]');
-        if (card && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey && event.button === 0 && typeof dialog.showModal === 'function') {
+        if (card && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey && event.button === 0) {
             event.preventDefault(); opener = card; void openPublication(card.dataset.portfolioOpen);
         }
     });
@@ -104,7 +105,7 @@ function initializeGallery(root) {
     });
     document.addEventListener('click', event => { if (advanced?.open && !advanced.contains(event.target)) advanced.open = false; });
     window.addEventListener('popstate', () => {
-        if (dialog.open) dialog.close();
+        closeMediaViewer();
         void loadListing(location.href, 'none');
     });
     find('[data-gallery-explore]')?.addEventListener('click', event => {
@@ -113,148 +114,33 @@ function initializeGallery(root) {
         find('#gallery-title').focus({preventScroll: true});
     });
 
-    window.addEventListener('pagehide', () => { if (dialog.open) dialog.close(); clearPlayer(); });
 
-    const text = (selector, value) => { find(selector).textContent = value || ''; };
-    const mediaTarget = find('[data-viewer-media]');
-    function clearPlayer() {
-        mediaTarget.querySelectorAll('video').forEach(video => { video.pause(); video.removeAttribute('src'); video.load(); });
-        mediaTarget.replaceChildren();
-    }
     async function openPublication(id) {
-        const item = payload.items.find(item => String(item.id) === String(id)); if (!item) return;
-        viewerController?.abort(); const controller = new AbortController(); viewerController = controller;
-        selected = null; find('[data-viewer-retry]').hidden = true; clearPlayer(); find('[data-viewer-media-tabs]').replaceChildren();
-        text('#gallery-viewer-title', 'Abriendo este momento…'); text('#gallery-viewer-description', '');
-        text('[data-viewer-category]', ''); text('[data-viewer-location]', '');
-        text('[data-viewer-status]', 'Cargando publicación…');
-        find('[data-viewer-organize]').hidden = true; find('[data-viewer-permalink]').hidden = true;
-        dialog.setAttribute('aria-busy', 'true');
-        if (!dialog.open) dialog.showModal();
-        find('[data-viewer-close]').focus();
-        const timeout = setTimeout(() => controller.abort(), 20000);
-        try {
-            // Recheck publication status on every opening, including previously loaded cards.
-            const response = await fetch(item.read_url || item.url, {headers: {Accept: 'application/json'}, signal: controller.signal});
-            if (!response.ok) throw Error('publication');
-            const data = await response.json();
-            if (controller !== viewerController || !dialog.open) return;
-            selected = data.event;
-            text('#gallery-viewer-title', selected.title); text('#gallery-viewer-description', selected.description);
-            text('[data-viewer-category]', [selected.event_type, selected.category].filter(Boolean).join(' · '));
-            text('[data-viewer-location]', selected.public_location);
-            const organize = find('[data-viewer-organize]'); organize.href = selected.organizer_url; organize.hidden = false;
-            const permalink = find('[data-viewer-permalink]'); permalink.href = selected.url; permalink.hidden = false;
-            text('[data-viewer-status]', selected.title);
-            drawMedia(selected.media.findIndex(m => m.video && new URL(listingUrl).searchParams.get('kind') === 'video'));
-        } catch (error) {
-            if (controller !== viewerController || !dialog.open) return;
-            find('[data-viewer-retry]').hidden = false;
-            text('#gallery-viewer-title', 'Este momento no está disponible ahora');
-            text('[data-viewer-status]', 'La publicación pudo cambiar o la conexión falló. Cierra el visor e inténtalo de nuevo.');
-        } finally {
-            clearTimeout(timeout);
-            if (controller === viewerController) { dialog.removeAttribute('aria-busy'); updateNavigation(id); }
-        }
+        const item=payload.items.find(item=>String(item.id)===String(id));if(!item)return;
+        viewerController?.abort();const controller=new AbortController();viewerController=controller;
+        const position=payload.items.indexOf(item),actions=[
+          {label:'← Publicación anterior',run:()=>navigatePublication(-1,id),disabled:position===0&&!payload.previous},
+          {label:'Publicación siguiente →',run:()=>navigatePublication(1,id),disabled:position===payload.items.length-1&&!payload.next}
+        ];
+        const options={trigger:opener,label:`Galería · ${position+1} de ${payload.items.length} publicaciones`,onClose:()=>{viewerController?.abort();selected=null;},actions};
+        activeViewer=openMediaViewer([],options);activeViewer.dialog.dataset.publication=String(id);activeViewer.setLoading('Cargando publicación…');
+        const timeout=setTimeout(()=>controller.abort(),20000);
+        try{
+            const url=new URL(item.read_url||item.url,location.href);if(url.origin!==location.origin)throw Error('publication');
+            const response=await fetch(url,{headers:{Accept:'application/json'},signal:controller.signal,cache:'no-store'});if(!response.ok)throw Error('publication');
+            const data=await response.json();if(controller!==viewerController||controller.signal.aborted)return;selected=data.event;
+            const media=selected.media.filter(m=>m.image||m.video).map(m=>({...m,title:m.title||selected.title,description:[m.description,selected.description,selected.public_location].filter(Boolean).join(' · '),poster:m.video?.thumbnail||selected.cover?.image}));
+            const index=new URL(listingUrl).searchParams.get('kind')==='video'?Math.max(0,media.findIndex(m=>m.video)):0;
+            activeViewer=openMediaViewer(media,{...options,index,actions:[...actions,{label:'Quiero un espectáculo similar',url:selected.organizer_url},{label:'Abrir publicación',url:selected.url},
+             {label:'Compartir',run:async()=>{try{const url=new URL(selected.url,location.href);if(url.origin!==location.origin)return;if(navigator.share)await navigator.share({title:selected.title,url:url.href});else{await navigator.clipboard.writeText(url.href);activeViewer.state('ready','Enlace copiado.');}}catch(error){if(error.name!=='AbortError')activeViewer.state('ready','Puedes compartir desde Abrir publicación.');}}}
+            ]});
+        }catch(error){if(controller!==viewerController)return;if(activeViewer?.dialog.open)activeViewer.setError('Esta publicación no está disponible ahora. Puede haber cambiado o la conexión falló.',()=>void openPublication(id));}
+        finally{clearTimeout(timeout);}
     }
-    function updateNavigation(id) {
-        const position = payload.items.findIndex(item => String(item.id) === String(id));
-        text('[data-viewer-counter]', 'Portafolio San Rafael');
-        text('[data-viewer-position]', `${position + 1} de ${payload.items.length} en esta página`);
-        find('[data-viewer-previous]').disabled = position <= 0 && !payload.previous;
-        find('[data-viewer-next]').disabled = position >= payload.items.length - 1 && !payload.next;
-        dialog.dataset.publication = String(id);
+    async function navigatePublication(direction,id){
+        if(busy)return;const index=payload.items.findIndex(item=>String(item.id)===String(id)),next=payload.items[index+direction];if(next)return openPublication(next.id);
+        const page=direction>0?payload.next:payload.previous;if(!page)return;
+        if(await loadListing(page,'push')){const item=direction>0?payload.items[0]:payload.items.at(-1);if(item)return openPublication(item.id);}
+        else activeViewer?.state('ready','No pudimos cargar más publicaciones. Intenta de nuevo.');
     }
-    function drawMedia(index = 0) {
-        if (!selected) return;
-        clearPlayer();
-        const media = selected.media.filter(item => item.image || item.video);
-        const active = media[Math.max(0, index)] || media[0];
-        const tabs = find('[data-viewer-media-tabs]'); tabs.replaceChildren();
-        if (!active) { text('[data-viewer-status]', 'Las fotografías y videos de esta publicación ya no están disponibles.'); return; }
-        media.forEach((item, i) => {
-            const button = document.createElement('button'); button.type = 'button';
-            button.textContent = `${item.video ? 'Video' : 'Foto'} ${i + 1}`;
-            button.setAttribute('aria-pressed', String(item === active));
-            button.addEventListener('click', () => { drawMedia(i); tabs.children[i]?.focus(); }); tabs.append(button);
-        });
-        function image(source, alt, className = '') {
-            const img = document.createElement('img'); img.src = source; img.alt = alt || selected.title; img.className = className;
-            img.addEventListener('error', () => { img.remove(); text('[data-viewer-status]', 'No pudimos cargar esta imagen. Puedes elegir otra fotografía.'); }, {once: true});
-            mediaTarget.append(img);
-        }
-        if (active.video) {
-            const poster = selected.cover?.image || active.video.thumbnail;
-            if (poster) image(poster, selected.cover?.alt || selected.title, 'gallery-video-poster');
-            if (active.video.provider === 'external') {
-                const external = document.createElement('a'); external.href = active.video.url; external.target = '_blank'; external.rel = 'noopener noreferrer';
-                external.className = 'gallery-secondary'; external.textContent = 'Ver video en el proveedor ↗'; mediaTarget.append(external);
-            } else {
-                const launch = document.createElement('button'); launch.type = 'button'; launch.className = 'gallery-video-launch';
-                const icon = document.createElement('span'); icon.textContent = '▶'; icon.setAttribute('aria-hidden', 'true');
-                const label = document.createElement('span'); label.textContent = 'Reproducir video'; launch.append(icon, label);
-                launch.addEventListener('click', () => {
-                    const video = active.video;
-                    const player = document.createElement(video.provider === 'file' ? 'video' : 'iframe');
-                    player.title = active.alt || selected.title;
-                    if (player.tagName === 'VIDEO') { player.controls = true; player.playsInline = true; player.preload = 'metadata'; }
-                    else { player.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-presentation'); player.referrerPolicy = 'strict-origin-when-cross-origin'; player.allowFullscreen = true; }
-                    player.src = video.embed;
-                    clearPlayer(); mediaTarget.append(player); player.focus();
-                    if (player.tagName === 'VIDEO') void player.play().catch(() => text('[data-viewer-status]', 'Usa los controles del video para iniciar la reproducción.'));
-                    const fallback = document.createElement('a'); fallback.href = video.url; fallback.target = '_blank'; fallback.rel = 'noopener noreferrer';
-                    fallback.textContent = 'Abrir video por separado ↗'; fallback.className = 'gallery-text-link'; tabs.append(fallback);
-                    player.addEventListener('error', () => text('[data-viewer-status]', 'No pudimos reproducir el video. Puedes abrirlo por separado o elegir otra fotografía.'));
-                }, {once: true});
-                mediaTarget.append(launch);
-            }
-        } else { const full = new URL(active.image, location.href); full.searchParams.set('full','1'); image(full.href, active.alt); }
-    }
-    async function navigatePublication(direction) {
-        if (busy || dialog.getAttribute('aria-busy') === 'true') return;
-        const index = payload.items.findIndex(item => String(item.id) === dialog.dataset.publication);
-        const next = payload.items[index + direction];
-        if (next) return openPublication(next.id);
-        const page = direction > 0 ? payload.next : payload.previous;
-        if (!page) return;
-        if (await loadListing(page, 'push')) {
-            const item = direction > 0 ? payload.items[0] : payload.items.at(-1);
-            if (item) return openPublication(item.id);
-        } else text('[data-viewer-status]', 'No pudimos cargar más publicaciones. Intenta de nuevo.');
-    }
-    find('[data-viewer-previous]').addEventListener('click', () => void navigatePublication(-1));
-    find('[data-viewer-next]').addEventListener('click', () => void navigatePublication(1));
-    find('[data-viewer-retry]').addEventListener('click', () => void openPublication(dialog.dataset.publication));
-    find('[data-viewer-close]').addEventListener('click', () => dialog.close());
-    dialog.addEventListener('click', event => {
-        const rect = dialog.getBoundingClientRect();
-        if (event.target === dialog && (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom)) dialog.close();
-    });
-    dialog.addEventListener('cancel', clearPlayer);
-    dialog.addEventListener('close', () => {
-        viewerController?.abort(); clearPlayer(); selected = null;
-        const current = opener?.isConnected ? opener : find(`[data-portfolio-open="${dialog.dataset.publication}"]`);
-        (current || find('#gallery-title')).focus({preventScroll: true});
-    });
-    dialog.addEventListener('keydown', event => {
-        if (['INPUT', 'SELECT', 'VIDEO', 'IFRAME'].includes(event.target.tagName)) return;
-        if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') { event.preventDefault(); void navigatePublication(event.key === 'ArrowRight' ? 1 : -1); }
-    });
-    mediaTarget.addEventListener('touchstart', event => { touchStart = {x: event.changedTouches[0].clientX, y: event.changedTouches[0].clientY}; }, {passive: true});
-    mediaTarget.addEventListener('touchend', event => {
-        if (!touchStart || event.target.closest('video,iframe')) return;
-        const dx = event.changedTouches[0].clientX - touchStart.x, dy = event.changedTouches[0].clientY - touchStart.y;
-        touchStart = null; if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) void navigatePublication(dx < 0 ? 1 : -1);
-    }, {passive: true});
-    find('[data-viewer-copy]').addEventListener('click', async () => {
-        if (!selected) return;
-        try { await navigator.clipboard.writeText(selected.url); text('[data-viewer-status]', 'Enlace copiado.'); }
-        catch { text('[data-viewer-status]', 'Puedes copiar el enlace desde «Abrir publicación».'); find('[data-viewer-permalink]').focus(); }
-    });
-    find('[data-viewer-share]').addEventListener('click', async () => {
-        if (!selected) return;
-        if (!navigator.share) { find('[data-viewer-copy]').click(); return; }
-        try { await navigator.share({title: selected.title, url: selected.url}); }
-        catch (error) { if (error.name !== 'AbortError') text('[data-viewer-status]', 'No se pudo compartir. Puedes copiar el enlace.'); }
-    });
 }

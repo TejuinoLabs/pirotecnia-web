@@ -58,7 +58,7 @@ class PortfolioGalleryTest extends TestCase
         $photo = $this->publication(['title' => 'Solo fotografía']);
         $video = $this->publication(['title' => 'Solo video'], false, true);
         $mixed = $this->publication(['title' => 'Foto y video'], true, true);
-        $this->get('/galeria')->assertOk()->assertSee('Momentos que se convierten en recuerdos')->assertSee('Solo fotografía')->assertSee('Solo video')->assertSee('Foto y video')->assertSee('data-portfolio-viewer', false)->assertDontSee('<iframe', false)->assertDontSee('<video', false);
+        $this->get('/galeria')->assertOk()->assertSee('Momentos que se convierten en recuerdos')->assertSee('Solo fotografía')->assertSee('Solo video')->assertSee('Foto y video')->assertSee('data-portfolio-open', false)->assertSee('media-video-hosts', false)->assertDontSee('<iframe', false)->assertDontSee('<video', false);
         $all = $this->getJson('/galeria')->assertOk()->assertHeader('Cache-Control', 'no-store, private');
         $this->assertSame(3, $all->json('total'));
         $photos = $this->getJson('/galeria?kind=photo')->assertOk()->assertJsonPath('total', 2);

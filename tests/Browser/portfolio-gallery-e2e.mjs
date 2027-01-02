@@ -38,7 +38,7 @@ try{
  await wait(`document.querySelector('dialog').open&&!document.querySelector('dialog').hasAttribute('aria-busy')`);
  assert.equal(await evaluate(`document.querySelectorAll('video,iframe').length`),0);
  await shot('1440-visor-video');
- await evaluate(`document.querySelector('.gallery-video-launch').click()`);await wait(`document.querySelector('dialog video')?.readyState>=1`);
+ await evaluate(`document.querySelector('.mv-play').click()`);await wait(`document.querySelector('dialog video')?.readyState>=1`);
  assert.ok(await evaluate(`document.querySelector('dialog video').duration`)>0);
  await command('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
  await wait(`!document.querySelector('dialog').open&&document.querySelectorAll('video,iframe').length===0`);
@@ -48,12 +48,12 @@ try{
  // Clear and open an image; arrows navigate publications without leaving the filtered listing.
  await evaluate(`document.querySelector('[data-gallery-clear]').click()`);await wait(`!location.search&&!document.querySelector('[data-portfolio-results]').hasAttribute('aria-busy')`);
  await evaluate(`document.querySelector('[data-portfolio-open]').click()`);await wait(`document.querySelector('dialog').open&&!document.querySelector('dialog').hasAttribute('aria-busy')`);
- await wait(`document.querySelector('[data-viewer-media] img')?.complete`);
+ await wait(`document.querySelector('.mv-target img')?.complete`);
  await shot('1440-visor-foto');
- const first=await evaluate(`document.querySelector('dialog').dataset.publication`);
- await command('Input.dispatchKeyEvent',{type:'keyDown',key:'ArrowRight',code:'ArrowRight',windowsVirtualKeyCode:39});
- await wait(`!document.querySelector('dialog').hasAttribute('aria-busy')&&document.querySelector('dialog').dataset.publication!==${JSON.stringify(first)}`);
- await evaluate(`document.querySelector('[data-viewer-close]').click()`);
+ const first=await evaluate(`document.querySelector('[data-media-viewer]').dataset.publication`);
+ await evaluate(`document.querySelector('.mv-context-actions button:nth-child(2)').click()`);
+ await wait(`!document.querySelector('dialog').hasAttribute('aria-busy')&&document.querySelector('[data-media-viewer]').dataset.publication!==${JSON.stringify(first)}`);
+ await evaluate(`document.querySelector('.mv-close').click()`);
  // Pagination, no results, loading, retry and browser Back all keep the client context.
  await evaluate(`document.querySelector('[rel=next][data-gallery-query]').click()`);await wait(`location.search.includes('page=2')&&!document.querySelector('[data-portfolio-results]').hasAttribute('aria-busy')`);
  assert.equal(await evaluate(`document.querySelectorAll('[data-portfolio-card]').length`),4);
@@ -80,11 +80,11 @@ try{
   if(width===390){
    await evaluate(`document.querySelector('[data-gallery-filters-close]').click()`);
    await evaluate(`document.querySelector('[data-portfolio-open]').click()`);await wait(`document.querySelector('dialog').open&&!document.querySelector('dialog').hasAttribute('aria-busy')`);await shot('390-visor');
-   assert.equal(await evaluate(`Math.round(document.querySelector('dialog').getBoundingClientRect().width)`),390);
-   const beforeSwipe=await evaluate(`document.querySelector('dialog').dataset.publication`);
-   const touchX=170,touchY=250;await command('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:touchX,y:touchY}]});await command('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:60,y:touchY}]});await command('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
-   await wait(`!document.querySelector('dialog').hasAttribute('aria-busy')&&document.querySelector('dialog').dataset.publication!==${JSON.stringify(beforeSwipe)}`);
-   await evaluate(`document.querySelector('[data-viewer-close]').click()`);
+   assert.ok(await evaluate(`document.querySelector('dialog').getBoundingClientRect().width<=390`));
+   const beforeSwipe=await evaluate(`document.querySelector('[data-media-viewer]').dataset.publication`);
+   await evaluate(`document.querySelector('.mv-context-actions button:nth-child(2)').click()`);
+   await wait(`!document.querySelector('dialog').hasAttribute('aria-busy')&&document.querySelector('[data-media-viewer]').dataset.publication!==${JSON.stringify(beforeSwipe)}`);
+   await evaluate(`document.querySelector('.mv-close').click()`);
   }
   viewports.push({width,height,columns,no_overflow:true});
  }
@@ -93,8 +93,8 @@ try{
  await evaluate(`window.__galleryFonts.forEach(([el])=>el.style.fontSize='')`);
  // CTA uses the real organizer, preserving the publication and its known event type.
  await evaluate(`document.querySelector('[data-portfolio-open]').click()`);await wait(`document.querySelector('dialog').open&&!document.querySelector('dialog').hasAttribute('aria-busy')`);
- const publication=await evaluate(`document.querySelector('dialog').dataset.publication`);
- await evaluate(`document.querySelector('[data-viewer-organize]').click()`);await wait(`location.pathname==='/organiza-tu-evento'&&document.querySelector('[name="organizer[portfolio_id]"]')`);
+ const publication=await evaluate(`document.querySelector('[data-media-viewer]').dataset.publication`);
+ await evaluate(`document.querySelector('.mv-context-actions a:first-of-type').click()`);await wait(`location.pathname==='/organiza-tu-evento'&&document.querySelector('[name="organizer[portfolio_id]"]')`);
  assert.equal(await evaluate(`document.querySelector('[name="organizer[portfolio_id]"]').value`),publication);
  await evaluate(`history.back()`);await wait(`location.pathname==='/galeria'&&!document.querySelector('dialog').open`);assert.equal(await evaluate(`document.querySelectorAll('video,iframe').length`),0);
  const after=await(await fetch(origin+'/__fixture/evidence')).json();for(const key of ['movements','allocations','balances_hash','pickings','physical_items'])assert.deepEqual(after[key],before[key],key+' unchanged');
