@@ -1,3 +1,4 @@
+import {openMediaViewer} from './media-viewer.js';
 import '../css/event-organizer.css';
 const csrf=()=>document.querySelector('meta[name="csrf-token"]')?.content||'';
 const formatMoney=value=>new Intl.NumberFormat('es-MX',{style:'currency',currency:'MXN'}).format(Number(value)/100);
@@ -5,18 +6,17 @@ const element=(tag,text)=>{const node=document.createElement(tag);if(text!==unde
 const messages=data=>Object.values(data?.errors||{}).flat().join(' ')||data?.message||'No se pudo completar la solicitud. Reintenta sin cambiar el envío.';
 async function json(url,options={}){const response=await fetch(url,{credentials:'same-origin',...options,headers:{Accept:'application/json','X-CSRF-TOKEN':csrf(),...options.headers}});let data;try{data=await response.json();}catch{throw Object.assign(Error('No hay una respuesta válida. Conservamos tus datos.'),{status:response.status});}if(!response.ok)throw Object.assign(Error(messages(data)),{status:response.status,fields:data?.errors||{}});return data;}
 function playVideo(wrapper){
- if(wrapper.dataset.provider==='external'){const target=wrapper.querySelector('[data-video-target]'),a=element('a','Abrir video en el proveedor ↗');a.href=wrapper.dataset.url;a.target='_blank';a.rel='noopener noreferrer';target?.replaceChildren(a);return;}
- const src=wrapper.dataset.src,provider=wrapper.dataset.provider,target=wrapper.querySelector('[data-video-target]');if(!src||!target)return;
- const video=document.createElement(provider==='file'?'video':'iframe');video.src=src;video.title='Video demostrativo';
- if(provider==='file'){video.controls=true;video.preload='none';video.playsInline=true;}
- else{video.allowFullscreen=true;video.loading='lazy';video.referrerPolicy='strict-origin-when-cross-origin';video.setAttribute('sandbox','allow-scripts allow-same-origin allow-presentation');}
- video.addEventListener('error',()=>{const img=document.createElement('img');img.src=wrapper.dataset.poster||'';img.alt='Fotografía alternativa: video no disponible';target.replaceChildren(img,element('p','El video no está disponible. Puedes abrirlo en su proveedor.'));});
- target.replaceChildren(video);
+ if(!wrapper)return;
+ let items=[];try{items=JSON.parse(wrapper.closest('[data-org-media-collection]')?.querySelector('[data-org-media]')?.textContent||'[]');}catch{}
+ const index=items.findIndex(item=>item.video?.url===wrapper.dataset.url);if(index>=0)openMediaViewer(items,{index,trigger:document.activeElement});else openMediaViewer([{title:wrapper.dataset.title||'Video demostrativo',poster:wrapper.dataset.poster,video:{provider:wrapper.dataset.provider,url:wrapper.dataset.url||wrapper.dataset.src,embed:wrapper.dataset.src}}],{trigger:document.activeElement});
 }
 document.addEventListener('click',event=>{
  const play=event.target.closest('[data-video-play]');if(play){playVideo(play.closest('[data-org-video]'));return;}
  const photo=event.target.closest('[data-org-lightbox]');if(!photo)return;
- const dialog=document.createElement('dialog');dialog.className='org-lightbox';const close=element('button','Cerrar fotografía');close.type='button';const img=document.createElement('img');img.src=photo.dataset.src;img.alt=photo.dataset.alt||'';dialog.append(close,img);document.body.append(dialog);close.addEventListener('click',()=>dialog.close());dialog.addEventListener('close',()=>{dialog.remove();photo.focus();},{once:true});dialog.showModal();close.focus();
+ let items=[];try{items=JSON.parse((photo.closest('[data-org-media-collection]')?.querySelector('[data-org-media]')||document.querySelector('[data-experience-media]'))?.textContent||'[]');}catch{}
+ let index=items.findIndex(item=>item.image&&new URL(item.image,location.href).pathname===new URL(photo.dataset.src,location.href).pathname);
+ if(index<0){const scope=photo.closest('.org-media-grid,.experience-photo-grid')||photo.parentElement;const photos=[...scope.querySelectorAll('[data-org-lightbox]')];items=photos.map(p=>({image:p.dataset.src,alt:p.dataset.alt,title:p.dataset.alt}));index=photos.indexOf(photo);}
+ openMediaViewer(items,{index:Math.max(0,index),trigger:photo});
 });
 for(const form of document.querySelectorAll('[data-org-compare]'))form.addEventListener('change',()=>{const boxes=[...form.querySelectorAll('[name="compare[]"]')],count=boxes.filter(n=>n.checked).length;for(const box of boxes)box.disabled=count>=3&&!box.checked;});
 for(const button of document.querySelectorAll('[data-video-preview]'))button.addEventListener('click',async()=>{

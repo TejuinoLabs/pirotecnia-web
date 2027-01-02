@@ -1,53 +1,15 @@
+import {openMediaViewer} from './media-viewer.js';
 // Public package interactions; all markup and prices are projected by the server.
 const root = document.querySelector('[data-package-showcase]');
-const player = document.querySelector('[data-experience-player]');
-let playerTrigger;
-function stopPlayer() {
-    player?.querySelector('[data-experience-player-target]').replaceChildren();
-    playerTrigger?.focus({ preventScroll: true });
-}
-if (player) {
-    player.addEventListener('close', stopPlayer);
-    player.querySelector('[data-video-close]').addEventListener('click', () => player.close());
-    document.querySelectorAll('[data-experience-video]').forEach(button => button.hidden = false);
-}
+document.querySelectorAll('[data-experience-video]').forEach(button=>button.hidden=false);
 function openVideo(button) {
-    if (!player) return;
-    if(button.dataset.videoProvider==='external'){
-        let original;try{original=new URL(button.dataset.videoLink);}catch{return;}
-        if(original.protocol!=='https:')return;
-        playerTrigger=button;player.querySelector('#experience-player-title').textContent=button.dataset.videoTitle;
-        player.querySelector('[data-experience-provider]').href=original.href;
-        const message=document.createElement('p');message.textContent='Este video se consulta en la página de su proveedor. Usa «Abrir en el proveedor» para verlo en otra pestaña.';
-        player.querySelector('[data-experience-player-target]').replaceChildren(message);player.showModal();player.querySelector('[data-video-close]').focus();return;
-    }
-    let url, original;
-    try { url = new URL(button.dataset.videoSrc); original = new URL(button.dataset.videoLink); } catch { return; }
-    const localFile = button.dataset.videoProvider === 'file' && url.origin === location.origin && original.origin === location.origin && /^\/(?:experiencias\/videos\/|settings\/website\/library\/)/.test(url.pathname);
-    if (!localFile && (url.protocol !== 'https:' || original.protocol !== 'https:')) return;
-    playerTrigger = button;
-    player.querySelector('#experience-player-title').textContent = button.dataset.videoTitle;
-    player.querySelector('[data-experience-provider]').href = original.href;
-    const target = player.querySelector('[data-experience-player-target]');
-    const video = document.createElement(button.dataset.videoProvider === 'file' ? 'video' : 'iframe');
-    video.src = url.href;
-    video.title = 'Video de ' + button.dataset.videoTitle;
-    if (video.tagName === 'VIDEO') { video.controls = true; video.preload = 'metadata'; video.playsInline = true; }
-    else { video.allowFullscreen = true; video.referrerPolicy = 'no-referrer'; video.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-presentation'); }
-    video.addEventListener('error', () => {
-        const message = document.createElement('p');
-        message.textContent = 'Este video no está disponible. Puedes abrirlo en el proveedor o cerrar esta ventana para continuar.';
-        message.setAttribute('role', 'status');
-        target.replaceChildren(message);
-    });
-    target.replaceChildren(video);
-    player.showModal();
-    player.querySelector('[data-video-close]').focus();
+    let items=[];try{items=JSON.parse(document.querySelector('[data-experience-media]')?.textContent||'[]');}catch{}
+    const video={provider:button.dataset.videoProvider,url:button.dataset.videoLink,embed:button.dataset.videoSrc,aspect_ratio:Number(button.dataset.videoAspect)||null};
+    let index=items.findIndex(item=>item.video?.url===video.url);
+    if(index<0){items=[{title:button.dataset.videoTitle,video}];index=0;}
+    openMediaViewer(items,{index,trigger:button,label:'Experiencias San Rafael'});
 }
-document.addEventListener('click', event => {
-    const button = event.target.closest('[data-experience-video]');
-    if (button) openVideo(button);
-});
+document.addEventListener('click',event=>{const button=event.target.closest('[data-experience-video]');if(button)openVideo(button);});
 function imageFailed(image) {
     const parent = image.closest('[data-experience-image]');
     if (parent) { image.hidden = true; const fallback = parent.querySelector('[data-image-fallback]'); if (fallback) fallback.hidden = false; }
